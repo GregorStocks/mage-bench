@@ -16,12 +16,12 @@
   "dependencies": {
     "@astrojs/rss": "^4.0.19",
     "astro": "^7.4.13",
-    "chart.js": "^4.6.1"
+    "chart.js": "^4.6.2"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@eslint/js": "^10.0.1",
-    "@typescript-eslint/eslint-plugin": "^8.73.0",
+    "@typescript-eslint/eslint-plugin": "^8.74.0",
     "@typescript-eslint/parser": "^8.57.0",
     "eslint": "^10.15.0",
     "eslint-plugin-astro": "^3.2.1",
@@ -30,6 +30,6 @@
     "json-schema-to-typescript": "^16.0.0",
     "markdownlint-cli2": "^0.24.2",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   }
 }
