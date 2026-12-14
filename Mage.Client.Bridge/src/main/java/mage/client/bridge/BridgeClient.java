@@ -3,7 +3,13 @@ package mage.client.bridge;
 import mage.cards.decks.DeckCardInfo;
 import mage.cards.decks.DeckCardLists;
 import mage.cards.repository.CardScanner;
+import mage.constants.MatchBufferTime;
+import mage.constants.MatchTimeLimit;
+import mage.constants.MultiplayerAttackOption;
+import mage.constants.RangeOfInfluence;
+import mage.constants.SkillLevel;
 import mage.constants.TableState;
+import mage.game.match.MatchOptions;
 import mage.players.PlayerType;
 import mage.players.net.UserData;
 import mage.players.net.UserGroup;
@@ -158,16 +164,31 @@ public class BridgeClient {
             DeckCardLists deck = loadDeck(deckPath);
             callbackHandler.setDeckList(deck);
 
-            String tableIdProp = System.getProperty("xmage.bridge.tableId");
-            UUID targetTableId = tableIdProp != null ? UUID.fromString(tableIdProp) : null;
-            UUID tableId = tryJoinTable(session, roomId, username, deck, targetTableId);
-            if (tableId == null) {
-                logger.error("Failed to join any table within timeout");
-                session.connectStop(false, false);
-                System.exit(1);
-            }
+            String opponentDeckPath = getStringSetting(args, "--opponent-deck", "xmage.bridge.opponentDeck", null);
+            if (opponentDeckPath != null && !opponentDeckPath.isBlank()) {
+                String opponentName = getStringSetting(args, "--opponent-name", "xmage.bridge.opponentName", "Mage");
+                String gameType = getStringSetting(args, "--game-type", "xmage.bridge.gameType", "Two Player Duel");
+                String deckType = getStringSetting(args, "--deck-type", "xmage.bridge.deckType", "Constructed - Freeform");
+                DeckCardLists opponentDeck = loadDeck(opponentDeckPath);
+                UUID tableId = createAndStartCpuMatch(session, roomId, username, deck, opponentName, opponentDeck, gameType, deckType);
+                if (tableId == null) {
+                    logger.error("Failed to create and start headless CPU match");
+                    session.connectStop(false, false);
+                    System.exit(1);
+                }
+                logger.info("Started headless CPU match on table " + tableId);
+            } else {
+                String tableIdProp = System.getProperty("xmage.bridge.tableId");
+                UUID targetTableId = tableIdProp != null ? UUID.fromString(tableIdProp) : null;
+                UUID tableId = tryJoinTable(session, roomId, username, deck, targetTableId);
+                if (tableId == null) {
+                    logger.error("Failed to join any table within timeout");
+                    session.connectStop(false, false);
+                    System.exit(1);
+                }
 
-            logger.info("Joined table, waiting for game to start (table creator will start match)...");
+                logger.info("Joined table, waiting for game to start (table creator will start match)...");
+            }
         }
 
         // Set up JoinHandler so the join_table MCP tool can trigger table joining
@@ -285,6 +306,60 @@ public class BridgeClient {
         logger.info("Disconnecting...");
         session.connectStop(false, false);
         logger.info("Done.");
+    }
+
+    private static UUID createAndStartCpuMatch(
+            Session session,
+            UUID roomId,
+            String username,
+            DeckCardLists deck,
+            String opponentName,
+            DeckCardLists opponentDeck,
+            String gameType,
+            String deckType
+    ) {
+        try {
+            MatchOptions options = new MatchOptions("Headless Match", gameType, false);
+            options.getPlayerTypes().add(PlayerType.HUMAN);
+            options.getPlayerTypes().add(PlayerType.COMPUTER_MAD);
+            options.setDeckType(deckType);
+            options.setAttackOption(MultiplayerAttackOption.MULTIPLE);
+            options.setRange(RangeOfInfluence.ALL);
+            options.setWinsNeeded(1);
+            options.setMatchTimeLimit(MatchTimeLimit.NONE);
+            options.setMatchBufferTime(MatchBufferTime.NONE);
+            options.setFreeMulligans(gameType.toLowerCase().contains("commander") ? 1 : 0);
+            options.setSkillLevel(SkillLevel.CASUAL);
+            options.setRollbackTurnsAllowed(true);
+            options.setQuitRatio(100);
+            options.setMinimumRating(0);
+            options.setSpectatorsAllowed(true);
+
+            TableView table = session.createTable(roomId, options);
+            if (table == null) {
+                logger.error("createTable returned null");
+                return null;
+            }
+            UUID tableId = table.getTableId();
+            logger.info("Created headless table " + tableId + " (" + gameType + " / " + deckType + ")");
+
+            if (!session.joinTable(roomId, tableId, username, PlayerType.HUMAN, 1, deck, "")) {
+                logger.error("Failed to join human seat as " + username);
+                return null;
+            }
+            if (!session.joinTable(roomId, tableId, opponentName, PlayerType.COMPUTER_MAD, 1, opponentDeck, "")) {
+                logger.error("Failed to join CPU seat as " + opponentName);
+                return null;
+            }
+            if (!session.startMatch(roomId, tableId)) {
+                logger.error("startMatch returned false for table " + tableId);
+                return null;
+            }
+            return tableId;
+        } catch (Exception e) {
+            logger.error("Error creating headless CPU match: " + e.getMessage(), e);
+            return null;
+        }
     }
 
     private static UUID tryJoinTable(Session session, UUID roomId, String username, DeckCardLists deck, UUID targetTableId) {
