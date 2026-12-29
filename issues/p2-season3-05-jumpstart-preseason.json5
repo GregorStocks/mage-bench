@@ -1,0 +1,27 @@
+{
+  "title": "Run an unrated Jumpstart preseason to compare harnesses",
+  "description": "Create an explicit unrated path for complete game exports, replay and analysis. \
+Keep preseason results out of combined and seasonal Elo, matchmaking history and tournament qualification. \
+Verify that protection before scheduling games. \
+Start with the same-model Pi versus pilot comparison from harness-05 and add other integrations as they land. \
+Select current OpenAI, Anthropic, Gemini and open-weight models with pinned versions. \
+Compare the pilot, Pi, OpenCode and supported native harnesses where available. \
+Include MAD and Monte Carlo as non-LLM reference opponents. \
+Pair fixtures with swapped decks and play order. \
+Hold personalities, instructions, provider route and budgets fixed where possible and record differences. \
+Produce a reproducible schedule with a cost estimate and explicit spend limit. \
+Report win rates with uncertainty, failures, wall time, invalid calls, token use and cost by pairing. \
+Review trace coverage and exports. \
+Identify fixes needed before rating games.",
+  "status": "open",
+  "priority": 2,
+  "type": "task",
+  "labels": [
+    "season3",
+    "benchmark",
+    "jumpstart",
+    "harness",
+  ],
+  "created_at": "2026-12-29T15:30:09.779-08:00",
+  "updated_at": "2026-12-29T15:30:22.890-08:00",
+}

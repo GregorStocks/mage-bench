@@ -1,0 +1,24 @@
+{
+  "title": "Play a complete sandboxed Jumpstart duel with Pi against the pilot",
+  "description": "Build the first external runner using Pi's supported noninteractive interface, OpenRouter and the seat-scoped MCP tools from harness-01 through harness-04. \
+Pin a tested version. \
+Keep a single session per game so Pi can use code, files and context management across turns. \
+Capture the native events actually exposed, including reasoning, and link them to game calls. \
+Use the same pinned model, provider route, effort, deck matchup and game instructions on both sides. \
+Check a complete game through mulligans, long priority waits, multiple choices and termination. \
+Validate winner, tool calls, usage, reasoning visibility, replay and blunder inputs. \
+Document a reproducible command. \
+Cover normal play, protocol errors and premature exit with offline fixtures. \
+Keep paid matches out of CI and record any inference budget needed for the live comparison.",
+  "status": "open",
+  "priority": 1,
+  "type": "task",
+  "labels": [
+    "season3",
+    "harness",
+    "pi",
+    "integration",
+  ],
+  "created_at": "2026-12-29T15:29:46.411-08:00",
+  "updated_at": "2026-12-29T15:30:22.881-08:00",
+}

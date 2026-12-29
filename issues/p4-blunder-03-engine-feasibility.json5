@@ -1,0 +1,22 @@
+{
+  "title": "Test whether XMage can verify a proposed alternative line cheaply",
+  "description": "Investigate a bounded case such as a missed lethal or an unaffordable mana plan. \
+Start from a deterministic golden replay and check whether existing XMage APIs can reconstruct the decision and play a different legal action sequence. \
+Keep the original game and observer data unchanged. \
+Limit tactical claims to what the player knew at the time. \
+Compare the result with a small independent rules or arithmetic check. \
+Document what can be verified, what an exported game lacks, runtime and required engine changes. \
+A concrete feasibility report with a minimal reproduction is sufficient. \
+Leave major engine surgery for a separate decision and keep this independent of blunder-02.",
+  "status": "open",
+  "priority": 4,
+  "type": "task",
+  "labels": [
+    "season3",
+    "blunder",
+    "xmage",
+    "research",
+  ],
+  "created_at": "2026-12-29T15:30:09.781-08:00",
+  "updated_at": "2026-12-29T15:30:22.891-08:00",
+}
