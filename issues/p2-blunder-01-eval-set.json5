@@ -1,0 +1,23 @@
+{
+  "title": "Expand human blunder labels and freeze a held-out evaluation set",
+  "description": "The ground_truth directory currently has 8,587 candidates but just 45 human verdicts across 13 games. \
+The saved v33 baseline detected 9 of 20 confirmed blunders and flagged 3 of 17 sound plays, with 8 ambiguous verdicts. \
+The script is now v34. \
+The mostly preselected examples do not establish population accuracy. \
+Use the existing audit tools to draw a reproducible sample of a few hundred decisions, including random previously unflagged plays and targeted cases such as mana, combat, missed lethal and sequencing. \
+Record sampling strata. \
+Show reviewers only information available to the deciding player and hide the judge verdict and eventual winner. \
+Collect human labels and notes, keep ambiguous cases separate and split by game into development and untouched evaluation sets. \
+Report sample composition and inter-reviewer disagreement where available. \
+Keep old examples as regression tests and never count unreviewed entries as negatives.",
+  "status": "open",
+  "priority": 2,
+  "type": "task",
+  "labels": [
+    "season3",
+    "blunder",
+    "evaluation",
+  ],
+  "created_at": "2026-12-29T15:30:09.781-08:00",
+  "updated_at": "2026-12-29T15:30:22.884-08:00",
+}

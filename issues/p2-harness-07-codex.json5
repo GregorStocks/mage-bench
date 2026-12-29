@@ -1,0 +1,22 @@
+{
+  "title": "Run Codex CLI as a player and analysis agent",
+  "description": "Implement a pinned codex exec runner with structured events and scoped MCP access for play and offline analysis. \
+Support the OpenRouter Responses route and, separately, the official ChatGPT sign-in flow for personal runs. \
+Keep authentication outside the agent shell's reach and never switch billing routes implicitly. \
+Check https://developers.openai.com/codex/noninteractive/ and https://openai.com/policies/terms-of-use/ at implementation time. \
+Document account limits and distinguish personal execution from permission to bulk publish traces. \
+Test both routes with offline event fixtures, including reasoning summaries, tool calls, usage, missing auth, quota exhaustion and early exit. \
+Verify correct seat attribution, replay and one structured blunder verdict. \
+Document supported model and effort settings.",
+  "status": "open",
+  "priority": 2,
+  "type": "task",
+  "labels": [
+    "season3",
+    "harness",
+    "codex",
+    "integration",
+  ],
+  "created_at": "2026-12-29T15:29:46.411-08:00",
+  "updated_at": "2026-12-29T15:30:22.887-08:00",
+}

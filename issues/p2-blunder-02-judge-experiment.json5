@@ -1,0 +1,26 @@
+{
+  "title": "Compare upgraded models, coding agents and independent blunder review",
+  "description": "Use blunder_eval.py and analysis/toolbox/blunder_experiment.py to compare the current Opus 4.6 pipeline with newer judges. \
+First vary only the model under the same prompt. \
+Then hold the model fixed and compare direct scoring, an agent with a read-only player-visible history, Oracle text and Python, and independent proposal and verification. \
+Include a condition where the judge proposes a line before seeing the actual choice. \
+Keep hidden hands, future outcomes, player identities, prior annotations and human verdicts out of the judge inputs. \
+Validate alternative lines and explanations, with specific attention to false positives. \
+Save model, prompt, harness and version, structured verdicts, usage, cost and elapsed time. \
+Start on the existing examples. \
+Use blunder-01 for the held-out comparison. \
+Report precision, recall, severity agreement, stability and cost per game with uncertainty. \
+Set a spend limit before live runs. \
+Recommend and validate a production choice against the baseline before changing defaults or backfilling.",
+  "status": "open",
+  "priority": 2,
+  "type": "task",
+  "labels": [
+    "season3",
+    "blunder",
+    "evaluation",
+    "harness",
+  ],
+  "created_at": "2026-12-29T15:30:09.781-08:00",
+  "updated_at": "2026-12-29T15:30:22.885-08:00",
+}

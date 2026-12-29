@@ -1,0 +1,20 @@
+{
+  "title": "Add OpenCode as a sandboxed OpenRouter competitor",
+  "description": "Use the external seat contract from harness-01 through harness-05 to launch a pinned OpenCode version with native remote MCP and OpenRouter. \
+Isolate user config, permissions and session state. \
+Keep the agent running across priority waits and record the resolved provider, model and effort. \
+Import native message, reasoning, tool and usage events through harness-03, preserving links across multiple actions. \
+Test recorded sessions and failures without credentials. \
+Demonstrate an exportable Jumpstart duel against the same model on Pi or the original pilot and document the config.",
+  "status": "open",
+  "priority": 2,
+  "type": "task",
+  "labels": [
+    "season3",
+    "harness",
+    "opencode",
+    "integration",
+  ],
+  "created_at": "2026-12-29T15:29:46.411-08:00",
+  "updated_at": "2026-12-29T15:30:22.886-08:00",
+}
