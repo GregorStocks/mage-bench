@@ -1,7 +1,6 @@
 package mage.abilities.effects.common;
 
 import mage.abilities.Ability;
-import mage.abilities.MageSingleton;
 import mage.abilities.effects.AsThoughEffectImpl;
 import mage.abilities.effects.ContinuousEffect;
 import mage.abilities.effects.OneShotEffect;
@@ -22,26 +21,24 @@ import java.util.UUID;
 /**
  * @author phulin
  */
-public class ExileAdventureSpellEffect extends OneShotEffect implements MageSingleton {
-
-    private static final ExileAdventureSpellEffect instance = new ExileAdventureSpellEffect();
-
-    public static ExileAdventureSpellEffect getInstance() {
-        return instance;
-    }
+public class ExileAdventureSpellEffect extends OneShotEffect {
 
     public static UUID adventureExileId(UUID controllerId, Game game) {
         return CardUtil.getExileZoneId(controllerId.toString() + "- On an Adventure", game);
     }
 
-    private ExileAdventureSpellEffect() {
+    public ExileAdventureSpellEffect() {
         super(Outcome.Exile);
         staticText = "";
     }
 
+    private ExileAdventureSpellEffect(final ExileAdventureSpellEffect effect) {
+        super(effect);
+    }
+
     @Override
     public ExileAdventureSpellEffect copy() {
-        return instance;
+        return new ExileAdventureSpellEffect(this);
     }
 
     @Override
@@ -49,14 +46,14 @@ public class ExileAdventureSpellEffect extends OneShotEffect implements MageSing
         Player controller = game.getPlayer(source.getControllerId());
         if (controller != null) {
             Spell spell = game.getStack().getSpell(source.getId());
-            if (spell != null) {
+            if (spell != null && !spell.isCopy()) {
                 Card spellCard = spell.getCard();
                 if (spellCard instanceof AdventureSpellCard) {
                     UUID exileId = adventureExileId(controller.getId(), game);
                     game.getExile().createZone(exileId, "On an Adventure from " + controller.getName());
                     AdventureSpellCard adventureSpellCard = (AdventureSpellCard) spellCard;
                     Card parentCard = adventureSpellCard.getParentCard();
-                    if (controller.moveCardsToExile(parentCard, source, game, true, exileId, "On an Adventure from " + controller.getName())) {
+                    if (controller.moveCardsToExile(spell, source, game, true, exileId, "On an Adventure from " + controller.getName())) {
                         ContinuousEffect effect = new AdventureCastFromExileEffect();
                         effect.setTargetPointer(new FixedTarget(parentCard, game));
                         game.addEffect(effect, source);

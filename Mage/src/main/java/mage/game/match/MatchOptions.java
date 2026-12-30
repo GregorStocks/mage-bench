@@ -251,11 +251,11 @@ public class MatchOptions implements Serializable {
     }
 
     public Set<String> getBannedUsers() {
-        return bannedUsers;
+        return bannedUsers != null ? bannedUsers : Collections.emptySet();
     }
 
     public void setBannedUsers(Set<String> bannedUsers) {
-        this.bannedUsers = bannedUsers;
+        this.bannedUsers = bannedUsers != null ? bannedUsers : Collections.emptySet();
     }
 
     public ResultProtos.MatchOptionsProto toProto() {

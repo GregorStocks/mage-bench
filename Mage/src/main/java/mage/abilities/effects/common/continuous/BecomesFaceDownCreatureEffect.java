@@ -17,11 +17,13 @@ import mage.abilities.keyword.WardAbility;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.DoubleFacedCard;
+import mage.cards.MeldCard;
 import mage.cards.repository.TokenInfo;
 import mage.cards.repository.TokenRepository;
 import mage.constants.*;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
+import mage.game.permanent.PermanentMeld;
 import mage.game.permanent.token.EmptyToken;
 import mage.game.permanent.token.Token;
 import mage.util.CardUtil;
@@ -184,8 +186,8 @@ public class BecomesFaceDownCreatureEffect extends ContinuousEffectImpl {
             } else {
                 permanent = game.getPermanent(source.getSourceId());
             }
-            if (permanent != null) {
-                permanent.setFaceDown(true, game);
+            if (permanent != null && !permanent.turnFaceDown(source, game, source.getControllerId())) {
+                discard();
             }
         }
     }
@@ -364,6 +366,58 @@ public class BecomesFaceDownCreatureEffect extends ContinuousEffectImpl {
         if (object instanceof Card) {
             ((Card) object).setRarity(Rarity.SPECIAL);
         }
+    }
+
+    /**
+     * 708.2b A face-down permanent can’t be turned face down. If a spell or ability attempts to turn a face-down
+     * permanent face down, nothing happens and that effect doesn’t change any of its characteristics or their
+     * copiable values.
+     * <p>
+     * 712.13. Double-faced permanents can’t be turned face down. If a spell or ability tries to turn a double-faced
+     * permanent face down, nothing happens and the resulting effect doesn’t change any of its characteristics or
+     * copiable values.
+     * <p>
+     * 713.7. Meld cards on the battlefield can’t be turned face down. If a spell or ability tries to turn a meld card
+     * on the battlefield face down, nothing happens and the resulting effect doesn’t change any of that permanent’s
+     * characteristics or copiable values. If an effect allows a player to cast a meld card as a face-down creature
+     * spell, or if a meld card enters the battlefield face down, it will have the characteristics given to it by the
+     * rule or effect that caused it to be face down. That card remains hidden, using a face-down substitute card
+     * (see rule 714) and/or opaque sleeves.
+     * <p>
+     * 731.2j A face-up merged permanent that contains a double-faced component can’t be turned face down. If a spell
+     * or ability tries to turn a face-up merged permanent that contains a double-faced component face down, nothing
+     * happens and that effect doesn’t change any of its characteristics or their copiable values.
+     */
+    public static boolean canBeTurnedFaceDown(Permanent permanent, Game game) {
+        // can't do face down on:
+        // - already face down (708.2b)
+        // - double-faced permanents (712.13)
+        // - meld permanents (713.7)
+        // - merged permanent with double-faced part (731.2j)
+        if (permanent == null
+                || permanent.isFaceDown(game)
+                || permanent.isTransformable()
+                || permanent instanceof PermanentMeld
+                || isDoubleFacedOrMeldCard(permanent.getMainCard())) {
+            return false;
+        }
+        for (UUID mutateId : permanent.getMutateObjects()) {
+            if (isDoubleFacedOrMeldCard(game.getCard(mutateId))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isDoubleFacedOrMeldCard(Card card) {
+        if (card == null) {
+            return false;
+        }
+        Card mainCard = card.getMainCard();
+        return mainCard.isTransformable()
+                || mainCard instanceof DoubleFacedCard
+                || mainCard instanceof MeldCard
+                || mainCard.getMeldsToClazz() != null;
     }
 
     /**

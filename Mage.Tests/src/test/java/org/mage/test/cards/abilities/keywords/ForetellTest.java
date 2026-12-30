@@ -1,8 +1,12 @@
 package org.mage.test.cards.abilities.keywords;
 
+import mage.cards.Card;
+import mage.constants.AsThoughEffectType;
 import mage.constants.PhaseStep;
 import mage.constants.Zone;
 import mage.counters.CounterType;
+import mage.players.Player;
+import org.junit.Assert;
 import org.junit.Test;
 import org.mage.test.serverside.base.CardTestPlayerBase;
 
@@ -320,5 +324,55 @@ public class ForetellTest extends CardTestPlayerBase {
         assertHandCount(playerA, 2);
     }
 
+    @Test
+    public void test_BohnBeguilingBalladeer_XSpell_ForetellReducesX() {
+        // Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}.
+        addCard(Zone.BATTLEFIELD, playerA, "Bohn, Beguiling Balladeer");
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 2); // {2} to foretell, then {1}{R} on turn 3
+        //
+        // Blaze deals X damage to any target.
+        addCard(Zone.HAND, playerA, "Blaze"); // {X}{R}
 
+        // Turn 1: foretell Blaze for {2}
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell");
+
+        // Turn 3: cast foretold Blaze with X=3 -> {3}{R} - {2} = {1}{R}
+        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell {X}{R}", playerB);
+        setChoice(playerA, "X=3");
+
+        setStrictChooseMode(true);
+        setStopAt(3, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertLife(playerB, 20 - 3);
+        assertGraveyardCount(playerA, "Blaze", 1);
+        assertTappedCount("Mountain", true, 2);
+    }
+
+    @Test
+    public void test_OnlyOwnerCanLookAtForetoldCard() {
+        // Foretell {1}{U}
+        addCard(Zone.HAND, playerA, "Behold the Multiverse");
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 2);
+        // opponent has own card with foretell
+        addCard(Zone.HAND, playerB, "Doomskar");
+
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Fore");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
+        execute();
+
+        assertExileCount(playerA, "Behold the Multiverse", 1);
+        Card foretoldCard = currentGame.getExile().getAllCards(currentGame).get(0);
+        Assert.assertTrue("foretold card must be face down", foretoldCard.isFaceDown(currentGame));
+        Assert.assertTrue("owner must be able to look at foretold card", canLookAt(foretoldCard, playerA));
+        Assert.assertFalse("opponent must not be able to look at foretold card", canLookAt(foretoldCard, playerB));
+    }
+
+    private boolean canLookAt(Card card, Player player) {
+        return !currentGame.getContinuousEffects().asThough(
+                card.getId(), AsThoughEffectType.LOOK_AT_FACE_DOWN, null, player.getId(), currentGame
+        ).isEmpty();
+    }
 }

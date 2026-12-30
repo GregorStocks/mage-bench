@@ -61,7 +61,7 @@ After a game finishes, the puppeteer prompts to upload the recording to YouTube.
 
 Three layers:
 
-1. **XMage server** — upstream game engine, handles rules enforcement and game state. Unmodified from upstream.
+1. **XMage server** — handles rules enforcement and game state. See [the upstream revision and local changes](doc/xmage-sync.md).
 2. **Java clients** (`Mage.Client.Bridge`, `Mage.Client.Observer`) — the bridge lets LLMs play via MCP tool calls, and the observer renders the game and records video.
 3. **Puppeteer** (`puppeteer/`) — orchestrates everything: spawns processes, connects LLMs to bridge clients, tracks costs, manages recordings.
 

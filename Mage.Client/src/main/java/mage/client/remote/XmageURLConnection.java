@@ -17,6 +17,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 
 /**
  * Network: proxy class to set up and use network connections like URLConnection
@@ -38,6 +39,10 @@ public class XmageURLConnection {
 
     private static final MageVersion version = new MageVersion(XmageURLConnection.class);
     private static final Logger logger = Logger.getLogger(XmageURLConnection.class);
+
+    // rate limit error, server can block next requests for some time (example: scryfall blocks for 30 secs)
+    // must stop requests on it, see https://scryfall.com/docs/api/rate-limits
+    public static final int HTTP_TOO_MANY_REQUESTS = 429;
 
     private static final int CONNECTION_STARTING_TIMEOUT_MS = 10000;
     private static final int CONNECTION_READING_TIMEOUT_MS = 60000;
@@ -202,6 +207,10 @@ public class XmageURLConnection {
         printHttpResult();
     }
 
+    public String getUrl() {
+        return this.url;
+    }
+
     public boolean isConnected() {
         return this.connection != null;
     }
@@ -243,6 +252,15 @@ public class XmageURLConnection {
         } catch (IOException ignore) {
             return "";
         }
+    }
+
+    /**
+     * Get response header like Retry-After (null if not found)
+     */
+    public String getHeaderField(String name) {
+        makeSureConnectionStarted();
+
+        return this.connection.getHeaderField(name);
     }
 
     /**
@@ -291,62 +309,131 @@ public class XmageURLConnection {
     }
 
     public static String downloadText(String resourceUrl) {
-        return downloadText(resourceUrl, null);
+        return downloadText(resourceUrl, null, null);
     }
 
     /**
      * Fast download of text data
      *
      * @param additionalHeaders set extra headers like application/json
-     *
      * @return downloaded text on OK 200 response or empty on any other errors
      */
     public static String downloadText(String resourceUrl, Map<String, String> additionalHeaders) {
-        XmageURLConnection con = new XmageURLConnection(resourceUrl);
-        con.startConnection();
-        if (con.isConnected()) {
-            try {
-                if (additionalHeaders != null) {
-                    con.setRequestHeaders(additionalHeaders);
-                }
-                con.connect();
-                if (con.getResponseCode() == 200) {
-                    return con.getGoodResponseAsString();
-                }
-            } catch (IOException e) {
-                logger.error(e, e);
-            }
-        }
-        return "";
+        return downloadText(resourceUrl, additionalHeaders, null);
     }
 
     /**
-     * Start downloading of binary data (real download will ba called in stream read/save)
+     * Fast download of text data
+     *
+     * @param additionalHeaders set extra headers like application/json
+     * @param onHttpError       optional callback invoked on non-200 HTTP response after connect succeeded
+     * @return downloaded text on OK 200 response or empty on any other errors
+     */
+    public static String downloadText(String resourceUrl,
+                                      Map<String, String> additionalHeaders,
+                                      Consumer<XmageURLConnection> onHttpError) {
+        return downloadText(new XmageURLConnection(resourceUrl), additionalHeaders, onHttpError);
+    }
+
+    /**
+     * Fast download of text data using a provided connection instance
+     *
+     * @param connection        connection instance to execute
+     * @param additionalHeaders set extra headers like application/json
+     * @param onHttpError       optional callback invoked on non-200 HTTP response after connect succeeded
+     * @return downloaded text on OK 200 response or empty on any other errors
+     */
+    public static String downloadText(XmageURLConnection connection,
+                                      Map<String, String> additionalHeaders,
+                                      Consumer<XmageURLConnection> onHttpError) {
+        XmageURLConnection con = openGoodConnection(connection, false, additionalHeaders, onHttpError);
+        if (con == null) {
+            return "";
+        }
+        return con.getGoodResponseAsString();
+    }
+
+    /**
+     * Start downloading of binary data (real download will be called in stream read/save)
      *
      * @return stream on OK 200 response or null on any other errors
      */
     public static InputStream downloadBinary(String resourceUrl) {
-        return downloadBinary(resourceUrl, false);
+        return downloadBinary(resourceUrl, false, null, null);
     }
 
     /**
-     * Start downloading of binary data  (real download will ba called in stream read/save)
+     * Start downloading of binary data (real download will be called in stream read/save)
      *
      * @return stream on OK 200 response or null on any other errors
      */
     public static InputStream downloadBinary(String resourceUrl, boolean downloadAsGZip) {
-        XmageURLConnection con = new XmageURLConnection(resourceUrl);
+        return downloadBinary(resourceUrl, downloadAsGZip, null, null);
+    }
+
+    /**
+     * Start downloading of binary data (real download will be called in stream read/save)
+     *
+     * @param downloadAsGZip    force Accept-Encoding: gzip
+     * @param additionalHeaders set extra headers like Accept
+     * @param onHttpError       optional callback invoked on non-200 HTTP response after connect succeeded
+     * @return stream on OK 200 response or null on any other errors
+     */
+    public static InputStream downloadBinary(String resourceUrl,
+                                             boolean downloadAsGZip,
+                                             Map<String, String> additionalHeaders,
+                                             Consumer<XmageURLConnection> onHttpError) {
+        return downloadBinary(new XmageURLConnection(resourceUrl), downloadAsGZip, additionalHeaders, onHttpError);
+    }
+
+    /**
+     * Start downloading of binary data using a provided connection instance
+     *
+     * @param connection        connection instance to execute
+     * @param downloadAsGZip    force Accept-Encoding: gzip
+     * @param additionalHeaders set extra headers like Accept
+     * @param onHttpError       optional callback invoked on non-200 HTTP response after connect succeeded
+     * @return stream on OK 200 response or null on any other errors
+     */
+    public static InputStream downloadBinary(XmageURLConnection connection,
+                                             boolean downloadAsGZip,
+                                             Map<String, String> additionalHeaders,
+                                             Consumer<XmageURLConnection> onHttpError) {
+        XmageURLConnection con = openGoodConnection(connection, downloadAsGZip, additionalHeaders, onHttpError);
+        if (con == null) {
+            return null;
+        }
+        try {
+            return con.getGoodResponseAsStream();
+        } catch (IOException e) {
+            logger.error(e, e);
+            return null;
+        }
+    }
+
+    private static XmageURLConnection openGoodConnection(XmageURLConnection con,
+                                                         boolean downloadAsGZip,
+                                                         Map<String, String> additionalHeaders,
+                                                         Consumer<XmageURLConnection> onHttpError) {
         con.setForceGZipEncoding(downloadAsGZip);
         con.startConnection();
-        if (con.isConnected()) {
-            try {
-                con.connect();
-                if (con.getResponseCode() == 200) {
-                    return con.getGoodResponseAsStream();
-                }
-            } catch (IOException e) {
-                logger.error(e, e);
+        if (!con.isConnected()) {
+            return null;
+        }
+        try {
+            if (additionalHeaders != null) {
+                con.setRequestHeaders(additionalHeaders);
             }
+            con.connect();
+        } catch (IOException e) {
+            logger.error(e, e);
+            return null;
+        }
+        if (con.getResponseCode() == HttpURLConnection.HTTP_OK) {
+            return con;
+        }
+        if (onHttpError != null) {
+            onHttpError.accept(con);
         }
         return null;
     }

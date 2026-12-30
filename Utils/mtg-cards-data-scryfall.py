@@ -50,6 +50,11 @@ def extract_collector_number(card_json):
     except KeyError:
         return 0
 
+def is_basic_land(card):
+    if card.get('type_line', '').startswith('Basic Land'):
+        return True
+    return any(face.get('type_line', '').startswith('Basic Land') for face in card.get('card_faces', []))
+
 # Function to replace accented characters with ASCII equivalents
 def replace_accented_chars(text):
     """
@@ -121,7 +126,9 @@ def parse_set_codes(argv):
     return set_codes
 
 # Loop through each set
-data_dir = os.path.join(os.path.dirname(__file__), "data")
+utils_dir = os.path.dirname(os.path.abspath(__file__))
+data_dir = os.path.join(utils_dir, "data")
+os.makedirs(data_dir, exist_ok=True)
 sets_data = parse_set_codes(sys.argv)
 for set_code in sets_data:
     file_path = os.path.join(data_dir, set_code.upper() + "-scryfall.json")
@@ -146,17 +153,22 @@ for set_code in sets_data:
     # cards_data.sort(key=extract_collector_number)
     # cards_data_sorted = sorted(cards_data['data'], key=lambda x: int(x['collector_number']))
     for card in cards_data:
+        if is_basic_land(card):
+            continue
         rarity = rarity_map.get(card['rarity'].lower(), 'C')
         p = card.get('power', '')
         t = card.get('toughness', '')
         if 'card_faces' in card:
-            for face in card['card_faces']:
-                output += create_face_line(card['set_name'], card['collector_number'], rarity, face, p, t)
+            if card['layout'] == 'prepare':
+                output += create_face_line(card['set_name'], card['collector_number'], rarity, card['card_faces'][0], p, t)
+            else:
+                for face in card['card_faces']:
+                    output += create_face_line(card['set_name'], card['collector_number'], rarity, face, p, t)
         else:
             output += create_card_line(card['set_name'], card['collector_number'], rarity, card)
 
     # Replace in place: remove existing lines for this set, then append new ones
-    data_file_path = 'mtg-cards-data.txt'
+    data_file_path = os.path.join(utils_dir, 'mtg-cards-data.txt')
     set_name = cards_data[0]['set_name'] if cards_data else None
 
     if set_name:

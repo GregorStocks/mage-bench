@@ -100,6 +100,11 @@ public interface Permanent extends Card, Controllable {
 
     boolean isPrepared();
 
+    /**
+     * Prepare spell's copy in exile, created by the current prepared designation (722.3c)
+     */
+    UUID getPreparedSpellCopyId();
+
     void setPrepared(boolean prepared, Game game);
 
     int getClassLevel();
@@ -205,8 +210,10 @@ public interface Permanent extends Card, Controllable {
 
     /**
      * Same arguments as regular damage method, but returns the amount of excess damage dealt instead
+     * 
+     * If you need deal damage to controller after that then call DamageWithExcessEffect.doDamageWithExcessToController insted
      *
-     * @return
+     * @return the amount of excess damage dealt to this permanent
      */
     default int damageWithExcess(int damage, Ability source, Game game) {
         return this.damageWithExcess(damage, source.getSourceId(), source, game);
@@ -214,10 +221,8 @@ public interface Permanent extends Card, Controllable {
 
     default int damageWithExcess(int damage, UUID attackerId, Ability source, Game game) {
         int lethal = getLethalDamage(attackerId, game);
-        int excess = Math.max(CardUtil.overflowDec(damage, lethal), 0);
-        int dealt = Math.min(lethal, damage);
-        this.damage(dealt, attackerId, source, game);
-        return excess;
+        int dealt = this.damage(damage, attackerId, source, game);
+        return Math.max(CardUtil.overflowDec(dealt, lethal), 0);
     }
 
     void removeAllDamage(Game game);
@@ -247,6 +252,11 @@ public interface Permanent extends Card, Controllable {
     boolean regenerate(Ability source, Game game);
 
     boolean fight(Permanent fightTarget, Ability source, Game game);
+
+    /**
+     * @return the damage dealt by this permanent to fightTarget
+     */
+    int fight(Permanent fightTarget, Ability source, Game game, boolean batchTrigger);
 
     /**
      * Resolves a fight and returns the amount of excess damage dealt to fightTarget
@@ -289,6 +299,10 @@ public interface Permanent extends Card, Controllable {
 
     boolean legendRuleApplies();
 
+    void setZeroLoyaltyRuleApplies(boolean zeroLoyaltyRuleApplies);
+
+    boolean zeroLoyaltyRuleApplies();
+
     void resetControl();
 
     boolean changeControllerId(UUID controllerId, Game game, Ability source);
@@ -314,6 +328,22 @@ public interface Permanent extends Card, Controllable {
     void setAttacking(MageObjectReference defender);
 
     MageObjectReference getAttacking();
+
+    /**
+     * Mark a permanent that is entering the battlefield as entering attacking (rule 508.4)
+     * Can be used from ETB replacement effects.
+     * If no legal defenders then permanent enters without attack (rules 506.3, 508.4a).
+     *
+     * @param possibleDefenders filter possible defenders (player, planeswalker, battle), null not attacking
+     */
+    void setEntersAttacking(Set<UUID> possibleDefenders);
+
+    boolean isEntersAttacking();
+
+    /**
+     * @return filtered defenders on etb attacking, null for not attacking
+     */
+    Set<UUID> getEntersAttackingDefenders();
 
     void setBlocking(int blocking);
 

@@ -102,14 +102,14 @@ public final class BridgeGameStateBuilder {
                     CardView orig = perm.getOriginal();
                     if (orig != null) {
                         modified = !Objects.equals(
-                            BridgePromptFormatting.stripHtmlList(perm.getRules()),
-                            BridgePromptFormatting.stripHtmlList(orig.getRules()));
+                            BridgePromptFormatting.stripHtmlList(perm.getCombinedRules()),
+                            BridgePromptFormatting.stripHtmlList(orig.getCombinedRules()));
                     }
                     if (modified) {
                         permInfo.put("modified", true);
                     }
 
-                    List<String> rules = BridgePromptFormatting.stripHtmlList(perm.getRules());
+                    List<String> rules = BridgePromptFormatting.stripHtmlList(perm.getCombinedRules());
                     if (rules != null && !rules.isEmpty()) {
                         permInfo.put("rules", rules);
                     }
@@ -141,7 +141,7 @@ public final class BridgeGameStateBuilder {
                     var cardInfo = new HashMap<String, Object>();
                     cardInfo.put("id", viewLocator.getStableShortId(entry.getKey(), entry.getValue(), gameView));
                     cardInfo.put("name", cardFormatter.safeDisplayName(entry.getValue()));
-                    List<String> gyRules = BridgePromptFormatting.stripHtmlList(entry.getValue().getRules());
+                    List<String> gyRules = BridgePromptFormatting.stripHtmlList(entry.getValue().getCombinedRules());
                     if (gyRules != null && !gyRules.isEmpty()) {
                         cardInfo.put("rules", gyRules);
                     }
@@ -161,7 +161,7 @@ public final class BridgeGameStateBuilder {
                     var cardInfo = new HashMap<String, Object>();
                     cardInfo.put("id", viewLocator.getStableShortId(entry.getKey(), entry.getValue(), gameView));
                     cardInfo.put("name", cardFormatter.safeDisplayName(entry.getValue()));
-                    List<String> exileRules = BridgePromptFormatting.stripHtmlList(entry.getValue().getRules());
+                    List<String> exileRules = BridgePromptFormatting.stripHtmlList(entry.getValue().getCombinedRules());
                     if (exileRules != null && !exileRules.isEmpty()) {
                         cardInfo.put("rules", exileRules);
                     }

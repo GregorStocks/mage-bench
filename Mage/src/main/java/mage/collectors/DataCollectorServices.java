@@ -6,6 +6,7 @@ import mage.collectors.services.ServerGameEventLogCollector;
 import mage.game.Game;
 import mage.game.Table;
 import mage.game.events.PlayerQueryEvent;
+import mage.game.stack.StackObject;
 import mage.players.Player;
 import org.apache.log4j.Logger;
 
@@ -122,7 +123,7 @@ final public class DataCollectorServices implements DataCollector {
     }
 
     @Override
-    public void onGameError(Game game, Exception e) {
+    public void onGameError(Game game, Throwable e) {
         if (game.isSimulation()) return;
         activeServices.forEach(c -> c.onGameError(game, e));
     }
@@ -143,6 +144,12 @@ final public class DataCollectorServices implements DataCollector {
     public void onPlayerResponse(Game game, UUID playerId, String responseType, Object data) {
         if (game.isSimulation()) return;
         activeServices.forEach(c -> c.onPlayerResponse(game, playerId, responseType, data));
+    }
+
+    @Override
+    public void onGameEndResult(Game game) {
+        if (game.isSimulation()) return;
+        activeServices.forEach(c -> c.onGameEndResult(game));
     }
 
     @Override
@@ -184,8 +191,14 @@ final public class DataCollectorServices implements DataCollector {
     }
 
     @Override
-    public void onTestsStackResolve(Game game) {
+    public void onTestsStackResolveStart(Game game, StackObject top) {
         if (game.isSimulation()) return;
-        activeServices.forEach(c -> c.onTestsStackResolve(game));
+        activeServices.forEach(c -> c.onTestsStackResolveStart(game, top));
+    }
+
+    @Override
+    public void onTestsStackResolveEnd(Game game, StackObject top, boolean applied) {
+        if (game.isSimulation()) return;
+        activeServices.forEach(c -> c.onTestsStackResolveEnd(game, top, applied));
     }
 }

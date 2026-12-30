@@ -3,7 +3,6 @@ package mage.client.plugins.impl;
 import mage.abilities.icon.CardIconRenderSettings;
 import mage.cards.MageCard;
 import mage.cards.action.ActionCallback;
-import mage.client.MageFrame;
 import mage.client.cards.BigCard;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.plugins.MagePlugins;
@@ -30,6 +29,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import static org.mage.plugins.card.utils.CardImageUtils.getImagesDir;
 
@@ -77,7 +77,7 @@ public enum Plugins implements MagePlugins {
 
     @Override
     public void updateGamePanel(Map<String, JComponent> ui) {
-        if (MageFrame.isLite() || MageFrame.isGray() || themePlugin == null) {
+        if (themePlugin == null) {
             return;
         }
         themePlugin.applyInGame(ui);
@@ -85,7 +85,7 @@ public enum Plugins implements MagePlugins {
 
     @Override
     public JComponent updateTablePanel(Map<String, JComponent> ui) {
-        if (MageFrame.isLite() || MageFrame.isGray() || themePlugin == null) {
+        if (themePlugin == null) {
             return null;
         }
         return themePlugin.updateTable(ui);
@@ -99,7 +99,7 @@ public enum Plugins implements MagePlugins {
         }
         mageActionCallback.refreshSession();
         mageActionCallback.setCardPreviewComponent(bigCard);
-        mageCard = cardPlugin.getMagePermanent(card, dimension, gameId, mageActionCallback, false, !MageFrame.isLite() && loadImage, renderMode, needFullPermanentRender);
+        mageCard = cardPlugin.getMagePermanent(card, dimension, gameId, mageActionCallback, false, loadImage, renderMode, needFullPermanentRender);
 
         return createLayeredCard(mageCard, dimension, cardIconRenderSettings);
     }
@@ -116,7 +116,7 @@ public enum Plugins implements MagePlugins {
             mageActionCallback.refreshSession();
             mageActionCallback.setCardPreviewComponent(bigCard);
         }
-        mageCard = cardPlugin.getMageCard(card, dimension, gameId, mageActionCallback, false, !MageFrame.isLite() && loadImage, renderMode, needFullPermanentRender);
+        mageCard = cardPlugin.getMageCard(card, dimension, gameId, mageActionCallback, false, loadImage, renderMode, needFullPermanentRender);
         return createLayeredCard(mageCard, dimension, cardIconRenderSettings);
     }
 
@@ -186,17 +186,21 @@ public enum Plugins implements MagePlugins {
     }
 
     @Override
-    public void onAddCard(MageCard card, int count) {
-        if (this.cardPlugin != null) {
-            this.cardPlugin.onAddCard(card, count);
+    public CompletableFuture<Void> onAddCard(MageCard card) {
+        if (cardPlugin != null) {
+            return cardPlugin.onAddCard(card);
         }
+
+        return CompletableFuture.completedFuture(null);
     }
 
     @Override
-    public void onRemoveCard(MageCard card, int count) {
-        if (this.cardPlugin != null) {
-            this.cardPlugin.onRemoveCard(card, count);
+    public CompletableFuture<Void> onRemoveCard(MageCard card) {
+        if (cardPlugin != null) {
+            return cardPlugin.onRemoveCard(card);
         }
+
+        return CompletableFuture.completedFuture(null);
     }
 
     @Override

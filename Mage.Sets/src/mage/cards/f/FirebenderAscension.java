@@ -1,5 +1,6 @@
 package mage.cards.f;
 
+import java.util.Objects;
 import java.util.UUID;
 
 import mage.abilities.Ability;
@@ -59,7 +60,7 @@ class FirebenderAscensionTriggeredAbility extends TriggeredAbilityImpl {
     private static final Condition condition = new SourceHasCounterCondition(CounterType.QUEST, 4);
 
     FirebenderAscensionTriggeredAbility() {
-        super(Zone.BATTLEFIELD, new AddCountersSourceEffect(CounterType.QUEST.createInstance(), true), false);
+        super(Zone.BATTLEFIELD, new AddCountersSourceEffect(CounterType.QUEST.createInstance()), false);
         addEffect(new ConditionalOneShotEffect(new OptionalOneShotEffect(new CopyStackObjectEffect()), condition,
                 "Then if it has four or more quest counters on it, you may copy that ability. You may choose new targets for the copy."));
         setTriggerPhrase("Whenever a creature you control attacking causes a triggered ability of that creature to trigger, ");
@@ -81,7 +82,7 @@ class FirebenderAscensionTriggeredAbility extends TriggeredAbilityImpl {
         if (stackObject == null || permanent == null || !permanent.isCreature(game)) {
             return false; // only creatures
         }
-        if (this.getControllerId() != permanent.getControllerId()) {
+        if (!Objects.equals(this.getControllerId(), permanent.getControllerId())) {
             return false; // only your creatures
         }
         Ability stackAbility = stackObject.getStackAbility();
@@ -97,7 +98,7 @@ class FirebenderAscensionTriggeredAbility extends TriggeredAbilityImpl {
         }
         switch (triggerEvent.getType()) {
             case ATTACKER_DECLARED:
-                if (triggerEvent.getSourceId() != permanent.getId()) {
+                if (!Objects.equals(triggerEvent.getSourceId(), permanent.getId())) {
                     return false;
                 } // only triggered abilities of that creature
                 break;

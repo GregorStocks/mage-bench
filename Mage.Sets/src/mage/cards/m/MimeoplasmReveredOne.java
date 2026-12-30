@@ -15,6 +15,8 @@ import mage.constants.*;
 import mage.counters.CounterType;
 import mage.filter.StaticFilters;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.game.permanent.PermanentCard;
 import mage.players.Player;
@@ -111,7 +113,12 @@ class MimeoplasmReveredOneEntersEffect extends OneShotEffect {
             return false;
         }
         int counters = cards.count(StaticFilters.FILTER_CARD_CREATURE, game) * 3;
-        mimeoplasm.addCounters(CounterType.P1P1.createInstance(counters), controller.getId(), source, game);
+        GameEvent event = (GameEvent) this.getValue("replaceEvent");
+        if (event instanceof EntersTheBattlefieldEvent) {
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(counters), controller.getId(), source);
+        } else {
+            mimeoplasm.addCounters(CounterType.P1P1.createInstance(counters), controller.getId(), source, game);
+        }
         return true;
     }
 }
@@ -149,7 +156,6 @@ class MimeoplasmReveredOneEffect extends OneShotEffect {
         applier.apply(game, newBluePrint, source, mimeoplasm.getId());
         CopyEffect copyEffect = new CopyEffect(Duration.Custom, newBluePrint, mimeoplasm.getId());
         copyEffect.setApplier(applier);
-        copyEffect.init(source.copy(), game);
         game.addEffect(copyEffect, source);
         return true;
     }

@@ -103,6 +103,12 @@ Give helper unit tests a name outside the `test_golden_*.py` pattern.
 
 Use the make targets only. Direct `pytest -m golden` is blocked.
 
+Before regenerating existing exports, check `tests/weird/test_convention_harness_epoch.py`.
+A change to logged actions can shift `game_seq` and `snapshot_id` even when the decisions stay the same.
+Compare `server_game_events.jsonl` with the export to explain the shift.
+For an epoch change, update the history and value in `src/magebench/game/harness_epoch.py` first.
+Then run `make regen-golden` without a filter so every export embeds the new epoch, and run `make leaderboard`.
+
 For focused iteration:
 
 ```bash

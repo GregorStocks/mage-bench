@@ -28,8 +28,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * ConcurrentModificationException or produce a corrupt view (issue
  * watcher-getgameview-off-thread-copy). Off the game thread, views are built from the
  * last stable snapshot published by GameController, and report the game seq captured
- * when that snapshot was published — game copies share the live seq counter, so
- * reading it live would pair old board state with a newer seq (game_seq drift).
+ * when that snapshot was published. Reading the live counter would pair old
+ * board state with a newer seq (game_seq drift).
  * Sessions never publish: their render copies are mutated by GameView construction.
  */
 public class GameSessionWatcherThreadingTest {
@@ -104,7 +104,7 @@ public class GameSessionWatcherThreadingTest {
         // set before GameController snapshots the game in the real flow (TableController.startGame)
         liveGame.setGameOptions(new mage.game.GameOptions());
         liveGame.getState().setTurnNum(3);
-        lastStableGame = new AtomicReference<>(GameSnapshot.of(liveGame.copy()));
+        lastStableGame = new AtomicReference<>(GameSnapshot.capture(liveGame));
         snapshotSeq = lastStableGame.get().gameSeq();
         // live game moves on after the snapshot was published
         liveGame.getState().setTurnNum(7);

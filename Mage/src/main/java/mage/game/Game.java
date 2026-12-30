@@ -37,6 +37,7 @@ import mage.game.turn.Turn;
 import mage.players.Player;
 import mage.players.PlayerList;
 import mage.players.Players;
+import mage.util.CardUtil;
 import mage.util.Copyable;
 import mage.util.MessageToClient;
 import mage.util.MultiAmountMessage;
@@ -52,6 +53,16 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
      * Return global game index (used for better logs and history)
      */
     Integer getGameIndex();
+
+    /**
+     * Return create stats, for tests and performance
+     */
+    Integer getCreatedCount();
+
+    /**
+     * Return copy stats, for tests and performance
+     */
+    Integer getCopiedCount();
 
     MatchType getGameType();
 
@@ -139,6 +150,17 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
      */
     Permanent getPermanentOrLKIBattlefield(MageObjectReference permanentRef);
 
+    /**
+     * Returns current game or read-only LKI snapshot before the player left the game (CR 800.4i).
+     * Use cases (read-only lookup of a specific non-targeted player on resolution; never mutate, never in static abilities or illegal targets):
+     * - combat damage trigger: "deals combat damage to a player, ... that player controls" (Cavern-Hoard Dragon, Battle Angels of Tyr)
+     * - attack trigger: "attacks, ... defending player controls / hand / graveyard" (Coastline Marauders, Mr. Foxglove, Animus of Night's Reach)
+     * - non-targeting combat spell: "for each nonbasic land defending player controls" (Mercadia's Downfall)
+     * - upkeep/end step trigger: "At the beginning of each/enchanted player's upkeep/end step" (Asylum Visitor, Keeper of the Accord, Curse of Surveillance)
+     * - ETB/dies trigger: "a land/creature an opponent controls enters/dies", "each tapped creature its controller controls" (Archaeomancer's Map, Killmonger, Observed Stasis)
+     */
+    Game getGameOrLKI(UUID playerId);
+
     Permanent getPermanentEntering(UUID permanentId);
 
     Map<UUID, Permanent> getPermanentsEntering();
@@ -181,11 +203,11 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
     /**
      * Returns opponents list in range for the given playerId. Use it to interate by starting turn order.
      * <p>
-     * Warning, it will return leaved players until end of turn. For dialogs and one shot effects use excludeLeavedPlayers
+     * Leaved players are excluded. For stats about players actions (e.g. watchers for this turn) and opponent's turn
+     * checks use excludeLeavedPlayers = false
      */
-    // TODO: check usage of getOpponents in cards and replace with correct call of excludeLeavedPlayers, see #13289
     default Set<UUID> getOpponents(UUID playerId) {
-        return getOpponents(playerId, false);
+        return getOpponents(playerId, true);
     }
 
     /**
@@ -300,6 +322,11 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
      */
     Game createSimulationForPlayableCalc();
 
+    /**
+     * Prepare game for LKI snapshots (read-only, no game state changes allowed)
+     */
+    Game createSimulationForLKI();
+
     boolean inCheckPlayableState();
 
     MageObject getLastKnownInformation(UUID objectId, Zone zone);
@@ -379,8 +406,6 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
 
     void fireChoosePileEvent(UUID playerId, String message, List<? extends Card> pile1, List<? extends Card> pile2);
 
-    void fireInformEvent(String message);
-
     void fireStatusEvent(String message, boolean withTime, boolean withTurnInfo);
 
     void fireUpdatePlayersEvent();
@@ -433,6 +458,12 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
 
     void end();
 
+    /** End a failed game without declaring a winner or a draw. */
+    void endWithError(String reason);
+
+    /** The terminal engine error, or null for games without a critical failure. */
+    String getFailureReason();
+
     void cleanUp();
 
     /*
@@ -468,6 +499,10 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
      */
     void emptyManaPools(Ability source);
 
+    /**
+     * Copies the effect and the source ability, initializes the copy and registers it.
+     * Do not init the effect before calling this.
+     */
     void addEffect(ContinuousEffect continuousEffect, Ability source);
 
     void addEmblem(Emblem emblem, MageObject sourceObject, Ability source);
@@ -538,6 +573,8 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
 
     Card copyCard(Card cardToCopy, Ability source, UUID newController);
 
+    Card copyCard(Card cardToCopy, Ability source, UUID newController, Zone copyToZone);
+
     void addTriggeredAbility(TriggeredAbility ability, GameEvent triggeringEvent);
 
     UUID addDelayedTriggeredAbility(DelayedTriggeredAbility delayedAbility, Ability source);
@@ -600,19 +637,23 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
     GameState restoreState(int bookmark, String context);
 
     /**
+     * Same as restoreState, but keeps the current stack. Use it to roll back an action that doesn't use the stack,
+     * such as a mana ability, while a spell is being cast or an ability activated: that activation keeps writing to
+     * its object on the current stack, so a restored copy would lose those writes. Changes to the stack since the
+     * bookmark aren't rolled back, so take the bookmark right before the action, which must not change the stack.
+     * Call it only through {@link Player#restoreStateKeepingStack}, which also resets the player's stored bookmark.
+     * Otherwise that bookmark can outlive the rollback, and the player's Undo would use a bookmark that no longer
+     * exists or now marks a different state.
+     */
+    GameState restoreStateKeepingStack(int bookmark, String context);
+
+    /**
      * Remove selected bookmark and all newer bookmarks and game states
      * Part of restore/rollback lifecycle
      *
      * @param bookmark
      */
     void removeBookmark(int bookmark);
-
-    /**
-     * TODO: remove logic changed, must research each usage of removeBookmark and replace it with new code
-     *
-     * @param bookmark
-     */
-    void removeBookmark_v2(int bookmark);
 
     int getSavedStateSize();
 
@@ -763,9 +804,8 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
 
         // battlefield (need permanent card)
         if (needZones.contains(Zone.ALL) || needZones.contains(Zone.BATTLEFIELD)) {
-            needCommandersIds.stream()
-                    .map(this::getPermanent)
-                    .filter(Objects::nonNull)
+            this.getBattlefield().getAllActivePermanents().stream()
+                    .filter(permanent -> CardUtil.getObjectParts(permanent, this).stream().anyMatch(needCommandersIds::contains))
                     .forEach(res::add);
         }
 
@@ -804,18 +844,11 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
      * @return
      */
     default boolean isCommanderObject(Player player, MageObject object) {
-        Set<UUID> toCheck = new HashSet<>();
-        if (object instanceof Card) {
-            toCheck.add(((Card) object).getMainCard().getId());
-            if (object instanceof Permanent) {
-                toCheck.addAll(((Permanent) object).getMutateObjects());
-            }
-        } else if (object instanceof CommandObject) {
-            toCheck.add(object.getId());
+        if (player == null || object == null) {
+            return false;
         }
-        return toCheck.stream().anyMatch(id ->
-                this.getCommandersIds(player, CommanderCardType.COMMANDER_OR_OATHBREAKER, false)
-                        .contains(id));
+        Set<UUID> commanderIds = this.getCommandersIds(player, CommanderCardType.COMMANDER_OR_OATHBREAKER, true);
+        return CardUtil.getObjectParts(object, this).stream().anyMatch(commanderIds::contains);
     }
 
     void setGameStopped(boolean gameStopped);

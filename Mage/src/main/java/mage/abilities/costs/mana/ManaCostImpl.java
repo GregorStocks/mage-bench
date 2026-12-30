@@ -2,7 +2,6 @@ package mage.abilities.costs.mana;
 
 import mage.Mana;
 import mage.abilities.Ability;
-import mage.abilities.AbilityImpl;
 import mage.abilities.costs.Cost;
 import mage.abilities.costs.CostImpl;
 import mage.abilities.mana.ManaOptions;
@@ -113,6 +112,16 @@ public abstract class ManaCostImpl extends CostImpl implements ManaCost {
     @Override
     public void setSourceFilter(Filter filter) {
         this.sourceFilter = filter;
+    }
+
+    @Override
+    public FilterMana getColorFilter() {
+        return null;
+    }
+
+    @Override
+    public void setColorFilter(FilterMana filter) {
+        throw new UnsupportedOperationException("Wrong code usage: color filter is not supported for " + getClass().getSimpleName());
     }
 
     protected boolean assignColored(Ability ability, Game game, ManaPool pool, ColoredManaSymbol mana, Cost costToPay) {

@@ -15,56 +15,76 @@
       "type": "phase_change",
     },
     {
+      "message": "TestPlayer draws seven cards",
+      "seq": 5,
+    },
+    {
+      "message": "Opponent draws seven cards",
+      "seq": 6,
+    },
+    {
+      "message": "TestPlayer keeps hand",
+      "seq": 8,
+    },
+    {
+      "message": "Opponent keeps hand",
+      "seq": 10,
+    },
+    {
       "message": "TestPlayer skips Draw step",
-      "seq": 7,
+      "seq": 11,
     },
     {
       "active_player": "TestPlayer",
       "phase": "BEGINNING",
-      "seq": 8,
+      "seq": 12,
       "step": "DRAW",
       "turn": 1,
       "type": "phase_change",
     },
     {
-      "message": "TestPlayer skip attack",
-      "seq": 11,
+      "message": "TestPlayer skips attack",
+      "seq": 15,
     },
     {
       "active_player": "TestPlayer",
       "phase": "COMBAT",
-      "seq": 12,
+      "seq": 16,
       "step": "DECLARE_ATTACKERS",
       "turn": 1,
       "type": "phase_change",
     },
     {
       "message": "TestPlayer puts Forest from hand onto the Battlefield",
-      "seq": 16,
+      "seq": 20,
     },
     {
       "active_player": "TestPlayer",
       "phase": "POSTCOMBAT_MAIN",
-      "seq": 17,
+      "seq": 21,
       "step": "POSTCOMBAT_MAIN",
       "turn": 1,
       "type": "phase_change",
     },
     {
-      "message": "TestPlayer casts Ancient Stirrings from hand",
-      "seq": 20,
+      "message": "TestPlayer plays Forest",
+      "seq": 22,
     },
     {
-      "message": "TestPlayer reveals Ornithopter (source: Ancient Stirrings)",
+      "message": "TestPlayer casts Ancient Stirrings from hand",
       "seq": 25,
     },
     {
+      "message": "TestPlayer reveals Ornithopter (source: Ancient Stirrings)",
+      "seq": 30,
+    },
+    {
       "message": "TestPlayer puts a card from library into their hand",
-      "seq": 26,
+      "seq": 31,
     },
     {
       "message": "TestPlayer wants to concede",
-      "seq": 28,
+      "seq": 33,
     }
   ],
   "card_data": {
@@ -93,7 +113,7 @@
   "decisions": [
     {
       "action_result": {},
-      "action_seq": 5,
+      "action_seq": 7,
       "action_type": "GAME_ASK",
       "choice_count": 0,
       "choices": [],
@@ -241,14 +261,14 @@
           }
         ],
         "context": "T1 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 9,
+        "game_seq": 13,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
         "response_type": "select",
         "success": true,
       },
-      "action_seq": 9,
+      "action_seq": 13,
       "action_type": "GAME_ASK",
       "choice_count": 0,
       "choices": [],
@@ -274,7 +294,7 @@
     },
     {
       "action_result": {},
-      "action_seq": 9,
+      "action_seq": 13,
       "action_type": "GAME_SELECT",
       "choice_count": 6,
       "choices": [
@@ -341,7 +361,7 @@
       "snapshot_index": 2,
       "step": "PRECOMBAT_MAIN",
       "subsequent_actions": [
-        "TestPlayer skip attack",
+        "TestPlayer skips attack",
       ],
       "turn": 1,
     },
@@ -440,7 +460,7 @@
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 18,
+        "game_seq": 23,
         "land_drops_used": 1,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
@@ -448,7 +468,7 @@
         "success": true,
         "untapped_lands": 1,
       },
-      "action_seq": 18,
+      "action_seq": 23,
       "action_type": "GAME_SELECT",
       "choice_count": 6,
       "choices": [
@@ -597,7 +617,7 @@
         ],
         "board_cursor": 8,
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 21,
+        "game_seq": 26,
         "land_drops_used": 1,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=yes (confirm) or choice=no (pass)",
@@ -610,7 +630,7 @@
         ],
         "success": true,
       },
-      "action_seq": 21,
+      "action_seq": 26,
       "action_type": "GAME_SELECT",
       "choice_count": 1,
       "choices": [
@@ -651,7 +671,7 @@
     },
     {
       "action_result": {},
-      "action_seq": 21,
+      "action_seq": 26,
       "action_type": "GAME_SELECT",
       "choice_count": 0,
       "choices": [],
@@ -785,7 +805,7 @@
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 24,
+        "game_seq": 29,
         "land_drops_used": 1,
         "message": "Select a colorless card (to put into your hand)",
         "required": true,
@@ -799,7 +819,7 @@
         ],
         "success": true,
       },
-      "action_seq": 24,
+      "action_seq": 29,
       "action_type": "GAME_ASK",
       "choice_count": 0,
       "choices": [],
@@ -940,7 +960,7 @@
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 27,
+        "game_seq": 32,
         "land_drops_used": 1,
         "message": "Select a card ORDER to put on the BOTTOM of your library (last one chosen will be bottommost)",
         "required": true,
@@ -954,7 +974,7 @@
         ],
         "success": true,
       },
-      "action_seq": 27,
+      "action_seq": 32,
       "action_type": "GAME_TARGET",
       "choice_count": 5,
       "choices": [
@@ -1014,7 +1034,7 @@
     },
     {
       "action_result": {},
-      "action_seq": 27,
+      "action_seq": 32,
       "action_type": "GAME_TARGET",
       "choice_count": 4,
       "choices": [
@@ -1069,10 +1089,10 @@
   "deck_type": "Constructed - Legacy",
   "game_over": {
     "message": "Opponent",
-    "seq": 29,
+    "seq": 34,
   },
   "game_type": "Two Player Duel",
-  "harness_epoch": 60,
+  "harness_epoch": 61,
   "id": "ancient_stirrings",
   "llm_events": [
     {
@@ -1111,7 +1131,7 @@
       "args": {
         "choice": "0",
       },
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -1195,7 +1215,7 @@
         ],
         "board_cursor": 2,
         "context": "T1 ()",
-        "game_seq": 5,
+        "game_seq": 7,
         "message": "Mulligan down to 6 cards?",
         "respond_with": "choice=yes or choice=no",
         "response_type": "boolean",
@@ -1258,7 +1278,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 4,
@@ -1274,7 +1294,7 @@
       "args": {
         "board_cursor": 2,
       },
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -1282,7 +1302,7 @@
         "board_cursor": 2,
         "board_unchanged": true,
         "context": "T1 ()",
-        "game_seq": 5,
+        "game_seq": 7,
         "message": "Mulligan down to 6 cards?",
         "respond_with": "choice=yes or choice=no",
         "response_type": "boolean",
@@ -1345,7 +1365,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 6,
@@ -1363,7 +1383,7 @@
       "args": {
         "choice": "no",
       },
-      "game_seq": 9,
+      "game_seq": 13,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -1491,7 +1511,7 @@
           }
         ],
         "context": "T1 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 9,
+        "game_seq": 13,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
@@ -1504,7 +1524,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 9,
+      "game_seq": 13,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 8,
@@ -1520,7 +1540,7 @@
       "args": {
         "board_cursor": 3,
       },
-      "game_seq": 15,
+      "game_seq": 19,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -1647,7 +1667,7 @@
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 15,
+        "game_seq": 19,
         "has_playable_cards": true,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
@@ -1661,7 +1681,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 15,
+      "game_seq": 19,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 10,
@@ -1679,7 +1699,7 @@
       "args": {
         "choice": "p11",
       },
-      "game_seq": 18,
+      "game_seq": 23,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -1775,7 +1795,7 @@
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 18,
+        "game_seq": 23,
         "land_drops_used": 1,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
@@ -1789,7 +1809,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 18,
+      "game_seq": 23,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 12,
@@ -1807,7 +1827,7 @@
       "args": {
         "choice": "p10",
       },
-      "game_seq": 21,
+      "game_seq": 26,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -1885,7 +1905,7 @@
         ],
         "board_cursor": 8,
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 21,
+        "game_seq": 26,
         "land_drops_used": 1,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=yes (confirm) or choice=no (pass)",
@@ -1904,7 +1924,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 21,
+      "game_seq": 26,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 14,
@@ -1920,7 +1940,7 @@
       "args": {
         "board_cursor": 8,
       },
-      "game_seq": 23,
+      "game_seq": 28,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -1997,7 +2017,7 @@
         ],
         "board_cursor": 9,
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 23,
+        "game_seq": 28,
         "land_drops_used": 1,
         "message": "Reveal a colorless card and put it into your hand?",
         "respond_with": "choice=yes or choice=no",
@@ -2016,7 +2036,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 23,
+      "game_seq": 28,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 16,
@@ -2034,7 +2054,7 @@
       "args": {
         "choice": "yes",
       },
-      "game_seq": 24,
+      "game_seq": 29,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -2145,7 +2165,7 @@
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 24,
+        "game_seq": 29,
         "land_drops_used": 1,
         "message": "Select a colorless card (to put into your hand)",
         "required": true,
@@ -2165,7 +2185,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 24,
+      "game_seq": 29,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 18,
@@ -2183,7 +2203,7 @@
       "args": {
         "choice": "0",
       },
-      "game_seq": 27,
+      "game_seq": 32,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -2298,7 +2318,7 @@
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 27,
+        "game_seq": 32,
         "land_drops_used": 1,
         "message": "Select a card ORDER to put on the BOTTOM of your library (last one chosen will be bottommost)",
         "required": true,
@@ -2318,7 +2338,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 27,
+      "game_seq": 32,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 20,
@@ -2332,12 +2352,12 @@
     },
     {
       "args": {},
-      "game_seq": 27,
+      "game_seq": 32,
       "player": "TestPlayer",
       "result": {
         "active_player": "TestPlayer",
         "available": true,
-        "game_seq": 27,
+        "game_seq": 32,
         "phase": "Postcombat Main",
         "players": [
           {
@@ -2420,7 +2440,7 @@
           }
         ],
         "priority_player": "TestPlayer",
-        "snapshot_id": 558301020152,
+        "snapshot_id": 707561128174,
         "stack": [
           {
             "id": "p23",
@@ -2624,7 +2644,7 @@
         }
       ],
       "priority_player": null,
-      "seq": 5,
+      "seq": 7,
       "stack": [],
       "step": null,
       "turn": 1,
@@ -2753,7 +2773,7 @@
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 9,
+      "seq": 13,
       "stack": [],
       "step": "PRECOMBAT_MAIN",
       "turn": 1,
@@ -2882,7 +2902,7 @@
         }
       ],
       "priority_player": "Opponent",
-      "seq": 10,
+      "seq": 14,
       "stack": [],
       "step": "PRECOMBAT_MAIN",
       "turn": 1,
@@ -3011,7 +3031,7 @@
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 13,
+      "seq": 17,
       "stack": [],
       "step": "DECLARE_ATTACKERS",
       "turn": 1,
@@ -3140,7 +3160,7 @@
         }
       ],
       "priority_player": "Opponent",
-      "seq": 14,
+      "seq": 18,
       "stack": [],
       "step": "DECLARE_ATTACKERS",
       "turn": 1,
@@ -3269,7 +3289,7 @@
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 15,
+      "seq": 19,
       "stack": [],
       "step": "POSTCOMBAT_MAIN",
       "turn": 1,
@@ -3400,7 +3420,7 @@
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 18,
+      "seq": 23,
       "stack": [],
       "step": "POSTCOMBAT_MAIN",
       "turn": 1,
@@ -3524,7 +3544,7 @@
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 19,
+      "seq": 24,
       "stack": [
         {
           "controller": "TestPlayer",
@@ -3655,7 +3675,7 @@
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 21,
+      "seq": 26,
       "stack": [
         {
           "controller": "TestPlayer",
@@ -3786,7 +3806,7 @@
         }
       ],
       "priority_player": "Opponent",
-      "seq": 22,
+      "seq": 27,
       "stack": [
         {
           "controller": "TestPlayer",
@@ -3917,7 +3937,7 @@
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 23,
+      "seq": 28,
       "stack": [
         {
           "controller": "TestPlayer",
@@ -4012,7 +4032,7 @@
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 29,
+      "seq": 34,
       "stack": [
         {
           "controller": "TestPlayer",

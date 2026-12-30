@@ -16,6 +16,7 @@ import mage.constants.Zone;
 import mage.counters.CounterType;
 import mage.filter.StaticFilters;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 
@@ -39,8 +40,7 @@ public final class BioessenceHydra extends CardImpl {
 
         // Bioessence Hydra enters the battlefield with a +1/+1 counter on it for each loyalty counter on planeswalkers you control.
         this.addAbility(new EntersBattlefieldAbility(new AddCountersSourceEffect(
-                CounterType.P1P1.createInstance(), BioessenceHydraDynamicValue.instance, true
-        ), "with a +1/+1 counter on it for each loyalty counter on planeswalkers you control."
+                CounterType.P1P1.createInstance(), BioessenceHydraDynamicValue.instance), "with a +1/+1 counter on it for each loyalty counter on planeswalkers you control."
         ));
 
         // Whenever one or more loyalty counters are put on planeswalkers you control, put that many +1/+1 counters on Bioessence Hydra.
@@ -106,7 +106,8 @@ class BioessenceHydraTriggeredAbility extends TriggeredAbilityImpl {
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        if (event.getData().equals(CounterType.LOYALTY.getName()) && event.getAmount() > 0) {
+        int loyaltyAdded = ((CountersAddedEvent) event).getAmount(CounterType.LOYALTY);
+        if (loyaltyAdded > 0) {
             Permanent permanent = game.getPermanentOrLKIBattlefield(event.getTargetId());
             if (permanent == null) {
                 permanent = game.getPermanentEntering(event.getTargetId());
@@ -116,9 +117,7 @@ class BioessenceHydraTriggeredAbility extends TriggeredAbilityImpl {
                     && permanent.isPlaneswalker(game)
                     && permanent.isControlledBy(this.getControllerId())) {
                 this.getEffects().clear();
-                if (event.getAmount() > 0) {
-                    this.addEffect(new AddCountersSourceEffect(CounterType.P1P1.createInstance(event.getAmount())));
-                }
+                this.addEffect(new AddCountersSourceEffect(CounterType.P1P1.createInstance(loyaltyAdded)));
                 return true;
             }
         }

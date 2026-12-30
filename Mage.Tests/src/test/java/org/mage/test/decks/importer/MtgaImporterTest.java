@@ -1,8 +1,8 @@
 package org.mage.test.decks.importer;
 
 import mage.cards.decks.DeckCardLists;
-import mage.cards.decks.importer.CardLookup;
 import mage.cards.decks.importer.MtgaImporter;
+import mage.cards.repository.CardScanner;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -12,16 +12,10 @@ import static org.junit.Assert.assertEquals;
 
 public class MtgaImporterTest {
 
-    private static final FakeCardLookup LOOKUP = new FakeCardLookup();
-
     @Test
     public void testImport() {
-        MtgaImporter importer = new MtgaImporter() {
-            @Override
-            public CardLookup getCardLookup() {
-                return LOOKUP;
-            }
-        };
+        CardScanner.scan();
+        MtgaImporter importer = new MtgaImporter();
         StringBuilder errors = new StringBuilder();
         DeckCardLists deck = importer.importDeck(
                 Paths.get("src", "test", "data", "importer", "testdeck.mtga").toString(),
@@ -30,6 +24,8 @@ public class MtgaImporterTest {
         );
 
         Assert.assertEquals("", errors.toString());
+        assertEquals("6p", deck.getCards().get(8).getCardNumber());
+        assertEquals("6s", deck.getCards().get(9).getCardNumber());
         TestDeckChecker.checker()
                 .addMain("Niv-Mizzet Reborn", 2)
                 .addMain("Teferi, Time Raveler", 1)

@@ -10,6 +10,7 @@ import mage.abilities.costs.mana.ManaCosts;
 import mage.abilities.mana.ManaOptions;
 import mage.cards.Card;
 import mage.cards.Cards;
+import mage.cards.CardsImpl;
 import mage.cards.decks.Deck;
 import mage.choices.Choice;
 import mage.constants.*;
@@ -197,6 +198,10 @@ public interface Player extends MageItem, Copyable<Player> {
 
     boolean canLoseByZeroOrLessLife();
 
+    int getStartingDeckSize();
+
+    void initStartingDeckSize();
+
     void setPlotFromTopOfLibrary(boolean canPlotFromTopOfLibrary);
 
     boolean canPlotFromTopOfLibrary();
@@ -286,7 +291,6 @@ public interface Player extends MageItem, Copyable<Player> {
 
     void idleTimeout(Game game);
 
-    // TODO: research usage of !hasLeft() && !hasLost() replace it by isInGame() if possible
     boolean hasLeft();
 
     /**
@@ -482,6 +486,15 @@ public interface Player extends MageItem, Copyable<Player> {
     boolean seekCard(FilterCard filter, Ability source, Game game);
 
     /**
+     * One seek action for several cards (e.g. "seek a land card and a nonland card"): gets a random card for each
+     * filter and puts them into their owner's hand, one sought event for the whole action
+     * Doesn't reveal the cards
+     *
+     * @return number of sought cards
+     */
+    int seekCards(List<FilterCard> filters, Ability source, Game game);
+
+    /**
      * Reveals all players' libraries. Useful for abilities like Jace, Architect
      * of Thought's -8 that have effects that require information from all
      * libraries.
@@ -558,7 +571,10 @@ public interface Player extends MageItem, Copyable<Player> {
 
     boolean discard(Card card, boolean payForCost, Ability source, Game game);
 
-    void lost(Game game);
+    /**
+     * @return True if player was able to lose, else false
+     */
+    boolean lost(Game game);
 
     void lostForced(Game game);
 
@@ -601,6 +617,17 @@ public interface Player extends MageItem, Copyable<Player> {
 
     default GameState restoreState(int bookmark, String text, Game game) {
         GameState state = game.restoreState(bookmark, text);
+        if (getStoredBookmark() >= bookmark) {
+            resetStoredBookmark(game);
+        }
+        return state;
+    }
+
+    /**
+     * Same as restoreState, but keeps the current stack, see {@link Game#restoreStateKeepingStack}
+     */
+    default GameState restoreStateKeepingStack(int bookmark, String text, Game game) {
+        GameState state = game.restoreStateKeepingStack(bookmark, text);
         if (getStoredBookmark() >= bookmark) {
             resetStoredBookmark(game);
         }
@@ -692,6 +719,12 @@ public interface Player extends MageItem, Copyable<Player> {
 
     boolean choosePile(Outcome outcome, String message, List<? extends Card> pile1, List<? extends Card> pile2, Game game);
 
+    /**
+     * Takes one step towards paying {@code unpaid}, such as activating one mana ability or special mana action. The
+     * caller then spends the mana pool on the cost and calls this again until the cost is paid.
+     *
+     * @return false to give up paying, which fails the whole payment
+     */
     boolean playMana(Ability ability, ManaCost unpaid, String promptText, Game game);
 
     /**
@@ -867,6 +900,8 @@ public interface Player extends MageItem, Copyable<Player> {
      * add counter to the player (action verb is `get`, but not using that one to avoid ambiguity with getters)
      */
     boolean addCounters(Counter counter, UUID playerAddingCounters, Ability source, Game game);
+
+    boolean addCounters(Counter counter, UUID playerAddingCounters, Ability source, Game game, boolean isEffect);
 
     /**
      * lose {@param amount} counters of the specified kind.
@@ -1139,8 +1174,8 @@ public interface Player extends MageItem, Copyable<Player> {
      *                  cost
      * @param costs     alternate other costs you need to pay
      */
-    default void setCastSourceIdWithAlternateMana(UUID sourceId, ManaCosts<ManaCost> manaCosts, Costs<Cost> costs) {
-        setCastSourceIdWithAlternateMana(sourceId, manaCosts, costs, MageIdentifier.Default);
+    default void setCastSourceIdWithAlternateCosts(UUID sourceId, ManaCosts<ManaCost> manaCosts, Costs<Cost> costs) {
+        setCastSourceIdWithAlternateCosts(sourceId, manaCosts, costs, MageIdentifier.Default);
     }
 
     /**
@@ -1154,15 +1189,11 @@ public interface Player extends MageItem, Copyable<Player> {
      * @param costs      alternate other costs you need to pay
      * @param identifier if not using the MageIdentifier.Default, only apply the alternate mana when ApprovingSource if of that kind.
      */
-    void setCastSourceIdWithAlternateMana(UUID sourceId, ManaCosts<ManaCost> manaCosts, Costs<Cost> costs, MageIdentifier identifier);
+    void setCastSourceIdWithAlternateCosts(UUID sourceId, ManaCosts<ManaCost> manaCosts, Costs<Cost> costs, MageIdentifier identifier);
 
-    Map<UUID, Set<MageIdentifier>> getCastSourceIdWithAlternateMana();
+    Map<UUID, PlayerCastSourceIdWithAlternativeList> getCastSourceIdWithAlternateCosts();
 
-    Map<UUID, Map<MageIdentifier, ManaCosts<ManaCost>>> getCastSourceIdManaCosts();
-
-    Map<UUID, Map<MageIdentifier, Costs<Cost>>> getCastSourceIdCosts();
-
-    void clearCastSourceIdManaCosts();
+    void clearCastSourceIdWithAlternateCosts();
 
     // permission handling to show hand cards
     void addPermissionToShowHandCards(UUID watcherUserId);
@@ -1193,8 +1224,22 @@ public interface Player extends MageItem, Copyable<Player> {
      */
     class SurveilResult {
         private final boolean surveilled;
+        private final Cards cardsPutInGraveyard = new CardsImpl();
+        private final Cards cardsPutOnTop = new CardsImpl();
         private final int numberInGraveyard; // how many cards were put into the graveyard
-        private final int numberOnTop; // how many cards were put into the graveyard
+        private final int numberOnTop; // how many cards were put on top of library
+
+        private SurveilResult(boolean surveilled, Cards cardsPutInGraveyard, Cards cardsPutOnTop) {
+            this.surveilled = surveilled;
+            if (cardsPutInGraveyard != null) {
+                this.cardsPutInGraveyard.addAll(cardsPutInGraveyard);
+            }
+            if (cardsPutOnTop != null) {
+                this.cardsPutOnTop.addAll(cardsPutOnTop);
+            }
+            this.numberInGraveyard = this.cardsPutInGraveyard.size();
+            this.numberOnTop = this.cardsPutOnTop.size();
+        }
 
         private SurveilResult(boolean surveilled, int inGrave, int onTop) {
             this.surveilled = surveilled;
@@ -1204,6 +1249,10 @@ public interface Player extends MageItem, Copyable<Player> {
 
         public static SurveilResult noSurveil() {
             return new SurveilResult(false, 0, 0);
+        }
+
+        public static SurveilResult surveil(Cards cardsPutInGraveyard, Cards cardsPutOnTop) {
+            return new SurveilResult(true, cardsPutInGraveyard, cardsPutOnTop);
         }
 
         public static SurveilResult surveil(int inGrave, int onTop) {
@@ -1220,6 +1269,14 @@ public interface Player extends MageItem, Copyable<Player> {
 
         public int getNumberPutOnTop() {
             return this.numberOnTop;
+        }
+
+        public Cards getCardsPutInGraveyard() {
+            return this.cardsPutInGraveyard;
+        }
+
+        public Cards getCardsPutOnTop() {
+            return this.cardsPutOnTop;
         }
     }
 

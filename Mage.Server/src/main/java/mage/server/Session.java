@@ -6,6 +6,7 @@ import mage.interfaces.callback.ClientCallback;
 import mage.interfaces.callback.ClientCallbackMethod;
 import mage.players.net.UserData;
 import mage.players.net.UserGroup;
+import mage.remote.CustomThreadPool;
 import mage.server.game.GamesRoom;
 import mage.server.managers.ConfigSettings;
 import mage.server.managers.ManagerFactory;
@@ -14,15 +15,13 @@ import mage.util.ThreadUtils;
 import mage.util.XmageThreadFactory;
 import mage.utils.SystemUtil;
 import org.apache.log4j.Logger;
-import org.jboss.remoting.callback.AsynchInvokerCallbackHandler;
-import org.jboss.remoting.callback.Callback;
-import org.jboss.remoting.callback.HandleCallbackException;
-import org.jboss.remoting.callback.InvokerCallbackHandler;
+import org.jboss.remoting.callback.*;
+import org.jboss.util.threadpool.BlockingMode;
+import org.jboss.remoting.Client;
 
 import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -41,6 +40,7 @@ public class Session {
     private static final Pattern digitsPattern = Pattern.compile("[0-9]");
 
     public static final String REGISTRATION_DISABLED_MESSAGE = "Registration has been disabled on the server. You can use any name and empty password to login.";
+    static final String MSG_USERNAME_NOT_ALLOWED = "You cannot use this username.";
 
     // Connection and reconnection logic:
     // - server allows only one user intance (user name for search, userId for memory/db store)
@@ -52,6 +52,10 @@ public class Session {
     // - if server can't remove another user intance then restrict to connect (example: anon user connected, but there is another anon with diff IP)
     private static final boolean ANON_IDENTIFY_BY_HOST = true; // for anon mode only: true - kick all other users with same IP; false - keep first connected user
 
+    // TODO: async mode is outdated after network rework in #16434 (before rework it's never really works)
+    //   it's adds 2 secs timeout on each slow client call for client recive signal
+    //   DELETE after few releases
+    //
     // async data transfer for all callbacks (transfer of game updates from server to client):
     // - pros:
     //   * SIGNIFICANT performance boost and pings (yep, that's true);
@@ -64,7 +68,11 @@ public class Session {
     //     TODO: need research, possible problem: if something bad with server connection then it can generates
     //      too many requests to a client and can cause threads overflow/limit (example: watch AI only games?);
     //      visualvm can help with threads monitor
-    private static final boolean SUPER_DUPER_BUGGY_AND_FASTEST_ASYNC_CONNECTION = false; // TODO: enable after full research
+    //
+    // TODO: enable after full research
+    // can be enabled by -Dxmage.network.async.messages=true, disabled by default
+    private static final String ASYNC_MESSAGES_PROP = "xmage.network.async.messages";
+    private static final boolean ASYNC_MESSAGES = Boolean.getBoolean(ASYNC_MESSAGES_PROP); // get it from system.property
 
     private final ManagerFactory managerFactory;
     private final String sessionId;
@@ -80,7 +88,8 @@ public class Session {
     // Per-session send queue with a dedicated writer thread: fireCallback never blocks the
     // caller, callbacks are never dropped under contention, and delivery order is preserved.
     private final ExecutorService callbackExecutor;
-    private String lastCallbackInfo = "";
+    // Batches built by game and chat broadcasts must stay ahead of later direct callbacks.
+    private final Deque<ClientCallback> pendingCallbacks = new ArrayDeque<>();
 
     public Session(ManagerFactory managerFactory, String sessionId, InvokerCallbackHandler callbackHandler) {
         this.managerFactory = managerFactory;
@@ -95,6 +104,36 @@ public class Session {
                 new XmageThreadFactory(ThreadUtils.THREAD_PREFIX_SESSION_CALLBACK + " " + sessionId));
         executor.allowCoreThreadTimeOut(true);
         this.callbackExecutor = executor;
+
+
+        // inject custom thread pool instead buggy jboss's
+        if (ASYNC_MESSAGES) {
+            setupAsyncSendingPool(callbackHandler);
+        }
+    }
+
+    /**
+     * Async mode only, e.g. callbackHandler.handleCallbackOneway(callback, true);
+     *
+     * Inject improved oneway thread for better lifecycle control and memory leaks fixes,
+     * see CustomThreadPool for more details
+     *
+     * Must be called before a first async send
+     */
+    private static void setupAsyncSendingPool(InvokerCallbackHandler handler) {
+        if (!(handler instanceof ServerInvokerCallbackHandler)) {
+            logger.warn("Unknown callback handler, async sending pool is not replaced: " + handler.getClass().getName());
+            return;
+        }
+        Client client = ((ServerInvokerCallbackHandler) handler).getCallbackClient();
+        if (client == null) {
+            logger.warn("Callback client is missing, async sending pool is not replaced");
+            return;
+        }
+        CustomThreadPool pool = new CustomThreadPool("JBossRemoting Client Oneway fixed");
+        pool.setMaximumPoolSize(1); // send one by one, it's help to keep better message order
+        pool.setBlockingMode(BlockingMode.RUN); // if client freeze and wait queue reach the limit in 1024 then parent thread will call it directly without pool (same as default jboss's pool does)
+        client.setOnewayThreadPool(pool);
     }
 
     public String registerUser(String userName, String password, String email) {
@@ -102,6 +141,10 @@ public class Session {
             String returnMessage = REGISTRATION_DISABLED_MESSAGE;
             sendErrorMessageToClient(returnMessage);
             return returnMessage;
+        }
+        if (userName == null || isReservedAdminName(userName)) {
+            sendErrorMessageToClient(MSG_USERNAME_NOT_ALLOWED);
+            return MSG_USERNAME_NOT_ALLOWED;
         }
         synchronized (AuthorizedUserRepository.getInstance()) {
             // name
@@ -174,9 +217,13 @@ public class Session {
         return null;
     }
 
+    private static boolean isReservedAdminName(String userName) {
+        return userName != null && userName.trim().equalsIgnoreCase(User.ADMIN_NAME);
+    }
+
     private String validateUserName(String userName) {
-        if (userName.equals(User.ADMIN_NAME)) {
-            return "User name already in use";
+        if (userName == null || isReservedAdminName(userName)) {
+            return MSG_USERNAME_NOT_ALLOWED;
         }
 
         String returnMessage = validateUserNameLength(userName);
@@ -232,6 +279,9 @@ public class Session {
 
     public String connectUser(String userName, String password, String restoreSessionId) throws MageException {
         // check username
+        if (userName == null || isReservedAdminName(userName)) {
+            return MSG_USERNAME_NOT_ALLOWED;
+        }
         String errorMessage = validateUserNameLength(userName);
         if (errorMessage != null) {
             return errorMessage;
@@ -252,6 +302,9 @@ public class Session {
      */
     public String connectUserHandling(String userName, String password, String restoreSessionId) {
         this.isAdmin = false;
+        if (userName == null || isReservedAdminName(userName)) {
+            return MSG_USERNAME_NOT_ALLOWED;
+        }
 
         // find auth user
         AuthorizedUser authorizedUser = null;
@@ -375,19 +428,56 @@ public class Session {
         return null;
     }
 
-    public void connectAdmin() {
-        this.isAdmin = true;
-        User user = managerFactory.userManager().createUser(User.ADMIN_NAME, host, null)
-                .orElse(managerFactory.userManager().getUserByName(User.ADMIN_NAME).get());
+    public boolean connectAdmin() {
+        this.isAdmin = false;
+
+        // Clean up any previous user attached to this session (e.g. re-login over same session)
+        if (this.userId != null) {
+            UUID prevUserId = this.userId;
+            this.userId = null;
+            disconnectUserPreservingCurrentSession(prevUserId);
+        }
+
+        // Disconnect and remove any existing Admin user(s) so admin always starts from a clean slate
+        // without ever inheriting another user's active tables, games, or chats
+        List<UUID> existingAdminUserIds = new ArrayList<>();
+        for (User existing : managerFactory.userManager().getUsers()) {
+            if (isReservedAdminName(existing.getName())) {
+                existingAdminUserIds.add(existing.getId());
+            }
+        }
+        for (UUID existingId : existingAdminUserIds) {
+            disconnectUserPreservingCurrentSession(existingId);
+        }
+
+        Optional<User> newUserOpt = managerFactory.userManager().createUser(User.ADMIN_NAME, host, null);
+        if (!newUserOpt.isPresent()) {
+            logger.warn("Error creating clean admin user");
+            return false;
+        }
+        User user = newUserOpt.get();
         UserData adminUserData = UserData.getDefaultUserDataView();
         adminUserData.setGroupId(UserGroup.ADMIN.getGroupId());
         user.setUserData(adminUserData);
         if (!managerFactory.userManager().connectToSession(sessionId, user.getId())) {
-            logger.info("Error connecting as admin");
-        } else {
-            user.setUserState(User.UserState.Connected);
+            logger.warn("Error connecting as admin");
+            managerFactory.userManager().removeUser(user.getId());
+            return false;
         }
+        user.setUserState(User.UserState.Connected);
         this.userId = user.getId();
+        this.isAdmin = true;
+        return true;
+    }
+
+    private void disconnectUserPreservingCurrentSession(UUID targetUserId) {
+        managerFactory.userManager().getUser(targetUserId).ifPresent(existingUser -> {
+            if (Objects.equals(this.sessionId, existingUser.getSessionId())) {
+                // Keep this session registered in SessionManager while removing the old User and its tables/games
+                existingUser.setSessionId("");
+            }
+            managerFactory.userManager().disconnect(targetUserId, DisconnectReason.DisconnectedByAdmin);
+        });
     }
 
     public boolean setUserData(UserData userData, String clientVersion, String userIdStr) {
@@ -437,25 +527,29 @@ public class Session {
         return sessionId;
     }
 
-    /**
-     * Send event/command to the client. Enqueues onto the per-session writer thread and
-     * returns immediately; queued callbacks are delivered in order and never dropped while
-     * the session is alive.
-     */
-    public void fireCallback(final ClientCallback call) {
-        if (!valid) {
-            logDroppedCallback("session invalid", call);
-            return;
+    /** Queue a broadcast for the next flush, without doing network I/O on the caller. */
+    public void addCallback(ClientCallback call) {
+        synchronized (pendingCallbacks) {
+            if (!valid || callbackExecutor.isShutdown()) {
+                logDroppedCallback("session closed", call);
+                return;
+            }
+            // Broadcasts may reuse the same callback across sessions. Each writer assigns its own ID.
+            pendingCallbacks.addLast(new ClientCallback(call));
         }
-        try {
-            // enqueue a private copy: broadcasts (e.g. ChatSession) pass one shared instance to
-            // every session, and each writer thread mutates its callback via setMessageId while
-            // another session's writer may be serializing the same object
-            final ClientCallback sessionCall = new ClientCallback(call);
-            callbackExecutor.execute(() -> sendCallback(sessionCall));
-        } catch (RejectedExecutionException ex) {
-            // session was shut down concurrently (disconnect)
-            logDroppedCallback("session closed", call);
+    }
+
+    public void fireCallback(ClientCallback call) {
+        addCallback(call);
+        flushCallbacksQueue();
+    }
+
+    public void flushCallbacksQueue() {
+        synchronized (pendingCallbacks) {
+            while (!pendingCallbacks.isEmpty()) {
+                ClientCallback next = pendingCallbacks.removeFirst();
+                callbackExecutor.execute(() -> sendCallback(next));
+            }
         }
     }
 
@@ -467,11 +561,10 @@ public class Session {
             logDroppedCallback("session invalid", call);
             return;
         }
-        lastCallbackInfo = call.getInfo();
         call.setMessageId(messageId.incrementAndGet());
         try {
             Callback callback = new Callback(call);
-            boolean sendAsync = SUPER_DUPER_BUGGY_AND_FASTEST_ASYNC_CONNECTION
+            boolean sendAsync = ASYNC_MESSAGES
                     && call.getMethod().getType().canComeInAnyOrder();
             callbackHandler.handleCallbackOneway(callback, sendAsync);
         } catch (Throwable ex) {
@@ -498,7 +591,18 @@ public class Session {
      * drain (so a final error message can reach the client); new ones are rejected.
      */
     void shutdown() {
-        callbackExecutor.shutdown();
+        synchronized (pendingCallbacks) {
+            flushCallbacksQueue();
+            callbackExecutor.shutdown();
+        }
+    }
+
+    public static boolean isAsyncMessagesEnabled() {
+        return ASYNC_MESSAGES;
+    }
+
+    public static String getAsyncMessagesProperty() {
+        return ASYNC_MESSAGES_PROP;
     }
 
     public UUID getUserId() {

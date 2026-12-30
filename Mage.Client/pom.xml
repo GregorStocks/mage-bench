@@ -6,7 +6,7 @@
     <parent>
         <groupId>org.mage</groupId>
         <artifactId>mage-root</artifactId>
-        <version>1.4.61</version>
+        <version>1.4.64</version>
     </parent>
 
     <artifactId>mage-client</artifactId>
@@ -39,10 +39,6 @@
         <dependency>
             <groupId>com.google.guava</groupId>
             <artifactId>guava</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>net.java.truevfs</groupId>
-            <artifactId>truevfs-profile-base</artifactId>
         </dependency>
         <dependency>
             <groupId>org.unbescape</groupId>
@@ -138,7 +134,20 @@
         </dependency>
         <!-- svg support END -->
 
+        <!-- webp support START -->
+        <!--
+            adds a webp ImageIO reader plugin (self-registers via META-INF/services),
+            so ImageCache.loadImage can decode webp card images; read only - webp images
+            must be prepared outside of xmage (there is no free pure java webp encoder)
+        -->
+        <dependency>
+            <groupId>com.twelvemonkeys.imageio</groupId>
+            <artifactId>imageio-webp</artifactId>
+        </dependency>
+        <!-- webp support END -->
+
         <!-- JavaFX support (build-in browser) START -->
+        <!-- Match JavaFX to the Java 21 runtime used by mage-bench. -->
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-controls</artifactId>

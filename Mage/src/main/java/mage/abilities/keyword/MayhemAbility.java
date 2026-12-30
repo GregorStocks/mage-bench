@@ -26,6 +26,10 @@ public class MayhemAbility extends SpellAbility {
 
     private final String rule;
 
+    public static Watcher createWatcher() {
+        return new MayhemWatcher();
+    }
+
     public MayhemAbility(Card card, String manaString) {
         super(card.getSpellAbility());
         this.newId();
@@ -87,6 +91,13 @@ class MayhemWatcher extends Watcher {
 
     @Override
     public void watch(GameEvent event, Game game) {
+        if (event.getType() == GameEvent.EventType.MADNESS_CARD_PUT_INTO_GRAVEYARD) {
+            Card card = game.getCard(event.getTargetId());
+            if (card != null) {
+                set.add(new MageObjectReference(card, game));
+            }
+            return;
+        }
         if (event.getType() != GameEvent.EventType.DISCARDED_CARDS) {
             return;
         }

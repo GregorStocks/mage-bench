@@ -15,8 +15,16 @@
       "type": "phase_change",
     },
     {
-      "message": "TestPlayer wants to concede",
+      "message": "TestPlayer draws seven cards",
+      "seq": 5,
+    },
+    {
+      "message": "Opponent draws seven cards",
       "seq": 6,
+    },
+    {
+      "message": "TestPlayer wants to concede",
+      "seq": 8,
     }
   ],
   "card_data": {
@@ -41,7 +49,7 @@
   "decisions": [
     {
       "action_result": {},
-      "action_seq": 5,
+      "action_seq": 7,
       "action_type": "GAME_ASK",
       "choice_count": 0,
       "choices": [],
@@ -66,11 +74,11 @@
       "action_result": {
         "error": "GAME_ASK requires choice=\"yes\" or choice=\"no\". This is a yes/no question.",
         "error_code": "missing_param",
-        "game_seq": 5,
+        "game_seq": 7,
         "retryable": true,
         "success": false,
       },
-      "action_seq": 5,
+      "action_seq": 7,
       "action_type": "GAME_ASK",
       "choice_count": 0,
       "choices": [],
@@ -97,7 +105,7 @@
     },
     {
       "action_result": {},
-      "action_seq": 5,
+      "action_seq": 7,
       "action_type": "GAME_ASK",
       "choice_count": 0,
       "choices": [],
@@ -124,10 +132,10 @@
   "deck_type": "Constructed - Legacy",
   "game_over": {
     "message": "Opponent",
-    "seq": 7,
+    "seq": 9,
   },
   "game_type": "Two Player Duel",
-  "harness_epoch": 60,
+  "harness_epoch": 61,
   "id": "initial_decision",
   "llm_events": [
     {
@@ -166,7 +174,7 @@
       "args": {
         "index": 0,
       },
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -250,7 +258,7 @@
         ],
         "board_cursor": 2,
         "context": "T1 ()",
-        "game_seq": 5,
+        "game_seq": 7,
         "message": "Mulligan down to 6 cards?",
         "respond_with": "choice=yes or choice=no",
         "response_type": "boolean",
@@ -314,7 +322,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 4,
@@ -330,7 +338,7 @@
       "args": {
         "board_cursor": 2,
       },
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -338,7 +346,7 @@
         "board_cursor": 2,
         "board_unchanged": true,
         "context": "T1 ()",
-        "game_seq": 5,
+        "game_seq": 7,
         "message": "Mulligan down to 6 cards?",
         "respond_with": "choice=yes or choice=no",
         "response_type": "boolean",
@@ -401,7 +409,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 6,
@@ -419,12 +427,12 @@
       "args": {
         "answer": false,
       },
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "result": {
         "error": "GAME_ASK requires choice=\"yes\" or choice=\"no\". This is a yes/no question.",
         "error_code": "missing_param",
-        "game_seq": 5,
+        "game_seq": 7,
         "retryable": true,
         "success": false,
       },
@@ -434,7 +442,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 8,
@@ -450,7 +458,7 @@
       "args": {
         "board_cursor": 2,
       },
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -458,7 +466,7 @@
         "board_cursor": 2,
         "board_unchanged": true,
         "context": "T1 ()",
-        "game_seq": 5,
+        "game_seq": 7,
         "message": "Mulligan down to 6 cards?",
         "respond_with": "choice=yes or choice=no",
         "response_type": "boolean",
@@ -521,7 +529,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 10,
@@ -535,12 +543,12 @@
     },
     {
       "args": {},
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "result": {
         "active_player": "",
         "available": true,
-        "game_seq": 5,
+        "game_seq": 7,
         "players": [
           {
             "hand": [
@@ -618,7 +626,7 @@
           }
         ],
         "priority_player": "",
-        "snapshot_id": 1018570327402,
+        "snapshot_id": 88458459524,
         "stack": [],
         "turn": 1,
       },
@@ -762,7 +770,7 @@
         }
       ],
       "priority_player": null,
-      "seq": 7,
+      "seq": 9,
       "stack": [],
       "step": null,
       "turn": 1,

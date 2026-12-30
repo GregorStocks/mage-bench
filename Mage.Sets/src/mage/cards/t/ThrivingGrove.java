@@ -1,17 +1,13 @@
 package mage.cards.t;
 
-import mage.abilities.Ability;
-import mage.abilities.common.AsEntersBattlefieldAbility;
-import mage.abilities.common.EntersBattlefieldTappedAbility;
+import mage.abilities.common.EntersBattlefieldTappedAsItEntersChooseColorAbility;
 import mage.abilities.costs.common.TapSourceCost;
-import mage.abilities.effects.common.ChooseColorEffect;
 import mage.abilities.effects.mana.AddManaChosenColorEffect;
 import mage.abilities.mana.GreenManaAbility;
 import mage.abilities.mana.SimpleManaAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
-import mage.constants.Outcome;
 import mage.constants.Zone;
 
 import java.util.UUID;
@@ -24,14 +20,8 @@ public final class ThrivingGrove extends CardImpl {
     public ThrivingGrove(UUID ownerId, CardSetInfo setInfo) {
         super(ownerId, setInfo, new CardType[]{CardType.LAND}, "");
 
-
         // This land enters tapped. As it enters, choose a color other than green.
-        Ability ability = new EntersBattlefieldTappedAbility();
-        ability.addEffect(
-            new ChooseColorEffect(Outcome.Neutral, "Green")
-                .setText("As it enters, choose a color other than green")
-        );
-        this.addAbility(ability);
+        this.addAbility(new EntersBattlefieldTappedAsItEntersChooseColorAbility("Green"));
 
         // {T}: Add {G} or one mana of the chosen color.
         this.addAbility(new GreenManaAbility());

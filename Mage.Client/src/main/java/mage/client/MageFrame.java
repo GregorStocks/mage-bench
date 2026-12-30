@@ -28,6 +28,7 @@ import mage.client.preference.MagePreferences;
 import mage.client.remote.CallbackClientImpl;
 import mage.client.table.TablesPane;
 import mage.client.table.TablesPanel;
+import mage.client.themes.ThemeStyle;
 import mage.client.tournament.TournamentPane;
 import mage.client.util.*;
 import mage.client.util.audio.MusicPlayer;
@@ -51,13 +52,15 @@ import mage.util.XmageThreadFactory;
 import mage.utils.MageVersion;
 import mage.view.GameEndView;
 import mage.view.UserRequestMessage;
-import net.java.truevfs.access.TArchiveDetector;
-import net.java.truevfs.access.TConfig;
-import net.java.truevfs.kernel.spec.FsAccessOption;
 import org.apache.log4j.Logger;
 import org.mage.card.arcane.ManaSymbols;
 import org.mage.card.arcane.SvgUtils;
 import org.mage.plugins.card.images.DownloadPicturesService;
+import org.mage.plugins.card.images.ImageRefreshManager;
+import org.mage.plugins.card.images.ImageStorageConfig;
+import org.mage.plugins.card.images.ImageStorageManager;
+import org.mage.plugins.card.images.ImagesToolsLock;
+import org.mage.plugins.card.images.UsedMissingImagesTracker;
 import org.mage.plugins.card.info.CardInfoPaneImpl;
 import org.mage.plugins.card.utils.CardImageUtils;
 import org.mage.plugins.card.utils.impl.ImageManagerImpl;
@@ -89,11 +92,14 @@ import java.util.stream.Collectors;
  */
 public class MageFrame extends javax.swing.JFrame implements MageClient {
 
+    static {
+        // must be first java code
+        JavaUtil.applyDefaultClientSettings();
+    }
+
     private static final String TITLE_NAME = "XMage";
 
     private static final Logger LOGGER = Logger.getLogger(MageFrame.class);
-    private static final String LITE_MODE_ARG = "-lite";
-    private static final String GRAY_MODE_ARG = "-gray";
     private static final String FULL_SCREEN_PROP = "xmage.fullScreen"; // -Dxmage.fullScreen=false
     private static final String GUI_MODAL_MODE_PROP = "xmage.guiModalMode"; // -Dxmage.guiModalMode=false
     private static final String SKIP_DONE_SYMBOLS = "-skipDoneSymbols";
@@ -117,6 +123,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
 
     private final ConnectDialog connectDialog;
     private final ErrorDialog errorDialog;
+    private final UserListsDialog userListsDialog;
     private static CallbackClient callbackClient;
     private static Preferences PREFS = null;
     private final JPanel fakeTopPanel;
@@ -126,9 +133,6 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
     private static final MageVersion VERSION = new MageVersion(MageFrame.class);
     private Connection currentConnection;
     private static MagePane activeFrame;
-    private static boolean liteMode = false;
-    //TODO: make gray theme, implement theme selector in preferences dialog
-    private static boolean grayMode = false;
     private static boolean macOsFullScreenEnabled = true;
     private static boolean skipSmallSymbolGenerationForExisting = false;
     private static boolean debugMode = false;
@@ -136,6 +140,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
 
     private JToggleButton switchPanelsButton = null; // from main menu
     private static String SWITCH_PANELS_BUTTON_NAME = "Switch panels";
+    private JButton myFriendsButton = null; // from main menu
 
     private static final Map<UUID, ChatPanelBasic> CHATS = new HashMap<>();
     private static final Map<UUID, GamePanel> GAMES = new HashMap<>();
@@ -160,14 +165,6 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
             PREFS = Preferences.userNodeForPackage(MageFrame.class);
         }
         return PREFS;
-    }
-
-    public static boolean isLite() {
-        return liteMode;
-    }
-
-    public static boolean isGray() {
-        return grayMode;
     }
 
     public static boolean isSkipSmallSymbolGenerationForExisting() {
@@ -227,10 +224,6 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
 
         Toolkit.getDefaultToolkit().addAWTEventListener(event -> handleEvent(event), AWTEvent.KEY_EVENT_MASK | AWTEvent.MOUSE_EVENT_MASK);
 
-        TConfig config = TConfig.current();
-        config.setArchiveDetector(new TArchiveDetector("zip"));
-        config.setAccessPreference(FsAccessOption.STORE, true);
-
         // apply current theme
         GUISizeHelper.calculateGUISizes();
         GuiDisplayUtil.refreshThemeSettings();
@@ -275,6 +268,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         }
 
         initComponents();
+        initDownloadUsedImagesMenu();
 
         // auto-update switch panels button with actual stats
         desktopPane.addContainerListener(new ContainerAdapter() {
@@ -307,6 +301,8 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         errorDialog = new ErrorDialog();
         errorDialog.setLocation(100, 100);
         desktopPane.add(errorDialog, errorDialog.isModal() ? JLayeredPane.MODAL_LAYER : JLayeredPane.PALETTE_LAYER);
+        userListsDialog = new UserListsDialog();
+        desktopPane.add(userListsDialog, userListsDialog.isModal() ? JLayeredPane.MODAL_LAYER : JLayeredPane.PALETTE_LAYER);
 
         try {
             this.whatsNewDialog = new WhatsNewDialog();
@@ -352,7 +348,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
                 int width = ((JComponent) e.getSource()).getWidth();
                 int height = ((JComponent) e.getSource()).getHeight();
                 SettingsManager.instance.setScreenWidthAndHeight(width, height);
-                if (!liteMode && !grayMode) {
+                if (backgroundPane != null) {
                     backgroundPane.setSize(width, height);
                 }
 
@@ -372,6 +368,11 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
 
         mageToolbar.add(createSwitchPanelsButton(), 0);
         mageToolbar.add(new javax.swing.JToolBar.Separator(), 1);
+        int afterConnectIndex = mageToolbar.getComponentIndex(jSeparator1);
+        if (afterConnectIndex >= 0) {
+            mageToolbar.add(createMyFriendsButton(), afterConnectIndex + 1);
+            mageToolbar.add(new javax.swing.JToolBar.Separator(), afterConnectIndex + 2);
+        }
 
         if (Plugins.instance.isCounterPluginLoaded()) {
             int i = Plugins.instance.getGamesPlayed();
@@ -550,19 +551,16 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
 
     // Sets background for login screen
     private void setBackground() {
-        if (liteMode || grayMode) {
-            return;
-        }
-
         try {
             // If user has custom background, use that, otherwise, use theme background
             if (Plugins.instance.isThemePluginLoaded() &&
                     !PreferencesDialog.getCachedValue(PreferencesDialog.KEY_BACKGROUND_IMAGE_DEFAULT, "true").equals("true")) {
                 backgroundPane = (ImagePanel) Plugins.instance.updateTablePanel(new HashMap<>());
             } else {
-                InputStream is = this.getClass().getResourceAsStream(PreferencesDialog.getCurrentTheme().getLoginBackgroundPath());
-                BufferedImage background = ImageIO.read(is);
-                backgroundPane = new ImagePanel(background, ImagePanelStyle.SCALED);
+                try (InputStream is = this.getClass().getResourceAsStream(PreferencesDialog.getCurrentTheme().getLoginBackgroundPath())) {
+                    BufferedImage background = ImageIO.read(is);
+                    backgroundPane = new ImagePanel(background, ImagePanelStyle.SCALED);
+                }
             }
             backgroundPane.setSize(1024, 768);
             desktopPane.add(backgroundPane, JLayeredPane.DEFAULT_LAYER);
@@ -589,10 +587,6 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
     }
 
     private void addMageLabel() {
-        if (liteMode || grayMode) {
-            return;
-        }
-
         String filename;
         float ratio;
         if (isChristmasTime(Calendar.getInstance().getTime())) {
@@ -606,8 +600,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
             ratio = 509.0f / 288.0f;
         }
 
-        try {
-            InputStream is = this.getClass().getResourceAsStream(filename);
+        try (InputStream is = this.getClass().getResourceAsStream(filename)) {
             if (is != null) {
                 titleRectangle = new Rectangle(540, (int) (640 / ratio));
 
@@ -1063,8 +1056,12 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         menuDebugSeparator = new javax.swing.JPopupMenu.Separator();
         menuDebugTestCustomCode = new javax.swing.JMenuItem();
         popupDownload = new javax.swing.JPopupMenu();
-        menuDownloadSymbols = new javax.swing.JMenuItem();
+        menuDownloadUsedImages = new javax.swing.JMenuItem();
+        menuDownloadUsedSeparator = new javax.swing.JPopupMenu.Separator();
+        menuDownloadVerifyCollection = new javax.swing.JMenuItem();
+        menuDownloadSeparator = new javax.swing.JPopupMenu.Separator();
         menuDownloadImages = new javax.swing.JMenuItem();
+        menuDownloadSymbols = new javax.swing.JMenuItem();
         desktopPane = new MageJDesktop();
         mageToolbar = new javax.swing.JToolBar();
         btnPreferences = new javax.swing.JButton();
@@ -1110,13 +1107,23 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         });
         popupDebug.add(menuDebugTestCustomCode);
 
-        menuDownloadSymbols.setText("Download mana symbols");
-        menuDownloadSymbols.addActionListener(new java.awt.event.ActionListener() {
+        menuDownloadUsedImages.setText("Download used cards (0 miss)");
+        menuDownloadUsedImages.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
-                menuDownloadSymbolsActionPerformed(evt);
+                menuDownloadUsedImagesActionPerformed(evt);
             }
         });
-        popupDownload.add(menuDownloadSymbols);
+        popupDownload.add(menuDownloadUsedImages);
+        popupDownload.add(menuDownloadUsedSeparator);
+
+        menuDownloadVerifyCollection.setText("Verify my images collection");
+        menuDownloadVerifyCollection.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                menuDownloadVerifyCollectionActionPerformed(evt);
+            }
+        });
+        popupDownload.add(menuDownloadVerifyCollection);
+        popupDownload.add(menuDownloadSeparator);
 
         menuDownloadImages.setText("Download card images");
         menuDownloadImages.addActionListener(new java.awt.event.ActionListener() {
@@ -1125,6 +1132,14 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
             }
         });
         popupDownload.add(menuDownloadImages);
+
+        menuDownloadSymbols.setText("Download mana symbols");
+        menuDownloadSymbols.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                menuDownloadSymbolsActionPerformed(evt);
+            }
+        });
+        popupDownload.add(menuDownloadSymbols);
 
         setDefaultCloseOperation(javax.swing.WindowConstants.DO_NOTHING_ON_CLOSE);
         setMinimumSize(new java.awt.Dimension(1000, 500));
@@ -1203,8 +1218,8 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         mageToolbar.add(jSeparator6);
 
         btnDownload.setIcon(new javax.swing.ImageIcon(getClass().getResource("/menu/images.png"))); // NOI18N
-        btnDownload.setText("Download");
-        btnDownload.setToolTipText("Download cards images and mana symbols");
+        btnDownload.setText("Download Images");
+        btnDownload.setToolTipText("Verify and download card images and mana symbols");
         btnDownload.setFocusable(false);
         btnDownload.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
         btnDownload.addMouseListener(new java.awt.event.MouseAdapter() {
@@ -1308,6 +1323,9 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
     }//GEN-LAST:event_btnSendFeedbackActionPerformed
 
     public void downloadAdditionalResources() {
+        if (!ImagesToolsLock.checkAvailableOrNotify(ImagesToolsLock.Tool.DOWNLOAD_SYMBOLS)) {
+            return;
+        }
         UserRequestMessage message = new UserRequestMessage("Download additional resources", "Do you want to download game symbols and additional image files?");
         message.setButton1("No", null);
         message.setButton2("Yes", PlayerAction.CLIENT_DOWNLOAD_SYMBOLS);
@@ -1323,6 +1341,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         if (!SwingUtilities.isLeftMouseButton(evt)) {
             return;
         }
+        ThemeStyle.applyPopupMenuTheme(popupDebug);
         popupDebug.show(evt.getComponent(), 0, evt.getComponent().getHeight());
     }//GEN-LAST:event_btnDebugMouseClicked
 
@@ -1335,8 +1354,18 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         if (!SwingUtilities.isLeftMouseButton(evt)) {
             return;
         }
+        updateDownloadUsedImagesMenu(UsedMissingImagesTracker.getMissingCount());
+        ThemeStyle.applyPopupMenuTheme(popupDownload);
         popupDownload.show(evt.getComponent(), 0, evt.getComponent().getHeight());
     }//GEN-LAST:event_btnDownloadMouseClicked
+
+    private void menuDownloadUsedImagesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuDownloadUsedImagesActionPerformed
+        downloadUsedImages();
+    }//GEN-LAST:event_menuDownloadUsedImagesActionPerformed
+
+    private void menuDownloadVerifyCollectionActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuDownloadVerifyCollectionActionPerformed
+        showImagesWizard();
+    }//GEN-LAST:event_menuDownloadVerifyCollectionActionPerformed
 
     private void menuDownloadSymbolsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuDownloadSymbolsActionPerformed
         downloadAdditionalResources();
@@ -1350,8 +1379,36 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         LOGGER.info("debug: insert custom code here or set breakpoint");
     }//GEN-LAST:event_menuDebugTestCustomCodeActionPerformed
 
+    public void showImagesWizard() {
+        ImagesStorageWizardDialog.showWizardDialog();
+    }
+
     public void downloadImages() {
         DownloadPicturesService.startDownload();
+    }
+
+    public void downloadUsedImages() {
+        DownloadPicturesService.startDownloadForUsedCards();
+    }
+
+    private void initDownloadUsedImagesMenu() {
+        UsedMissingImagesTracker.registerListener(missingUsedImagesListener);
+        updateDownloadUsedImagesMenu(UsedMissingImagesTracker.getMissingCount());
+    }
+
+    private void updateDownloadUsedImagesMenu(int missingCount) {
+        int count = Math.max(0, missingCount);
+        if (btnDownload != null) {
+            btnDownload.setText(count > 0 ? "Download Images (" + count + ")" : "Download Images");
+        }
+        if (menuDownloadUsedImages != null) {
+            menuDownloadUsedImages.setText("Download used cards (" + count + " miss)");
+            menuDownloadUsedImages.setEnabled(count > 0);
+        }
+        if (mageToolbar != null) {
+            mageToolbar.revalidate();
+            mageToolbar.repaint();
+        }
     }
 
     public void exitApp() {
@@ -1387,14 +1444,78 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         }
     }
 
+    private JButton createMyFriendsButton() {
+        this.myFriendsButton = new JButton("My Friends");
+        this.myFriendsButton.setIcon(new javax.swing.ImageIcon(getClass().getResource("/buttons/list_panel.png")));
+        this.myFriendsButton.setToolTipText("View and edit your friends and ignore lists.");
+        this.myFriendsButton.setFocusable(false);
+        this.myFriendsButton.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
+        this.myFriendsButton.addActionListener(evt -> showUserListsDialog());
+        return this.myFriendsButton;
+    }
+
+    public void showUserListsDialog() {
+        showUserListsDialog(-1);
+    }
+
+    public void showUserListsDialog(int tabIndex) {
+        if (!SessionHandler.isConnected() || SessionHandler.getSession() == null) {
+            JOptionPane.showMessageDialog(
+                    desktopPane,
+                    "You can manage your friends and ignore lists only when connected to server.",
+                    "Information",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+            return;
+        }
+        String serverAddress = SessionHandler.getSession().getServerHost();
+        this.userListsDialog.showDialog(serverAddress, getOnlinePlayers(), tabIndex);
+    }
+
+    public Set<String> getOnlinePlayers() {
+        if (this.tablesPane != null && SessionHandler.isConnected()) {
+            return this.tablesPane.getOnlinePlayers();
+        }
+        return Collections.emptySet();
+    }
+
+    public void onOnlinePlayersUpdated(Set<String> onlinePlayers) {
+        if (this.userListsDialog != null && this.userListsDialog.isVisible()) {
+            this.userListsDialog.updateOnlineUsers(onlinePlayers);
+        }
+    }
+
     public void hideServerLobby() {
         this.tablesPane.hideTables();
+        onOnlinePlayersUpdated(Collections.emptySet());
         updateSwitchPanelsButton();
     }
 
     public void setServerLobbyTablesFilter() {
         if (this.tablesPane != null) {
             this.tablesPane.setTableFilter();
+        }
+    }
+
+    public void onUserListsChanged() {
+        Runnable refresh = () -> {
+            if (this.tablesPane != null) {
+                this.tablesPane.onUserListsChanged();
+            }
+            if (desktopPane != null) {
+                for (Component component : desktopPane.getComponents()) {
+                    if (component instanceof MageDialog) {
+                        ((MageDialog) component).onUserListsChanged();
+                    } else if (component instanceof MagePane && component != this.tablesPane) {
+                        ((MagePane) component).onUserListsChanged();
+                    }
+                }
+            }
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            refresh.run();
+        } else {
+            SwingUtilities.invokeLater(refresh);
         }
     }
 
@@ -1588,7 +1709,6 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
      * @param args the command line arguments
      */
     public static void main(final String[] args) {
-        JavaUtil.applyDefaultClientSettings();
 
         LOGGER.info("Starting MAGE CLIENT version: " + VERSION);
         LOGGER.info("Java version: " + System.getProperty("java.version"));
@@ -1606,12 +1726,6 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         SwingUtilities.invokeLater(() -> {
             for (int i = 0; i < args.length; i++) {
                 String arg = args[i];
-                if (arg.startsWith(LITE_MODE_ARG)) {
-                    liteMode = true;
-                }
-                if (arg.startsWith(GRAY_MODE_ARG)) {
-                    grayMode = true;
-                }
                 if (arg.startsWith(SKIP_DONE_SYMBOLS)) {
                     skipSmallSymbolGenerationForExisting = true;
                 }
@@ -1630,45 +1744,24 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
             // enable debug menu by default for developer build (if you run it from source code)
             debugMode |= VERSION.isDeveloperBuild();
 
-            if (!liteMode) {
-                final SplashScreen splash = SplashScreen.getSplashScreen();
-                if (splash != null) {
-                    Graphics2D g2 = splash.createGraphics();
-                    try {
-                        renderSplashFrame(g2);
-                    } finally {
-                        g2.dispose();
-                    }
-                    splash.update();
+            final SplashScreen splash = SplashScreen.getSplashScreen();
+            if (splash != null) {
+                Graphics2D g2 = splash.createGraphics();
+                try {
+                    renderSplashFrame(g2);
+                } finally {
+                    g2.dispose();
                 }
+                splash.update();
             }
 
-            // auto-update user settings here
-            // use case examples:
-            // - delete outdated data
-            // - migrate to new files formats
-            // - etc
-            int settingsVersion = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_SETTINGS_VERSION, 0);
-            if (settingsVersion == 0) {
-                // fresh install or first run after 2024-08-14
-                // find best GUI size settings due screen resolution and DPI
-                LOGGER.info("Settings: it's a first run, trying to apply GUI size settings");
+            int prevSettingsVersion = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_SETTINGS_VERSION, 0);
+            updateUserSettings();
 
-                int screenDPI = Toolkit.getDefaultToolkit().getScreenResolution();
-                int screenHeight = Toolkit.getDefaultToolkit().getScreenSize().height;
-                LOGGER.info(String.format("Settings: screen DPI - %d, screen height - %d", screenDPI, screenHeight));
-
-                // find preset for
-                String preset = PreferencesDialog.getDefaultSizeSettings().findBestPreset(screenDPI, screenHeight);
-                if (preset != null) {
-                    LOGGER.info("Settings: selected preset " + preset);
-                    PreferencesDialog.getDefaultSizeSettings().applyPreset(preset);
-                } else {
-                    LOGGER.info("Settings: WARNING, can't find compatible preset, use Preferences - GUI Size to setup your app");
-                }
-
-                PreferencesDialog.saveValue(PreferencesDialog.KEY_SETTINGS_VERSION, String.valueOf(1));
-            }
+            // images storage compatibility: recover lost prefs from ~/xmage/config/images.properties,
+            // pin legacy plugins/images on upgrade (version < 2), and auto-detect real disk storage mode
+            boolean migrateImagesToV2 = prevSettingsVersion < 2;
+            ImageStorageConfig.initializeOnStartup(migrateImagesToV2);
 
             // FIRST GUI CALL (create main window with all prepared frames, dialogs, etc)
             try {
@@ -1688,6 +1781,58 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
 
             instance.setVisible(true);
         });
+    }
+
+    static final int CURRENT_SETTINGS_VERSION = 2;
+
+    static void updateUserSettings() {
+        // auto-update user settings here
+        // use case examples:
+        // - delete outdated data
+        // - migrate to new files formats
+        // - reset corrupted or outdated GUI layout settings
+        // - etc
+        int settingsVersion = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_SETTINGS_VERSION, 0);
+        if (settingsVersion < 1) {
+            // fresh install or first run after 2024-08-14
+            // find best GUI size settings due screen resolution and DPI
+            LOGGER.info("Settings: it's a first run, trying to apply GUI size settings");
+
+            if (!GraphicsEnvironment.isHeadless()) {
+                int screenDPI = Toolkit.getDefaultToolkit().getScreenResolution();
+                int screenHeight = Toolkit.getDefaultToolkit().getScreenSize().height;
+                LOGGER.info(String.format("Settings: screen DPI - %d, screen height - %d", screenDPI, screenHeight));
+
+                // find preset for
+                String preset = PreferencesDialog.getDefaultSizeSettings().findBestPreset(screenDPI, screenHeight);
+                if (preset != null) {
+                    LOGGER.info("Settings: selected preset " + preset);
+                    PreferencesDialog.getDefaultSizeSettings().applyPreset(preset);
+                } else {
+                    LOGGER.info("Settings: WARNING, can't find compatible preset, use Preferences - GUI Size to setup your app");
+                }
+            }
+
+            settingsVersion = 1;
+            PreferencesDialog.saveValue(PreferencesDialog.KEY_SETTINGS_VERSION, String.valueOf(settingsVersion));
+        }
+        if (settingsVersion < 2) {
+            // first run after 2026-12-19:
+            // - originally added to reset legacy index-based table column preferences (*ColumnWidth / *ColumnSort)
+            // - before release, all 5 tables migrated to ID-based *ColumnsLayout preferences under new keys,
+            //   so legacy *ColumnWidth / *ColumnSort keys are no longer used and left untouched for older clients;
+            // - resetting the new *ColumnsLayout keys below for example for next upgrades (copy it for new version to reset GUI)
+            LOGGER.info("Settings: migrating to v2 ID-based table column layout keys");
+
+            PreferencesDialog.removeValue(PreferencesDialog.KEY_USERS_COLUMNS_LAYOUT);
+            PreferencesDialog.removeValue(PreferencesDialog.KEY_TABLES_COLUMNS_LAYOUT);
+            PreferencesDialog.removeValue(PreferencesDialog.KEY_TABLE_WAITING_COLUMNS_LAYOUT);
+            PreferencesDialog.removeValue(PreferencesDialog.KEY_TOURNAMENT_PLAYER_COLUMNS_LAYOUT);
+            PreferencesDialog.removeValue(PreferencesDialog.KEY_TOURNAMENT_MATCH_COLUMNS_LAYOUT);
+
+            settingsVersion = 2;
+            PreferencesDialog.saveValue(PreferencesDialog.KEY_SETTINGS_VERSION, String.valueOf(settingsVersion));
+        }
     }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
@@ -1714,7 +1859,11 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
     private javax.swing.JMenuItem menuDebugTestCustomCode;
     private javax.swing.JMenuItem menuDebugTestModalDialog;
     private javax.swing.JMenuItem menuDownloadImages;
+    private javax.swing.JPopupMenu.Separator menuDownloadSeparator;
     private javax.swing.JMenuItem menuDownloadSymbols;
+    private javax.swing.JMenuItem menuDownloadUsedImages;
+    private javax.swing.JPopupMenu.Separator menuDownloadUsedSeparator;
+    private javax.swing.JMenuItem menuDownloadVerifyCollection;
     private javax.swing.JPopupMenu popupDebug;
     private javax.swing.JPopupMenu popupDownload;
     private javax.swing.JToolBar.Separator separatorDebug;
@@ -1723,6 +1872,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
     private static final long serialVersionUID = -9104885239063142218L;
     private ImagePanel backgroundPane;
     private final TablesPane tablesPane;
+    private final UsedMissingImagesTracker.MissingCountListener missingUsedImagesListener = this::updateDownloadUsedImagesMenu;
 
     public void setConnectButtonText(String status) {
         this.btnConnect.setText(status);
@@ -1944,6 +2094,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
     private void doClientShutdownAndExit() {
         tablesPane.cleanUp();
         CardRepository.instance.closeDB(true);
+        ImageStorageManager.closeActiveStorage();
         Plugins.instance.shutdown();
         dispose();
         System.exit(0);
@@ -1963,6 +2114,9 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
      * Use it after new images downloaded, new fonts or theme settings selected.
      */
     public void refreshGUIAndCards() {
+        ThreadUtils.ensureRunInGUISwingThread();
+
+        ImageStorageManager.invalidateActiveIndex();
         ImageCaches.clearAll();
 
         setGUISize();
@@ -1991,6 +2145,9 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         } catch (Exception ex) {
             ex.printStackTrace();
         }
+
+        // Refresh all live card panels, BigCard previews, and card info panes unconditionally
+        ImageRefreshManager.dispatchAllImagesUpdated();
 
         this.revalidate();
         this.repaint();
@@ -2024,12 +2181,17 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
 
         this.connectDialog.changeGUISize();
         this.errorDialog.changeGUISize();
+        this.userListsDialog.changeGUISize();
 
-        menuDownloadSymbols.setFont(font);
+        menuDownloadUsedImages.setFont(font);
+        menuDownloadVerifyCollection.setFont(font);
         menuDownloadImages.setFont(font);
+        menuDownloadSymbols.setFont(font);
         menuDebugTestModalDialog.setFont(font);
         menuDebugTestCardRenderModesDialog.setFont(font);
         menuDebugTestCustomCode.setFont(font);
+        ThemeStyle.applyPopupMenuTheme(popupDownload);
+        ThemeStyle.applyPopupMenuTheme(popupDebug);
 
         mageToolbar.getParent().setBackground(PreferencesDialog.getCurrentTheme().getMageToolbar());
 

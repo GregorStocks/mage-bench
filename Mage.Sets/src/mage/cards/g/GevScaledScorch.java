@@ -7,6 +7,7 @@ import mage.abilities.common.SpellCastControllerTriggeredAbility;
 import mage.abilities.costs.common.PayLifeCost;
 import mage.abilities.effects.ReplacementEffectImpl;
 import mage.abilities.effects.common.DamageTargetEffect;
+import mage.abilities.hint.common.PlayersLostLifeHint;
 import mage.abilities.keyword.WardAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
@@ -46,7 +47,8 @@ public final class GevScaledScorch extends CardImpl {
         this.addAbility(new WardAbility(new PayLifeCost(2), false));
 
         // Other creatures you control enter with an additional +1/+1 counter on them for each opponent who lost life this turn.
-        this.addAbility(new SimpleStaticAbility(new GevScaledScorchEntersEffect()));
+        this.addAbility(new SimpleStaticAbility(new GevScaledScorchEntersEffect())
+                .addHint(PlayersLostLifeHint.instance));
 
         // Whenever you cast a Lizard spell, Gev, Scaled Scorch deals 1 damage to target opponent.
         Ability ability = new SpellCastControllerTriggeredAbility(new DamageTargetEffect(1), filter, false);
@@ -98,13 +100,13 @@ class GevScaledScorchEntersEffect extends ReplacementEffectImpl {
         if (creature == null || controller == null || watcher == null) {
             return false;
         }
-        int num = game.getOpponents(controller.getId())
+        int num = game.getOpponents(controller.getId(), false)
                 .stream()
                 .mapToInt(watcher::getLifeLost)
                 .map(x -> x > 0 ? 1 : 0)
                 .sum();
         if (num > 0) {
-            creature.addCounters(CounterType.P1P1.createInstance(num), source.getControllerId(), source, game);
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(num), source.getControllerId(), source);
         }
         return false;
     }

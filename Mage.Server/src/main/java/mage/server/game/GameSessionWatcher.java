@@ -15,9 +15,7 @@ import mage.view.GameView;
 import mage.view.SimpleCardsView;
 import org.apache.log4j.Logger;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -32,16 +30,25 @@ public class GameSessionWatcher {
 
     /**
      * A pristine game copy published by GameController, plus the game seq captured at
-     * publish time. The seq must be stored separately because game copies share the live
-     * game's seq counter — reading it from the copy later would return a seq newer than
-     * the copied state. The copy must never be one a view was rendered from: GameView
-     * construction mutates its source (e.g. StackAbility.newId).
+     * publish time. Render views from separate copies because GameView construction
+     * mutates its source (e.g. StackAbility.newId).
      */
     public record GameSnapshot(Game game, int gameSeq) {
 
-        public static GameSnapshot of(Game quiescentGame) {
-            return new GameSnapshot(quiescentGame, quiescentGame.getGameSeq());
+        public static GameSnapshot capture(Game quiescentGame) {
+            Game snapshot = copyForView(quiescentGame);
+            return new GameSnapshot(snapshot, snapshot.getGameSeq());
         }
+    }
+
+    // Game.copy() clears undo bookmarks because simulations have no parent rollback history.
+    // Only view copies need the saved count, which PlayerView exposes to the controller alone.
+    protected static Game copyForView(Game source) {
+        Game copy = source.copy();
+        for (Player player : source.getPlayers().values()) {
+            copy.getPlayer(player.getId()).setStoredBookmark(player.getStoredBookmark());
+        }
+        return copy;
     }
 
     private final UserManager userManager;
@@ -63,6 +70,13 @@ public class GameSessionWatcher {
     }
 
     public boolean init() {
+        return init(true);
+    }
+
+    /**
+     * @param sendNow send it or wait next tick, e.g. fill and flush, see GameController.startGame as example
+     */
+    public boolean init(boolean sendNow) {
         if (!killed) {
             Optional<User> user = userManager.getUser(userId);
             if (user.isPresent()) {
@@ -83,7 +97,12 @@ public class GameSessionWatcher {
                 ));
                 GameView gameView = getGameView();
                 long viewMs = (System.nanoTime() - viewStartNanos) / 1_000_000;
-                user.get().fireCallback(new ClientCallback(ClientCallbackMethod.GAME_INIT, game.getId(), gameView));
+                ClientCallback call = new ClientCallback(ClientCallbackMethod.GAME_INIT, game.getId(), gameView);
+                if (sendNow) {
+                    user.get().fireCallback(call);
+                } else {
+                    user.get().addCallback(call);
+                }
                 long totalMs = (System.nanoTime() - startNanos) / 1_000_000;
                 logger.info(String.format(
                         "Watcher init complete: game=%s, userId=%s, isPlayer=%s, onGameThread=%s, viewMs=%d, totalMs=%d, turn=%s, step=%s, thread=%s",
@@ -103,6 +122,15 @@ public class GameSessionWatcher {
         return false;
     }
 
+    /**
+     * Sends queued messages in a separate thread, a caller is not blocked
+     */
+    public void flushCallbacks() {
+        if (!killed) {
+            userManager.getUser(userId).ifPresent(User::flushCallbacksQueue);
+        }
+    }
+
     public void update() {
         if (!killed) {
             userManager.getUser(userId).ifPresent(user -> user.fireCallback(
@@ -112,12 +140,25 @@ public class GameSessionWatcher {
     }
 
     public void inform(final String message) {
-        if (!killed) {
-            userManager.getUser(userId).ifPresent(user -> user.fireCallback(
-                gameCallbackWithBridgeEvents(ClientCallbackMethod.GAME_UPDATE_AND_INFORM,
-                    new GameClientMessage(getGameView(), null, message))));
-        }
+        inform(message, true);
+    }
 
+    /**
+     * @param message additional text to show in feedback panel after update the battlefield
+     * @param sendNow send it or wait next tick, e.g. fill and flush, see GameController.startGame as example
+     */
+    public void inform(final String message, boolean sendNow) {
+        if (!killed) {
+            userManager.getUser(userId).ifPresent(user -> {
+                ClientCallback call = gameCallbackWithBridgeEvents(ClientCallbackMethod.GAME_UPDATE_AND_INFORM,
+                        new GameClientMessage(getGameView(), null, message));
+                if (sendNow) {
+                    user.fireCallback(call);
+                } else {
+                    user.addCallback(call);
+                }
+            });
+        }
     }
 
     public void informPersonal(final String message) {
@@ -202,10 +243,10 @@ public class GameSessionWatcher {
      */
     protected GameView buildGameView(Function<Game, GameView> viewBuilder) {
         if (ThreadUtils.isRunGameThread()) {
-            return viewBuilder.apply(game.copy());
+            return viewBuilder.apply(copyForView(game));
         }
         GameSnapshot snapshot = lastStableGame.get();
-        GameView gameView = viewBuilder.apply(snapshot.game().copy());
+        GameView gameView = viewBuilder.apply(copyForView(snapshot.game()));
         // restamp the seq captured at publish time so seq and board state stay coherent
         gameView.setGameSeq(snapshot.gameSeq());
         return gameView;

@@ -11,6 +11,9 @@ import mage.game.Game;
 import mage.game.events.EntersTheBattlefieldEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
+import mage.util.CardUtil;
+
+import java.util.Objects;
 
 /**
  * @author notgreat
@@ -51,14 +54,18 @@ public class AddCounterEnteringCreatureEffect extends ReplacementEffectImpl {
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         Permanent permanent = ((EntersTheBattlefieldEvent) event).getTarget();
-        return permanent != null && mor.refersTo(permanent, game);
+        return permanent != null
+                && Objects.equals(
+                CardUtil.getMainCardId(game, permanent.getId()),
+                CardUtil.getMainCardId(game, mor.getSourceId())
+        ) && mor.getZoneChangeCounter() == permanent.getZoneChangeCounter(game);
     }
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
         Permanent target = ((EntersTheBattlefieldEvent) event).getTarget();
         if (target != null) {
-            target.addCounters(counters, source.getControllerId(), source, game, event.getAppliedEffects());
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(counters, source.getControllerId(), source);
         }
         return false;
     }

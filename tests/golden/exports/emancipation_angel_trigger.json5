@@ -15,68 +15,88 @@
       "type": "phase_change",
     },
     {
+      "message": "TestPlayer draws seven cards",
+      "seq": 5,
+    },
+    {
+      "message": "Opponent draws seven cards",
+      "seq": 6,
+    },
+    {
+      "message": "TestPlayer keeps hand",
+      "seq": 8,
+    },
+    {
+      "message": "Opponent keeps hand",
+      "seq": 10,
+    },
+    {
       "message": "TestPlayer skips Draw step",
-      "seq": 7,
+      "seq": 11,
     },
     {
       "active_player": "TestPlayer",
       "phase": "BEGINNING",
-      "seq": 8,
+      "seq": 12,
       "step": "DRAW",
       "turn": 1,
       "type": "phase_change",
     },
     {
-      "message": "TestPlayer skip attack",
-      "seq": 11,
+      "message": "TestPlayer skips attack",
+      "seq": 15,
     },
     {
       "active_player": "TestPlayer",
       "phase": "COMBAT",
-      "seq": 12,
+      "seq": 16,
       "step": "DECLARE_ATTACKERS",
       "turn": 1,
       "type": "phase_change",
     },
     {
       "message": "TestPlayer puts Plains from hand onto the Battlefield",
-      "seq": 16,
+      "seq": 20,
     },
     {
       "active_player": "TestPlayer",
       "phase": "POSTCOMBAT_MAIN",
-      "seq": 17,
+      "seq": 21,
       "step": "POSTCOMBAT_MAIN",
       "turn": 1,
       "type": "phase_change",
     },
     {
+      "message": "TestPlayer plays Plains",
+      "seq": 22,
+    },
+    {
       "message": "TestPlayer casts Black Lotus from hand",
-      "seq": 20,
+      "seq": 25,
     },
     {
       "message": "TestPlayer puts Black Lotus from stack onto the Battlefield",
-      "seq": 23,
-    },
-    {
-      "message": "TestPlayer sacrificed Black Lotus (source: Black Lotus)",
-      "seq": 27,
-    },
-    {
-      "message": "TestPlayer casts Emancipation Angel from hand",
       "seq": 28,
     },
     {
-      "message": "TestPlayer puts Emancipation Angel from stack onto the Battlefield",
-      "seq": 31,
-    },
-    {
-      "message": "TestPlayer - Ability triggers: Emancipation Angel - When Emancipation Angel enters, return a permanent you control to its owner's hand.",
+      "message": "TestPlayer sacrificed Black Lotus (source: Black Lotus)",
       "seq": 32,
     },
     {
-      "message": "TestPlayer wants to concede",
+      "message": "TestPlayer casts Emancipation Angel from hand",
+      "seq": 33,
+    },
+    {
+      "message": "TestPlayer puts Emancipation Angel from stack onto the Battlefield",
       "seq": 36,
+    },
+    {
+      "message": "TestPlayer - Ability triggers: Emancipation Angel - When Emancipation Angel enters, return a permanent you control to its owner's hand.",
+      "seq": 37,
+    },
+    {
+      "message": "TestPlayer wants to concede",
+      "seq": 41,
     }
   ],
   "card_data": {
@@ -108,7 +128,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
   "decisions": [
     {
       "action_result": {},
-      "action_seq": 5,
+      "action_seq": 7,
       "action_type": "GAME_ASK",
       "choice_count": 0,
       "choices": [],
@@ -260,14 +280,14 @@ When this creature enters, return a permanent you control to its owner's hand.",
           }
         ],
         "context": "T1 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 9,
+        "game_seq": 13,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
         "response_type": "select",
         "success": true,
       },
-      "action_seq": 9,
+      "action_seq": 13,
       "action_type": "GAME_ASK",
       "choice_count": 0,
       "choices": [],
@@ -293,7 +313,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
     },
     {
       "action_result": {},
-      "action_seq": 9,
+      "action_seq": 13,
       "action_type": "GAME_SELECT",
       "choice_count": 6,
       "choices": [
@@ -361,7 +381,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
       "snapshot_index": 2,
       "step": "PRECOMBAT_MAIN",
       "subsequent_actions": [
-        "TestPlayer skip attack",
+        "TestPlayer skips attack",
       ],
       "turn": 1,
     },
@@ -463,7 +483,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 18,
+        "game_seq": 23,
         "land_drops_used": 1,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
@@ -471,7 +491,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         "success": true,
         "untapped_lands": 1,
       },
-      "action_seq": 18,
+      "action_seq": 23,
       "action_type": "GAME_SELECT",
       "choice_count": 6,
       "choices": [
@@ -639,7 +659,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 19,
+        "game_seq": 24,
         "land_drops_used": 1,
         "message": "Choose spell or ability to play: Black Lotus",
         "respond_with": "choice=0, choice=1, etc. (not yes/no)",
@@ -647,7 +667,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         "success": true,
         "untapped_lands": 1,
       },
-      "action_seq": 19,
+      "action_seq": 24,
       "action_type": "GAME_SELECT",
       "choice_count": 1,
       "choices": [
@@ -766,7 +786,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         ],
         "board_cursor": 8,
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 21,
+        "game_seq": 26,
         "land_drops_used": 1,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=yes (confirm) or choice=no (pass)",
@@ -780,7 +800,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         "success": true,
         "untapped_lands": 1,
       },
-      "action_seq": 21,
+      "action_seq": 26,
       "action_type": "GAME_CHOOSE_ABILITY",
       "choice_count": 1,
       "choices": [
@@ -818,7 +838,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
     },
     {
       "action_result": {},
-      "action_seq": 21,
+      "action_seq": 26,
       "action_type": "GAME_SELECT",
       "choice_count": 0,
       "choices": [],
@@ -926,7 +946,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         ],
         "board_cursor": 12,
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 29,
+        "game_seq": 34,
         "land_drops_used": 1,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=yes (confirm) or choice=no (pass)",
@@ -939,7 +959,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         ],
         "success": true,
       },
-      "action_seq": 29,
+      "action_seq": 34,
       "action_type": "GAME_SELECT",
       "choice_count": 1,
       "choices": [
@@ -982,7 +1002,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
     },
     {
       "action_result": {},
-      "action_seq": 29,
+      "action_seq": 34,
       "action_type": "GAME_SELECT",
       "choice_count": 0,
       "choices": [],
@@ -1011,7 +1031,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
     },
     {
       "action_result": {},
-      "action_seq": 35,
+      "action_seq": 40,
       "action_type": "GAME_TARGET",
       "choice_count": 2,
       "choices": [
@@ -1056,10 +1076,10 @@ When this creature enters, return a permanent you control to its owner's hand.",
   "deck_type": "Constructed - Legacy",
   "game_over": {
     "message": "Opponent",
-    "seq": 37,
+    "seq": 42,
   },
   "game_type": "Two Player Duel",
-  "harness_epoch": 60,
+  "harness_epoch": 61,
   "id": "emancipation_angel_trigger",
   "llm_events": [
     {
@@ -1098,7 +1118,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
       "args": {
         "choice": "0",
       },
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -1185,7 +1205,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         ],
         "board_cursor": 2,
         "context": "T1 ()",
-        "game_seq": 5,
+        "game_seq": 7,
         "message": "Mulligan down to 6 cards?",
         "respond_with": "choice=yes or choice=no",
         "response_type": "boolean",
@@ -1251,7 +1271,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 4,
@@ -1267,7 +1287,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
       "args": {
         "board_cursor": 2,
       },
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -1275,7 +1295,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         "board_cursor": 2,
         "board_unchanged": true,
         "context": "T1 ()",
-        "game_seq": 5,
+        "game_seq": 7,
         "message": "Mulligan down to 6 cards?",
         "respond_with": "choice=yes or choice=no",
         "response_type": "boolean",
@@ -1341,7 +1361,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 6,
@@ -1359,7 +1379,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
       "args": {
         "choice": "no",
       },
-      "game_seq": 9,
+      "game_seq": 13,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -1491,7 +1511,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
           }
         ],
         "context": "T1 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 9,
+        "game_seq": 13,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
@@ -1504,7 +1524,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 9,
+      "game_seq": 13,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 8,
@@ -1520,7 +1540,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
       "args": {
         "board_cursor": 3,
       },
-      "game_seq": 15,
+      "game_seq": 19,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -1651,7 +1671,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 15,
+        "game_seq": 19,
         "has_playable_cards": true,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
@@ -1665,7 +1685,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 15,
+      "game_seq": 19,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 10,
@@ -1683,7 +1703,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
       "args": {
         "choice": "p12",
       },
-      "game_seq": 18,
+      "game_seq": 23,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -1782,7 +1802,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 18,
+        "game_seq": 23,
         "land_drops_used": 1,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
@@ -1796,7 +1816,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 18,
+      "game_seq": 23,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 12,
@@ -1814,7 +1834,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
       "args": {
         "choice": "p10",
       },
-      "game_seq": 19,
+      "game_seq": 24,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -1910,7 +1930,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 19,
+        "game_seq": 24,
         "land_drops_used": 1,
         "message": "Choose spell or ability to play: Black Lotus",
         "respond_with": "choice=0, choice=1, etc. (not yes/no)",
@@ -1924,7 +1944,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 19,
+      "game_seq": 24,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 14,
@@ -1942,7 +1962,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
       "args": {
         "choice": "0",
       },
-      "game_seq": 21,
+      "game_seq": 26,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -2023,7 +2043,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         ],
         "board_cursor": 8,
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 21,
+        "game_seq": 26,
         "land_drops_used": 1,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=yes (confirm) or choice=no (pass)",
@@ -2043,7 +2063,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 21,
+      "game_seq": 26,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 16,
@@ -2059,7 +2079,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
       "args": {
         "board_cursor": 8,
       },
-      "game_seq": 24,
+      "game_seq": 29,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -2159,7 +2179,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 24,
+        "game_seq": 29,
         "has_playable_cards": true,
         "land_drops_used": 1,
         "message": "Play spells and abilities",
@@ -2174,7 +2194,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 24,
+      "game_seq": 29,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 18,
@@ -2192,7 +2212,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
       "args": {
         "choice": "p11",
       },
-      "game_seq": 29,
+      "game_seq": 34,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -2274,7 +2294,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         ],
         "board_cursor": 12,
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 29,
+        "game_seq": 34,
         "land_drops_used": 1,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=yes (confirm) or choice=no (pass)",
@@ -2293,7 +2313,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 29,
+      "game_seq": 34,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 20,
@@ -2309,7 +2329,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
       "args": {
         "board_cursor": 12,
       },
-      "game_seq": 35,
+      "game_seq": 40,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -2420,7 +2440,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 35,
+        "game_seq": 40,
         "land_drops_used": 1,
         "message": "Select a permanent you control",
         "required": true,
@@ -2632,7 +2652,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         }
       ],
       "priority_player": null,
-      "seq": 5,
+      "seq": 7,
       "stack": [],
       "step": null,
       "turn": 1,
@@ -2761,7 +2781,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 9,
+      "seq": 13,
       "stack": [],
       "step": "PRECOMBAT_MAIN",
       "turn": 1,
@@ -2890,7 +2910,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         }
       ],
       "priority_player": "Opponent",
-      "seq": 10,
+      "seq": 14,
       "stack": [],
       "step": "PRECOMBAT_MAIN",
       "turn": 1,
@@ -3019,7 +3039,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 13,
+      "seq": 17,
       "stack": [],
       "step": "DECLARE_ATTACKERS",
       "turn": 1,
@@ -3148,7 +3168,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         }
       ],
       "priority_player": "Opponent",
-      "seq": 14,
+      "seq": 18,
       "stack": [],
       "step": "DECLARE_ATTACKERS",
       "turn": 1,
@@ -3277,7 +3297,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 15,
+      "seq": 19,
       "stack": [],
       "step": "POSTCOMBAT_MAIN",
       "turn": 1,
@@ -3408,7 +3428,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 18,
+      "seq": 23,
       "stack": [],
       "step": "POSTCOMBAT_MAIN",
       "turn": 1,
@@ -3497,533 +3517,6 @@ When this creature enters, return a permanent you control to its owner's hand.",
                 "TestPlayer",
               ]
             },
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 21,
-      "stack": [
-        {
-          "controller": "TestPlayer",
-          "id": "p23",
-          "mana_cost": "{0}",
-          "name": "Black Lotus",
-        }
-      ],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 1,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Plains",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p11",
-              "name": "Emancipation Angel",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
-      "seq": 22,
-      "stack": [
-        {
-          "controller": "TestPlayer",
-          "id": "p23",
-          "mana_cost": "{0}",
-          "name": "Black Lotus",
-        }
-      ],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 1,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p10",
-              "name": "Black Lotus",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            },
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Plains",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p11",
-              "name": "Emancipation Angel",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 24,
-      "stack": [],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 1,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p10",
-              "name": "Black Lotus",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            },
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Plains",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 25,
-      "stack": [
-        {
-          "controller": "TestPlayer",
-          "id": "p24",
-          "mana_cost": "{1}{W}{W}",
-          "name": "Emancipation Angel",
-        }
-      ],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 1,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p10",
-              "name": "Black Lotus",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            },
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Plains",
-              "summoning_sick": true,
-              "tapped": true,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
             {
               "id": "p13",
               "name": "Plains",
@@ -4063,6 +3556,533 @@ When this creature enters, return a permanent you control to its owner's hand.",
       "stack": [
         {
           "controller": "TestPlayer",
+          "id": "p23",
+          "mana_cost": "{0}",
+          "name": "Black Lotus",
+        }
+      ],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 1,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p11",
+              "name": "Emancipation Angel",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 27,
+      "stack": [
+        {
+          "controller": "TestPlayer",
+          "id": "p23",
+          "mana_cost": "{0}",
+          "name": "Black Lotus",
+        }
+      ],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 1,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p10",
+              "name": "Black Lotus",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p11",
+              "name": "Emancipation Angel",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 29,
+      "stack": [],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 1,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p10",
+              "name": "Black Lotus",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 30,
+      "stack": [
+        {
+          "controller": "TestPlayer",
+          "id": "p24",
+          "mana_cost": "{1}{W}{W}",
+          "name": "Emancipation Angel",
+        }
+      ],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 1,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p10",
+              "name": "Black Lotus",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": true,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 31,
+      "stack": [
+        {
+          "controller": "TestPlayer",
           "id": "p24",
           "mana_cost": "{1}{W}{W}",
           "name": "Emancipation Angel",
@@ -4191,7 +4211,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 29,
+      "seq": 34,
       "stack": [
         {
           "controller": "TestPlayer",
@@ -4323,7 +4343,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         }
       ],
       "priority_player": "Opponent",
-      "seq": 30,
+      "seq": 35,
       "stack": [
         {
           "controller": "TestPlayer",
@@ -4465,7 +4485,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 33,
+      "seq": 38,
       "stack": [
         {
           "controller": "TestPlayer",
@@ -4608,7 +4628,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         }
       ],
       "priority_player": "Opponent",
-      "seq": 34,
+      "seq": 39,
       "stack": [
         {
           "controller": "TestPlayer",
@@ -4717,7 +4737,7 @@ When this creature enters, return a permanent you control to its owner's hand.",
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 37,
+      "seq": 42,
       "stack": [
         {
           "controller": "TestPlayer",

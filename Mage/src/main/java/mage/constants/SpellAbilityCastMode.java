@@ -14,8 +14,10 @@ import mage.game.stack.Spell;
 public enum SpellAbilityCastMode {
     NORMAL("Normal"),
     MADNESS("Madness"),
+    MIRACLE("Miracle"),
     FLASHBACK("Flashback"),
     HARMONIZE("Harmonize"),
+    BEAM_ME_UP("Beam me up"),
     BESTOW("Bestow"),
     PROTOTYPE("Prototype"),
     MORPH("Morph", false, true), // and megamorph
@@ -62,8 +64,8 @@ public enum SpellAbilityCastMode {
 
     public Card getTypeModifiedCardObjectCopy(Card card, SpellAbility spellAbility, Game game) {
         Card cardCopy = card.copy();
-        if (this.isTransformed) {
-            Card tmp = card.getSecondCardFace();
+        if (this.isTransformed && !(card instanceof Spell)) {
+            Card tmp = card.getMainCard().getSecondCardFace();
             if (tmp != null) {
                 cardCopy = tmp.copy();
             }
@@ -92,8 +94,10 @@ public enum SpellAbilityCastMode {
                 break;
             case NORMAL:
             case MADNESS:
+            case MIRACLE:
             case FLASHBACK:
             case HARMONIZE:
+            case BEAM_ME_UP:
             case DISTURB:
             case PLOT:
             case MORE_THAN_MEETS_THE_EYE:

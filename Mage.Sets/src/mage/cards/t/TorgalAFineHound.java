@@ -29,6 +29,7 @@ import mage.watchers.Watcher;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -124,7 +125,10 @@ class TorgalAFineHoundEffect extends ReplacementEffectImpl {
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         Spell spell = (Spell) getValue("spellCast");
-        return spell != null && event.getTargetId().equals(spell.getCard().getId());
+        return spell != null && Objects.equals(
+                CardUtil.getMainCardId(game, event.getTargetId()),
+                CardUtil.getMainCardId(game, spell.getSourceId())
+        );
     }
 
     @Override
@@ -134,10 +138,7 @@ class TorgalAFineHoundEffect extends ReplacementEffectImpl {
         if (creature == null || count < 1) {
             return false;
         }
-        creature.addCounters(
-                CounterType.P1P1.createInstance(count), source.getControllerId(),
-                source, game, event.getAppliedEffects()
-        );
+        ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(count), source.getControllerId(), source);
         discard();
         return false;
     }

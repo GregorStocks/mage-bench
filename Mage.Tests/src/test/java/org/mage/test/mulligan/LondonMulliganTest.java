@@ -1,14 +1,28 @@
 package org.mage.test.mulligan;
 
 import com.google.common.collect.Sets;
+import mage.cards.CardSetInfo;
+import mage.cards.decks.Deck;
+import mage.cards.s.Squire;
+import mage.constants.MultiplayerAttackOption;
+import mage.constants.RangeOfInfluence;
+import mage.constants.Rarity;
+import mage.game.Game;
+import mage.game.GameOptions;
+import mage.game.TwoPlayerDuel;
 import mage.game.mulligan.MulliganType;
+import mage.player.ai.ComputerPlayer;
 import org.junit.Test;
 
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.junit.Assert.assertEquals;
 
+/**
+ * @author hitch17, JayDi85
+ */
 public class LondonMulliganTest extends MulliganTestBase {
     protected MulliganType getMullType() {
         return MulliganType.LONDON;
@@ -394,5 +408,95 @@ public class LondonMulliganTest extends MulliganTestBase {
         scenario.run(() -> {
             scenario.assertSizes(0, 40);
         });
+    }
+
+    @Test
+    public void testLondonMulligan_TwoPlayersBothMulligan_BottomBeforeNextDeclarations() {
+        // CR 103.5: when both players mulligan in the same round, both put cards on the bottom
+        // as part of taking the mulligan before the next round of keep/mulligan declarations begins.
+        MulliganScenarioTest scenario = new MulliganScenarioTest(getMullType(), 0);
+        List<String> order = new ArrayList<>();
+
+        scenario.mulligan(() -> {
+            scenario.assertSizes(7, 33);
+            order.add("p1:mulligan");
+            return true;
+        });
+        scenario.mulliganPlayer2(() -> {
+            assertEquals(7, scenario.getPlayer2Hand().size());
+            order.add("p2:mulligan");
+            return true;
+        });
+        scenario.discardBottom(count -> {
+            scenario.assertSizes(7, 33);
+            assertEquals(1, count);
+            order.add("p1:bottom");
+            return Collections.singletonList(scenario.getHand().iterator().next());
+        });
+        scenario.discardBottomPlayer2(count -> {
+            assertEquals(7, scenario.getPlayer2Hand().size());
+            assertEquals(1, count);
+            order.add("p2:bottom");
+            return Collections.singletonList(scenario.getPlayer2Hand().iterator().next());
+        });
+        scenario.mulligan(() -> {
+            scenario.assertSizes(6, 34);
+            order.add("p1:keep");
+            return false;
+        });
+        scenario.mulliganPlayer2(() -> {
+            assertEquals(6, scenario.getPlayer2Hand().size());
+            order.add("p2:keep");
+            return false;
+        });
+
+        scenario.run(() -> {
+            scenario.assertSizes(6, 34);
+            assertEquals(6, scenario.getPlayer2Hand().size());
+            assertEquals(34, scenario.getPlayer2Library().size());
+            assertEquals(
+                    Arrays.asList("p1:mulligan", "p2:mulligan", "p1:bottom", "p2:bottom", "p1:keep", "p2:keep"),
+                    order
+            );
+        });
+    }
+
+    @Test
+    public void testLondonMulligan_AIMulliganStopsAtFiveCards() {
+        // ComputerPlayer keeps once hand size drops below 6 (after 2 mulligans -> 5 cards),
+        // rather than mulliganing down to 0 cards on an all-nonland deck.
+        Game game = new TwoPlayerDuel(
+                MultiplayerAttackOption.LEFT,
+                RangeOfInfluence.ONE,
+                getMullType().getMulligan(0),
+                60,
+                20,
+                7
+        ) {
+            @Override
+            protected void play(UUID nextPlayerId) {
+            }
+        };
+        GameOptions options = new GameOptions();
+        options.skipInitShuffling = true;
+        game.setGameOptions(options);
+
+        ComputerPlayer aiPlayer = new ComputerPlayer("ai", RangeOfInfluence.ONE);
+        Deck noLandDeck = new Deck();
+        Stream.generate(() -> new Squire(aiPlayer.getId(), new CardSetInfo("Squire", "TEST", "2", Rarity.COMMON)))
+                .limit(40)
+                .forEach(noLandDeck.getCards()::add);
+        game.loadCards(noLandDeck.getCards(), aiPlayer.getId());
+        game.addPlayer(aiPlayer, noLandDeck);
+
+        MulliganStubPlayer opponent = new MulliganStubPlayer("p2", RangeOfInfluence.ONE);
+        Deck opponentDeck = generateDeck(opponent.getId(), 40);
+        game.loadCards(opponentDeck.getCards(), opponent.getId());
+        game.addPlayer(opponent, opponentDeck);
+
+        game.start(aiPlayer.getId());
+
+        assertEquals("AI player must stop mulliganing at 5 cards", 5, aiPlayer.getHand().size());
+        assertEquals(35, aiPlayer.getLibrary().size());
     }
 }

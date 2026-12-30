@@ -23,7 +23,6 @@ import java.util.stream.Collectors;
 public class AlternativeCostSourceAbility extends StaticAbility implements AlternativeSourceCosts {
 
     private static final String ALTERNATIVE_COST_ACTIVATION_KEY = "AlternativeCostActivated";
-    private static final String ALTERNATIVE_DYNAMIC_COST_ACTIVATED_KEY = "AlternativeDynamicCostActivated";
 
     private Costs<AlternativeCost> alternateCosts = new CostsImpl<>();
     protected Condition condition;
@@ -79,7 +78,7 @@ public class AlternativeCostSourceAbility extends StaticAbility implements Alter
 
     protected AlternativeCostSourceAbility(final AlternativeCostSourceAbility ability) {
         super(ability);
-        this.alternateCosts = ability.alternateCosts;
+        this.alternateCosts = ability.alternateCosts.copy();
         this.condition = ability.condition;
         this.rule = ability.rule;
         this.filter = ability.filter;
@@ -108,7 +107,7 @@ public class AlternativeCostSourceAbility extends StaticAbility implements Alter
     @Override
     public boolean isAvailable(Ability source, Game game) {
         boolean conditionApplies = condition == null || condition.apply(game, source);
-        boolean filterApplies = filter == null || filter.match(game.getCard(source.getSourceId()), game);
+        boolean filterApplies = filter == null || filter.match(game.getCard(source.getSourceId()), source.getControllerId(), source, game);
 
         return conditionApplies && filterApplies;
     }
@@ -159,6 +158,7 @@ public class AlternativeCostSourceAbility extends StaticAbility implements Alter
 
     @Override
     public boolean activateAlternativeCosts(Ability ability, Game game) {
+        this.resetCost();
         Costs<AlternativeCost> alternativeCostsToCheck;
         if (dynamicCost != null) {
             alternativeCostsToCheck = new CostsImpl<>();
@@ -167,7 +167,8 @@ public class AlternativeCostSourceAbility extends StaticAbility implements Alter
             alternativeCostsToCheck = this.alternateCosts;
         }
         if (ability instanceof SpellAbility) {
-            ability.getManaCostsToPay().removeIf(VariableCost.class::isInstance);
+            ability.getManaCostsToPay().removeIf(cost -> cost instanceof VariableCost
+                    && ((VariableCost) cost).getCostType() != VariableCostType.ADDITIONAL);
             CardUtil.reduceCost((SpellAbility) ability, ability.getManaCosts());
 
         } else {
@@ -188,12 +189,7 @@ public class AlternativeCostSourceAbility extends StaticAbility implements Alter
             }
         }
 
-        // Those cost have been paid, we want to store them.
-        if (dynamicCost != null) {
-            rememberDynamicCost(game, ability, alternativeCostsToCheck);
-        }
-
-        // save activated status
+        // save activated status in GameState so rollbacks and zone changes reset it automatically
         doActivate(game, ability);
         return true;
     }
@@ -210,20 +206,6 @@ public class AlternativeCostSourceAbility extends StaticAbility implements Alter
         // can't use sourceId cause copied cards are different...
         // TODO: enable sourceId after copy card fix (it must copy cards with all related game state values)
         return ALTERNATIVE_COST_ACTIVATION_KEY + "_" + alternativeCostOriginalId + "_" /*+ sourceId + "_"*/ + sourceZCC;
-    }
-
-    private void rememberDynamicCost(Game game, Ability ability, Costs<AlternativeCost> costs) {
-        game.getState().setValue(getDynamicCostActivatedKey(ability), costs);
-    }
-
-    private String getDynamicCostActivatedKey(Ability source) {
-        return getDynamicCostActivatedKey(this.getOriginalId(), source.getSourceId(), source.getStackMomentSourceZCC());
-    }
-
-    private static String getDynamicCostActivatedKey(UUID alternativeCostOriginalId, UUID sourceId, int sourceZCC) {
-        // can't use sourceId cause copied cards are different...
-        // TODO: enable sourceId after copy card fix (it must copy cards with all related game state values)
-        return ALTERNATIVE_DYNAMIC_COST_ACTIVATED_KEY + "_" + alternativeCostOriginalId + "_" /*+ sourceId + "_"*/ + sourceZCC;
     }
 
     /**
@@ -251,20 +233,10 @@ public class AlternativeCostSourceAbility extends StaticAbility implements Alter
 
     @Override
     public boolean isActivated(Ability source, Game game) {
-        Costs<AlternativeCost> alternativeCostsToCheck = dynamicCost != null
-                ? (Costs<AlternativeCost>) game.getState().getValue(getDynamicCostActivatedKey(source))
-                : this.alternateCosts;
-
-        if (alternativeCostsToCheck == null) {
+        if (source == null || game == null) {
             return false;
         }
-
-        for (AlternativeCost cost : alternativeCostsToCheck) {
-            if (cost.isActivated(game)) {
-                return true;
-            }
-        }
-        return onlyMana && alternativeCostsToCheck.isEmpty();
+        return getActivatedStatus(game, source, this.getOriginalId(), false);
     }
 
     @Override
@@ -274,7 +246,9 @@ public class AlternativeCostSourceAbility extends StaticAbility implements Alter
 
     @Override
     public void resetCost() {
-
+        for (AlternativeCost cost : alternateCosts) {
+            cost.reset();
+        }
     }
 
     @Override

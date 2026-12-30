@@ -83,7 +83,7 @@ public final class BridgeOracleTextService {
             requireOracleName(oracleCard),
             normalizeOptionalField(oracleCard.getManaCostStr()),
             normalizeOptionalType(oracleCard.getTypeText()),
-            BridgePromptFormatting.stripHtmlList(oracleCard.getRules()),
+            BridgePromptFormatting.stripHtmlList(oracleCard.getCombinedRules()),
             oracleCard.isCreature() && oracleCard.getPower() != null ? oracleCard.getPower() : null,
             oracleCard.isCreature() && oracleCard.getPower() != null ? oracleCard.getToughness() : null,
             oracleCard.isPlaneswalker() ? normalizeNonZeroField(oracleCard.getStartingLoyalty()) : null,
@@ -126,20 +126,8 @@ public final class BridgeOracleTextService {
     }
 
     private static CardInfo findSecondFace(CardInfo ci) {
-        String secondName = ci.getSecondSideName();
-        if (secondName == null || secondName.isEmpty()) {
-            secondName = ci.getDoubleFacedSecondSideName();
-        }
-        if (secondName == null || secondName.isEmpty()) {
-            secondName = ci.getFlipCardName();
-        }
-        if (secondName == null || secondName.isEmpty()) {
-            secondName = ci.getSpellOptionCardName();
-        }
-        if (secondName == null || secondName.isEmpty()) {
-            return null;
-        }
-        return CardRepository.instance.findCard(secondName);
+        String secondName = ci.getAlternativeName();
+        return secondName == null ? null : CardRepository.instance.findCard(secondName);
     }
 
     private static String joinManaCosts(List<String> manaCosts) {

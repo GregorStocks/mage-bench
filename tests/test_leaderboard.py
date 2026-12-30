@@ -232,7 +232,8 @@ def test_extract_placements_no_winner():
     assert result == {}
 
 
-def test_extract_placements_from_game_file():
+@pytest.mark.parametrize("punctuation", ["", "."])
+def test_extract_placements_from_game_file(punctuation: str):
     """Falls back to reading full game JSON for elimination order."""
     with tempfile.TemporaryDirectory() as tmpdir:
         games_dir = Path(tmpdir)
@@ -243,8 +244,8 @@ def test_extract_placements_from_game_file():
             [_pilot("Alice", "a/x"), _pilot("Bob", "b/y"), _pilot("Carol", "c/z")],
         )
         game["actions"] = [
-            {"seq": 100, "message": "Carol has lost the game."},
-            {"seq": 200, "message": "Bob has lost the game."},
+            {"seq": 100, "message": f"Carol has lost the game{punctuation}"},
+            {"seq": 200, "message": f"Bob has lost the game{punctuation}"},
         ]
         (games_dir / "g1.json5.gz").write_bytes(_dump(game))
 

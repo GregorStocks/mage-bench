@@ -35,13 +35,19 @@ public abstract class ActivatedManaAbilityImpl extends ActivatedAbilityImpl impl
 
     protected ActivatedManaAbilityImpl(final ActivatedManaAbilityImpl ability) {
         super(ability);
-        this.netMana.addAll(ability.netMana);
+        for (Mana mana : ability.netMana) {
+            this.netMana.add(mana.copy());
+        }
         this.undoPossible = ability.undoPossible;
         this.poolDependant = ability.poolDependant;
     }
 
     @Override
     public ActivationStatus canActivate(UUID playerId, Game game) {
+        // 605.3c Once a player begins to activate a mana ability, that ability can't be activated again until it has resolved.
+        if (game.getState().isActivatingManaAbility(this)) {
+            return ActivationStatus.getFalse();
+        }
         // check if player is in the process of playing spell costs and they are no longer allowed to use
         // activated mana abilities (e.g. because they started to use improvise or convoke)
         StackObject stackObject = game.getStack().getFirstOrNull();

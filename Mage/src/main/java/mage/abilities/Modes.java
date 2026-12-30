@@ -40,6 +40,7 @@ public class Modes extends LinkedHashMap<UUID, Mode> implements Copyable<Modes> 
     private final List<UUID> selectedModes = new ArrayList<>(); // all selected modes (this + duplicate), use getSelectedModes all the time to keep modes order
     private final Map<UUID, Mode> selectedDuplicateModes = new LinkedHashMap<>(); // for 2x selects: additional selected modes
     private final Map<UUID, UUID> selectedDuplicateToOriginalModeRefs = new LinkedHashMap<>(); // for 2x selects: stores ref from duplicate to original mode
+    private UUID choosingPlayerId; // player who chose the selected modes (controller or opponent), example: dilemma
 
     private int minModes;
     private int maxModes;
@@ -56,6 +57,7 @@ public class Modes extends LinkedHashMap<UUID, Mode> implements Copyable<Modes> 
     private boolean mayChooseSameModeMoreThanOnce = false; // example: choose three... you may choose the same mode more than once
     private boolean mayChooseNone = false;
     private boolean isRandom = false; // random from available modes, not modes TODO: research rules of Cult of Skaro after WHO release (is it random from all modes or from available/valid)
+    private Condition chooseInsteadOfRandomCondition; // random modes, but if condition then you choose instead (example: choose one at random. If ..., you choose one instead)
 
     public Modes() {
         // add default mode
@@ -77,6 +79,7 @@ public class Modes extends LinkedHashMap<UUID, Mode> implements Copyable<Modes> 
             selectedDuplicateModes.put(entry.getKey(), entry.getValue().copy());
         }
         selectedDuplicateToOriginalModeRefs.putAll(modes.selectedDuplicateToOriginalModeRefs);
+        this.choosingPlayerId = modes.choosingPlayerId;
 
         this.minModes = modes.minModes;
         this.maxModes = modes.maxModes;
@@ -93,6 +96,7 @@ public class Modes extends LinkedHashMap<UUID, Mode> implements Copyable<Modes> 
         this.mayChooseSameModeMoreThanOnce = modes.mayChooseSameModeMoreThanOnce;
         this.mayChooseNone = modes.mayChooseNone;
         this.isRandom = modes.isRandom;
+        this.chooseInsteadOfRandomCondition = modes.chooseInsteadOfRandomCondition;
 
         // current mode must be "copied" at the end
         this.selectedModes.addAll(modes.getSelectedModes()); // TODO: bugged - can lost multi selects here?
@@ -304,6 +308,14 @@ public class Modes extends LinkedHashMap<UUID, Mode> implements Copyable<Modes> 
         return this.chooseController;
     }
 
+    /**
+     * Returns the player who chose the selected modes on the last choose call:
+     * the controller, or the opponent who chose them for "an opponent chooses" modes
+     */
+    public UUID getChoosingPlayerId() {
+        return this.choosingPlayerId;
+    }
+
     public void setActiveMode(Mode mode) {
         setActiveMode(mode.getId());
     }
@@ -343,6 +355,9 @@ public class Modes extends LinkedHashMap<UUID, Mode> implements Copyable<Modes> 
     }
 
     public boolean choose(Game game, Ability source) {
+        // the controller chooses the modes, unless an opponent is selected to choose them below
+        this.choosingPlayerId = source.getControllerId();
+
         // in multi-modal abilities it must keep already selected modes and targets
         // to make sure AI simulations will keep predefined setup (modes + targets)
         if (this.isPreselected()) {
@@ -397,7 +412,7 @@ public class Modes extends LinkedHashMap<UUID, Mode> implements Copyable<Modes> 
             }
 
             // choose random
-            if (this.isRandom) {
+            if (this.isRandom && (chooseInsteadOfRandomCondition == null || !chooseInsteadOfRandomCondition.apply(game, source))) {
                 // TODO: research rules of Cult of Skaro after WHO release (is it random from all modes or from available/valid)
                 this.addSelectedMode(availableModes.get(RandomUtil.nextInt(availableModes.size())).getId());
                 return isSelectedValid(source, game);
@@ -434,6 +449,7 @@ public class Modes extends LinkedHashMap<UUID, Mode> implements Copyable<Modes> 
             if (player == null) {
                 return false;
             }
+            this.choosingPlayerId = playerId;
 
             // player chooses modes manually
             logger.debug("modes choose, before clear, currentMode = " + currentMode + " " + game);
@@ -744,6 +760,15 @@ public class Modes extends LinkedHashMap<UUID, Mode> implements Copyable<Modes> 
 
     public void setRandom(boolean isRandom) {
         this.isRandom = isRandom;
+    }
+
+    /**
+     * Choose modes at random, but if the condition is true then you choose instead
+     * (example: choose one at random. If you discarded a card this turn, you choose one instead)
+     */
+    public void setRandom(Condition chooseInsteadOfRandomCondition) {
+        this.isRandom = true;
+        this.chooseInsteadOfRandomCondition = chooseInsteadOfRandomCondition;
     }
 
     public boolean isLimitUsageResetOnNewTurn() {

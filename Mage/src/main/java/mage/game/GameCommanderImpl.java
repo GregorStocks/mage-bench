@@ -7,6 +7,7 @@ import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.effects.common.InfoEffect;
 import mage.abilities.effects.common.continuous.CommanderReplacementEffect;
 import mage.abilities.effects.common.cost.CommanderCostModification;
+import mage.abilities.effects.common.ruleModifying.CastOnlyOneCommanderPerGameEffect;
 import mage.abilities.keyword.CompanionAbility;
 import mage.cards.Card;
 import mage.choices.ChoiceColor;
@@ -18,12 +19,16 @@ import mage.players.Player;
 import mage.watchers.common.CommanderInfoWatcher;
 
 import java.util.*;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public abstract class GameCommanderImpl extends GameImpl {
 
     // private final Map<UUID, Cards> mulliganedCards = new HashMap<>();
     protected boolean checkCommanderDamage = true;
+
+    // Duel Commander: a player can cast only one of their commanders from the command zone each game
+    protected boolean castOnlyOneCommanderPerGame = false;
 
     // old commander's versions (before 2017) restrict return from hand or library to command zone
     protected boolean alsoHand = true;    // replace commander going to hand
@@ -43,6 +48,7 @@ public abstract class GameCommanderImpl extends GameImpl {
         this.alsoLibrary = game.alsoLibrary;
         this.startingPlayerSkipsDraw = game.startingPlayerSkipsDraw;
         this.checkCommanderDamage = game.checkCommanderDamage;
+        this.castOnlyOneCommanderPerGame = game.castOnlyOneCommanderPerGame;
     }
 
     private void handlePipers(Player player, Set<Card> commanders) {
@@ -158,6 +164,9 @@ public abstract class GameCommanderImpl extends GameImpl {
         // all commander effects must be independent from sourceId or controllerId
         commanderAbility.addEffect(new CommanderReplacementEffect(commander.getId(), alsoHand, alsoLibrary, false, "Commander"));
         commanderAbility.addEffect(new CommanderCostModification(commander));
+        if (castOnlyOneCommanderPerGame) {
+            commanderAbility.addEffect(new CastOnlyOneCommanderPerGameEffect(commander));
+        }
     }
 
     //20130711
@@ -208,7 +217,7 @@ public abstract class GameCommanderImpl extends GameImpl {
 //                }
 //            }
 //            player.drawCards(numCards - deduction, this);
-//            fireInformEvent(new StringBuilder(player.getLogName())
+//            informPlayers(new StringBuilder(player.getLogName())
 //                    .append(" mulligans ")
 //                    .append(numCards)
 //                    .append(numCards == 1 ? " card" : " cards")
@@ -246,6 +255,7 @@ public abstract class GameCommanderImpl extends GameImpl {
      */
     @Override
     protected boolean checkStateBasedActions() {
+        Set<Player> losingPlayers = new LinkedHashSet<>();
         for (Player player : getPlayers().values()) {
             if (!player.isInGame()) {
                 continue;
@@ -259,12 +269,19 @@ public abstract class GameCommanderImpl extends GameImpl {
                 for (Map.Entry<UUID, Integer> entrySet : damageWatcher.getDamageToPlayer().entrySet()) {
                     if (entrySet.getValue() > 20) {
                         Player opponent = getPlayer(entrySet.getKey());
-                        if (opponent != null && !opponent.hasLost()) {
-                            opponent.lost(this);
+                        if (opponent != null && !opponent.hasLost() && !losingPlayers.contains(opponent) && opponent.canLose(this)) {
+                            losingPlayers.add(opponent);
                         }
                     }
                 }
             }
+        }
+        // 704.3 / 800.4i: snapshot all simultaneously losing players before any leave() mutates the battlefield
+        if (!losingPlayers.isEmpty()) {
+            rememberLeftPlayersGames(losingPlayers.stream().map(Player::getId).collect(Collectors.toList()));
+        }
+        for (Player opponent : losingPlayers) {
+            opponent.lostForced(this);
         }
         return super.checkStateBasedActions();
     }
@@ -283,6 +300,14 @@ public abstract class GameCommanderImpl extends GameImpl {
 
     public void setCheckCommanderDamage(boolean checkCommanderDamage) {
         this.checkCommanderDamage = checkCommanderDamage;
+    }
+
+    public boolean isCastOnlyOneCommanderPerGame() {
+        return castOnlyOneCommanderPerGame;
+    }
+
+    public void setCastOnlyOneCommanderPerGame(boolean castOnlyOneCommanderPerGame) {
+        this.castOnlyOneCommanderPerGame = castOnlyOneCommanderPerGame;
     }
 
     public void addCommander(Card card, Player player) {

@@ -3,6 +3,8 @@ package mage.abilities;
 import mage.ApprovingObject;
 import mage.MageIdentifier;
 import mage.MageObject;
+import mage.abilities.costs.Cost;
+import mage.abilities.costs.Costs;
 import mage.abilities.costs.mana.ManaCost;
 import mage.abilities.costs.mana.VariableManaCost;
 import mage.abilities.keyword.FlashAbility;
@@ -13,6 +15,8 @@ import mage.constants.*;
 import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.players.Player;
+import mage.players.PlayerCastSourceIdWithAlternativeItem;
+import mage.players.PlayerCastSourceIdWithAlternativeList;
 import mage.util.CardUtil;
 
 import java.util.*;
@@ -194,37 +198,65 @@ public class SpellAbility extends ActivatedAbilityImpl {
             // Alternate spell abilities (Flashback, Overload) can't be cast with no mana to pay option
             if (getSpellAbilityType() == SpellAbilityType.BASE_ALTERNATE) {
                 Player player = game.getPlayer(playerId);
-                if (player != null
-                        && !player.getCastSourceIdWithAlternateMana()
-                        .getOrDefault(getSourceId(), Collections.emptySet())
-                        .isEmpty()
-                ) {
+                PlayerCastSourceIdWithAlternativeList alternateList = player != null
+                        ? player.getCastSourceIdWithAlternateCosts().get(getSourceId())
+                        : null;
+                if (alternateList != null && !alternateList.isEmpty()) {
                     return ActivationStatus.getFalse();
                 }
             }
 
-            // can pay all costs and choose targets
-            if (getCosts().canPay(this, this, playerId, game)) {
-                if (getSpellAbilityType() == SpellAbilityType.SPLIT_FUSED) {
+            // fused split cards can be cast from hand only, without AsThough approving objects
+            // see https://www.mtgsalvation.com/forums/magic-fundamentals/magic-rulings/magic-rulings-archives/251926-snapcaster-mage-and-fuse
+            if (getSpellAbilityType() == SpellAbilityType.SPLIT_FUSED) {
+                if (getCosts().canPay(this, this, playerId, game)) {
                     SplitCard splitCard = (SplitCard) game.getCard(getSourceId());
-                    if (splitCard != null) {
-                        // fused can be called from hand only, so not permitting object allows or other zones checks
-                        // see https://www.mtgsalvation.com/forums/magic-fundamentals/magic-rulings/magic-rulings-archives/251926-snapcaster-mage-and-fuse
-                        if (game.getState().getZone(splitCard.getId()) == Zone.HAND) {
-                            return ActivationStatus.withoutApprovingObject(splitCard.getLeftHalfCard().getSpellAbility().canChooseTarget(game, playerId)
-                                    && splitCard.getRightHalfCard().getSpellAbility().canChooseTarget(game, playerId));
-                        }
-                    }
-                    return ActivationStatus.getFalse();
-                } else {
-                    if (canChooseTarget(game, playerId)) {
-                        if (approvingObjects == null || approvingObjects.isEmpty()) {
-                            return ActivationStatus.withoutApprovingObject(true);
-                        } else {
-                            return new ActivationStatus(approvingObjects);
-                        }
+                    if (splitCard != null && game.getState().getZone(splitCard.getId()) == Zone.HAND) {
+                        return ActivationStatus.withoutApprovingObject(
+                                splitCard.getLeftHalfCard().getSpellAbility().canChooseTarget(game, playerId)
+                                        && splitCard.getRightHalfCard().getSpellAbility().canChooseTarget(game, playerId)
+                        );
                     }
                 }
+                return ActivationStatus.getFalse();
+            }
+
+            // regular cast without AsThough approving objects: check printed non-mana costs and targets
+            if (approvingObjects.isEmpty()) {
+                if (getCosts().canPay(this, this, playerId, game) && canChooseTarget(game, playerId)) {
+                    return ActivationStatus.withoutApprovingObject(true);
+                }
+                return ActivationStatus.getFalse();
+            }
+
+            // cast with AsThough approving objects: check each permission against its own non-mana costs
+            Player player = game.getPlayer(playerId);
+            PlayerCastSourceIdWithAlternativeList alternateList = player != null
+                    ? player.getCastSourceIdWithAlternateCosts().get(getSourceId())
+                    : null;
+            Set<ApprovingObject> validApprovingObjects = new HashSet<>();
+
+            for (ApprovingObject approvingObject : approvingObjects) {
+                PlayerCastSourceIdWithAlternativeItem alternateItem = alternateList != null
+                        ? alternateList.find(approvingObject)
+                        : null;
+
+                if (alternateItem != null) {
+                    // dynamic alternative cast: pay this permission's non-mana costs instead of printed costs
+                    Costs<Cost> alternateCosts = alternateItem.getCosts();
+                    if (alternateCosts == null || alternateCosts.canPay(this, this, playerId, game)) {
+                        validApprovingObjects.add(approvingObject);
+                    }
+                } else {
+                    // regular cast permission (e.g. Future Sight, or regular hand cast): pay printed non-mana costs
+                    if (getCosts().canPay(this, this, playerId, game)) {
+                        validApprovingObjects.add(approvingObject);
+                    }
+                }
+            }
+
+            if (!validApprovingObjects.isEmpty() && canChooseTarget(game, playerId)) {
+                return new ActivationStatus(validApprovingObjects);
             }
         }
         return ActivationStatus.getFalse();
