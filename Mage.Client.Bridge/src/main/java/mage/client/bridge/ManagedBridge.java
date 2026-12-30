@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Phaser;
@@ -21,14 +22,12 @@ import java.util.concurrent.TimeUnit;
 final class ManagedBridge implements AutoCloseable {
     private static final Gson JSON = new Gson();
     private final BridgeMageClient client;
-    private final McpServer mcp;
     private final HttpServer control;
     private final HttpServer players;
     private volatile Seat current;
 
     ManagedBridge(BridgeMageClient client) throws IOException {
         this.client = client;
-        this.mcp = new McpServer(client);
         var loopback = new InetSocketAddress("127.0.0.1", 0);
         control = HttpServer.create(loopback, 0);
         control.setExecutor(Thread::startVirtualThread);
@@ -85,6 +84,9 @@ final class ManagedBridge implements AutoCloseable {
             throw new IllegalStateException("Previous seat has not been released");
         }
         String name = body.get("name").getAsString();
+        var mcp = body.has("tools")
+                ? new McpServer(client, List.of(JSON.fromJson(body.get("tools"), String[].class)))
+                : new McpServer(client);
         client.getCallbackHandler().joinNextTable(body.get("deck").getAsString(), table, name);
         BridgeCallbackHandler handler = client.getCallbackHandler();
         handler.setBridgeLogPath(body.get("bridgeLog").getAsString());
@@ -92,7 +94,7 @@ final class ManagedBridge implements AutoCloseable {
         // A warm handler inherits the previous seat's configuration. Each join owns its limit.
         handler.setMaxInteractionsPerTurn(body.has("maxInteractionsPerTurn")
                 ? body.get("maxInteractionsPerTurn").getAsInt() : BridgeCallbackHandler.DEFAULT_MAX_INTERACTIONS_PER_TURN);
-        current = new Seat(table, handler);
+        current = new Seat(table, handler, mcp);
         return Map.of("login", client.getUsername());
     }
 
@@ -135,7 +137,7 @@ final class ManagedBridge implements AutoCloseable {
             seat.calls.register();
         }
         try {
-            return mcp.dispatch(body, seat.handler);
+            return seat.mcp.dispatch(body, seat.handler);
         } finally {
             seat.calls.arriveAndDeregister();
         }
@@ -145,10 +147,12 @@ final class ManagedBridge implements AutoCloseable {
     private static final class Seat {
         final UUID table;
         final BridgeCallbackHandler handler;
+        final McpServer mcp;
         final String path = "/mcp/" + UUID.randomUUID();
         final Phaser calls = new Phaser(1);
 
-        Seat(UUID table, BridgeCallbackHandler handler) {
+        Seat(UUID table, BridgeCallbackHandler handler, McpServer mcp) {
+            this.mcp = mcp;
             this.table = table;
             this.handler = handler;
         }

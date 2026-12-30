@@ -46,6 +46,8 @@ public class McpServer {
         ConcedeTool.class,
     };
 
+    private static final McpToolRegistry PLAYER_TOOLS = new McpToolRegistry(TOOL_CLASSES);
+
     /** Additional tools only available in keepAlive (multi-game) mode. */
     private static final Class<?>[] KEEP_ALIVE_TOOL_CLASSES = {
         JoinTableTool.class,
@@ -57,23 +59,35 @@ public class McpServer {
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final McpToolRegistry registry;
     private HttpServer httpServer;
+    private volatile boolean initialized;
+
+    public static boolean validPlayerTools(List<String> names) {
+        return PLAYER_TOOLS.supports(names);
+    }
 
     public McpServer(BridgeMageClient client) {
-        this(client, false);
+        this(client, PLAYER_TOOLS);
+    }
+
+    McpServer(BridgeMageClient client, List<String> allowed) {
+        this(client, PLAYER_TOOLS.restrictedTo(allowed));
+    }
+
+    private McpServer(BridgeMageClient client, McpToolRegistry registry) {
+        this.client = client;
+        this.gson = new GsonBuilder().create();
+        this.registry = registry;
     }
 
     public McpServer(BridgeMageClient client, boolean keepAlive) {
-        this.client = client;
-        this.gson = new GsonBuilder().create();
-        if (keepAlive) {
-            // Merge base tools + keepAlive tools
-            Class<?>[] allTools = new Class<?>[TOOL_CLASSES.length + KEEP_ALIVE_TOOL_CLASSES.length];
-            System.arraycopy(TOOL_CLASSES, 0, allTools, 0, TOOL_CLASSES.length);
-            System.arraycopy(KEEP_ALIVE_TOOL_CLASSES, 0, allTools, TOOL_CLASSES.length, KEEP_ALIVE_TOOL_CLASSES.length);
-            this.registry = new McpToolRegistry(allTools);
-        } else {
-            this.registry = new McpToolRegistry(TOOL_CLASSES);
-        }
+        this(client, keepAlive ? keepAliveTools() : PLAYER_TOOLS);
+    }
+
+    private static McpToolRegistry keepAliveTools() {
+        Class<?>[] allTools = new Class<?>[TOOL_CLASSES.length + KEEP_ALIVE_TOOL_CLASSES.length];
+        System.arraycopy(TOOL_CLASSES, 0, allTools, 0, TOOL_CLASSES.length);
+        System.arraycopy(KEEP_ALIVE_TOOL_CLASSES, 0, allTools, TOOL_CLASSES.length, KEEP_ALIVE_TOOL_CLASSES.length);
+        return new McpToolRegistry(allTools);
     }
 
     /**
@@ -210,6 +224,7 @@ public class McpServer {
     private Object handleRequest(String method, JsonObject params, BridgeCallbackHandler handler) {
         return switch (method) {
             case "initialize" -> handleInitialize();
+            case "magebench/seatStatus" -> handler.seatStatus(initialized);
             case "tools/list" -> handleToolsList();
             case "tools/call" -> handleToolsCall(params, handler);
             default -> throw new RuntimeException("Unknown method: " + method);
@@ -217,6 +232,7 @@ public class McpServer {
     }
 
     private Map<String, Object> handleInitialize() {
+        initialized = true;
         logger.info("MCP initialized with protocol version " + PROTOCOL_VERSION);
         return Map.of(
                 "protocolVersion", PROTOCOL_VERSION,

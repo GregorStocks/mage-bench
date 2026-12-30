@@ -105,13 +105,26 @@ class GameServiceIntegrationTest {
 
         var limited = game("limited", "agent");
         limited.getAsJsonArray("players").get(0).getAsJsonObject().addProperty("maxInteractionsPerTurn", 5);
+        var allowed = List.of("pass_priority", "choose_action", "get_action_choices");
+        limited.getAsJsonArray("players").get(0).getAsJsonObject().add("tools", JSON.toJsonTree(allowed));
         var shortLimit = running(send("POST", url + "/games", auth, limited).get());
+        String limitedUrl = shortLimit.seats().getFirst().endpoint();
+        var tools = rpc(limitedUrl, "tools/list").getAsJsonArray("tools");
+        assertThat(tools.asList()).extracting(t -> t.getAsJsonObject().get("name").getAsString())
+                .containsExactlyInAnyOrderElementsOf(allowed);
+        assertThat(tool(limitedUrl, " concede", Map.of()).get().body()).contains("Unknown tool");
+        assertThat(rpc(limitedUrl, "magebench/seatStatus").get("phase").getAsString()).isEqualTo("initializing");
+        String waiting = shortLimit.seats().getLast().endpoint();
+        rpc(waiting, "initialize");
+        assertThat(rpc(waiting, "magebench/seatStatus").get("phase").getAsString()).isEqualTo("waiting");
         assertThat(sixthInteraction(shortLimit).get("action_taken").getAsString())
                 .isEqualTo("auto_passed_loop_detected");
         control("DELETE", path(shortLimit), null, 200);
 
         var next = running(create("next").get());
         String nextUrl = next.seats().getFirst().endpoint();
+        checkSeatAccess(next);
+        assertThat(rpc(nextUrl, "magebench/seatStatus").get("phase").getAsString()).isEqualTo("initializing");
         assertThat(URI.create(nextUrl).getPort()).isEqualTo(URI.create(oldUrl).getPort());
         assertThat(nextUrl).isNotEqualTo(oldUrl);
         assertThat(tool(oldUrl, "concede", Map.of()).get().statusCode()).isEqualTo(410);
@@ -281,6 +294,12 @@ class GameServiceIntegrationTest {
         assertThat(other.get("gameSeq").getAsInt()).isEqualTo(1);
     }
 
+    private JsonObject rpc(String endpoint, String method) throws Exception {
+        var response = send("POST", endpoint, null, Map.of("jsonrpc", "2.0", "id", 1, "method", method)).get();
+        assertThat(response.statusCode()).isEqualTo(200);
+        return JsonParser.parseString(response.body()).getAsJsonObject().getAsJsonObject("result");
+    }
+
     private void checkSeatAccess(LiveGame.View game) throws Exception {
         var seat = game.seats().getFirst();
         var list = send("POST", seat.endpoint(), null, Map.of("jsonrpc", "2.0", "id", 1, "method", "tools/list")).get();
@@ -329,12 +348,18 @@ class GameServiceIntegrationTest {
 
     private JsonObject sixthInteraction(LiveGame.View game) throws Exception {
         String alpha = game.seats().getFirst().endpoint();
+        rpc(alpha, "initialize");
         prompt(game);
+        var opening = rpc(alpha, "magebench/seatStatus");
+        assertThat(opening.get("phase").getAsString()).isEqualTo("deciding");
         chooseStartingPlayer(alpha);
+        var mulligan = rpc(alpha, "magebench/seatStatus");
+        assertThat(mulligan.get("decision").getAsLong()).isGreaterThan(opening.get("decision").getAsLong());
         // An invalid yes/no response keeps the same mulligan decision pending.
         for (int i = 3; i <= 5; i++) {
             assertThat(result(tool(alpha, "choose_action", Map.of("choice", "9")).get())
                     .get("success").getAsBoolean()).isFalse();
+            assertThat(rpc(alpha, "magebench/seatStatus")).isEqualTo(mulligan);
         }
         return result(tool(alpha, "choose_action", Map.of("choice", "9")).get());
     }

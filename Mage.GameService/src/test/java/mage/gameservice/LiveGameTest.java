@@ -53,6 +53,21 @@ class LiveGameTest {
     }
 
     @Test
+    void toolRestrictionsMustBeValidBeforeJoiningATable() throws IOException {
+        var body = request();
+        var player = body.getAsJsonArray("players").get(0).getAsJsonObject();
+        player.add("tools", new Gson().toJsonTree(List.of("pass_priority")));
+        assertThatThrownBy(() -> GameRequest.parse(body, 1)).hasMessageContaining("Invalid game tools");
+        player.addProperty("type", "agent");
+        for (var invalid : List.of(List.of(), List.of("join_table"), List.of("concede", "concede"))) {
+            player.add("tools", new Gson().toJsonTree(invalid));
+            assertThatThrownBy(() -> GameRequest.parse(body, 1)).hasMessageContaining("Invalid game tools");
+        }
+        player.add("tools", null);
+        assertThatThrownBy(() -> GameRequest.parse(body, 1)).hasMessageContaining("Invalid game tools");
+    }
+
+    @Test
     void matchRulesAndSeatLimitsAreValidatedBeforeAdmission() throws IOException {
         var body = request();
         body.addProperty("matchTimeLimit", "MIN__60");

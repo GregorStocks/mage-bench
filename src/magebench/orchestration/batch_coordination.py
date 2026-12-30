@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import json
 import shutil
-import subprocess
 import sys
 import threading
+import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,7 +25,7 @@ from magebench.orchestration.game_finalization import (
     write_error_log,
     write_game_meta,
 )
-from magebench.orchestration.game_processes import check_players, drain_players, start_player, stop_players
+from magebench.orchestration.game_processes import RunningPlayer, start_player
 from magebench.orchestration.game_service import Game, GameService
 from magebench.orchestration.post_game_analysis import AnnotationFailure, export_and_analyze
 
@@ -72,30 +73,35 @@ def _write_manifest(session: GameSession, game: Game, project_root: Path) -> Non
 
 
 def _play_game(session: GameSession, service: GameService, project_root: Path, stop: threading.Event) -> None:
-    players: dict[str, subprocess.Popen[bytes]] = {}
+    players: list[RunningPlayer] = []
 
     def check() -> None:
         if stop.is_set():
             raise InterruptedError("Run interrupted")
-        check_players(players)
+        for runner in players:
+            runner.check()
 
     try:
         check()
         logger.info("Game logs: %s", session.game_dir)
         request = session.config.game_request(project_root, session.game_dir)
-        # Java creates the directory exclusively and returns only after all seats are ready.
-        with service.play(request, check_players=check) as game:
-            session.game_id = game.game_id
-            _write_manifest(session, game, project_root)
-            seats = {seat.name: seat for seat in game.seats}
-            if len(seats) != len(game.seats) or set(seats) != {p.name for p in session.config.agents}:
-                raise RuntimeError(f"Unexpected service seats: {list(seats)}")
-            for player in session.config.agents:
-                players[player.name] = start_player(player, seats[player.name], project_root, session.game_dir)
+        with ExitStack() as cleanup:
+            # Java creates the directory exclusively and returns only after all seats are ready.
+            with service.play(request, check_players=check) as game:
+                session.game_id = game.game_id
+                _write_manifest(session, game, project_root)
+                seats = {seat.name: seat for seat in game.seats}
+                if len(seats) != len(game.seats) or set(seats) != {p.name for p in session.config.agents}:
+                    raise RuntimeError(f"Unexpected service seats: {list(seats)}")
+                for player in session.config.agents:
+                    context = start_player(player, seats[player.name], project_root, session.game_dir)
+                    players.append(cleanup.enter_context(context))
 
-        # /await closes the server and observer files. The agent can still be
-        # writing its last inference, tool result and cost when that happens.
-        drain_players(players)
+            # /await closes the server and observer files. The agent can still be
+            # writing its last inference, tool result and cost when that happens.
+            deadline = time.monotonic() + 150
+            for runner in players:
+                runner.drain(deadline)
         winner = read_game_winner(session.game_dir)
         if winner != game.winner or (winner is not None and winner not in {p.name for p, _ in session.config.players}):
             raise RuntimeError(f"Invalid winner: service reported {game.winner!r}, server log reported {winner!r}")
@@ -103,8 +109,6 @@ def _play_game(session: GameSession, service: GameService, project_root: Path, s
         session.completed = True
     except (OSError, RuntimeError, ValueError, AssertionError, KeyError, httpx2.HTTPError) as exc:
         session.fail("".join(traceback.format_exception_only(exc)).strip())
-    finally:
-        stop_players(players)
 
 
 def play_games(sessions: list[GameSession], service: GameService, project_root: Path) -> None:

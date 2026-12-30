@@ -27,7 +27,7 @@ Copy the printed `uv run mage-watch` command into another terminal while the gam
 The service starts `Mage.Client.Observer` as a headless worker. The standalone Swing spectator has been retired.
 Use `make run-client` to launch the regular XMage desktop client.
 
-Each Python competitor receives its own game-specific URL through `MAGEBENCH_SEAT_ENDPOINT`.
+Each competitor launched by Python receives its own game-specific URL through `MAGEBENCH_SEAT_ENDPOINT`.
 A pilot uses the configured model. A replay consumes its `script` of MCP calls. A sleepwalker passes and answers required prompts.
 The Java service revokes these URLs when the game ends.
 The runner sets a six-hour wall-clock deadline per game, independent of the player clocks below.
@@ -41,6 +41,49 @@ Tournament matches award wins only for completed, exported games with a winner. 
 The tournament runner handles those steps itself to associate each replay with the bracket.
 The [log directory](logging.md) contains structured game data. The old `--observer` and `--record` switches have been removed.
 [Existing videos](youtube.md) can still be uploaded manually.
+
+### Attach a trusted external CLI
+
+Use an `external` entry in the benchmark config's `players` array. This example assumes a local non-interactive client that reads its assignment from the environment.
+
+```json
+{
+  "type": "external",
+  "name": "Alpha",
+  "deck": "tests/decks/bolt_and_burn.dck",
+  "command": ["/absolute/path/to/my-player", "--play"],
+  "objective": "Win this Magic game as Alpha.",
+  "tools": ["pass_priority", "get_action_choices", "choose_action", "get_game_state"],
+  "decisionTimeoutSeconds": 120
+}
+```
+
+The runner executes the argument list directly, with stdin closed. Use a trusted config and executable.
+This process runs as your local user and can use the host filesystem and network. It has no container isolation.
+The runner creates an empty temporary working directory, sets it as `HOME`, passes through `PATH` and provides four assignment variables.
+
+| Variable | Value |
+| --- | --- |
+| `MAGEBENCH_PLAYER_NAME` | Name at this table |
+| `MAGEBENCH_GAME_OBJECTIVE` | Instructions for this player |
+| `MAGEBENCH_SEAT_ENDPOINT` | Private URL for one seat in one game |
+| `MAGEBENCH_GAME_TOOLS` | JSON array of allowed MCP tool names |
+
+Keep credentials out of command arguments and output. The runner saves the config and combines stdout and stderr in `<name>_external.log`.
+It removes the working directory when the process group closes. The pilot runs separately with its own prompt, provider configuration, context and recovery policy.
+
+Send MCP `initialize` within 60 seconds. Use `tools/list` and `tools/call` as described [below](#drive-an-agent).
+Return exit code zero on game end, elimination or HTTP 410. A nonzero exit fails the game.
+A clean exit from a still-active seat also fails the game. Java retains the seat until the controller cancels the table or the game ends.
+On cancellation, the controller releases the table to unblock pending MCP calls and terminates the remaining process groups.
+
+The controller polls the seat's read-only JSON-RPC method `magebench/seatStatus` outside the game tool list.
+It reports `initializing`, `waiting`, `deciding` with a decision number, or `finished`.
+Only a pending decision counts toward `decisionTimeoutSeconds` (a positive integer). Built-in runners allow 600 seconds per decision.
+Reading the board and retrying an invalid choice leave the same clock running. Waiting for an opponent consumes none of it.
+The table deadline and XMage match clocks apply independently. After a completed game the players share up to 150 seconds to flush their logs and exit.
+
+See [the scripted CLI](../tests/fixtures/seat_client.py) and run `make test-golden K=seat_runtime` for a complete offline duel and failure cases.
 
 ## Start a service
 
@@ -148,6 +191,9 @@ Game configs and service requests must specify all three match settings.
 Use XMage enum names such as `MIN__60` for `matchTimeLimit` and `SEC__10` for `matchBufferTime`.
 Set both to `NONE` for untimed play. Set `customStartLife` to `0` for the format's starting life or a positive integer to override it.
 Agent seats may specify a positive `maxInteractionsPerTurn` for loop protection. The bridge uses 25 when omitted and enforces a minimum of five.
+To restrict an agent seat, include a nonempty `tools` array of distinct player tool names. The bridge enforces the same list for discovery and direct calls.
+Omitting `tools` grants all game tools. The benchmark runner always sends an explicit list for an external player.
+A restricted pilot needs `pass_priority` for its opening prompt and `get_game_state` for context compaction.
 The wall-clock deadline covers setup and play. Cleanup can take additional time.
 
 Use `cpu` for a server AI or `agent` for a bridge. They can share a table.

@@ -214,6 +214,11 @@ final class LiveGame {
             var join = new JsonObject();
             join.addProperty("tableId", tableId.toString());
             join.addProperty("name", player.name);
+            if (player.tools != null) {
+                var tools = new JsonArray();
+                player.tools.forEach(tools::add);
+                join.add("tools", tools);
+            }
             join.addProperty("deck", player.deck);
             join.addProperty("bridgeLog", request.directory().resolve("seat-" + i + ".jsonl").toString());
             join.addProperty("errorLog", request.directory().resolve(player.name + "_errors.log").toString());
