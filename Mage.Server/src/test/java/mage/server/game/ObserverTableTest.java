@@ -49,14 +49,7 @@ class ObserverTableTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("all-computer");
     }
 
-    @Test
-    void watchingAndCancellingALiveCpuGame() throws Exception {
-        TestManagerFactory managers = new TestManagerFactory();
-        MageServerImpl server = new MageServerImpl(managers, "", true, false);
-        var host = managers.addConnectedUser("Host");
-        User other = managers.addUser("Other");
-        User banned = managers.addUser("Banned");
-        UUID roomId = managers.gamesRoomManager().getMainRoomId();
+    private static Table startCpuDuel(TestManagerFactory managers, UUID roomId, User host) throws Exception {
         Table table = managers.tableManager().createTable(roomId, host.getId(), cpuDuel());
         TableController owner = managers.tableManager().getController(table.getId()).orElseThrow();
         for (String name : new String[]{"Alpha", "Bravo"}) {
@@ -65,6 +58,39 @@ class ObserverTableTest {
         }
         assertThat(owner.changeTableStateToStarting()).isTrue();
         owner.startMatch(host.getId());
+        return table;
+    }
+
+    @Test
+    void missingOwnerReleasesTableAtJoinDeadline() throws Exception {
+        TestManagerFactory managers = new TestManagerFactory();
+        User host = managers.addConnectedUser("Host");
+        User other = managers.addUser("Other");
+        Table table = startCpuDuel(managers, managers.gamesRoomManager().getMainRoomId(), host);
+        Game game = table.getMatch().getGame();
+        GameController controller = managers.gameManager().getGameController().get(game.getId());
+        try {
+            assertThat(controller.watch(other.getId()).isSuccess()).isTrue();
+            controller.expireOwnerWait();
+            assertThat(game.hasEnded()).isTrue();
+            assertThat(other.getGameInfo()).doesNotContain("Watch:");
+            assertThat(controller.watch(host.getId()).isSuccess()).isFalse();
+            assertThat(managers.gameManager().getGameController()).doesNotContainKey(game.getId());
+            assertThat(managers.tableManager().getController(table.getId())).isEmpty();
+        } finally {
+            managers.tableManager().removeTable(table.getId());
+        }
+    }
+
+    @Test
+    void watchingAndCancellingALiveCpuGame() throws Exception {
+        TestManagerFactory managers = new TestManagerFactory();
+        MageServerImpl server = new MageServerImpl(managers, "", true, false);
+        var host = managers.addConnectedUser("Host");
+        User other = managers.addUser("Other");
+        User banned = managers.addUser("Banned");
+        UUID roomId = managers.gamesRoomManager().getMainRoomId();
+        Table table = startCpuDuel(managers, roomId, host);
         Game game = table.getMatch().getGame();
         GameController controller = managers.gameManager().getGameController().get(game.getId());
         try {
@@ -77,6 +103,8 @@ class ObserverTableTest {
             assertThat(game.getPlayers().values()).allSatisfy(bot ->
                     assertThat(bot.getUsersAllowedToSeeHandCards()).containsExactly(host.getId()));
             assertThat(controller.watch(host.getId()).isSuccess()).isFalse();
+            controller.expireOwnerWait();
+            assertThat(game.hasEnded()).isFalse();
         } finally {
             server.tableRemove(host.getSessionId(), roomId, table.getId());
         }

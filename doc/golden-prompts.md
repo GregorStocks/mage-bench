@@ -126,6 +126,8 @@ the server to wait until the owner has joined game chat and received hand
 permissions. This lets the observer capture turn one even if the bots could
 finish before the response to `/start-match` arrives. On a CPU table that
 request waits for a live view because the initial watch precedes game start.
+If the owner never attaches, the server removes the table at the two-minute
+join deadline. A different spectator cannot start the game or extend the wait.
 
 The `@golden_test(...)` case ID determines player names and log labels.
 Keep that ID stable when varying test order. Game-state snapshot IDs depend on

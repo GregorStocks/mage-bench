@@ -285,6 +285,13 @@ public class GameController implements GameCallback {
                     new XmageThreadFactory(ThreadUtils.THREAD_PREFIX_GAME_JOIN_WAITING + " " + game.getId())
             );
         }
+        if (waitingForOwner) {
+            // No human seats will trigger the normal join checks if the owner
+            // disconnects before acknowledging WATCHGAME.
+            JOIN_WAITING_EXECUTOR.schedule(this::expireOwnerWait,
+                    GAME_TIMEOUTS_CANCEL_PLAYER_GAME_JOINING_AFTER_INACTIVE_SECS, TimeUnit.SECONDS);
+            return;
+        }
         JOIN_WAITING_EXECUTOR.scheduleAtFixedRate(() -> {
             try {
                 sendInfoAboutPlayersNotJoinedYetAndTryToFixIt();
@@ -505,7 +512,28 @@ public class GameController implements GameCallback {
         return true;
     }
 
+    synchronized void expireOwnerWait() {
+        if (waitingForOwner && !game.hasEnded()) {
+            logger.warn("Cancelling table " + tableId + " because its owner never attached to " + game.getId());
+            managerFactory.tableManager().removeTable(tableId);
+        }
+    }
+
     public WatchResult watch(UUID userId) {
+        if (waitingForOwner) {
+            // Establish the opening view atomically with respect to the join
+            // deadline and cancellation. Regular watches never block on startGame.
+            synchronized (this) {
+                if (game.hasEnded()) {
+                    return WatchResult.fail("Game " + game.getId() + " ended while waiting for its owner");
+                }
+                return attachWatcher(userId);
+            }
+        }
+        return attachWatcher(userId);
+    }
+
+    private WatchResult attachWatcher(UUID userId) {
         if (userPlayerMap.containsKey(userId)) {
             // You can't watch a game if you already a player in it
             return WatchResult.fail("user " + userId + " is already a player in game " + game.getId());
