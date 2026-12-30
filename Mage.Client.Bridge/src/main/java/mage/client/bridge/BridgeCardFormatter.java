@@ -55,7 +55,7 @@ public final class BridgeCardFormatter {
             info.put("power", cv.getPower());
             info.put("toughness", cv.getToughness());
         }
-        List<String> rules = BridgePromptFormatting.stripHtmlList(cv.getRules());
+        List<String> rules = BridgePromptFormatting.stripHtmlList(cv.getCombinedRules());
         if (rules != null && !rules.isEmpty()) {
             info.put("rules", rules);
         }
@@ -192,7 +192,7 @@ public final class BridgeCardFormatter {
         item.put("name", safeDisplayName(card));
         addStackAbilityContext(item, card);
         if (includeRules) {
-            item.put("rules", BridgePromptFormatting.stripHtmlList(card.getRules()));
+            item.put("rules", BridgePromptFormatting.stripHtmlList(card.getCombinedRules()));
         }
         if (card.getControllerId() != null && gameView != null) {
             String owner = gameView.getPlayerName(card.getControllerId());
@@ -222,7 +222,7 @@ public final class BridgeCardFormatter {
         if (sourceCard != null) {
             item.put("source_card", safeDisplayName(sourceCard));
         }
-        List<String> rules = BridgePromptFormatting.stripHtmlList(card.getRules());
+        List<String> rules = BridgePromptFormatting.stripHtmlList(card.getCombinedRules());
         if (rules != null && !rules.isEmpty()) {
             item.put("ability_text", rules.get(0));
         }

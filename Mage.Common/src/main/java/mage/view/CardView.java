@@ -117,6 +117,7 @@ public class CardView extends SimpleCardView {
     protected List<String> rightSplitRules;
     protected String rightSplitTypeLine;
     protected String rightSplitSpellType;
+    private List<String> combinedSpellOptionRules;
 
     protected boolean isDoubleFacedCard;
 
@@ -242,6 +243,7 @@ public class CardView extends SimpleCardView {
         this.rightSplitRules = cardView.rightSplitRules == null ? null : new ArrayList<>(cardView.rightSplitRules);
         this.rightSplitTypeLine = cardView.rightSplitTypeLine;
         this.rightSplitSpellType = cardView.rightSplitSpellType;
+        this.combinedSpellOptionRules = cardView.combinedSpellOptionRules;
 
         this.isDoubleFacedCard = cardView.isDoubleFacedCard;
 
@@ -449,6 +451,9 @@ public class CardView extends SimpleCardView {
                 leftSplitName = mainCard.getName();
                 leftSplitCostsStr = String.join("", mainCard.getManaCostSymbols());
                 leftSplitRules = mainCard.getSharedRules(game);
+                // Text clients have no inset frame. Preserve the engine's full spell rule,
+                // including its name, mana cost, additional effects and reminder text.
+                combinedSpellOptionRules = List.copyOf(mainCard.getRules(game));
                 leftSplitTypeLine = getCardTypeLine(game, mainCard);
                 SpellOptionCard spellOptionCard = mainCard.getSpellCard();
                 rightSplitName = spellOptionCard.getName();
@@ -476,7 +481,7 @@ public class CardView extends SimpleCardView {
             // Spell-option cards render both parts above. Keep the combined
             // spell rule for permanent views, where there is no inset frame.
             this.rules = card instanceof CardWithSpellOption
-                    ? new ArrayList<>(((CardWithSpellOption) card).getSharedRules(game))
+                    ? new ArrayList<>(leftSplitRules)
                     : new ArrayList<>(card.getRules(game));
             this.manaValue = card.getManaValue();
         }
@@ -1263,7 +1268,13 @@ public class CardView extends SimpleCardView {
         return rules;
     }
 
+    /** Full text for clients that do not render a separate inset spell. */
+    public List<String> getCombinedRules() {
+        return combinedSpellOptionRules == null ? getRules() : combinedSpellOptionRules;
+    }
+
     public void overrideRules(List<String> rules) {
+        combinedSpellOptionRules = null;
         this.rules = new ArrayList<>(rules);
     }
 

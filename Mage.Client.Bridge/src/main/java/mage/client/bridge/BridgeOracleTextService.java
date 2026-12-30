@@ -83,7 +83,7 @@ public final class BridgeOracleTextService {
             requireOracleName(oracleCard),
             normalizeOptionalField(oracleCard.getManaCostStr()),
             normalizeOptionalType(oracleCard.getTypeText()),
-            BridgePromptFormatting.stripHtmlList(oracleCard.getRules()),
+            BridgePromptFormatting.stripHtmlList(oracleCard.getCombinedRules()),
             oracleCard.isCreature() && oracleCard.getPower() != null ? oracleCard.getPower() : null,
             oracleCard.isCreature() && oracleCard.getPower() != null ? oracleCard.getToughness() : null,
             oracleCard.isPlaneswalker() ? normalizeNonZeroField(oracleCard.getStartingLoyalty()) : null,
