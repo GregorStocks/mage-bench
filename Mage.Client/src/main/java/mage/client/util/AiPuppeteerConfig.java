@@ -63,7 +63,7 @@ public class AiPuppeteerConfig {
         return deckType;
     }
 
-    /** Shared rules for tables owned by the desktop or headless observer. */
+    /** Shared rules for the XMage desktop client and the headless table owner. */
     public MatchOptions createMatchOptions(String gameType, String deckType, String serverAddress) {
         MatchOptions options = new MatchOptions("AI Puppeteer", gameType, players.size() > 2);
         for (PlayerConfig player : players) {

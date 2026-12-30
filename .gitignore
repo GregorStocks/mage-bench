@@ -21,7 +21,7 @@ Mage.Client/plugins/*.jar
 # TODO: must save serverlist.txt to temporary files, not root folder
 Mage.Client/serverlist.txt
 
-# Mage.Client.Observer
+# Local caches left by the retired Swing observer
 Mage.Client.Observer/plugins/images
 Mage.Client.Observer/plugins/plugin.data
 

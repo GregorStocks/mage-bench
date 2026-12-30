@@ -24,6 +24,9 @@ In the [tournament phase](seasons.md), `make tournament-game GAMES=3` plays up t
 Ready matches run in parallel and the same service handles subsequent games of each series and later rounds.
 
 Copy the printed `uv run mage-watch` command into another terminal while the game is running.
+The service starts `Mage.Client.Observer` as a headless worker. The standalone Swing spectator has been retired.
+Use `make run-client` to launch the regular XMage desktop client.
+
 Each Python competitor receives its own game-specific URL through `MAGEBENCH_SEAT_ENDPOINT`.
 A pilot uses the configured model. A replay consumes its `script` of MCP calls. A sleepwalker passes and answers required prompts.
 The Java service revokes these URLs when the game ends.

@@ -1,55 +1,29 @@
 package mage.client.observer;
 
-import mage.cards.repository.CardScanner;
-import mage.client.MageFrame;
-import mage.client.dialog.PreferencesDialog;
-import mage.client.util.EDTExceptionHandler;
 import mage.remote.WorkerControl;
 import org.apache.log4j.Logger;
 
-import javax.swing.*;
-import java.awt.*;
 import java.io.IOException;
-import java.nio.charset.Charset;
 import java.nio.file.Path;
 
-/**
- * Entry point for the observer-optimized XMage client.
- *
- * With xmage.observer.keepAlive=true, HeadlessObserver handles table requests
- * over the loopback control API and stays connected until stdin closes.
- * Desktop runs use ObserverMageFrame and ObserverGamePanel. Both modes
- * request permission to see players' hands.
- *
- * Usage:
- *   java -jar mage-client-observer.jar [standard XMage client args]
- *
- * Or via Maven:
- *   mvn exec:java -pl Mage.Client.Observer
- *
- * For AI puppeteer integration, use the standard AI puppeteer env vars:
- *   XMAGE_AI_PUPPETEER=1              - Enable AI puppeteer mode
- *   XMAGE_AI_PUPPETEER_SERVER         - Server address
- *   XMAGE_AI_PUPPETEER_PORT           - Server port
- *   XMAGE_AI_PUPPETEER_USER           - Username
- *
- * The desktop observer hides the lobby. TablesPanel handles desktop AI
- * puppeteer table creation and auto-watch.
- */
-public class ObserverMain {
-
+/** Headless table owner launched by the game service. */
+public final class ObserverMain {
     private static final Logger LOGGER = Logger.getLogger(ObserverMain.class);
 
+    private ObserverMain() {
+    }
+
     /** Bind a worker-specific loopback port and publish it atomically once listening. */
-    static ObserverHealthServer startConfiguredHealthServer() throws IOException {
+    static ObserverHealthServer startConfiguredHealthServer(WorkerControl control) throws IOException {
         String file = System.getProperty("xmage.observer.healthPortFile");
         if (file == null || file.isBlank()) {
-            throw new IllegalStateException("keepAlive requires xmage.observer.healthPortFile");
+            throw new IllegalStateException("Observer requires xmage.observer.healthPortFile");
         }
-        ObserverHealthServer server = new ObserverHealthServer();
+        Path portFile = Path.of(file);
+        ObserverHealthServer server = new ObserverHealthServer(control);
         server.start();
         try {
-            WorkerControl.publishPort(Path.of(file), server.getPort());
+            WorkerControl.publishPort(portFile, server.getPort());
             return server;
         } catch (IOException e) {
             server.close();
@@ -57,139 +31,15 @@ public class ObserverMain {
         }
     }
 
-    public static void main(final String[] args) {
+    public static void main(String[] args) {
         long startNanos = System.nanoTime();
-        // Same setup as MageFrame.main()
-        System.setProperty("java.util.Arrays.useLegacyMergeSort", "true");
-        LOGGER.info("Starting MAGE OBSERVER CLIENT");
-        try {
-            java.net.URL classUrl = ObserverMain.class.getResource("ObserverMain.class");
-            if (classUrl != null && "file".equals(classUrl.getProtocol())) {
-                long mtime = new java.io.File(classUrl.toURI()).lastModified();
-                LOGGER.info("Build: " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new java.util.Date(mtime)));
-            }
-        } catch (Exception ignored) {}
-        LOGGER.info("Java version: " + System.getProperty("java.version"));
-        LOGGER.info("Logging level: " + LOGGER.getEffectiveLevel());
-        LOGGER.info("Default charset: " + Charset.defaultCharset());
-
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> LOGGER.fatal(null, e));
-
-        // Skip bulk card database scanning. The MageFrame constructor calls
-        // CardScanner.scan() on empty DBs, which loads all ~30K card classes
-        // and consumes hundreds of MB of metaspace. The observer only needs
-        // cards from the decks it imports — CardRepository.findCard() lazily
-        // loads individual cards on demand.
-        CardScanner.scanned = true;
-
-        if (Boolean.getBoolean("xmage.observer.keepAlive")) {
-            try (ObserverHealthServer server = startConfiguredHealthServer()) {
-                HeadlessObserver.run(server, startNanos);
-            } catch (Exception failure) {
-                LOGGER.fatal("Headless observer failed", failure);
-                System.exit(1);
-            }
-            System.exit(0);
-            return;
+        try (ObserverHealthServer server = startConfiguredHealthServer(WorkerControl.fromEnvironment())) {
+            HeadlessObserver.run(server, startNanos);
+        } catch (Exception failure) {
+            LOGGER.fatal("Headless observer failed", failure);
+            System.exit(1);
         }
-
-        SwingUtilities.invokeLater(() -> {
-            // Parse command line args
-            boolean liteMode = false;
-            for (String arg : args) {
-                if (arg.startsWith("-lite")) {
-                    liteMode = true;
-                }
-            }
-
-            boolean noWindow = Boolean.getBoolean("xmage.observer.noWindow");
-
-            // Show splash unless in lite mode or noWindow mode.
-            // SplashScreen.getSplashScreen() throws HeadlessException without a
-            // display, so skip it entirely when noWindow is set.
-            if (!liteMode && !noWindow) {
-                final SplashScreen splash = SplashScreen.getSplashScreen();
-                if (splash != null) {
-                    Graphics2D g2 = splash.createGraphics();
-                    try {
-                        g2.setComposite(AlphaComposite.Clear);
-                        g2.fillRect(120, 140, 200, 40);
-                        g2.setPaintMode();
-                        g2.setColor(Color.white);
-                        g2.drawString("Observer Mode", 560, 460);
-                    } finally {
-                        g2.dispose();
-                    }
-                    splash.update();
-                }
-            }
-
-            // Auto-update settings if needed (same as MageFrame).
-            // In noWindow mode, skip screen-dependent settings —
-            // DPI and screen size are meaningless for a headless observer.
-            if (!noWindow) {
-                int settingsVersion = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_SETTINGS_VERSION, 0);
-                if (settingsVersion == 0) {
-                    LOGGER.info("Settings: first run, applying GUI size settings");
-                    int screenDPI = Toolkit.getDefaultToolkit().getScreenResolution();
-                    int screenHeight = Toolkit.getDefaultToolkit().getScreenSize().height;
-                    String preset = PreferencesDialog.getDefaultSizeSettings().findBestPreset(screenDPI, screenHeight);
-                    if (preset != null) {
-                        LOGGER.info("Settings: selected preset " + preset);
-                        PreferencesDialog.getDefaultSizeSettings().applyPreset(preset);
-                    }
-                    PreferencesDialog.saveValue(PreferencesDialog.KEY_SETTINGS_VERSION, String.valueOf(1));
-                }
-            }
-
-            // Disable macOS fullscreen toggle — it grabs focus and we never want that.
-            // MageFrame.main() reads this from -Dxmage.fullScreen but ObserverMain
-            // doesn't go through MageFrame.main(), so the static field stays true.
-            try {
-                java.lang.reflect.Field f = MageFrame.class.getDeclaredField("macOsFullScreenEnabled");
-                f.setAccessible(true);
-                f.setBoolean(null, false);
-            } catch (NoSuchFieldException | IllegalAccessException e) {
-                LOGGER.warn("Could not disable macOS fullscreen: " + e.getMessage());
-            }
-
-            // Create the observer frame (instead of regular MageFrame)
-            try {
-                ObserverMageFrame observerFrame = new ObserverMageFrame(startNanos);
-                ObserverMageFrame.setInstance(observerFrame);
-                EDTExceptionHandler.registerMainApp(observerFrame);
-                // Prevent the observer window from ever stealing OS keyboard focus.
-                // setFocusableWindowState(false) marks this as a non-focusable window
-                // (like a floating palette). Internal JInternalFrame dialogs (card
-                // reveals, pick choices) call setSelected(true) which triggers
-                // requestFocus() that bubbles up to the parent JFrame and steals
-                // focus from the user's active window. This is the only reliable fix —
-                // overriding toFront() alone doesn't prevent these internal focus
-                // requests.
-                // The window can still be clicked to raise it (window manager handles
-                // raising separately from keyboard focus), but it won't receive
-                // keyboard input — which is fine for an observer.
-                observerFrame.setFocusableWindowState(false);
-                observerFrame.setAutoRequestFocus(false);
-                // dispose() destroys the native peer created by the
-                // constructor's pack(), allowing setType() (which requires a
-                // non-displayable window). Recreating the peer as UTILITY
-                // prevents Linux WMs from auto-raising/focusing the window.
-                observerFrame.dispose();
-                observerFrame.setType(Window.Type.UTILITY);
-                if (Boolean.getBoolean("xmage.observer.noWindow")) {
-                    // Displayable but never mapped (shown).
-                    observerFrame.setLocation(-10000, -10000);
-                    observerFrame.addNotify();
-                } else {
-                    observerFrame.setVisible(true);
-                    observerFrame.toBack();
-                }
-                LOGGER.info("Observer client started successfully");
-            } catch (Throwable e) {
-                LOGGER.fatal("Critical error on start up: " + e.getMessage(), e);
-                System.exit(1);
-            }
-        });
+        System.exit(0);
     }
 }

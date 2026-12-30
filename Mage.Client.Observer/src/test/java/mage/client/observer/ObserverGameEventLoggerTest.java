@@ -25,7 +25,7 @@ public class ObserverGameEventLoggerTest {
     }
 
     @Test
-    public void cancelledPanelCannotReopenItsLogOnALateUpdate() throws Exception {
+    public void cancelledTableCannotReopenItsLogOnALateUpdate() throws Exception {
         Path directory = Files.createTempDirectory("cancelled-");
         Path log = directory.resolve("game_events.jsonl");
         try {

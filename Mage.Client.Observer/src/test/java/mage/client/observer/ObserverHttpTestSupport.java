@@ -8,18 +8,21 @@ import java.nio.charset.StandardCharsets;
 
 /** Shared HTTP helpers for tests that talk to the observer health server. */
 final class ObserverHttpTestSupport {
+    static final String TOKEN = "observer-test";
 
     private ObserverHttpTestSupport() {
     }
 
     static HttpURLConnection openGet(int port, String path) throws Exception {
         HttpURLConnection conn = openConnection(port, path, 2000);
+        conn.setRequestProperty("Authorization", "Bearer " + TOKEN);
         conn.setRequestMethod("GET");
         return conn;
     }
 
     static HttpURLConnection postJson(int port, String path, String body, int readTimeoutMs) throws Exception {
         HttpURLConnection conn = openConnection(port, path, readTimeoutMs);
+        conn.setRequestProperty("Authorization", "Bearer " + TOKEN);
         conn.setRequestMethod("POST");
         conn.setDoOutput(true);
         try (OutputStream os = conn.getOutputStream()) {
@@ -35,7 +38,7 @@ final class ObserverHttpTestSupport {
         }
     }
 
-    private static HttpURLConnection openConnection(int port, String path, int readTimeoutMs) throws Exception {
+    static HttpURLConnection openConnection(int port, String path, int readTimeoutMs) throws Exception {
         URL url = new URL("http://127.0.0.1:" + port + path);
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();
         conn.setConnectTimeout(1000);

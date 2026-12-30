@@ -12,14 +12,20 @@ import java.util.Objects;
 public final class WorkerControl {
     public static final String TOKEN_ENV = "XMAGE_WORKER_TOKEN";
 
-    private WorkerControl() {
-    }
+    private final String token;
 
-    public static HttpHandler authenticated(HttpHandler handler) {
-        String token = Objects.requireNonNull(System.getenv(TOKEN_ENV), "Missing worker credential");
+    public WorkerControl(String token) {
+        this.token = Objects.requireNonNull(token, "Missing worker credential");
         if (token.isBlank()) {
             throw new IllegalStateException("Empty worker credential");
         }
+    }
+
+    public static WorkerControl fromEnvironment() {
+        return new WorkerControl(System.getenv(TOKEN_ENV));
+    }
+
+    public HttpHandler authenticated(HttpHandler handler) {
         return exchange -> {
             if (("Bearer " + token).equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
                 handler.handle(exchange);

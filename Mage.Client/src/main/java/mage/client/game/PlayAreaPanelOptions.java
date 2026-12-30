@@ -9,26 +9,11 @@ package mage.client.game;
 public class PlayAreaPanelOptions {
 
     public PlayAreaPanelOptions(boolean isPlayer, boolean isHuman, boolean playerItself, boolean rollbackTurnsAllowed, boolean topRow) {
-        this(isPlayer, isHuman, playerItself, rollbackTurnsAllowed, topRow, false);
-    }
-
-    public PlayAreaPanelOptions(boolean isPlayer, boolean isHuman, boolean playerItself, boolean rollbackTurnsAllowed, boolean topRow, boolean showHandInPlayArea) {
-        this(isPlayer, isHuman, playerItself, rollbackTurnsAllowed, topRow, showHandInPlayArea, false);
-    }
-
-    public PlayAreaPanelOptions(boolean isPlayer, boolean isHuman, boolean playerItself, boolean rollbackTurnsAllowed, boolean topRow, boolean showHandInPlayArea, boolean showGraveyardInPlayArea) {
-        this(isPlayer, isHuman, playerItself, rollbackTurnsAllowed, topRow, showHandInPlayArea, showGraveyardInPlayArea, false);
-    }
-
-    public PlayAreaPanelOptions(boolean isPlayer, boolean isHuman, boolean playerItself, boolean rollbackTurnsAllowed, boolean topRow, boolean showHandInPlayArea, boolean showGraveyardInPlayArea, boolean showExileInPlayArea) {
         this.isPlayer = isPlayer;
         this.isHuman = isHuman;
         this.playerItself = playerItself;
         this.rollbackTurnsAllowed = rollbackTurnsAllowed;
         this.topRow = topRow;
-        this.showHandInPlayArea = showHandInPlayArea;
-        this.showGraveyardInPlayArea = showGraveyardInPlayArea;
-        this.showExileInPlayArea = showExileInPlayArea;
     }
 
     /**
@@ -56,20 +41,5 @@ public class PlayAreaPanelOptions {
      * true if the battlefield is on the top row of player areas
      */
     public boolean topRow;
-
-    /**
-     * true to show the player's hand in their play area (for streaming/spectator mode)
-     */
-    public boolean showHandInPlayArea;
-
-    /**
-     * true to show the player's graveyard in their play area (for streaming/spectator mode)
-     */
-    public boolean showGraveyardInPlayArea;
-
-    /**
-     * true to show the player's exile in their play area (for streaming/spectator mode)
-     */
-    public boolean showExileInPlayArea;
 
 }

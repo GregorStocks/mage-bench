@@ -1,5 +1,6 @@
 package mage.client.observer;
 
+import mage.remote.WorkerControl;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -17,6 +18,7 @@ import static org.junit.Assert.assertThrows;
 
 public class ObserverMainTest {
     private static final String PORT_FILE = "xmage.observer.healthPortFile";
+    private static final WorkerControl CONTROL = new WorkerControl(ObserverHttpTestSupport.TOKEN);
     private String originalPortFile;
 
     @Rule
@@ -37,8 +39,8 @@ public class ObserverMainTest {
     }
 
     @Test
-    public void keepAliveRequiresAPortFile() {
-        assertThrows(IllegalStateException.class, ObserverMain::startConfiguredHealthServer);
+    public void workerRequiresAPortFile() {
+        assertThrows(IllegalStateException.class, () -> ObserverMain.startConfiguredHealthServer(CONTROL));
     }
 
     @Test
@@ -54,7 +56,7 @@ public class ObserverMainTest {
 
     private static ObserverHealthServer start(Path portFile) throws Exception {
         System.setProperty(PORT_FILE, portFile.toString());
-        return ObserverMain.startConfiguredHealthServer();
+        return ObserverMain.startConfiguredHealthServer(CONTROL);
     }
 
     private static void assertListening(Path file, int port) throws Exception {
