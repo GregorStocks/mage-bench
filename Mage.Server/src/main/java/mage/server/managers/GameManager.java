@@ -40,6 +40,8 @@ public interface GameManager {
 
     void cheatShow(UUID gameId, UUID userId, UUID playerId);
 
+    void cancelGame(UUID gameId);
+
     void removeGame(UUID gameId);
 
     boolean saveGame(UUID gameId);

@@ -60,6 +60,7 @@ public class GameController implements GameCallback {
     private static final Logger logger = Logger.getLogger(GameController.class);
 
     private ScheduledExecutorService JOIN_WAITING_EXECUTOR = null;
+    private volatile boolean waitingForOwner;
 
     private ScheduledFuture<?> responseIdleTimeoutFuture;
     private UUID responseIdleTimeoutPlayerId;
@@ -103,11 +104,36 @@ public class GameController implements GameCallback {
         this.game.setSaveGame(managerFactory.configSettings().isSaveGameActivated());
         this.tableId = tableId;
         this.choosingPlayerId = choosingPlayerId;
+        this.waitingForOwner = game.getOptions().watchBeforeStart;
         this.useResponseIdleTimeout = game.getPlayers().values().stream().filter(Player::isHuman).count() > 1;
         init();
     }
 
+    void cancelGame() {
+        // Game.end() writes a snapshot of live cards. Never run it concurrently
+        // with the worker dealing cards, moving permanents or ending the game.
+        Future<?> worker;
+        synchronized (this) {
+            worker = gameFuture;
+            if (worker == null) {
+                // Still waiting for players or the owner. Prevent a queued start.
+                game.end();
+                return;
+            }
+            game.requestCancellation();
+        }
+        try {
+            worker.get(20, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted cancelling game " + game.getId(), e);
+        } catch (ExecutionException | TimeoutException e) {
+            throw new IllegalStateException("Could not cancel game " + game.getId(), e);
+        }
+    }
+
     public void cleanUp() {
+        JOIN_WAITING_EXECUTOR.shutdownNow();
         stopResponseIdleTimeout();
         for (PriorityTimer priorityTimer : timers.values()) {
             priorityTimer.cancel();
@@ -340,7 +366,7 @@ public class GameController implements GameCallback {
     }
 
     private synchronized void startGame() {
-        if (gameFuture == null) {
+        if (gameFuture == null && !game.hasEnded()) {
             // workaround to fill range info (cause real range fills after game start, but users must get start event with game data already)
             for (Player player : game.getPlayers().values()) {
                 player.updateRange(game);
@@ -367,6 +393,9 @@ public class GameController implements GameCallback {
             // real game start
             GameWorker worker = new GameWorker(game, choosingPlayerId, this);
             gameFuture = gameExecutor.submit(worker);
+            if (!useResponseIdleTimeout) {
+                return;
+            }
             try {
                 Thread.sleep(1000);
             } catch (InterruptedException ignore) {
@@ -451,7 +480,7 @@ public class GameController implements GameCallback {
     }
 
     private void checkJoinAndStart() {
-        if (isAllJoined()) {
+        if (!waitingForOwner && isAllJoined()) {
             JOIN_WAITING_EXECUTOR.shutdownNow();
             managerFactory.threadExecutor().getCallExecutor().execute(this::startGame);
         }
@@ -478,10 +507,6 @@ public class GameController implements GameCallback {
         if (userPlayerMap.containsKey(userId)) {
             // You can't watch a game if you already a player in it
             return WatchResult.fail("user " + userId + " is already a player in game " + game.getId());
-        }
-        if (watchers.containsKey(userId)) {
-            // You can't watch a game if you already watch it
-            return WatchResult.fail("user " + userId + " is already watching game " + game.getId());
         }
         Optional<User> watcherOpt = managerFactory.userManager().getUser(userId);
         if (!watcherOpt.isPresent()) {
@@ -516,12 +541,26 @@ public class GameController implements GameCallback {
         final Lock w = gameWatchersLock.writeLock();
         w.lock();
         try {
-            watchers.put(userId, gameWatcher);
+            if (watchers.putIfAbsent(userId, gameWatcher) != null) {
+                return WatchResult.fail("user " + userId + " is already watching game " + game.getId());
+            }
         } finally {
             w.unlock();
         }
+        boolean startOnWatch = waitingForOwner && managerFactory.tableManager().isTableOwner(tableId, userId);
+        if (startOnWatch) {
+            // All seats are computers. Establish the normal bot hand permissions before
+            // capturing the initial view, while there is no game thread mutating the state.
+            for (Player player : game.getPlayers().values()) {
+                requestPermissionToSeeHandCards(userId, player.getId());
+            }
+            lastStableGame.set(GameSessionWatcher.GameSnapshot.capture(game));
+        }
         long initStartNanos = System.nanoTime();
-        gameWatcher.init();
+        if (!gameWatcher.init()) {
+            stopWatching(userId);
+            return WatchResult.fail("Could not initialize watcher " + userId + " for game " + game.getId());
+        }
         long initMs = (System.nanoTime() - initStartNanos) / 1_000_000;
         logger.info(String.format(
                 "Watcher attach complete: game=%s, watcherUserId=%s, watcherName=%s, watchersAfter=%d, initMs=%d, turn=%s, step=%s, thread=%s",
@@ -536,6 +575,10 @@ public class GameController implements GameCallback {
         ));
         user.addGameWatchInfo(game.getId());
         managerFactory.chatManager().broadcast(chatId, user.getName(), " has started watching", MessageColor.BLUE, true, game, ChatMessage.MessageType.STATUS, null);
+        if (startOnWatch) {
+            waitingForOwner = false;
+            checkJoinAndStart();
+        }
         return WatchResult.ok();
     }
 
@@ -825,6 +868,11 @@ public class GameController implements GameCallback {
 
         // send end game message/dialog
         logger.info("endGame called for game " + game.getId() + " with " + getGameSessions().size() + " players and " + getGameSessionWatchers().size() + " watchers");
+        // A player may leave game chat immediately on receipt of GAME_OVER.
+        // Queue the terminal observer view before those disconnect notices.
+        for (final GameSessionWatcher gameWatcher : getGameSessionWatchers()) {
+            gameWatcher.gameOver(message);
+        }
         for (final GameSessionPlayer gameSession : getGameSessions()) {
             gameSession.removeGame();
             try {
@@ -833,9 +881,6 @@ public class GameController implements GameCallback {
             } catch (Throwable e) {
                 logger.error("Can't send game over to player, user " + gameSession.userId + ", game " + game.getId() + ": " + e, e);
             }
-        }
-        for (final GameSessionWatcher gameWatcher : getGameSessionWatchers()) {
-            gameWatcher.gameOver(message);
         }
         logger.info("endGame completed for game " + game.getId());
 

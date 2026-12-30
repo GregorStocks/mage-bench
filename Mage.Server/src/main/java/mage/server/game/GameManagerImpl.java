@@ -159,6 +159,15 @@ public class GameManagerImpl implements GameManager {
     }
 
     @Override
+    public void cancelGame(UUID gameId) {
+        GameController controller = getGameControllerSafe(gameId);
+        if (controller != null) {
+            controller.cancelGame();
+            removeGame(gameId);
+        }
+    }
+
+    @Override
     public void removeGame(UUID gameId) {
         GameController gameController = getGameControllerSafe(gameId);
         if (gameController != null) {

@@ -298,10 +298,9 @@ public class TableManagerImpl implements TableManager {
 
     @Override
     public void endGame(UUID tableId) {
-        if (controllers.containsKey(tableId)) {
-            if (controllers.get(tableId).endGameAndStartNextGame()) {
-                removeTable(tableId);
-            }
+        TableController controller = controllers.get(tableId);
+        if (controller != null && controller.endGameAndStartNextGame()) {
+            removeTable(tableId);
         }
     }
 
@@ -349,15 +348,15 @@ public class TableManagerImpl implements TableManager {
 
     @Override
     public void removeTable(UUID tableId) {
-        TableController tableController = controllers.get(tableId);
+        TableController tableController;
+        Lock w = controllersLock.writeLock();
+        w.lock();
+        try {
+            tableController = controllers.remove(tableId);
+        } finally {
+            w.unlock();
+        }
         if (tableController != null) {
-            Lock w = controllersLock.writeLock();
-            w.lock();
-            try {
-                controllers.remove(tableId);
-            } finally {
-                w.unlock();
-            }
             tableController.cleanUp();  // deletes the table chat and references to users
 
             Table table = tables.get(tableId);
@@ -369,20 +368,13 @@ public class TableManagerImpl implements TableManager {
                 w.unlock();
             }
 
-            Match match = table.getMatch();
-            Game game = null;
-            if (match != null) {
-                game = match.getGame();
-                if (game != null && !game.hasEnded()) {
-                    game.end();
-                }
-            }
-
-            // If table is not finished, the table has to be removed completly because it's not a normal state (if finished it will be removed in GamesRoomImpl.Update())
+            // Normal completion already removed the game. On cancellation, detach
+            // the table first so the worker cannot start another game in this match.
             if (table.getState() != TableState.FINISHED) {
+                Match match = table.getMatch();
+                Game game = match == null ? null : match.getGame();
                 if (game != null) {
-                    managerFactory.gameManager().removeGame(game.getId());
-                    // something goes wrong, so don't add it to ended stats
+                    managerFactory.gameManager().cancelGame(game.getId());
                 }
                 managerFactory.gamesRoomManager().removeTable(tableId);
             }

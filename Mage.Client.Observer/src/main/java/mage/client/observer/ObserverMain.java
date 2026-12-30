@@ -86,6 +86,17 @@ public class ObserverMain {
         // loads individual cards on demand.
         CardScanner.scanned = true;
 
+        if (Boolean.getBoolean("xmage.observer.keepAlive")) {
+            try (ObserverHealthServer server = startConfiguredHealthServer()) {
+                HeadlessObserver.run(server, startNanos);
+            } catch (Exception failure) {
+                LOGGER.fatal("Headless observer failed", failure);
+                System.exit(1);
+            }
+            System.exit(0);
+            return;
+        }
+
         SwingUtilities.invokeLater(() -> {
             // Parse command line args
             boolean liteMode = false;
@@ -99,8 +110,7 @@ public class ObserverMain {
 
             // Show splash unless in lite mode or noWindow mode.
             // SplashScreen.getSplashScreen() throws HeadlessException without a
-            // display, so skip it entirely when noWindow is set (golden tests
-            // run under xvfb but there's no splash JAR manifest anyway).
+            // display, so skip it entirely when noWindow is set.
             if (!liteMode && !noWindow) {
                 final SplashScreen splash = SplashScreen.getSplashScreen();
                 if (splash != null) {
@@ -119,7 +129,7 @@ public class ObserverMain {
             }
 
             // Auto-update settings if needed (same as MageFrame).
-            // In noWindow mode (golden tests), skip screen-dependent settings —
+            // In noWindow mode, skip screen-dependent settings —
             // DPI and screen size are meaningless for a headless observer.
             if (!noWindow) {
                 int settingsVersion = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_SETTINGS_VERSION, 0);
@@ -149,16 +159,7 @@ public class ObserverMain {
 
             // Create the observer frame (instead of regular MageFrame)
             try {
-                ObserverHealthServer healthServer = null;
-                if (Boolean.getBoolean("xmage.observer.keepAlive")) {
-                    // Bind the health endpoint before MageFrame cold-start work
-                    // so the harness can long-poll readiness during startup.
-                    healthServer = startConfiguredHealthServer();
-                }
                 ObserverMageFrame observerFrame = new ObserverMageFrame(startNanos);
-                if (healthServer != null) {
-                    observerFrame.setHealthServer(healthServer);
-                }
                 ObserverMageFrame.setInstance(observerFrame);
                 EDTExceptionHandler.registerMainApp(observerFrame);
                 // Prevent the observer window from ever stealing OS keyboard focus.
@@ -181,7 +182,7 @@ public class ObserverMain {
                 observerFrame.dispose();
                 observerFrame.setType(Window.Type.UTILITY);
                 if (Boolean.getBoolean("xmage.observer.noWindow")) {
-                    // Golden tests: displayable but never mapped (shown).
+                    // Displayable but never mapped (shown).
                     observerFrame.setLocation(-10000, -10000);
                     observerFrame.addNotify();
                 } else {
@@ -189,11 +190,6 @@ public class ObserverMain {
                     observerFrame.toBack();
                 }
                 LOGGER.info("Observer client started successfully");
-
-                // Bind table commands before signaling that the observer is ready.
-                if (healthServer != null) {
-                    observerFrame.startKeepAliveLoop();
-                }
             } catch (Throwable e) {
                 LOGGER.fatal("Critical error on start up: " + e.getMessage(), e);
                 System.exit(1);

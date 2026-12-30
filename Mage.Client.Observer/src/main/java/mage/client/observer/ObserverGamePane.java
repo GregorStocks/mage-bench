@@ -19,16 +19,16 @@ public class ObserverGamePane extends MagePane {
     private UUID parentTableId;
     private UUID gameId;
 
-    ObserverGamePane(ObserverGame game) {
-        initComponents(game);
+    ObserverGamePane() {
+        initComponents();
         gamePanel.setJLayeredPane(this);
         gamePanel.installComponents();
     }
 
-    private void initComponents(ObserverGame game) {
+    private void initComponents() {
         jScrollPane1 = new JScrollPane();
         jScrollPane1.setBorder(BorderFactory.createEmptyBorder());
-        gamePanel = new ObserverGamePanel(game);
+        gamePanel = new ObserverGamePanel();
 
         jScrollPane1.setViewportView(gamePanel);
 

@@ -40,9 +40,11 @@ public final class MagePreferences {
     private static String lastServerUser = "";
     private static String lastServerPassword = "";
 
-    private static Preferences prefs() {
-        // TODO: Move MageFrame.prefs to this class.
-        return MageFrame.getPreferences();
+    // Keep the existing /mage/client node without initializing the Swing frame.
+    private static final Preferences PREFS = Preferences.userNodeForPackage(MageFrame.class);
+
+    public static Preferences prefs() {
+        return PREFS;
     }
 
     public static String getServerAddress() {

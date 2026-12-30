@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import mage.cards.Card;
 import mage.view.CardView;
+import mage.view.ChatMessage.MessageType;
 import mage.view.CombatGroupView;
 import mage.view.CommandObjectView;
 import mage.view.CommanderView;
@@ -316,7 +317,7 @@ final class ObserverGameEventLogger {
             playerJson.add("exile", exileArray);
 
             var handArray = new JsonArray();
-            var handCards = ObserverHandManager.getHandCardsForPlayer(player, game, loadedCards);
+            var handCards = ObserverHands.getHandCardsForPlayer(player, game, loadedCards);
             if (handCards != null) {
                 for (CardView card : handCards.values()) {
                     var cardJson = new JsonObject();
@@ -518,7 +519,23 @@ final class ObserverGameEventLogger {
         writeGameEvent("state_snapshot", event);
     }
 
-    void logChatEvent(String type, String message, String username) {
+    static boolean isPlayerChat(MessageType type) {
+        return type == MessageType.TALK || type == MessageType.WHISPER_FROM || type == MessageType.WHISPER_TO;
+    }
+
+    void logChat(MessageType type, String message, String username) {
+        if (message == null || message.isEmpty()) {
+            return;
+        }
+        if (isPlayerChat(type)) {
+            logChatEvent("player_chat", message, username);
+        } else {
+            // Status messages such as " has started watching" carry the name separately.
+            logChatEvent("game_action", username == null ? message : username + message, null);
+        }
+    }
+
+    private void logChatEvent(String type, String message, String username) {
         var event = new JsonObject();
         if ("player_chat".equals(type)) {
             event.addProperty("from", username != null ? username : "");

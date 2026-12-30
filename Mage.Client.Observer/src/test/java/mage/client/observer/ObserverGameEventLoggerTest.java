@@ -2,6 +2,7 @@ package mage.client.observer;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import mage.view.ChatMessage.MessageType;
 import org.junit.Test;
 
 import java.io.UncheckedIOException;
@@ -30,10 +31,10 @@ public class ObserverGameEventLoggerTest {
         try {
             ObserverGameEventLogger logger = new ObserverGameEventLogger();
             logger.init(directory);
-            logger.logChatEvent("player_chat", "before", "Pilot");
+            logger.logChat(MessageType.TALK, "before", "Pilot");
             logger.close();
             logger.init(directory);
-            logger.logChatEvent("player_chat", "after", "Pilot");
+            logger.logChat(MessageType.TALK, "after", "Pilot");
             assertEquals(1, Files.readAllLines(log).size());
         } finally {
             Files.deleteIfExists(log);
@@ -48,7 +49,7 @@ public class ObserverGameEventLoggerTest {
             ObserverGameEventLogger logger = new ObserverGameEventLogger();
             logger.init(tempDir);
 
-            logger.logChatEvent("player_chat", "hello table", "Pilot One");
+            logger.logChat(MessageType.TALK, "hello table", "Pilot One");
             logger.logGameOver("done");
 
             Path logFile = tempDir.resolve("game_events.jsonl");

@@ -152,6 +152,8 @@ public abstract class GameImpl implements Game {
     protected UUID startingPlayerId;
     protected UUID winnerId;
     private String failureReason;
+    // A live table's cancellation must not propagate to simulation or view copies.
+    private transient volatile boolean cancellationRequested;
     protected boolean gameStopped = false;
 
     protected RangeOfInfluence range;
@@ -1017,6 +1019,10 @@ public abstract class GameImpl implements Game {
         if (state.isGameOver()) {
             return true;
         }
+        if (cancellationRequested) {
+            end();
+            return true;
+        }
 
         // stop on game thread ended by third party tools or AI's timeout
         if (Thread.currentThread().isInterrupted()) {
@@ -1160,6 +1166,10 @@ public abstract class GameImpl implements Game {
     public void start(UUID choosingPlayerId) {
         startTime = new Date();
         DataCollectorServices.getInstance().onGameStart(this);
+        if (cancellationRequested) {
+            end();
+            return;
+        }
         if (state.getPlayers().values().iterator().hasNext()) {
             init(choosingPlayerId);
             play(startingPlayerId);
@@ -1675,6 +1685,11 @@ public abstract class GameImpl implements Game {
     @Override
     public boolean isPaused() {
         return state.isPaused();
+    }
+
+    @Override
+    public void requestCancellation() {
+        cancellationRequested = true;
     }
 
     @Override

@@ -456,6 +456,9 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
 
     boolean isPaused();
 
+    /** Request termination at the game thread's next game-over check. */
+    void requestCancellation();
+
     void end();
 
     /** End a failed game without declaring a winner or a draw. */

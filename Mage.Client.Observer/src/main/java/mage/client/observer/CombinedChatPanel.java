@@ -16,7 +16,7 @@ public class CombinedChatPanel extends ChatPanelBasic {
 
     private ChatPanelBasic playerChatPanel;
     private RoundTracker roundTracker;
-    private ObserverGamePanel gamePanel;
+    private ObserverGameEventLogger events;
 
     public CombinedChatPanel() {
         super();
@@ -33,8 +33,8 @@ public class CombinedChatPanel extends ChatPanelBasic {
         this.roundTracker = tracker;
     }
 
-    public void setGamePanel(ObserverGamePanel panel) {
-        this.gamePanel = panel;
+    void setEventLogger(ObserverGameEventLogger events) {
+        this.events = events;
     }
 
     // Pattern to match "T<number>" at the start of turnInfo (e.g. "T5" or "T5.1")
@@ -73,26 +73,12 @@ public class CombinedChatPanel extends ChatPanelBasic {
     @Override
     public void receiveMessage(String username, String message, Date time,
             String turnInfo, MessageType messageType, MessageColor color) {
-        // Route player chat messages to the separate chat panel
-        if (messageType == MessageType.TALK
-                || messageType == MessageType.WHISPER_FROM
-                || messageType == MessageType.WHISPER_TO) {
+        events.logChat(messageType, message, username);
+        if (ObserverGameEventLogger.isPlayerChat(messageType)) {
             if (playerChatPanel != null) {
                 playerChatPanel.receiveMessage(username, message, time, turnInfo, messageType, color);
             }
-            if (gamePanel != null && message != null && !message.isEmpty()) {
-                gamePanel.logChatEvent("player_chat", message, username);
-            }
             return;
-        }
-
-        // Log to JSONL (all messages, before spam filtering)
-        // Prepend username when present — the server sends status messages
-        // like " has started watching" with the username as a separate field
-        if (gamePanel != null && message != null && !message.isEmpty()) {
-            String logMessage = (username != null && !username.isEmpty())
-                    ? username + message : message;
-            gamePanel.logChatEvent("game_action", logMessage, null);
         }
 
         // Game log messages stay here, with spam filtering

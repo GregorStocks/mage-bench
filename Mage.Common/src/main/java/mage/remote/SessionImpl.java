@@ -25,13 +25,13 @@ import org.jboss.remoting.transport.bisocket.Bisocket;
 import org.jboss.remoting.transport.socket.SocketWrapper;
 import org.jboss.remoting.transporter.TransporterClient;
 
-import javax.swing.*;
 import java.io.*;
 import java.lang.reflect.UndeclaredThrowableException;
 import java.net.*;
 import java.util.*;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -95,36 +95,31 @@ public class SessionImpl implements Session {
     // RemotingTask - do server side works in background and return result, can be canceled at any time
     public abstract class RemotingTask {
 
-        SwingWorker<Boolean, Object> worker = null;
-        Throwable lastError = null;
+        private Throwable lastError;
+        private final FutureTask<Boolean> worker = new FutureTask<>(() -> {
+            try {
+                return work();
+            } catch (Throwable failure) {
+                // JBoss Remoting declares Throwable. Preserve it for the existing connection error handler.
+                lastError = failure;
+                return false;
+            }
+        });
 
         abstract public boolean work() throws Throwable;
 
         boolean doWork() throws Throwable {
-            worker = new SwingWorker<Boolean, Object>() {
-                @Override
-                protected Boolean doInBackground() {
-                    try {
-                        return work();
-                    } catch (Throwable t) {
-                        lastError = t;
-                        return false;
-                    }
-                }
-            };
-            worker.execute();
-
-            boolean res = worker.get();
+            // SessionImpl also runs in headless clients. A cancellable RPC needs no Swing event thread.
+            Thread.ofPlatform().daemon().name("XMage-RemotingTask").start(worker);
+            boolean result = worker.get();
             if (lastError != null) {
                 throw lastError;
             }
-            return res;
+            return result;
         }
 
         public void cancel() {
-            if (worker != null) {
-                worker.cancel(true);
-            }
+            worker.cancel(true);
         }
     }
 

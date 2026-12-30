@@ -36,6 +36,7 @@ public class MatchOptions implements Serializable {
     protected SkillLevel skillLevel = SkillLevel.CASUAL;
     protected boolean rollbackTurnsAllowed;
     protected boolean spectatorsAllowed;
+    private boolean watchBeforeStart;
     protected boolean planeChase;
     protected int quitRatio;
     protected int minimumRating;
@@ -329,5 +330,14 @@ public class MatchOptions implements Serializable {
 
     public void setGameLogDir(String gameLogDir) {
         this.gameLogDir = gameLogDir;
+    }
+
+    /** For an all-computer table, invite the owner to watch before the first turn. */
+    public boolean isWatchBeforeStart() {
+        return watchBeforeStart;
+    }
+
+    public void setWatchBeforeStart(boolean watchBeforeStart) {
+        this.watchBeforeStart = watchBeforeStart;
     }
 }

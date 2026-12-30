@@ -63,6 +63,7 @@ public class GameOptions implements Serializable, Copyable<GameOptions> {
      * Null means no server-side event logging.
      */
     public String gameLogDir = null;
+    public boolean watchBeforeStart;
 
     // PLANECHASE game mode
     public boolean planeChase = false;
@@ -86,6 +87,7 @@ public class GameOptions implements Serializable, Copyable<GameOptions> {
         this.perPlayerEmblemCards = new HashSet<>(options.perPlayerEmblemCards);
         this.globalEmblemCards = new HashSet<>(options.globalEmblemCards);
         this.gameLogDir = options.gameLogDir;
+        this.watchBeforeStart = options.watchBeforeStart;
     }
 
     @Override

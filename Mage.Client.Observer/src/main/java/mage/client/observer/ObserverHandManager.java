@@ -3,7 +3,6 @@ package mage.client.observer;
 import mage.abilities.icon.CardIconRenderSettings;
 import mage.cards.Card;
 import mage.cards.MageCard;
-import mage.client.SessionHandler;
 import mage.client.cards.BigCard;
 import mage.client.cards.Cards;
 import mage.client.dialog.PreferencesDialog;
@@ -11,15 +10,12 @@ import mage.client.game.HandPanel;
 import mage.client.game.PlayAreaPanel;
 import mage.client.plugins.adapters.MageActionCallback;
 import mage.client.plugins.impl.Plugins;
-import mage.client.util.CardsViewUtil;
 import mage.client.util.GUISizeHelper;
-import mage.constants.PlayerAction;
 import mage.constants.Zone;
 import mage.view.CardView;
 import mage.view.CardsView;
 import mage.view.GameView;
 import mage.view.PlayerView;
-import mage.view.SimpleCardsView;
 import org.apache.log4j.Logger;
 
 import javax.swing.*;
@@ -37,34 +33,8 @@ final class ObserverHandManager {
 
     private static final Logger logger = Logger.getLogger(ObserverHandManager.class);
 
-    private final Set<UUID> permissionsRequested = new HashSet<>();
     private final Map<UUID, Set<UUID>> lastHandCardIds = new HashMap<>();
     private boolean handPanelsInitialized = false;
-    private UUID observerGameId;
-
-    void resetForGame(UUID observerGameId) {
-        permissionsRequested.clear();
-        this.observerGameId = observerGameId;
-    }
-
-    void requestHandPermissions(GameView game) {
-        if (game == null || game.getPlayers() == null || observerGameId == null) {
-            return;
-        }
-
-        for (PlayerView player : game.getPlayers()) {
-            UUID playerId = player.getPlayerId();
-            if (!permissionsRequested.contains(playerId)) {
-                permissionsRequested.add(playerId);
-                logger.info("Requesting hand permission from player: " + player.getName());
-                SessionHandler.sendPlayerAction(
-                        PlayerAction.REQUEST_PERMISSION_TO_SEE_HAND_CARDS,
-                        observerGameId,
-                        playerId
-                );
-            }
-        }
-    }
 
     void distributeHands(
             GameView game,
@@ -93,7 +63,7 @@ final class ObserverHandManager {
                 handPanel.setScaleToFit(true);
             }
 
-            CardsView currentHand = getHandCardsForPlayer(player, game, loadedCards);
+            CardsView currentHand = ObserverHands.getHandCardsForPlayer(player, game, loadedCards);
             Set<UUID> currentIds = currentHand != null ? currentHand.keySet() : Set.of();
             Set<UUID> previousIds = lastHandCardIds.getOrDefault(playerId, Set.of());
 
@@ -116,15 +86,6 @@ final class ObserverHandManager {
         }
 
         handPanelsInitialized = true;
-    }
-
-    static CardsView getHandCardsForPlayer(PlayerView player, GameView game, Map<String, Card> loadedCards) {
-        String playerName = player.getName();
-        Map<String, SimpleCardsView> watchedHands = game.getWatchedHands();
-        if (watchedHands != null && watchedHands.containsKey(playerName)) {
-            return CardsViewUtil.convertSimple(watchedHands.get(playerName), loadedCards);
-        }
-        return null;
     }
 
     private void updateHandIncrementally(
