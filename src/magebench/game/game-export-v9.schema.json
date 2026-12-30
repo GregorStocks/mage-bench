@@ -560,6 +560,16 @@
         "result": {
           "type": "string"
         },
+        "mcp_seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Request ordinal in this player's game-scoped bridge log. Independent of JSON-RPC ids."
+        },
+        "response_seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The seq of the same player's llm_response that issued this call, when available."
+        },
         "latency_ms": {
           "type": "integer"
         },

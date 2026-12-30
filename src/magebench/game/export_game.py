@@ -154,8 +154,15 @@ def _read_server_events(
         event = json.loads(line)
         event_type = event.get("type")
 
-        if event_type == "decision" and "state" in event:
-            snap = dict(event["state"])
+        if event_type == "decision":
+            # Server deduplication references the previous decision in write
+            # order. Expand before sorting simultaneous or unanswered queries.
+            if "state_hash" in event:
+                if not snapshots:
+                    raise GameExportError(f"{server_events_path}: state_hash without a previous decision")
+                snap = dict(snapshots[-1])
+            else:
+                snap = dict(event["state"])
             snap["seq"] = event["seq"]
             snapshots.append(snap)
         elif event_type == "game_action":
@@ -198,6 +205,8 @@ def _read_server_events(
 
     if game_over is None:
         raise GameExportError(f"{server_events_path}: missing game_end")
+    snapshots.sort(key=lambda snapshot: snapshot["seq"])
+    actions.sort(key=lambda action: action["seq"])
     return snapshots, actions, game_over, winner
 
 
@@ -227,8 +236,9 @@ def build_export(game_dir: Path, *, tournament_id: str | None = None) -> BuiltGa
 
     snapshots, actions, game_over, winner = _read_server_events(game_dir)
 
-    # Read LLM logs
-    llm_events, player_costs, player_tools, player_tool_calls, player_thinking = read_llm_events(game_dir)
+    # Java numbers agent seats in match order, skipping built-in CPUs.
+    seats = [player["name"] for player in meta["players"] if player["type"] != "cpu"]
+    llm_events, player_costs, player_tools, player_tool_calls, player_thinking = read_llm_events(game_dir, seats=seats)
     # Build card images map from decklists
     card_images = _build_card_images(meta["players"])
 

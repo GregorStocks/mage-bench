@@ -41,7 +41,7 @@ from magebench.analysis.blunder.blunder_eval_common import decision_index
 from magebench.analysis.blunder.extract_decisions import extract_decisions
 from magebench.common.json5_utils import dumps_json5, loads_json5
 from magebench.game.export_game import build_export
-from magebench.game.game_export_types import Decision, json_default
+from magebench.game.game_export_types import BuiltGameExport, Decision, json_default
 from magebench.game.game_log import GameLogWriter
 from magebench.game.harness_epoch import HARNESS_EPOCH
 from magebench.orchestration.game_service import Game, GameService
@@ -761,7 +761,7 @@ def run_golden_scenario(
     with timed_phase(golden_name, "export_compare"):
         assert_golden_export(golden_name, export_data, name_map=canonical_name_map)
 
-    annotated_blunders = _script_blunder_indices(script_a)
+    annotated_blunders = _script_blunder_indices(script_a, export_data, player_a_name)
     if annotated_blunders:
         with timed_phase(golden_name, "blunder_extract"):
             decisions = extract_blunder_decisions(export_data, game_dir)
@@ -1007,10 +1007,7 @@ def _strip_volatile(data: dict) -> None:
         else:
             action.ts = None
 
-    # Convert llm_events to dicts (they are dataclass instances after validation)
-    # then sort by (seq, player) and strip wall-clock timing fields.
-    # Mulligans and concedes have both players acting at the same seq;
-    # thread interleaving is nondeterministic so we need a stable sort.
+    # Keep the export's canonical order. Decisions index this exact array.
     llm_events = data.get("llm_events", [])
     for i, event in enumerate(llm_events):
         if dataclasses.is_dataclass(event) and not isinstance(event, type):
@@ -1030,7 +1027,6 @@ def _strip_volatile(data: dict) -> None:
     for event in llm_events:
         event.pop("ts", None)
         event.pop("latency_ms", None)
-    llm_events.sort(key=lambda e: (e.get("seq", 0), e.get("player", "")))
 
     # Same for llmTrace.
     for event in data.get("llmTrace", []):
@@ -1073,41 +1069,26 @@ def assert_golden_export(name: str, export_data: dict, *, name_map: Mapping[str,
         )
 
 
-def _script_blunder_indices(script: list[dict]) -> list[int]:
-    """Walk script steps, return decision indices where ``golden_blunder`` is set.
-
-    Decisions are anchored on ``pass_priority`` / ``get_action_choices`` calls
-    (decision sources), not on ``choose_action``.  The first ``choose_action``
-    after a decision source resolves that decision; subsequent chained
-    ``choose_action`` calls (e.g. targeting after a cast) are part of the same
-    decision and do NOT increment the index.
-
-    Place ``golden_blunder`` on the *first* ``choose_action`` after a decision
-    source — that's the one whose decision index is captured.
-    """
-    indices: list[int] = []
-    decision_idx = 0
-    after_decision_source = False
-
-    for step in script:
-        name = step.get("name")
-        if name in ("pass_priority", "get_action_choices"):
-            after_decision_source = True
-        elif name == "choose_action":
-            if after_decision_source:
-                # First choose_action after a decision source = new decision
-                if step.get("golden_blunder"):
-                    indices.append(decision_idx)
-                decision_idx += 1
-                after_decision_source = False
-            else:
-                # Chained choose_action (targeting, second cast, etc.)
-                # — still part of previous decision, don't increment.
-                assert not step.get("golden_blunder"), (
-                    "golden_blunder on chained choose_action (step has no preceding "
-                    "pass_priority/get_action_choices). Annotate the first choose_action "
-                    "of the decision instead."
-                )
+def _script_blunder_indices(script: list[dict], game: BuiltGameExport, player: str) -> list[int]:
+    """Follow annotated calls to the decision they answered, including chained choices."""
+    if not any(step.get("golden_blunder") for step in script):
+        return []
+    assert game.decisions
+    calls = [
+        (i, event)
+        for i, event in enumerate(game.llm_events)
+        if event.type == "tool_call" and event.player == player and event.tool == "choose_action"
+    ]
+    steps = [step for step in script if step.get("name") == "choose_action"]
+    indices = []
+    for step, (event_idx, call) in zip(steps, calls, strict=True):
+        if step.get("golden_blunder"):
+            assert call.args == step["arguments"]
+            # A choose_action reply can simultaneously be the source (index 0)
+            # of the next choice. The annotation is about the preceding prompt.
+            matches = [d for d in game.decisions if event_idx in d.llm_event_indices[1:]]
+            assert len(matches) == 1, f"Expected one decision for {player} call {call.mcp_seq}, got {matches}"
+            indices.append(matches[0].index)
     return indices
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shlex
 import subprocess
+from collections import Counter
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -113,29 +114,25 @@ def print_game_summary(game_dir: Path, winner: str | None) -> float:
     if max_turn > 0:
         logger.info("  Turns: %d", max_turn)
 
-    player_actions: dict[str, int] = {}
-    for llm_file in sorted(game_dir.glob("*_llm.jsonl")):
-        actions = 0
-        with llm_file.open() as entries:
-            for line in entries:
-                entry = json.loads(line)
-                if entry["type"] == "llm_response" and entry.get("tool_calls"):
-                    actions += len(entry["tool_calls"])
-        if actions > 0:
-            player_actions[llm_file.stem.removesuffix("_llm")] = actions
+    # A model can propose calls that never run. Scripts and prefetches
+    # can reach the bridge without a model response at all.
+    player_calls: Counter[str] = Counter()
+    for path in sorted(game_dir.glob("seat-*-mcp.jsonl")):
+        with path.open() as entries:
+            player_calls.update(json.loads(line)["player"] for line in entries)
 
     cost_files = sorted(game_dir.glob("*_cost.json"))
     total_cost = 0.0
-    if cost_files or player_actions:
+    if cost_files or player_calls:
         logger.info("")
         for cost_file in cost_files:
             cost = json.loads(cost_file.read_text())["cost_usd"]
             player = cost_file.stem.removesuffix("_cost")
             total_cost += cost
-            actions_str = f" ({player_actions.pop(player)} actions)" if player in player_actions else ""
-            logger.info("  %s: $%.4f%s", player, cost, actions_str)
-        for player, actions in player_actions.items():
-            logger.info("  %s: %d actions", player, actions)
+            calls_str = f" ({player_calls.pop(player)} calls)" if player in player_calls else ""
+            logger.info("  %s: $%.4f%s", player, cost, calls_str)
+        for player, calls in player_calls.items():
+            logger.info("  %s: %d calls", player, calls)
         logger.info("  Total: $%.4f", total_cost)
 
     logger.info("=" * 60)

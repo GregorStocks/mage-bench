@@ -46,7 +46,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * Events: game_start, game_action, decision, game_end.
  * Decision events are query+response pairs: onPlayerQuery buffers the query,
- * onPlayerResponse combines and writes the full decision.
+ * onPlayerResponse combines and writes the full decision. A superseded or
+ * unanswered query still owns a snapshot, even when the player concedes.
  */
 public class ServerGameEventLogCollector extends EmptyDataCollector {
 
@@ -168,7 +169,8 @@ public class ServerGameEventLogCollector extends EmptyDataCollector {
         PendingQuery pending = new PendingQuery();
         pending.gameSeq = gameSeq;
         pending.queryType = qt;
-        pending.playerId = queryEvent.getPlayerId();
+        Player player = game.getPlayer(queryEvent.getPlayerId());
+        pending.player = player != null ? player.getName() : queryEvent.getPlayerId().toString();
         pending.message = queryEvent.getMessage();
         pending.event = queryEvent;
         pending.stateSnapshot = buildStateSnapshot(game, gameSeq);
@@ -182,25 +184,13 @@ public class ServerGameEventLogCollector extends EmptyDataCollector {
             return;
         }
 
-        PendingQuery pending = gel.consumePendingQuery(playerId);
+        PendingQuery pending = gel.pendingQueries.get(playerId);
         if (pending == null) {
             // Response without a pending query — can happen for computer players
             return;
         }
 
-        // Build decision event
-        Map<String, Object> event = new LinkedHashMap<>();
-        event.put("seq", pending.gameSeq);
-        event.put("type", "decision");
-        event.put("query_type", pending.queryType.name());
-
-        ShortIdRegistry registry = game.getShortIdRegistry();
-        Player player = game.getPlayer(playerId);
-        event.put("player", player != null ? player.getName() : playerId.toString());
-
-        if (pending.message != null) {
-            event.put("message", stripHtml(pending.message));
-        }
+        Map<String, Object> event = pending.decision();
 
         // Build choices structure
         Map<String, Object> choices = buildChoices(game, pending);
@@ -212,12 +202,7 @@ public class ServerGameEventLogCollector extends EmptyDataCollector {
         Map<String, Object> response = buildResponse(game, responseType, data, pending);
         event.put("response", response);
 
-        // State snapshot dedup + write must be atomic — onPlayerResponse can be
-        // called from multiple network threads concurrently (one per player).
-        // Without synchronization the lastStateHash check races and can produce
-        // duplicate "state" entries, causing nondeterministic snapshot counts in
-        // golden test exports.
-        gel.writeEventWithDedup(event, pending.stateSnapshot);
+        gel.finishPendingQuery(playerId, pending, event);
     }
 
     @Override
@@ -227,6 +212,7 @@ public class ServerGameEventLogCollector extends EmptyDataCollector {
             return;
         }
 
+        gel.flushUnansweredQueries();
         int seq = game.nextGameSeq();
         Map<String, Object> event = new LinkedHashMap<>();
         event.put("seq", seq);
@@ -980,12 +966,24 @@ public class ServerGameEventLogCollector extends EmptyDataCollector {
             }
         }
 
-        void setPendingQuery(UUID playerId, PendingQuery query) {
-            pendingQueries.put(playerId, query);
+        synchronized void setPendingQuery(UUID playerId, PendingQuery query) {
+            PendingQuery previous = pendingQueries.put(playerId, query);
+            if (previous != null) {
+                writeEventWithDedup(previous.decision(), previous.stateSnapshot);
+            }
         }
 
-        PendingQuery consumePendingQuery(UUID playerId) {
-            return pendingQueries.remove(playerId);
+        synchronized void finishPendingQuery(UUID playerId, PendingQuery query, Map<String, Object> event) {
+            // A late response cannot consume the next prompt or log an already flushed one twice.
+            if (pendingQueries.remove(playerId, query)) {
+                writeEventWithDedup(event, query.stateSnapshot);
+            }
+        }
+
+        synchronized void flushUnansweredQueries() {
+            pendingQueries.values().stream().sorted(Comparator.comparingInt(q -> q.gameSeq))
+                    .forEach(q -> writeEventWithDedup(q.decision(), q.stateSnapshot));
+            pendingQueries.clear();
         }
 
         synchronized void close() {
@@ -1005,9 +1003,21 @@ public class ServerGameEventLogCollector extends EmptyDataCollector {
     private static class PendingQuery {
         int gameSeq;
         PlayerQueryEvent.QueryType queryType;
-        UUID playerId;
+        String player;
         String message;
         PlayerQueryEvent event;
         Map<String, Object> stateSnapshot;
+
+        Map<String, Object> decision() {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("seq", gameSeq);
+            row.put("type", "decision");
+            row.put("query_type", queryType.name());
+            row.put("player", player);
+            if (message != null) {
+                row.put("message", stripHtml(message));
+            }
+            return row;
+        }
     }
 }

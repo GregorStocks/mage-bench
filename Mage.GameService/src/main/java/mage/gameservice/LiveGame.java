@@ -220,6 +220,9 @@ final class LiveGame {
                 join.add("tools", tools);
             }
             join.addProperty("deck", player.deck);
+            join.addProperty("gameId", id.toString());
+            join.addProperty("seat", i);
+            join.addProperty("mcpLog", request.directory().resolve("seat-" + i + "-mcp.jsonl").toString());
             join.addProperty("bridgeLog", request.directory().resolve("seat-" + i + ".jsonl").toString());
             join.addProperty("errorLog", request.directory().resolve(player.name + "_errors.log").toString());
             if (player.maxInteractionsPerTurn != null) {

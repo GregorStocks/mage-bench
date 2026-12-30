@@ -63,12 +63,12 @@ New games use structured replay data and require no graphical desktop or video e
 
 `src/magebench/game/export_game.py` transforms raw game logs into website-ready JSON files that power the game viewer, leaderboard, and blunder analysis.
 
-The export pipeline:
+The export pipeline performs these steps.
 
-1. Reads source data: `server_game_events.jsonl`, all `*_llm.jsonl` files, `*_llm_trace.jsonl` files, `game_meta.json`, and error logs
-2. Builds **canonical decisions** by finding decision sources (`pass_priority` or `get_action_choices` with `action_pending=true`), matching each to the nearest snapshot by `game_seq`, resolving what the player actually chose, and collecting up to 5 subsequent game actions to show consequences
-3. Extracts per-decision **pilot context**: untapped lands, land drops remaining, combat phase, playable cards
-4. Computes per-player stats: thinking time, tool call success/failure counts, API cost
+1. Reads `server_game_events.jsonl`, `seat-N-mcp.jsonl` for each agent, native `*_llm.jsonl` events, `game_meta.json` and error logs
+2. Matches each pending prompt from `pass_priority`, `get_action_choices` or `choose_action` to its server snapshot by `game_seq`. Repeated reads and retries share the same decision. A reply can also contain the next prompt.
+3. Extracts the player's choices, chosen arguments and pilot context, then collects up to five subsequent actions before the next decision
+4. Counts calls and failures from the bridge and combines them with player timing and API costs
 5. Fetches card images from Scryfall
 6. Outputs to `website/public/games/{game_id}.json5` or `.json5.gz` for large exports
 
@@ -103,6 +103,7 @@ Game logs go to `~/.mage-bench/logs/game_YYYYMMDD_HHMMSS/`. See [logging.md](log
 
 - `server_game_events.jsonl` — server decisions, state and result ordered by `seq`
 - `game_events.jsonl` — observer snapshots, actions and chat with `game_seq`
+- `seat-N-mcp.jsonl` — game tool calls and replies for each agent in request order by `seq`
 - `{name}_llm.jsonl` — per-player LLM events (responses, tool calls, errors, stalls)
 - `{name}_llm_trace.jsonl` — full LLM API request/response pairs
 - `{name}_cost.json` — cumulative API cost in USD

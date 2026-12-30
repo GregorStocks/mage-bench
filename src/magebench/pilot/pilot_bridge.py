@@ -12,8 +12,10 @@ from mcp.types import CallToolResult, RequestParamsMeta, TextContent, Tool
 from magebench.game.game_log import GameLogWriter
 
 
-class _DecisionMeta(RequestParamsMeta):
+class _DecisionMeta(RequestParamsMeta, total=False):
     reset_card_references: bool
+    response_seq: int
+    model_call_id: str
 
 
 class ToolExecutionError(RuntimeError):
@@ -59,12 +61,22 @@ def mcp_tools_to_openai(mcp_tools: Sequence[Tool], allowed_tools: set[str] | Non
 
 
 async def execute_tool(
-    session: ClientSession, name: str, arguments: dict, *, reset_card_references: bool = False
+    session: ClientSession,
+    name: str,
+    arguments: dict,
+    *,
+    reset_card_references: bool = False,
+    model_call: tuple[int, str] | None = None,
 ) -> ToolResult:
-    """Request fresh Oracle text after prefetch or a conversation reset."""
+    """Keep correlation and conversation resets out of the model's game arguments."""
+    meta = _DecisionMeta()
+    if reset_card_references:
+        meta["reset_card_references"] = True
+    if model_call is not None:
+        meta["response_seq"], meta["model_call_id"] = model_call
     try:
-        if reset_card_references:
-            result = await session.call_tool(name, arguments, meta=_DecisionMeta(reset_card_references=True))
+        if meta:
+            result = await session.call_tool(name, arguments, meta=meta)
         else:
             result = await session.call_tool(name, arguments)
     except Exception as exc:

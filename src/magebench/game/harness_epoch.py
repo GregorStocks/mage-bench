@@ -78,10 +78,11 @@ from magebench.game.season import SEASON_1_START_EPOCH as GAME_EXPORT_SEASON_1_S
 #  61 - XMage 1.4.64 adds mana activations to history and changes game_seq and snapshot IDs (Dec 29)
 #  62 - Publish the final game view and history and return its game_seq from pass_priority (Dec 29)
 #  63 - Render pending choices in the bridge and show floating mana and both piles (Dec 30)
+#  64 - Count all bridge calls and link decisions to the exact server prompt, including scripts and retries (Dec 30)
 #  --- Golden exports updated: game export wire format v9 uses snake_case keys (Mar 21)
 #  --- Golden exports updated: add model to test pilot players for stricter export validation (Mar 16)
 #  --- Golden exports updated: dataclass serialization includes null optional fields (Mar 17)
-HARNESS_EPOCH = 63
+HARNESS_EPOCH = 64
 
 # Re-exported here so existing callers keep a stable import path while the
 # canonical season boundary now lives with the export pipeline.

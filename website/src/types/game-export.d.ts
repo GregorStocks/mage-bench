@@ -367,6 +367,14 @@ export interface LlmEvent {
     [k: string]: unknown;
   };
   result?: string;
+  /**
+   * Request ordinal in this player's game-scoped bridge log. Independent of JSON-RPC ids.
+   */
+  mcp_seq?: number;
+  /**
+   * The seq of the same player's llm_response that issued this call, when available.
+   */
+  response_seq?: number;
   latency_ms?: number;
   turns_without_progress?: number;
   last_tools?: string[];

@@ -165,32 +165,18 @@ public class McpServer {
     }
 
     Reply dispatch(String body, BridgeCallbackHandler handler) {
+        return dispatch(body, handler, null);
+    }
+
+    Reply dispatch(String body, BridgeCallbackHandler handler, McpCallLog log) {
+        String method;
+        JsonElement id;
+        JsonObject params;
         try {
             JsonObject message = JsonParser.parseString(body).getAsJsonObject();
-            String method = message.has("method") ? message.get("method").getAsString() : null;
-            JsonElement id = message.has("id") ? message.get("id") : null;
-            JsonObject params = message.has("params") ? message.getAsJsonObject("params") : null;
-
-            // Handle notifications (no id) — return 202 Accepted
-            if (id == null) {
-                handleNotification(method);
-                return new Reply(202);
-            }
-
-            // Handle requests (have id) — return JSON-RPC response
-            Map<String, Object> response = new HashMap<>();
-            response.put("jsonrpc", "2.0");
-            response.put("id", id);
-
-            try {
-                Object result = handleRequest(method, params, handler);
-                response.put("result", result);
-            } catch (Exception e) {
-                logger.warn("[" + client.getUsername() + "] MCP request failed (" + method + "): " + e.getMessage());
-                response.put("error", errorObject(-32603, exceptionMessage(e)));
-            }
-
-            return new Reply(200, gson.toJson(response).getBytes(StandardCharsets.UTF_8));
+            method = message.has("method") ? message.get("method").getAsString() : null;
+            id = message.has("id") ? message.get("id") : null;
+            params = message.has("params") ? message.getAsJsonObject("params") : null;
         } catch (Exception e) {
             logger.error("Error handling MCP HTTP request", e);
             return new Reply(200, gson.toJson(Map.of(
@@ -198,6 +184,31 @@ public class McpServer {
                     "error", errorObject(-32700, "Parse error: " + exceptionMessage(e))
             )).getBytes(StandardCharsets.UTF_8));
         }
+
+        // Handle notifications (no id) — return 202 Accepted
+        if (id == null) {
+            handleNotification(method);
+            return new Reply(202);
+        }
+
+        // Handle requests (have id) — return JSON-RPC response
+        Map<String, Object> response = new HashMap<>();
+        response.put("jsonrpc", "2.0");
+        response.put("id", id);
+
+        var call = log != null && "tools/call".equals(method) ? log.begin(id, params) : null;
+        try {
+            Object result = handleRequest(method, params, handler);
+            response.put("result", result);
+        } catch (Exception e) {
+            logger.warn("[" + client.getUsername() + "] MCP request failed (" + method + "): " + e.getMessage());
+            response.put("error", errorObject(-32603, exceptionMessage(e)));
+        }
+
+        if (call != null) {
+            log.complete(call, (ToolReply) response.get("result"), response.get("error"), handler::observedGameSeq);
+        }
+        return new Reply(200, gson.toJson(response).getBytes(StandardCharsets.UTF_8));
     }
 
     private static Map<String, Object> errorObject(int code, String message) {
@@ -245,7 +256,9 @@ public class McpServer {
         return Map.of("tools", registry.getDefinitions());
     }
 
-    private Map<String, Object> handleToolsCall(JsonObject params, BridgeCallbackHandler handler) {
+    record ToolReply(List<Map<String, String>> content, Map<String, Object> structuredContent, boolean isError) {}
+
+    private ToolReply handleToolsCall(JsonObject params, BridgeCallbackHandler handler) {
         String toolName = params.has("name") && !params.get("name").isJsonNull()
                 ? params.get("name").getAsString() : null;
         if (toolName == null) {
@@ -266,11 +279,7 @@ public class McpServer {
         String text = result instanceof ActionResult action && Boolean.TRUE.equals(action.action_pending)
                 ? handler.renderDecision(action, reset != null && reset.getAsBoolean())
                 : gson.toJson(toolResult);
-        return Map.of(
-                "content", List.of(Map.of("type", "text", "text", text)),
-                "structuredContent", toolResult,
-                "isError", false
-        );
+        return new ToolReply(List.of(Map.of("type", "text", "text", text)), toolResult, false);
     }
 
     /**

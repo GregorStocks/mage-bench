@@ -11,6 +11,9 @@ MOVES = [
     {"name": "get_action_choices", "arguments": {}},
     {"name": "choose_action", "arguments": {"choice": "0"}},
     {"name": "pass_priority", "arguments": {}},
+    # Two identical failed calls answer the same mulligan before the successful retry.
+    {"name": "choose_action", "arguments": {"choice": "9"}},
+    {"name": "choose_action", "arguments": {"choice": "9"}},
     {"name": "choose_action", "arguments": {"choice": "no"}},
     {"name": "pass_priority", "arguments": {}},
     {"name": "choose_action", "arguments": {"choice": "p14"}},
@@ -35,7 +38,10 @@ def call(name, arguments, **meta):
         json.dumps({"tool": name, "arguments": arguments, "data": data, "text": result["content"][0]["text"]}),
         flush=True,
     )
-    assert "error" not in data, data
+    if arguments == {"choice": "9"}:
+        assert data["success"] is False and data["error"], data
+    else:
+        assert "error" not in data, data
     return data
 
 
