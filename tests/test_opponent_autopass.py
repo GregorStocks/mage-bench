@@ -31,7 +31,7 @@ def test_opponent_autopass_declines_playable_cards_prompt() -> None:
         ]
     )
 
-    _run_opponent_autopass(bridge)
+    assert _run_opponent_autopass(bridge) == {"game_over": True}
 
     assert bridge.calls == [
         ("pass_priority", {"until": "end_of_turn"}),

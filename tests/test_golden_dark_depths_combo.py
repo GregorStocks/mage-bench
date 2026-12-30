@@ -89,5 +89,15 @@ def test_dark_depths_combo(play_golden):
     terminal = json.loads(last["result"])
     assert history["history"].count("lost 20 life") == 1
     assert terminal["game_over"] is True
+    assert "player_dead" not in terminal
     events = assert_observer_log(result.game_dir)
     assert terminal["game_seq"] == final_state["game_seq"] == events[-1]["game_seq"]
+
+    # The loss announcement may reach the opponent before the final callback.
+    loss = result.autopass_terminal
+    assert loss is not None
+    assert loss["stop_reason"] == "game_over"
+    assert loss["game_over"] is True
+    assert loss["player_dead"] is True
+    opponent = json.loads((result.game_dir / "seat-1-final.json").read_text())
+    assert loss["game_seq"] == opponent["state"]["game_seq"] == events[-1]["game_seq"]

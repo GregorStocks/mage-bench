@@ -950,6 +950,92 @@ class BridgeCallbackHandlerTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void losingDuelWaitsForFinalViewRegardlessOfChatOrder(boolean chatFirst) throws Exception {
+        UUID gameId = UUID.randomUUID();
+        UUID playerId = UUID.randomUUID();
+        UUID chatId = UUID.randomUUID();
+        var client = new BridgeMageClient("TestPlayer");
+        client.setSession(sessionProxy(new CountDownLatch(1), new AtomicInteger()));
+        var handler = client.getCallbackHandler();
+        try {
+            handler.setKeepAliveAfterGame(true);
+            addActiveGame(handler, gameId, playerId);
+            setCurrentChatId(handler, gameId, chatId);
+            var opponent = playerView(UUID.randomUUID(), "Opponent", "p1");
+            var me = playerView(playerId, "TestPlayer", "p2");
+            GameView before = gameView(107, List.of(opponent, me), new CardsView());
+            setField(before, "myPlayerId", playerId);
+            enqueueCallback(handler, ClientCallbackMethod.GAME_SELECT, gameId,
+                new GameClientMessage(before, Map.of(), "Pass"));
+            var processor = (BridgeProcessor) getField(handler, "processor");
+            var manager = (BridgePassPriorityFlowManager) getField(handler, "passPriorityFlowManager");
+            var pass = processor.submit(BridgeCommand.of(() -> manager.startPendingFlow("end_of_turn", null)));
+            var loss = new ChatMessage("XMage", "TestPlayer has lost the game", null, null,
+                ChatMessage.MessageColor.BLUE, ChatMessage.MessageType.GAME, null);
+            if (chatFirst) {
+                enqueueCallback(handler, ClientCallbackMethod.CHATMESSAGE, chatId, loss);
+            }
+
+            var eliminated = playerView(playerId, "TestPlayer", "p2");
+            setField(eliminated, "hasLost", true);
+            GameView update = gameView(110, List.of(opponent, eliminated), new CardsView());
+            setField(update, "myPlayerId", playerId);
+            enqueueCallback(handler, ClientCallbackMethod.GAME_UPDATE, gameId, update);
+            // Force the scheduler's tick between the loss and GAME_OVER without sleeping.
+            processor.submit(BridgeCommand.of(() -> {
+                manager.tickPendingFlow(pass);
+                return null;
+            }));
+            assertThat(pass.isDone()).isFalse();
+
+            GameView end = gameView(113, List.of(opponent, eliminated), new CardsView());
+            setField(end, "myPlayerId", playerId);
+            enqueueCallback(handler, ClientCallbackMethod.GAME_OVER, gameId,
+                new GameClientMessage(end, null, "Opponent wins"));
+            if (!chatFirst) {
+                enqueueCallback(handler, ClientCallbackMethod.CHATMESSAGE, chatId, loss);
+            }
+            handler.awaitProcessorIdle();
+            assertThat(pass.isDone()).isTrue();
+            ActionResult result = pass.awaitResult();
+            assertThat(result.stop_reason).isEqualTo("game_over");
+            assertThat(result.game_over).isTrue();
+            assertThat(result.player_dead).isTrue();
+            assertThat(result.game_seq).isEqualTo(113);
+        } finally {
+            client.stop();
+        }
+    }
+
+    @Test
+    void eliminatedPlayerCanStopWhileTwoOpponentsContinue() throws Exception {
+        var client = new BridgeMageClient("TestPlayer");
+        var handler = client.getCallbackHandler();
+        UUID gameId = UUID.randomUUID();
+        UUID playerId = UUID.randomUUID();
+        try {
+            addActiveGame(handler, gameId, playerId);
+            var me = playerView(playerId, "TestPlayer", "p1");
+            setField(me, "hasLost", true);
+            GameView view = gameView(12, List.of(me, playerView(UUID.randomUUID(), "Two", "p2"),
+                playerView(UUID.randomUUID(), "Three", "p3")), new CardsView());
+            setField(view, "myPlayerId", playerId);
+            enqueueCallback(handler, ClientCallbackMethod.GAME_UPDATE, gameId, view);
+            var processor = (BridgeProcessor) getField(handler, "processor");
+            var manager = (BridgePassPriorityFlowManager) getField(handler, "passPriorityFlowManager");
+            var pass = processor.submit(BridgeCommand.of(() -> manager.startPendingFlow(null, null)));
+            assertThat(pass.isDone()).isTrue();
+            var result = pass.awaitResult();
+            assertThat(result.player_dead).isTrue();
+            assertThat(result.game_over).isNull();
+            assertThat(hasActiveGame(handler, gameId)).isTrue();
+        } finally {
+            client.stop();
+        }
+    }
+
     @Test
     void endGameInfoIsNoOpAfterGameOver() throws Exception {
         UUID gameId = UUID.randomUUID();
