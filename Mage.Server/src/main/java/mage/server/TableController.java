@@ -640,15 +640,16 @@ public class TableController {
     }
 
     public synchronized void leaveTableAll() {
+        if (table.getState() == TableState.DUELING) {
+            // Cancel the whole game in TableManager.removeTable. Quitting seats
+            // individually can award the last one a win. Closing the match here
+            // would clear the game before the worker can finish the server log.
+            return;
+        }
         for (UUID leavingUserId : userPlayerMap.keySet()) {
             leaveTable(leavingUserId);
         }
-        // TableManager.removeTable must still see the running game to end it, close
-        // the server log and remove its controller. closeTable clears the match's
-        // games and marks the table FINISHED, bypassing all three cancellation steps.
-        if (table.getState() != TableState.DUELING) {
-            closeTable();
-        }
+        closeTable();
     }
 
     public synchronized void leaveTable(UUID userId) {

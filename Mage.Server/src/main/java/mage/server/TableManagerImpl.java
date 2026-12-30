@@ -206,10 +206,8 @@ public class TableManagerImpl implements TableManager {
 
     @Override
     public boolean isTableOwner(UUID tableId, UUID userId) {
-        if (controllers.containsKey(tableId)) {
-            return controllers.get(tableId).isOwner(userId);
-        }
-        return false;
+        TableController controller = controllers.get(tableId);
+        return controller != null && controller.isOwner(userId);
     }
 
     @Override
@@ -252,10 +250,11 @@ public class TableManagerImpl implements TableManager {
      */
     @Override
     public void startMatch(UUID userId, UUID roomId, UUID tableId) {
-        if (controllers.containsKey(tableId)) {
-            controllers.get(tableId).startMatch(userId);
+        TableController controller = controllers.get(tableId);
+        if (controller != null) {
+            controller.startMatch(userId);
             // chat of start dialog can be killed
-            managerFactory.chatManager().destroyChatSession(controllers.get(tableId).getChatId());
+            managerFactory.chatManager().destroyChatSession(controller.getChatId());
         }
     }
 

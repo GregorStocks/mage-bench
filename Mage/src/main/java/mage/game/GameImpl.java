@@ -1210,8 +1210,8 @@ public abstract class GameImpl implements Game {
             }
         }
 
-        // Do not infer a winner from the remaining players after an engine failure.
-        if (failureReason != null) {
+        // An interrupted game has no result to infer from the remaining players.
+        if (failureReason != null || cancellationRequested) {
             return;
         }
         // END game
@@ -1665,7 +1665,7 @@ public abstract class GameImpl implements Game {
     protected UUID pickChoosingPlayer() {
         UUID[] players = getPlayers().keySet().toArray(new UUID[0]);
         UUID playerId;
-        while (!hasEnded()) {
+        while (!hasEnded() && !cancellationRequested) {
             playerId = players[RandomUtil.nextInt(players.length)]; // test game
             Player player = getPlayer(playerId);
             if (player != null && player.canRespond()) {
@@ -1690,6 +1690,12 @@ public abstract class GameImpl implements Game {
     @Override
     public void requestCancellation() {
         cancellationRequested = true;
+        // Wake pending choices so the game thread can reach its game-over check.
+        for (Player player : state.getPlayers().values()) {
+            if (player.isHuman()) {
+                player.abort();
+            }
+        }
     }
 
     @Override

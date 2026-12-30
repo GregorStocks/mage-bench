@@ -1,4 +1,4 @@
-"""Exercise cancellation against a live server, twice on the same connections."""
+"""Exercise cancellation and reuse against a live server on the same connections."""
 
 import dataclasses
 import json
@@ -17,7 +17,7 @@ class CancelledGameError(Exception):
 def test_client_reuse_after_cancellation(
     xmage_server, tmp_path, project_root, bridge_session, opponent_session, spectator_process, monkeypatch
 ):
-    """Abandon a reserved table, then two live games at their first choice."""
+    """Cancel a reservation, a table with unresponsive players, and two games by concession."""
     server, port = xmage_server
 
     def cancel_before_start(*_args):
@@ -53,7 +53,23 @@ def test_client_reuse_after_cancellation(
         assert not getattr(cancelled.value, "__notes__", ())
 
     monkeypatch.setattr(golden, "_run_pilot_on_bridge", cancel_first_choice)
-    for case in ("one", "two"):
-        with pytest.raises(CancelledGameError) as cancelled:
-            run(case)
-        assert not getattr(cancelled.value, "__notes__", ())
+    completed_logs = {}
+    for case in ("owner", "one", "two"):
+        with monkeypatch.context() as patch:
+            if case == "owner":
+                # Neither seat can concede. The table owner has to wake the blocked
+                # choice and finish the game without awarding either player a win.
+                patch.setattr(golden.GoldenSeat, "concede", lambda _seat: None)
+            with pytest.raises(CancelledGameError) as cancelled:
+                run(case)
+            assert not getattr(cancelled.value, "__notes__", ())
+        if case == "owner":
+            server_log = tmp_path / case / "server_game_events.jsonl"
+            end = json.loads(server_log.read_text().splitlines()[-1])
+            assert end["type"] == "game_end"
+            assert end["winner"] is None
+        for path, content in completed_logs.items():
+            assert path.read_bytes() == content, f"Late write to {path} after cancellation"
+        for name in ("game_events.jsonl", "server_game_events.jsonl"):
+            path = tmp_path / case / name
+            completed_logs[path] = path.read_bytes()

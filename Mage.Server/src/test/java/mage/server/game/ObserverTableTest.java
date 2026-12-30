@@ -81,6 +81,10 @@ class ObserverTableTest {
             server.tableRemove(host.getSessionId(), roomId, table.getId());
         }
         assertThat(game.hasEnded()).isTrue();
+        assertThat(host.getGameInfo()).doesNotContain("Watch:");
+        assertThat(other.getGameInfo()).doesNotContain("Watch:");
+        assertThat(host.getCallbacks()).anyMatch(call -> call.getMethod() == ClientCallbackMethod.GAME_OVER
+                && call.getObjectId().equals(game.getId()));
         assertThat(managers.gameManager().getGameController()).doesNotContainKey(game.getId());
         assertThat(managers.tableManager().getController(table.getId())).isEmpty();
     }

@@ -116,8 +116,10 @@ public class GameController implements GameCallback {
         synchronized (this) {
             worker = gameFuture;
             if (worker == null) {
-                // Still waiting for players or the owner. Prevent a queued start.
+                // Prevent a queued start. No worker will notify the users who
+                // already joined, and there is no result to record.
                 game.end();
+                notifyGameOver("Table cancelled");
                 return;
             }
             game.requestCancellation();
@@ -865,8 +867,13 @@ public class GameController implements GameCallback {
     public void endGame(final String message) throws MageException {
         // real game end, all data ready here
         DataCollectorServices.getInstance().onGameEndResult(game);
+        notifyGameOver(message);
 
-        // send end game message/dialog
+        // start next game or close finished table
+        managerFactory.tableManager().endGame(tableId);
+    }
+
+    private void notifyGameOver(String message) {
         logger.info("endGame called for game " + game.getId() + " with " + getGameSessions().size() + " players and " + getGameSessionWatchers().size() + " watchers");
         // A player may leave game chat immediately on receipt of GAME_OVER.
         // Queue the terminal observer view before those disconnect notices.
@@ -883,9 +890,6 @@ public class GameController implements GameCallback {
             }
         }
         logger.info("endGame completed for game " + game.getId());
-
-        // start next game or close finished table
-        managerFactory.tableManager().endGame(tableId);
     }
 
     public UUID getSessionId() {
