@@ -64,6 +64,10 @@ public class TestManagerFactory implements ManagerFactory {
     }
 
     public TestManagerFactory(boolean authenticationActivated) {
+        this(authenticationActivated, new NoOpThreadExecutor());
+    }
+
+    public TestManagerFactory(boolean authenticationActivated, ThreadExecutor threadExecutor) {
         Config config = new Config();
         Server server = new Server();
         server.setSaveGameActivated(false);
@@ -71,9 +75,10 @@ public class TestManagerFactory implements ManagerFactory {
         server.setMinUserNameLength(BigInteger.valueOf(3));
         server.setMaxUserNameLength(BigInteger.valueOf(14));
         server.setMaxAiOpponents("15");
+        server.setMaxSecondsIdle(BigInteger.valueOf(600));
         config.setServer(server);
         this.configSettings = new ConfigWrapper(config);
-        this.threadExecutor = new NoOpThreadExecutor();
+        this.threadExecutor = threadExecutor;
         this.chatManager = new ChatManagerImpl(this);
         this.gameManager = new GameManagerImpl(this);
         this.tableManager = new TableManagerImpl(this);
@@ -467,7 +472,7 @@ public class TestManagerFactory implements ManagerFactory {
         }
     }
 
-    private static final class NoOpThreadExecutor implements ThreadExecutor {
+    public static class NoOpThreadExecutor implements ThreadExecutor {
 
         private final ExecutorService noOp = new AbstractExecutorService() {
             private volatile boolean shutdown = false;
