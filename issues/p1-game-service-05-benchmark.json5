@@ -1,0 +1,26 @@
+{
+  "title": "Run regular games and tournaments through the Java service",
+  "description": "After game-service-03 and game-service-04, use the same service for make run, batches and tournaments. \
+Python schedules matches, resolves decks, launches competitors against assigned endpoints and handles exports, analysis and ratings. \
+Attach pilot, replay and sleepwalker to those endpoints. \
+Remove automatic --observer and --record from make run and recording from tournament_game.py. \
+Retire benchmark video capture and automatic YouTube upload, update CLI options and docs, and preserve existing recordings, links and historical replay access. \
+Revisit outstanding observer plugin, audio and recording issues when their affected paths are removed. \
+Remove Python ownership of JVM classpaths, table setup, observer log polling and per-player bridge processes from game execution. \
+Accept a terminal service result only after game logs close and drain agent traces before finalization. \
+Propagate failed games to callers and never fabricate a winner. \
+Test a free CPU duel, a scripted pilot matchup, a mixed batch with a failed seat and a tournament fixture. \
+Verify complete exports, correct standings and usable live watch commands without a display. \
+Coordinate with wait-for-spectator-before-batch-finalization and orchestrator-report-failed-games.",
+  "status": "open",
+  "priority": 1,
+  "type": "task",
+  "labels": [
+    "season3",
+    "game-service",
+    "orchestration",
+    "tournament",
+  ],
+  "created_at": "2026-12-29T18:02:25.861-08:00",
+  "updated_at": "2026-12-29T18:02:25.861-08:00",
+}

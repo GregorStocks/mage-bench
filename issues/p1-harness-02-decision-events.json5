@@ -1,16 +1,14 @@
 {
-  "title": "Record the game tool events needed for exports for every harness",
-  "description": "export_game.py combines observer snapshots and actions with *_llm.jsonl through export_llm_events.py and export_decisions.py. \
-The observer alone cannot reconstruct the offered choices or exact arguments. \
-Capture game MCP requests and results once for each seat regardless of who runs the agent loop. \
-Use the bridge or a thin recorder where appropriate. \
-Preserve player, order, call identity, tool, arguments, unabridged result, game_seq and timestamps. \
-Include action_pending returned by choose_action, retries, batch decisions and calls made by scripts. \
-Keep observer state authoritative for the board and consequences. \
-Correlate native responses from harness-03 without duplicating tool calls. \
-Compare identical scripted play through both paths. \
-Assert equivalent choices, chosen arguments, snapshot links, pilot context, subsequent actions and blunder prompts. \
-Cover repeated identical calls, simultaneous seats and failed choices.",
+  "title": "Record game calls once in the Java bridge for every harness",
+  "description": "Before integrating Pi, capture each seat's MCP requests and full results at the Java bridge, independent of the Python runner or agent logs. \
+Server snapshots and actions in server_game_events.jsonl establish board state and consequences. \
+They cannot reconstruct the exact choices offered through MCP or arguments sent. \
+Record game, seat, order, call identity, tool, arguments, compact text, structured result, game_seq and timestamps. \
+Include action_pending from choose_action, retries, batch decisions, failed choices and scripts. \
+Flush events before the service reports completion. \
+Update export_llm_events.py and export_decisions.py to join these events with server snapshots and the native responses from harness-03 without double counting. \
+Compare scripted play through both harness-01 runners, including repeated identical calls and simultaneous seats. \
+Assert equivalent choices, chosen arguments, snapshot links, pilot context, subsequent actions and blunder prompts.",
   "status": "open",
   "priority": 1,
   "type": "task",
@@ -21,5 +19,5 @@ Cover repeated identical calls, simultaneous seats and failed choices.",
     "bridge",
   ],
   "created_at": "2026-12-29T15:29:07.514-08:00",
-  "updated_at": "2026-12-29T15:30:22.879-08:00",
+  "updated_at": "2026-12-29T18:02:25.865-08:00",
 }
