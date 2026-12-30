@@ -2,8 +2,8 @@
 
 import json
 from collections import defaultdict
+from collections.abc import Iterator
 from datetime import datetime
-from heapq import merge
 from pathlib import Path
 
 from magebench.game.game_log import GAME_LOG_TZ
@@ -84,7 +84,6 @@ def _export_mcp_call(raw: dict, location: str) -> dict:
         "player": raw["player"],
         # Error logs and runner timestamps use the game log time zone.
         "ts": datetime.fromisoformat(raw["ts"]).astimezone(GAME_LOG_TZ).isoformat(),
-        "_started_at": raw["started_at"],
         "mcp_seq": raw["seq"],
         "tool": raw["tool"].strip(),
         "args": raw["arguments"],
@@ -140,23 +139,45 @@ def _read_mcp_calls(game_dir: Path, seats: list[str]) -> tuple[list[dict], str |
     return calls, next(iter(game_ids), None)
 
 
+def _seat_events(native: list[dict], calls: list[dict]) -> Iterator[dict]:
+    """Release results in request order, but never before a blocking call has returned."""
+    index = 0
+    for event in native:
+        when = datetime.fromisoformat(event["ts"])
+        while index < len(calls) and datetime.fromisoformat(calls[index]["ts"]) <= when:
+            yield calls[index]
+            index += 1
+        yield event
+    yield from calls[index:]
+
+
 def _order_events(events: list[dict]) -> list[dict]:
-    """Merge the two ordered streams per seat, then interleave seats by game position."""
+    """Interleave completion-time-sorted events by game position, keeping both writers' counters."""
     by_player: dict[str, list[dict]] = defaultdict(list)
     for event in events:
         by_player[event["player"]].append(event)
 
     ordered: list[tuple[int, str, int, dict]] = []
     for player, timeline in by_player.items():
-        # A blocked pass can finish later than a subsequent call. Preserve both
-        # writers' counters and use the clock only to interleave the two sources.
-        calls = sorted((e for e in timeline if e["type"] == "tool_call"), key=lambda e: e["mcp_seq"])
-        native = sorted((e for e in timeline if e["type"] != "tool_call"), key=lambda e: e["seq"])
-        stream = merge(native, calls, key=lambda e: datetime.fromisoformat(e.get("_started_at", e["ts"])))
+        # Infer what this seat has seen in completion order. A later request
+        # can return a board while an earlier pass is still blocked.
+        observed = 0
+        calls = []
+        native = []
+        for event in timeline:
+            if event["type"] == "tool_call":
+                observed = max(observed, event["game_seq"])
+                calls.append(event)
+            else:
+                if event["type"] in ("llm_response", "agent_activity", "context_reset", "context_trim"):
+                    event.setdefault("game_seq", observed)
+                native.append(event)
+        calls.sort(key=lambda e: e["mcp_seq"])
+        native.sort(key=lambda e: e["seq"])
         responses: dict[int, int] = {}
         model_calls: dict[int, list[str]] = {}
         position = 0
-        for seq, event in enumerate(stream, 1):
+        for seq, event in enumerate(_seat_events(native, calls), 1):
             if event["type"] == "llm_response":
                 if event["seq"] in responses:
                     raise ValueError(f"Duplicate native response for {player}: {event['seq']}")
@@ -167,13 +188,9 @@ def _order_events(events: list[dict]) -> list[dict]:
             # Lifecycle events may have no game position of their own.
             if "game_seq" in event:
                 position = max(position, event["game_seq"])
-            elif event["type"] in ("llm_response", "agent_activity", "context_reset", "context_trim"):
-                # A native event has only seen the preceding result in its own seat.
-                event["game_seq"] = position
             ordered.append((position, player, seq, event))
 
         for call in calls:
-            del call["_started_at"]
             if "response_seq" in call:
                 ref = call.pop("response_seq")
                 call_id = call.pop("_model_call_id")

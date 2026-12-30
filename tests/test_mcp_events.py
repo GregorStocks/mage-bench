@@ -133,6 +133,57 @@ def test_overlapping_calls_and_protocol_errors_are_exported_once_in_request_orde
         build_decisions([{"seq": 1}], [], events, HARNESS_EPOCH)
 
 
+@pytest.mark.parametrize("prompt_seq", [10, 50])
+def test_activity_during_blocked_pass_uses_only_completed_results(tmp_path, prompt_seq):
+    def work(seq, second, activity):
+        return {
+            "player": "Alice",
+            "seq": seq,
+            "type": "agent_activity",
+            "activity": activity,
+            "ts": f"2026-01-01T08:00:0{second}.500Z",
+        }
+
+    _write(
+        tmp_path / "Alice_llm.jsonl",
+        work(1, 2, "shell"),
+        {**_response("Alice"), "seq": 2, "ts": "2026-01-01T08:00:02.750Z"},
+        work(3, 4, "subagent"),
+        work(4, 6, "compaction"),
+        {**_response("Alice"), "ts": "2026-01-01T08:00:07Z"},
+    )
+    _write(
+        tmp_path / "seat-0-mcp.jsonl",
+        _call(1, 5, tool="get_game_state", result={"game_seq": 5}),
+        # A second read finishes while the pass is blocked.
+        _call(3, 10, tool="get_game_state", response_seq=2, result={"game_seq": 10}),
+        _call(2, prompt_seq, ts="2026-01-01T08:00:06Z", latency_ms=4000),
+        _call(
+            4,
+            55,
+            started_at="2026-01-01T08:00:08Z",
+            ts="2026-01-01T08:00:08.001Z",
+            tool="choose_action",
+            args={"choice": "no"},
+            response_seq=42,
+            result={"success": True},
+        ),
+    )
+    events, *_ = read_llm_events(tmp_path, seats=["Alice"])
+    assert [e["mcp_seq"] for e in events if e["type"] == "tool_call"] == [1, 2, 3, 4]
+    assert [(e["activity"], e["game_seq"]) for e in events if e["type"] == "agent_activity"] == [
+        ("shell", 5),
+        ("subagent", 10),
+        ("compaction", prompt_seq),
+    ]
+    (decision,) = build_decisions([{"seq": prompt_seq}], [], events, HARNESS_EPOCH)
+    linked = [events[i] for i in decision.llm_event_indices]
+    assert [e["mcp_seq"] for e in linked if e["type"] == "tool_call"] == [2, 4]
+    assert [e["game_seq"] for e in linked if e["type"] == "llm_response"] == [prompt_seq]
+    assert [e["activity"] for e in linked if e["type"] == "agent_activity"] == ["compaction"]
+    assert linked[-1]["response_seq"] == linked[-2]["seq"]
+
+
 def test_state_reference_is_expanded_in_write_order_before_sorting(tmp_path):
     path = tmp_path / "server_game_events.jsonl"
     reference = {"type": "decision", "seq": 2, "state_hash": "same"}

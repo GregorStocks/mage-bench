@@ -107,6 +107,11 @@ between calls remains visible even after context compaction. A context reset
 does not erase previous responses. Missing text is never inferred from tool
 calls or token counts.
 
+While a game call is blocked, agent activity uses the latest board position
+returned to that seat. A concurrent read can complete first. Its result and
+the work that preceded the pending prompt stay outside that prompt's trace,
+even when both results refer to the same board.
+
 The v9 field `reasoning` holds the assistant message (`message.content`).
 `thinking` holds emitted reasoning text. `reasoning_summary` holds a summary
 from the provider or agent. `reasoning_status` is `emitted` when text is

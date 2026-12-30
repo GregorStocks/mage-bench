@@ -2,6 +2,7 @@
 
 import json
 from bisect import insort
+from datetime import datetime
 
 from magebench.game.game_export_types import (
     Choice,
@@ -359,6 +360,8 @@ def build_decisions(
 
     for ds_idx, (event_idx, source_event) in enumerate(decision_sources):
         bridge = "mcp_seq" in source_event
+        if bridge:
+            prompt_time = datetime.fromisoformat(source_event["ts"])
         choices_result = _parse_json(source_event.get("result"))
         player = source_event["player"]
 
@@ -394,6 +397,10 @@ def build_decisions(
                 ):
                     llm_event_indices.append(j)
                 if ev["type"] != "tool_call":
+                    continue
+                # MCP calls retain request order. A concurrent read can
+                # finish before this prompt, even on the same board.
+                if ev["tool"] != "choose_action" and datetime.fromisoformat(ev["ts"]) < prompt_time:
                     continue
                 if "response_seq" in ev:
                     response_idx = responses[player, ev["response_seq"]]
