@@ -11,7 +11,6 @@ import pytest
 from mcp.types import CallToolResult, TextContent, Tool
 from openai import OpenAIError
 
-from magebench.game.game_export_types import Decision, PilotContext
 from magebench.pilot.pilot import (
     MAX_CHAT_MESSAGES_PER_TURN,
     MAX_CONSECUTIVE_EMPTY_CHOICES,
@@ -19,24 +18,24 @@ from magebench.pilot.pilot import (
     MAX_TOKENS,
     PermanentLLMError,
     _prefetch_first_action,
+    _process_tool_calls,
     main,
     run_pilot_loop,
 )
 from magebench.pilot.pilot_bridge import (
-    build_pilot_decision,
-    build_pilot_snapshot,
+    ToolExecutionError,
     execute_tool,
     mcp_tools_to_openai,
 )
-from magebench.pilot.pilot_game_state import extract_oracle_texts_from_board
-from magebench.pilot.pilot_rendering import _fetch_state_summary, render_for_pilot
-from magebench.pilot.tool_error import ToolExecutionError
+from magebench.pilot.pilot_rendering import _fetch_state_summary
+from magebench.pilot.pilot_state import PilotLoopState, reset_context
+from magebench.pilot.replay import execute_replay_script
 
 
 def _make_session() -> MagicMock:
     """Create a mock MCP session."""
     session = MagicMock()
-    result = CallToolResult(content=[TextContent(type="text", text='{"ok": true}')])
+    result = _mock_tool_result('{"ok": true}')
     session.call_tool = AsyncMock(return_value=result)
     return session
 
@@ -60,7 +59,7 @@ async def test_execute_tool_raises_on_mcp_failure():
 @pytest.mark.asyncio
 async def test_fetch_state_summary_raises_on_error_payload():
     session = MagicMock()
-    result = CallToolResult(content=[TextContent(type="text", text='{"error": "bridge died"}')])
+    result = _mock_tool_result('{"error": "bridge died"}')
     session.call_tool = AsyncMock(return_value=result)
 
     with pytest.raises(ToolExecutionError, match="get_game_state returned error: bridge died"):
@@ -210,7 +209,7 @@ async def test_game_over_from_pass_priority_ends_without_another_rpc():
     session = _make_session()
 
     # Mock pass_priority to return game_over
-    pass_result = CallToolResult(content=[TextContent(type="text", text='{"game_over": true, "timeout": true}')])
+    pass_result = _mock_tool_result('{"game_over": true, "timeout": true}')
     session.call_tool = AsyncMock(return_value=pass_result)
 
     # Mock LLM to call pass_priority
@@ -258,7 +257,7 @@ async def test_game_over_from_get_action_choices_ends_without_another_rpc():
 
     # Mock get_action_choices to return game_over
     choices_text = '{"action_pending": false, "game_over": true}'
-    choices_result = CallToolResult(content=[TextContent(type="text", text=choices_text)])
+    choices_result = _mock_tool_result(choices_text)
     session.call_tool = AsyncMock(return_value=choices_result)
 
     # Mock LLM to call get_action_choices
@@ -309,7 +308,7 @@ async def test_game_over_from_choose_action_ends_without_another_rpc():
         '{"success": false, "error": "No pending action after 10s wait",'
         ' "error_code": "no_pending_action", "game_over": true}'
     )
-    action_result = CallToolResult(content=[TextContent(type="text", text=result_json)])
+    action_result = _mock_tool_result(result_json)
     session.call_tool = AsyncMock(return_value=action_result)
 
     # Mock LLM to call choose_action
@@ -386,7 +385,7 @@ def test_mcp_tools_to_openai_custom_filter():
 
 
 def _mock_tool_result(text: str) -> CallToolResult:
-    return CallToolResult(content=[TextContent(type="text", text=text)])
+    return CallToolResult(content=[TextContent(type="text", text="Player text")], structured_content=json.loads(text))
 
 
 @pytest.mark.asyncio
@@ -564,7 +563,7 @@ async def test_repeated_pass_error_forces_plain_pass():
     tool_calls = []
     pass_call_count = 0
 
-    async def fake_call_tool(name, _args):
+    async def fake_call_tool(name, _args, **_kwargs):
         nonlocal pass_call_count
         tool_calls.append((name, dict(_args) if _args else {}))
         if name == "pass_priority":
@@ -615,7 +614,7 @@ async def test_different_pass_errors_dont_trigger_forced_pass():
     error_a = '{"error": "error A"}'
     error_b = '{"error": "error B"}'
 
-    async def fake_call_tool(name, args):
+    async def fake_call_tool(name, args, **_kwargs):
         nonlocal pass_call_count, forced_pass_count
         if name == "pass_priority":
             pass_call_count += 1
@@ -665,7 +664,7 @@ async def test_successful_pass_resets_error_counter():
     forced_pass_count = 0
     pass_call_count = 0
 
-    async def fake_call_tool(name, args):
+    async def fake_call_tool(name, args, **_kwargs):
         nonlocal pass_call_count, forced_pass_count
         if name == "pass_priority":
             pass_call_count += 1
@@ -716,7 +715,7 @@ async def test_repeated_truncation_resets_board_context():
     session = MagicMock()
     tool_calls: list[tuple[str, dict]] = []
 
-    async def fake_call_tool(name: str, args: dict) -> MagicMock:
+    async def fake_call_tool(name: str, args: dict, **_kwargs) -> MagicMock:
         tool_calls.append((name, dict(args)))
         if name != "pass_priority":
             return _mock_tool_result("{}")
@@ -781,7 +780,7 @@ async def test_repeated_timeout_resets_board_context():
     tool_calls: list[tuple[str, dict]] = []
     pass_call_count = 0
 
-    async def fake_call_tool(name: str, args: dict) -> MagicMock:
+    async def fake_call_tool(name: str, args: dict, **_kwargs) -> MagicMock:
         nonlocal pass_call_count
         tool_calls.append((name, dict(args)))
         if name != "pass_priority":
@@ -850,7 +849,7 @@ async def test_transient_error_reset_preserves_board_context():
     tool_calls: list[tuple[str, dict]] = []
     pass_call_count = 0
 
-    async def fake_call_tool(name: str, args: dict) -> MagicMock:
+    async def fake_call_tool(name: str, args: dict, **_kwargs) -> MagicMock:
         nonlocal pass_call_count
         tool_calls.append((name, dict(args)))
         if name != "pass_priority":
@@ -913,7 +912,7 @@ async def test_stall_recovery_preserves_board_context():
     tool_calls: list[tuple[str, dict]] = []
     pass_call_count = 0
 
-    async def fake_call_tool(name: str, args: dict) -> MagicMock:
+    async def fake_call_tool(name: str, args: dict, **_kwargs) -> MagicMock:
         nonlocal pass_call_count
         tool_calls.append((name, dict(args)))
         if name == "send_chat_message":
@@ -1009,7 +1008,7 @@ async def test_chat_messages_rate_limited_per_turn():
     session = MagicMock()
     chat_calls_forwarded = 0
 
-    async def fake_call_tool(name, _args):
+    async def fake_call_tool(name, _args, **_kwargs):
         nonlocal chat_calls_forwarded
         if name == "send_chat_message":
             chat_calls_forwarded += 1
@@ -1052,195 +1051,80 @@ async def test_chat_messages_rate_limited_per_turn():
     assert chat_calls_forwarded == MAX_CHAT_MESSAGES_PER_TURN
 
 
-# --- Pilot rendering tests ---
+@pytest.mark.asyncio
+async def test_pilot_and_replay_show_the_same_mcp_decisions_and_log_the_raw_results():
+    """The Java dispatch tests verify the other side of this shared sequence."""
+    calls = json.loads((Path(__file__).parent / "fixtures/player_decisions.json").read_text())
+    expected = ["\n".join(call["text"]) for call in calls]
+    replies = [
+        CallToolResult(content=[TextContent(type="text", text=text)], structured_content=call["result"])
+        for text, call in zip(expected, calls, strict=True)
+    ]
+    session = MagicMock()
+    session.call_tool = AsyncMock(side_effect=[replies[0], *replies])
+    initial = await _prefetch_first_action(session)
+    # Suppress the harness's chat reminder so we can compare tool text byte for byte.
+    state = PilotLoopState(history=[{"role": "user", "content": initial}], last_chat_turn=3)
+    pilot_log = MagicMock()
+    for call in calls:
+        choice = _make_llm_response(call["tool"], json.dumps(call["arguments"])).choices[0]
+        ended, _ = await _process_tool_calls(session, choice, state, pilot_log)
+        assert not ended
+        assert state.last_game_seq == call["result"]["game_seq"]
+
+    assert session.call_tool.await_args_list[0].kwargs == {}
+    assert session.call_tool.await_args_list[1].kwargs == {"meta": {"reset_card_references": True}}
+    assert session.call_tool.await_args_list[2].args == ("get_action_choices", {"board_cursor": 1})
+    assert all("meta" not in call.kwargs for call in session.call_tool.await_args_list[2:])
+
+    replay_log = MagicMock()
+    replay_session = MagicMock()
+    replay_session.call_tool = AsyncMock(side_effect=replies)
+
+    async def play(name, arguments):
+        return await execute_tool(replay_session, name, arguments)
+
+    script = [{"name": call["tool"], "arguments": call["arguments"]} for call in calls]
+    history = await execute_replay_script(play, script, "system", replay_log, skip_postscript=True)
+    for messages in (state.history, history):
+        assert [msg["content"] for msg in messages if msg["role"] == "tool"] == expected
+    for log in (pilot_log, replay_log):
+        assert [json.loads(c.kwargs["result"]) for c in log.emit.call_args_list] == [c["result"] for c in calls]
 
 
-def _sample_pass_priority_result() -> dict:
-    """A realistic pass_priority result with board and choices."""
-    return {
-        "game_seq": 42,
-        "action_type": "GAME_SELECT",
-        "context": "T3 Precombat Main/Precombat Main (Alice) YOUR_MAIN",
-        "stop_reason": "playable_cards",
-        "response_type": "select",
-        "respond_with": "choice=pN to play, or choice=no to pass",
-        "message": "Play spells and abilities",
-        "land_drops_used": 0,
-        "action_pending": True,
-        "board": [
-            {
-                "name": "Alice",
-                "is_you": True,
-                "is_active": True,
-                "life": 20,
-                "library_size": 50,
-                "hand_size": 2,
-                "hand": [
-                    {
-                        "name": "Lightning Bolt",
-                        "mana_cost": "{R}",
-                        "id": "p3",
-                        "rules": ["Lightning Bolt deals 3 damage to any target."],
-                    },
-                    {
-                        "name": "Mountain",
-                        "is_land": True,
-                        "id": "p5",
-                        "rules": ["{T}: Add {R}."],
-                    },
-                ],
-                "battlefield": [{"name": "Mountain", "is_land": True, "id": "p1", "tapped": False}],
-            },
-            {
-                "name": "Bob",
-                "is_you": False,
-                "is_active": False,
-                "life": 18,
-                "library_size": 52,
-                "hand_size": 2,
-                "battlefield": [{"name": "Island", "is_land": True, "id": "p10"}],
-            },
-        ],
-        "choices": [
-            {
-                "name": "Lightning Bolt",
-                "index": 0,
-                "action": "cast",
-                "mana_cost": "{R}",
-                "id": "p3",
-            },
-            {"name": "Mountain", "index": 1, "action": "land", "id": "p5"},
-        ],
-    }
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reset_board", [True, False])
+async def test_new_conversation_requests_fresh_card_text(reset_board):
+    state = PilotLoopState(history=[], reset_card_references=False)
+    state.board_tracker.cursor = 5
+    reset_context(state, "Continue.", reset_board_context=reset_board)
+    session = MagicMock()
+    session.call_tool = AsyncMock(side_effect=[_mock_tool_result('{"action_pending": true}')] * 2)
+    for _ in range(2):
+        choice = _make_llm_response("get_action_choices", "{}").choices[0]
+        await _process_tool_calls(session, choice, state, None)
+    first, second = session.call_tool.await_args_list
+    assert first.kwargs == {"meta": {"reset_card_references": True}}
+    assert first.args[1] == ({} if reset_board else {"board_cursor": 5})
+    assert second.kwargs == {}
 
 
-class TestRenderForPilot:
-    def test_basic_render(self) -> None:
-        result = json.dumps(_sample_pass_priority_result())
-        text, board = render_for_pilot(result, None)
-        assert "Alice" in text
-        assert "Lightning Bolt" in text
-        assert "Mountain" in text
-        assert "id=p3" in text
-        assert board is not None
-
-    def test_non_action_passthrough(self) -> None:
-        result = json.dumps({"stop_reason": "game_over", "game_over": True})
-        text, board = render_for_pilot(result, None)
-        # Non-action_pending results pass through as-is
-        assert "game_over" in text
-        assert board is None
-
-    def test_board_unchanged_uses_last_board(self) -> None:
-        # First call: has board
-        first_result = json.dumps(_sample_pass_priority_result())
-        text1, board = render_for_pilot(first_result, None)
-        assert board is not None
-        assert "Alice" in text1
-
-        # Second call: no board (board_unchanged)
-        no_board = _sample_pass_priority_result()
-        del no_board["board"]
-        second_result = json.dumps(no_board)
-        text2, board2 = render_for_pilot(second_result, board)
-        assert "Alice" in text2  # Still renders board from last_board
-        assert board2 is board  # Board reference preserved
-
-    def test_respond_with_line(self) -> None:
-        result = json.dumps(_sample_pass_priority_result())
-        text, _ = render_for_pilot(result, None)
-        assert "Respond:" in text
-
-    def test_card_reference_included(self) -> None:
-        result = json.dumps(_sample_pass_priority_result())
-        text, _ = render_for_pilot(result, None)
-        assert "## Card Reference" in text
-        assert "3 damage" in text
-
-    def test_invalid_json_passthrough(self) -> None:
-        text, board = render_for_pilot("not json", None)
-        assert text == "not json"
-        assert board is None
-
-    def test_seen_oracle_cards_filters_repeat(self) -> None:
-        result = json.dumps(_sample_pass_priority_result())
-        seen: set[str] = set()
-        text1, board = render_for_pilot(result, None, seen)
-        assert "3 damage" in text1
-        assert "Lightning Bolt" in seen
-        # Second render: oracle text should not repeat
-        text2, _ = render_for_pilot(result, board, seen)
-        assert "3 damage" not in text2
-
-    def test_seen_oracle_cards_none_always_shows(self) -> None:
-        result = json.dumps(_sample_pass_priority_result())
-        text1, board = render_for_pilot(result, None, None)
-        assert "3 damage" in text1
-        text2, _ = render_for_pilot(result, board, None)
-        assert "3 damage" in text2
+@pytest.mark.asyncio
+async def test_need_structured_result_even_when_display_text_looks_like_json():
+    session = MagicMock()
+    session.call_tool = AsyncMock(
+        return_value=CallToolResult(content=[TextContent(type="text", text='{"game_over":true}')])
+    )
+    with pytest.raises(ToolExecutionError, match="no structuredContent"):
+        await execute_tool(session, "choose_action", {})
 
 
-class TestExtractOracleTexts:
-    def test_extracts_rules(self) -> None:
-        board = _sample_pass_priority_result()["board"]
-        texts = extract_oracle_texts_from_board(board)
-        assert "Lightning Bolt" in texts
-        assert "3 damage" in texts["Lightning Bolt"]["oracle_text"]
-
-    def test_skips_basic_lands(self) -> None:
-        board = _sample_pass_priority_result()["board"]
-        texts = extract_oracle_texts_from_board(board)
-        assert "Mountain" not in texts
-        assert "Island" not in texts
-
-
-class TestBuildPilotDecision:
-    def test_parses_context(self) -> None:
-        data = _sample_pass_priority_result()
-        decision = build_pilot_decision(data)
-        assert isinstance(decision, Decision)
-        assert decision.turn == 3
-        assert "PRECOMBAT" in decision.phase
-        assert decision.player == "Alice"
-
-    def test_choices_preserved(self) -> None:
-        data = _sample_pass_priority_result()
-        decision = build_pilot_decision(data)
-        assert isinstance(decision, Decision)
-        assert len(decision.choices) == 2
-
-    def test_pilot_context(self) -> None:
-        data = _sample_pass_priority_result()
-        decision = build_pilot_decision(data)
-        assert isinstance(decision, Decision)
-        assert isinstance(decision.pilot_context, PilotContext)
-        assert decision.pilot_context.land_drops_used == 0
-
-    def test_preserves_empty_pregame_phase_marker(self) -> None:
-        data = _sample_pass_priority_result()
-        data["context"] = "T1 ()"
-        decision = build_pilot_decision(data)
-        assert isinstance(decision, Decision)
-        assert decision.turn == 1
-        assert decision.phase == "()"
-
-
-class TestBuildPilotSnapshot:
-    def test_player_data(self) -> None:
-        data = _sample_pass_priority_result()
-        decision = build_pilot_decision(data)
-        snapshot = build_pilot_snapshot(data, data["board"], decision)
-        assert len(snapshot.players) == 2
-        assert snapshot.players[0].name == "Alice"
-        assert snapshot.players[0].life == 20
-        assert len(snapshot.players[0].hand) == 2
-        assert snapshot.players[0].hand_count == 2
-
-    def test_no_board(self) -> None:
-        data = _sample_pass_priority_result()
-        decision = build_pilot_decision(data)
-        snapshot = build_pilot_snapshot(data, None, decision)
-        assert snapshot.players == []
+@pytest.mark.asyncio
+async def test_missing_display_text_is_an_error():
+    session = MagicMock()
+    session.call_tool = AsyncMock(return_value=CallToolResult(content=[], structured_content={"game_seq": 3}))
+    with pytest.raises(ToolExecutionError, match="one text block"):
+        await execute_tool(session, "get_action_choices", {})
 
 
 @pytest.mark.asyncio
@@ -1275,7 +1159,7 @@ async def test_consecutive_empty_choices_triggers_auto_pass():
 @pytest.mark.usefixtures("_no_prefetch")
 async def test_dead_bridge_fails_the_pilot():
     session = _make_session()
-    session.call_tool.return_value = CallToolResult(content=[TextContent(type="text", text='{"error": ""}')])
+    session.call_tool.return_value = _mock_tool_result('{"error": ""}')
     client = MagicMock()
     client.chat.completions.create = AsyncMock(return_value=_make_llm_response("get_game_state", "{}"))
     with pytest.raises(ToolExecutionError, match="consecutive empty errors"):

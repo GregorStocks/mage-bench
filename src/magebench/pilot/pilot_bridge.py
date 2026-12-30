@@ -2,147 +2,44 @@
 
 import json
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from logging import Logger
 from pathlib import Path
 
 from mcp import ClientSession
-from mcp.types import Tool
+from mcp.types import CallToolResult, RequestParamsMeta, TextContent, Tool
 
-from magebench.game.game_export_types import (
-    Choice,
-    Decision,
-    MultiAmountItem,
-    PilotContext,
-    Snapshot,
-    require_snapshot,
-)
 from magebench.game.game_log import GameLogWriter
-from magebench.pilot.pilot_game_state import parse_context_metadata
-from magebench.pilot.tool_error import ToolExecutionError, extract_text_content
 
 
-def build_pilot_snapshot(data: dict, board: list[dict] | None, decision: Decision) -> Snapshot:
-    """Build a typed snapshot from a pass_priority/get_action_choices result."""
-    players: list[dict] = []
-    active_player: str | None = None
-    if board:
-        for p in board:
-            name = p.get("name")
-            life = p.get("life")
-            library_size = p.get("library_size", 0)
-            assert isinstance(name, str) and name, f"pilot board player missing name: {p!r}"
-            assert isinstance(life, int), f"pilot board player life must be an int, got {life!r}"
-            assert isinstance(library_size, int), (
-                f"pilot board player library_size must be an int, got {library_size!r}"
-            )
-            if p.get("is_active"):
-                active_player = name
-            hand = p.get("hand")
-            battlefield = p.get("battlefield")
-            graveyard = p.get("graveyard")
-            player: dict = {
-                "name": name,
-                "life": life,
-                "library_size": library_size,
-                "battlefield": [] if battlefield is None else battlefield,
-                "graveyard": [] if graveyard is None else graveyard,
-                "hand": [] if hand is None else hand,
-            }
-            player["hand_count"] = p.get("hand_size", len(hand) if hand is not None else 0)
-            for zone in ("battlefield", "graveyard", "exile", "commanders"):
-                if p.get(zone):
-                    player[zone] = p[zone]
-            if p.get("counters"):
-                player["counters"] = p["counters"]
-            players.append(player)
-
-    _, _, step, context_active_player = parse_context_metadata(data.get("context"))
-    raw_seq = data.get("game_seq", data.get("board_cursor", 0))
-    assert isinstance(raw_seq, int), f"pilot snapshot missing integer game_seq/board_cursor: {data!r}"
-    stack = data.get("stack")
-    snapshot_payload: dict[str, object] = {
-        "seq": raw_seq,
-        "turn": decision.turn,
-        "phase": decision.phase,
-        "step": step,
-        "active_player": active_player or context_active_player,
-        "priority_player": decision.player,
-        "players": players,
-        "stack": [] if stack is None else stack,
-    }
-    if data.get("combat") is not None:
-        snapshot_payload["combat"] = data["combat"]
-    return require_snapshot(snapshot_payload, source="pilot snapshot")
+class _DecisionMeta(RequestParamsMeta):
+    reset_card_references: bool
 
 
-def build_pilot_decision(data: dict) -> Decision:
-    """Build a decision-like dict from a pass_priority/get_action_choices result."""
-    raw_choices = data.get("choices")
-    if raw_choices is None:
-        raw_choices = []
-    choices = Choice.coerce_list(raw_choices)
-    action_type = data.get("action_type")
-    response_type = data.get("response_type")
-    message = data.get("message")
-    assert action_type is None or isinstance(action_type, str), (
-        f"action_type must be a string when present, got {action_type!r}"
-    )
-    assert response_type is None or isinstance(response_type, str), (
-        f"response_type must be a string when present, got {response_type!r}"
-    )
-    assert message is None or isinstance(message, str), f"message must be a string when present, got {message!r}"
-    decision = Decision(
-        index=0,
-        snapshot_index=0,
-        player="You",
-        turn=0,
-        phase="",
-        action_type="" if action_type is None else action_type,
-        response_type="" if response_type is None else response_type,
-        message="" if message is None else message,
-        choices=choices,
-        choice_count=len(choices),
-        is_forced=len(choices) <= 1,
-        llm_event_indices=[],
-        subsequent_actions=[],
-    )
+class ToolExecutionError(RuntimeError):
+    """Raised when an MCP tool call fails or returns malformed content."""
 
-    context_turn, context_phase, _, _ = parse_context_metadata(data.get("context"))
-    if context_turn is not None:
-        decision.turn = context_turn
-    if context_phase is not None:
-        decision.phase = context_phase
 
-    board = data.get("board")
-    if isinstance(board, list):
-        for p in board:
-            if isinstance(p, dict) and p.get("is_you"):
-                decision.player = p["name"]
-                break
+@dataclass(frozen=True)
+class ToolResult:
+    """Keep the bridge's player text separate from the data used for control and export."""
 
-    pilot_ctx: dict = {}
-    if "untapped_lands" in data:
-        pilot_ctx["untapped_lands"] = data["untapped_lands"]
-    if "land_drops_used" in data:
-        pilot_ctx["land_drops_used"] = data["land_drops_used"]
-    if "combat_phase" in data:
-        pilot_ctx["combat_phase"] = data["combat_phase"]
-    if "already_attacking" in data:
-        pilot_ctx["already_attacking"] = data["already_attacking"]
-    if "incoming_attackers" in data:
-        pilot_ctx["incoming_attackers"] = data["incoming_attackers"]
-    if pilot_ctx:
-        decision.pilot_context = PilotContext.from_mapping(pilot_ctx)
+    text: str
+    data: dict
 
-    raw_items = data.get("items")
-    if raw_items:
-        decision.items = MultiAmountItem.coerce_list(raw_items)
-        if "total_min" in data:
-            decision.total_min = data["total_min"]
-        if "total_max" in data:
-            decision.total_max = data["total_max"]
+    @classmethod
+    def from_mcp(cls, name: str, result: CallToolResult) -> "ToolResult":
+        if len(result.content) != 1 or not isinstance(result.content[0], TextContent):
+            raise ToolExecutionError(f"MCP tool {name} must return one text block")
+        text = result.content[0].text
+        if result.is_error:
+            raise ToolExecutionError(f"MCP tool {name} failed: {text}")
+        if result.structured_content is None:
+            raise ToolExecutionError(f"MCP tool {name} returned no structuredContent")
+        return cls(text, result.structured_content)
 
-    return decision
+    def log_json(self) -> str:
+        return json.dumps(self.data, separators=(",", ":"), ensure_ascii=False)
 
 
 def mcp_tools_to_openai(mcp_tools: Sequence[Tool], allowed_tools: set[str] | None = None) -> list[dict]:
@@ -161,13 +58,20 @@ def mcp_tools_to_openai(mcp_tools: Sequence[Tool], allowed_tools: set[str] | Non
     ]
 
 
-async def execute_tool(session: ClientSession, name: str, arguments: dict) -> str:
-    """Route a tool call through the MCP session and return the result text."""
+async def execute_tool(
+    session: ClientSession, name: str, arguments: dict, *, reset_card_references: bool = False
+) -> ToolResult:
+    """Request fresh Oracle text after prefetch or a conversation reset."""
     try:
-        result = await session.call_tool(name, arguments)
+        if reset_card_references:
+            result = await session.call_tool(name, arguments, meta=_DecisionMeta(reset_card_references=True))
+        else:
+            result = await session.call_tool(name, arguments)
     except Exception as exc:
         raise ToolExecutionError(f"MCP tool {name} failed: {exc}") from exc
-    return extract_text_content(name, result)
+    if not isinstance(result, CallToolResult):
+        raise ToolExecutionError(f"MCP tool {name} returned an incomplete result")
+    return ToolResult.from_mcp(name, result)
 
 
 def _tool_execution_error_result(error: ToolExecutionError, game_seq: int | None) -> str:

@@ -4,14 +4,7 @@ import json
 
 from mcp import ClientSession
 
-from magebench.game.decision_renderer import render_decision
-from magebench.pilot.pilot_bridge import (
-    build_pilot_decision,
-    build_pilot_snapshot,
-    execute_tool,
-)
-from magebench.pilot.pilot_game_state import extract_oracle_texts_from_board
-from magebench.pilot.tool_error import ToolExecutionError
+from magebench.pilot.pilot_bridge import ToolExecutionError, execute_tool
 
 # Context window management.
 # History is append-only; before each LLM call we render a bounded context
@@ -23,71 +16,6 @@ TOOL_SUMMARY_TRIGGER_CHARS = 200
 RENDER_INTERVAL = 5
 
 _CACHE_BREAKPOINT_MARKER = "All cards listed are playable right now."
-
-
-def render_for_pilot(
-    result_text: str,
-    last_board: list[dict] | None,
-    seen_oracle_cards: set[str] | None = None,
-) -> tuple[str, list[dict] | None]:
-    """Render an action result for LLM consumption."""
-    try:
-        data = json.loads(result_text)
-    except (json.JSONDecodeError, TypeError):
-        return result_text, last_board
-
-    if not isinstance(data, dict) or not data.get("action_pending"):
-        return result_text, last_board
-
-    board = data.get("board")
-    if isinstance(board, list):
-        last_board = board
-    elif board is None:
-        board = last_board
-    else:
-        board = last_board
-
-    decision = build_pilot_decision(data)
-    snapshot = build_pilot_snapshot(data, board, decision)
-
-    oracle_texts = extract_oracle_texts_from_board(board) if board else {}
-    if seen_oracle_cards is not None:
-        oracle_texts = {k: v for k, v in oracle_texts.items() if k not in seen_oracle_cards}
-        seen_oracle_cards.update(oracle_texts)
-
-    rendered = render_decision(
-        decision,
-        snapshot,
-        oracle_texts=oracle_texts,
-        deciding_player=decision.player,
-        include_card_reference=True,
-    )
-
-    lines = [rendered]
-    resp_type = data.get("response_type")
-    respond_with = data.get("respond_with")
-    if respond_with:
-        total_min = data.get("total_min")
-        total_max = data.get("total_max")
-        if total_min is not None and total_max is not None and total_min == total_max:
-            respond_with = respond_with.replace(
-                "sum between total_min and total_max",
-                f"sum must equal total ({total_min})",
-            )
-        lines.append(f"  Respond: {respond_with}")
-    elif resp_type:
-        lines.append(f"  Response type: {resp_type}")
-
-    mana_pool = data.get("mana_pool")
-    if mana_pool and any(v > 0 for v in mana_pool.values()):
-        pool_str = ", ".join(f"{k}={v}" for k, v in mana_pool.items() if v > 0)
-        lines.append(f"  Mana pool: {pool_str}")
-
-    recent_chat = data.get("recent_chat")
-    if recent_chat:
-        lines.append("  Recent chat: " + " | ".join(recent_chat))
-
-    return "\n".join(lines), last_board
 
 
 def _summarize_tool_result(tool_name: str, content: str) -> str:
@@ -345,13 +273,7 @@ def render_context(
 
 async def _fetch_state_summary(session: ClientSession) -> str:
     """Fetch a compact game state summary for context bridging."""
-    state_result = await execute_tool(session, "get_game_state", {})
-    try:
-        state_data = json.loads(state_result)
-    except (json.JSONDecodeError, TypeError) as exc:
-        raise ToolExecutionError(f"get_game_state returned invalid JSON: {state_result!r}") from exc
-    if not isinstance(state_data, dict):
-        raise ToolExecutionError(f"get_game_state returned non-object payload: {state_data!r}")
+    state_data = (await execute_tool(session, "get_game_state", {})).data
     if "error" in state_data:
         raise ToolExecutionError(f"get_game_state returned error: {state_data['error']}")
     parts: list[str] = []

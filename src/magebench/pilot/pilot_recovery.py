@@ -1,16 +1,14 @@
 """Recovery and error-handling helpers for the pilot loop."""
 
 import asyncio
-import json
 from logging import Logger
 from typing import Protocol
 
 from mcp import ClientSession
 
 from magebench.game.game_log import GameLogWriter
-from magebench.pilot.pilot_bridge import execute_tool
+from magebench.pilot.pilot_bridge import ToolExecutionError, execute_tool
 from magebench.pilot.pilot_state import PilotLoopState, reset_context
-from magebench.pilot.tool_error import ToolExecutionError
 
 
 class _ChoiceLike(Protocol):
@@ -64,14 +62,8 @@ def _handle_truncated_response(
     return True
 
 
-def _parse_game_ended_reason(result_text: str) -> str | None:
-    """Return 'game_over' or 'player_dead' if the tool result indicates the game ended."""
-    try:
-        data = json.loads(result_text)
-    except (json.JSONDecodeError, TypeError):
-        return None
-    if not isinstance(data, dict):
-        return None
+def _game_ended_reason(data: dict) -> str | None:
+    """Return the terminal condition from a structured tool result."""
     if data.get("game_over") or data.get("stop_reason") == "game_over":
         return "game_over"
     if data.get("player_dead"):
@@ -113,9 +105,9 @@ async def _recover_from_stall(
         pass
     game_ended = False
     try:
-        result_text = await execute_tool(session, "pass_priority", {})
+        result = await execute_tool(session, "pass_priority", {})
         logger.info("[pilot] Auto-passed stalled action")
-        reason = _parse_game_ended_reason(result_text)
+        reason = _game_ended_reason(result.data)
         if reason:
             logger.info("[pilot] %s detected during stall recovery", reason)
             if game_log:
@@ -160,8 +152,8 @@ async def _handle_timeout(
             error_message=f"Timed out after {llm_request_timeout_secs}s [{state.consecutive_timeouts}]",
         )
     try:
-        result_text = await execute_tool(session, "pass_priority", {})
-        reason = _parse_game_ended_reason(result_text)
+        result = await execute_tool(session, "pass_priority", {})
+        reason = _game_ended_reason(result.data)
         if reason:
             logger.info("[pilot] %s detected during timeout recovery", reason)
             if game_log:

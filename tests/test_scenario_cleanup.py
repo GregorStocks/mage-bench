@@ -12,6 +12,7 @@ import httpx2
 import pytest
 
 from magebench.orchestration.game_service import GameService
+from magebench.pilot.pilot_bridge import ToolResult
 from tests import golden_helpers as golden
 from tests.golden_test_identities import GoldenTestIdentity
 
@@ -36,7 +37,7 @@ def test_mid_script_cancellation_propagates_and_closes_the_log(tmp_path: Path, m
 def test_script_exhaustion_requires_confirmed_concession(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     bridge = create_autospec(golden.BridgeSession, instance=True)
     bridge.list_tool_defs.return_value = []
-    bridge.call_tool.return_value = '{"success":false}'
+    bridge.execute_tool.return_value = ToolResult("Rejected", {"success": False})
 
     async def exhaust_script(**kwargs):
         await kwargs["client"].chat.completions.create(messages=[{"role": "user", "content": "first choice"}])
@@ -44,7 +45,7 @@ def test_script_exhaustion_requires_confirmed_concession(tmp_path: Path, monkeyp
     monkeypatch.setattr(golden, "run_pilot_loop", exhaust_script)
     with pytest.raises(RuntimeError, match="Alice did not confirm game end"):
         golden._run_pilot_on_bridge(bridge, [{"name": "pass_priority"}], tmp_path, "Alice", "deck.dck")
-    bridge.call_tool.assert_called_once_with("concede", timeout=golden.CONCEDE_TIMEOUT_SECONDS)
+    bridge.execute_tool.assert_called_once_with("concede", timeout=golden.CONCEDE_TIMEOUT_SECONDS)
     assert not (tmp_path / "Alice_golden_prompt.json").exists()
 
 

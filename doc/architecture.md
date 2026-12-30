@@ -41,7 +41,7 @@ The puppeteer is split into two Python components: the **orchestrator** that man
 
 1. Call `pass_priority` — blocks until the game needs a decision
 2. Call `get_action_choices` — get available choices with board context
-3. Render the game state for the LLM via `render_decision()` (shared with blunder analysis)
+3. Add the bridge's decision text to the conversation and log the structured result for export
 4. Send to an LLM via `AsyncOpenAI` (works with OpenRouter, Anthropic, any OpenAI-compatible API)
 5. Route the LLM's tool calls back through MCP to the bridge
 6. Repeat until game ends
@@ -50,7 +50,7 @@ The puppeteer is split into two Python components: the **orchestrator** that man
 
 **Error handling**: LLM requests have a 120s timeout. On timeout, the pilot auto-passes and continues. After 3 consecutive timeouts, it resets the conversation context. Permanent API failures (401/402/403/404) cause the pilot to exit with code 3, which triggers the orchestrator to abort the game. A stall detector tracks turns without game progress — after 20 stalled turns, the pilot enters an auto-pass loop and resets its context.
 
-**Shared decision renderer**: `decision_renderer.py` provides `render_decision()`, which formats board state (life totals, hands, battlefields, graveyards, exile, stack, combat) into structured text. The same renderer is used by the pilot at game time and by the blunder annotator at analysis time, ensuring the LLM sees an identical representation in both contexts.
+**Decision text** comes from `BridgeDecisionRenderer` in Java. Each game-specific seat handler tracks its own board and the cards whose rules it has shown. The pilot and scripted replay use the same [MCP response](game-service.md#drive-an-agent). Offline blunder analysis uses Python's `decision_renderer.py` to render exported decisions with the chosen action and historical context.
 
 ## Observation
 
@@ -89,7 +89,7 @@ Each annotation includes the severity, a description of what went wrong, what th
 
 ## Harness Epochs
 
-`HARNESS_EPOCH` (currently 37) is a monotonic integer in `src/magebench/game/harness_epoch.py` that tracks breaking changes to the evaluation harness. It gets bumped when MCP tools, pilot logic, or priority semantics change enough to make game results non-comparable across versions.
+`HARNESS_EPOCH` is a monotonic integer in `src/magebench/game/harness_epoch.py` that tracks breaking changes to the evaluation harness. It gets bumped when MCP tools, pilot logic, or priority semantics change enough to make game results non-comparable across versions.
 
 Ratings are per-season and the leaderboard shows the current season. New games write `season` directly to `game_meta.json` at run time. For older games that predate this, `SEASON_1_START_EPOCH` (= 11) in `harness_epoch.py` is used at export time to assign `season: 0` or `season: 1`.
 

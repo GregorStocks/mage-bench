@@ -20,8 +20,8 @@ from magebench.common.log import get_logger, setup_logging
 from magebench.game.game_log import GameLogWriter
 from magebench.pilot.bridge_transport import connect_to_seat
 from magebench.pilot.pilot import build_initial_message
-from magebench.pilot.pilot_bridge import execute_tool
-from magebench.pilot.pilot_rendering import render_context, render_for_pilot
+from magebench.pilot.pilot_bridge import ToolResult, execute_tool
+from magebench.pilot.pilot_rendering import render_context
 from magebench.pilot.pilot_state import BoardCursorTracker
 from magebench.pilot.prompts import load_prompts
 
@@ -37,7 +37,7 @@ def _load_default_system_prompt() -> str:
     return prompts["default"]
 
 
-AsyncCallToolFn = Callable[[str, dict], Awaitable[str]]
+AsyncCallToolFn = Callable[[str, dict], Awaitable[ToolResult]]
 
 
 def _is_meta_script_step(step: dict) -> bool:
@@ -55,26 +55,16 @@ def _script_arguments(step: dict) -> dict:
     return dict(arguments)
 
 
-def _run_meta_script_step(step: dict, *, last_tool_name: str | None, last_result_text: str | None) -> None:
+def _run_meta_script_step(step: dict, *, last_tool_name: str | None, last_result: dict | None) -> None:
     """Validate the latest tool result against an assertion-only script step."""
     assert step.get("name") == _ASSERT_ACTION_STEP, f"Unknown meta script step: {step.get('name')!r}"
-    if last_result_text is None:
+    if last_result is None:
         raise AssertionError("assert_action requires a preceding tool result")
 
-    try:
-        data = json.loads(last_result_text)
-    except (json.JSONDecodeError, TypeError) as exc:
-        raise AssertionError(
-            f"assert_action after {last_tool_name or '?'} requires a JSON object result, got: {last_result_text!r}"
-        ) from exc
-
-    if not isinstance(data, dict):
-        raise AssertionError(
-            f"assert_action after {last_tool_name or '?'} requires a JSON object result, got: {type(data).__name__}"
-        )
+    data = last_result
     if not data.get("action_pending"):
         raise AssertionError(
-            f"assert_action after {last_tool_name or '?'} expected action_pending=true, got: {last_result_text}"
+            f"assert_action after {last_tool_name or '?'} expected action_pending=true, got: {last_result}"
         )
 
     arguments = _script_arguments(step)
@@ -115,45 +105,20 @@ async def execute_replay_script(
     """
     history: list[dict] = []
     board_tracker = BoardCursorTracker()
-    last_board: list[dict] | None = None
-    last_result_text: str | None = None
+    last_result: dict | None = None
     last_tool_name: str | None = None
-    seen_oracle_cards: set[str] = set()
     tool_call_count = 0
 
-    rendered_tools = frozenset({"pass_priority", "get_action_choices", "choose_action"})
-
-    for call in script:
-        if _is_meta_script_step(call):
-            _run_meta_script_step(call, last_tool_name=last_tool_name, last_result_text=last_result_text)
-            continue
-
-        name = call["name"]
-        arguments = _script_arguments(call)
+    async def run_tool(name: str, arguments: dict) -> dict:
+        nonlocal tool_call_count
         tool_call_count += 1
         board_tracker.inject(name, arguments)
-        result_text = await call_tool(name, arguments)
-        board_tracker.extract(result_text)
-        last_tool_name = name
-        last_result_text = result_text
-
+        result = await call_tool(name, arguments)
+        board_tracker.extract(result.data)
         if game_log:
-            game_log.emit("tool_call", tool=name, arguments=arguments, result=result_text)
-
-        # Build initial user message from first pass_priority result
+            game_log.emit("tool_call", tool=name, arguments=arguments, result=result.log_json())
         if tool_call_count == 1 and name == "pass_priority":
-            try:
-                result_data = json.loads(result_text)
-                initial_message = build_initial_message(result_data)
-            except (json.JSONDecodeError, TypeError):
-                initial_message = "The game is starting. Call pass_priority to get your first decision."
-            history.append({"role": "user", "content": initial_message})
-
-        # Render action results the same way the real pilot does,
-        # so golden prompts match what the LLM actually sees.
-        display_text = result_text
-        if name in rendered_tools:
-            display_text, last_board = render_for_pilot(result_text, last_board, seen_oracle_cards)
+            history.append({"role": "user", "content": build_initial_message(result.data)})
 
         # Add assistant tool call + tool result to history
         tool_call_id = f"call_{tool_call_count}"
@@ -177,87 +142,30 @@ async def execute_replay_script(
             {
                 "role": "tool",
                 "tool_call_id": tool_call_id,
-                "content": display_text,
+                "content": result.text,
             }
         )
 
-        # Check for game over
-        try:
-            result_data = json.loads(result_text)
-            game_ended = (
-                result_data.get("game_over")
-                or result_data.get("player_dead")
-                or result_data.get("stop_reason") == "game_over"
-            )
-            if game_ended:
-                break
-        except (json.JSONDecodeError, TypeError):
-            pass
+        return result.data
 
-    # Capture final game state + history for prompt display.
-    # skip_postscript=True skips these — used for player B to avoid racing
-    # with player A's post-script calls after the game ends.
+    for call in script:
+        if _is_meta_script_step(call):
+            _run_meta_script_step(call, last_tool_name=last_tool_name, last_result=last_result)
+            continue
+
+        last_tool_name = call["name"]
+        last_result = await run_tool(last_tool_name, _script_arguments(call))
+        if (
+            last_result.get("game_over")
+            or last_result.get("player_dead")
+            or last_result.get("stop_reason") == "game_over"
+        ):
+            break
+
+    # Opponent scripts skip the postscript to avoid racing the other player's concession.
     if not skip_postscript:
-        state_result = await call_tool("get_game_state", {})
-        if game_log:
-            game_log.emit("tool_call", tool="get_game_state", arguments={}, result=state_result)
-        state_call_id = f"call_{tool_call_count + 1}"
-        history.append(
-            {
-                "role": "assistant",
-                "content": None,
-                "tool_calls": [
-                    {
-                        "id": state_call_id,
-                        "type": "function",
-                        "function": {
-                            "name": "get_game_state",
-                            "arguments": json.dumps({}),
-                        },
-                    }
-                ],
-            }
-        )
-        history.append(
-            {
-                "role": "tool",
-                "tool_call_id": state_call_id,
-                "content": state_result,
-            }
-        )
-
-        history_result = await call_tool("get_game_history", {})
-        if game_log:
-            game_log.emit(
-                "tool_call",
-                tool="get_game_history",
-                arguments={},
-                result=history_result,
-            )
-        history_call_id = f"call_{tool_call_count + 2}"
-        history.append(
-            {
-                "role": "assistant",
-                "content": None,
-                "tool_calls": [
-                    {
-                        "id": history_call_id,
-                        "type": "function",
-                        "function": {
-                            "name": "get_game_history",
-                            "arguments": json.dumps({}),
-                        },
-                    }
-                ],
-            }
-        )
-        history.append(
-            {
-                "role": "tool",
-                "tool_call_id": history_call_id,
-                "content": history_result,
-            }
-        )
+        await run_tool("get_game_state", {})
+        await run_tool("get_game_history", {})
 
     return render_context(history, system_prompt, state_summary="")
 
@@ -278,7 +186,7 @@ async def run_replay(
                 tools = await session.list_tools()
                 game_log.emit("game_start", available_tools=[tool.name for tool in tools.tools])
 
-                async def call_tool(name: str, arguments: dict) -> str:
+                async def call_tool(name: str, arguments: dict) -> ToolResult:
                     return await execute_tool(session, name, arguments)
 
                 prompt = await execute_replay_script(
@@ -287,7 +195,7 @@ async def run_replay(
                 prompt_path = game_dir / f"{username}_golden_prompt.json"
                 prompt_path.write_text(json.dumps(prompt, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
                 logger.info("[replay] Prompt written to %s", prompt_path)
-                outcome = json.loads(await execute_tool(session, "concede", {}))
+                outcome = (await execute_tool(session, "concede", {})).data
                 if not outcome["success"]:
                     raise RuntimeError(f"{username} did not confirm game end")
         finally:

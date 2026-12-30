@@ -563,6 +563,7 @@ Call get_action_choices to see your options, then choose_action to decide.",
   Message: Play instants and activated abilities\n\
   Choices (0): \n\
   Respond: choice=yes (confirm) or choice=no (pass)\n\
+  Mana pool: W=1\n\
 \n\
 [It's been 2 turns since you last chatted — send a message to your opponent!]",
     "role": "tool",
@@ -591,6 +592,7 @@ Call get_action_choices to see your options, then choose_action to decide.",
   Message: Select a Dark Depths to keep (Legendary Rule)?\n\
   Choices (2): Dark Depths [id=p11], Dark Depths [id=p16]\n\
   Respond: choice=pN — must pick a target\n\
+  Mana pool: W=1\n\
 \n\
 [It's been 2 turns since you last chatted — send a message to your opponent!]",
     "role": "tool",
@@ -622,6 +624,7 @@ Call get_action_choices to see your options, then choose_action to decide.",
   Message: Play instants and activated abilities\n\
   Choices (0): \n\
   Respond: choice=yes (confirm) or choice=no (pass)\n\
+  Mana pool: W=1\n\
 \n\
 [It's been 2 turns since you last chatted — send a message to your opponent!]",
     "role": "tool",

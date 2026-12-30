@@ -62,7 +62,7 @@ Key fields:
 - `chosen`, `chosen_args`, `action_result` — what the player did
 - `subsequent_actions` — game log messages after the action resolved
 
-Oracle text is NOT stored in the export. The shared renderer (`decision_renderer.py`) accepts oracle texts as a parameter — the pilot extracts them from the bridge board payload's `rules` fields, and the annotator fetches them from the Scryfall cache.
+The export omits Oracle text. During play, the Java bridge builds card references from the seat's visible `rules` fields. For offline analysis, the annotator supplies Oracle text from the Scryfall cache to `decision_renderer.py`.
 
 ## Consumers
 
@@ -80,7 +80,7 @@ Code that reads the export format and would need updating if the schema changes:
 | `src/magebench/leaderboard/leaderboard.py` | Python | Player data, placements for Elo |
 | `src/magebench/analysis/blunder/extract_decisions.py` | Python | Snapshots + llm_events for blunder analysis |
 | `src/magebench/analysis/blunder/blunder_analysis.py` | Python | Full export for annotation |
-| `src/magebench/game/decision_renderer.py` | Python | Decisions + snapshots for shared rendering |
+| `src/magebench/game/decision_renderer.py` | Python | Decisions and snapshots for offline analysis |
 
 ## Evolving the Schema
 

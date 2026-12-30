@@ -14,9 +14,27 @@ class CancelledGameError(Exception):
     pass
 
 
+def _check_mulligan(bridge: BridgeSession, player: str, choices: list[dict]) -> None:
+    """The next pending action in choose_action must carry fresh, private card text."""
+    target = next(choice["id"] for choice in choices if choice["name"] == player)
+    opening = bridge.execute_tool("choose_action", {"choice": target})
+    assert opening.data["success"] and opening.data["action_pending"]
+    assert "Mulligan" in opening.text and "- Lightning Bolt {R}:" in opening.text
+    assert [entry["name"] for entry in opening.data["board"] if "hand" in entry] == [player]
+
+    cursor = {"board_cursor": opening.data["board_cursor"]}
+    repeated = bridge.execute_tool("get_action_choices", cursor)
+    assert repeated.data["board_unchanged"] and "board" not in repeated.data
+    assert f"{player}: 20hp hand=7" in repeated.text
+    assert "## Card Reference" not in repeated.text
+
+    reset = bridge.execute_tool("get_action_choices", meta={"reset_card_references": True})
+    assert reset.text == opening.text
+
+
 @golden_test("client_reuse")
 def test_client_reuse_after_cancellation(game_service, tmp_path):
-    """Release immediately, then interrupt three live games at the opening choice."""
+    """Release immediately, then interrupt games at the starting player and mulligan decisions."""
     service = psutil.Process(game_service.pid)
     workers = set(service.children())
     assert workers
@@ -34,11 +52,13 @@ def test_client_reuse_after_cancellation(game_service, tmp_path):
             assert seat.endpoint not in endpoints
             endpoints.add(seat.endpoint)
         if case != "ready":
-            result = BridgeSession(game.seats[0].endpoint).call_tool("pass_priority")
-            decision = json.loads(result)
-            assert decision["stop_reason"] == "non_priority_action"
-            assert decision["game_seq"] == 1
-            assert player in result
+            bridge = BridgeSession(game.seats[0].endpoint)
+            opening = bridge.execute_tool("pass_priority")
+            assert opening.data["stop_reason"] == "non_priority_action"
+            assert opening.data["game_seq"] == 1
+            assert player in opening.text and "## Decision" in opening.text
+            if case in ("two", "three"):
+                _check_mulligan(bridge, player, opening.data["choices"])
         raise CancelledGameError
 
     for case in ("ready", "one", "two", "three"):

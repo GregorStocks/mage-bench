@@ -56,6 +56,8 @@ Predict short IDs in comments and replay scripts. IDs are assigned alphabeticall
 
 Prompt and export goldens now keep literal MCP short IDs and literal stripped bridge output. Embedded JSON key order is normalized, but raw XMage HTML handle noise (`object_id='UUID'`, `</font> [abc]`) should be removed at the source boundary instead of redacted in goldens.
 
+For pending actions, compare the bridge's `content[0].text` with the pilot prompt and `structuredContent` with the logged result. A successful `choose_action` can already contain the next decision. When changing live rendering, check the shared `tests/fixtures/player_decisions.json` sequence and the real warm-seat mulligan in `test_golden_client_reuse.py`. The pilot prefetches its opening prompt, so the first visible decision requests fresh Oracle text via `_meta.reset_card_references`.
+
 ## Script Design
 
 Use the standard mulligan preamble:

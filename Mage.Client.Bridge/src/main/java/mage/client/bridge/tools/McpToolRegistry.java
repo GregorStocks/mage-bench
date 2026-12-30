@@ -88,8 +88,7 @@ public class McpToolRegistry {
     }
 
     /** Execute a tool by name, extracting args from the JsonObject. */
-    @SuppressWarnings("unchecked")
-    public Map<String, Object> call(String name, JsonObject arguments, BridgeCallbackHandler handler) {
+    public Object call(String name, JsonObject arguments, BridgeCallbackHandler handler) {
         // Some models (e.g. Kimi K2.5) emit tool names with leading whitespace
         String strippedName = name.strip();
         ToolEntry entry = byName.get(strippedName);
@@ -107,9 +106,8 @@ public class McpToolRegistry {
                 args[i] = extractArg(arguments, paramName, type);
             }
         }
-        Object rawResult;
         try {
-            rawResult = entry.method().invoke(null, args);
+            return entry.method().invoke(null, args);
         } catch (java.lang.reflect.InvocationTargetException e) {
             Throwable cause = e.getCause();
             if (cause instanceof RuntimeException re) throw re;
@@ -117,7 +115,6 @@ public class McpToolRegistry {
         } catch (Exception e) {
             throw new RuntimeException("Failed to invoke tool " + name, e);
         }
-        return resultToMap(rawResult);
     }
 
     // -- Result conversion --

@@ -2,7 +2,6 @@
 
 import argparse
 import asyncio
-import json
 import random
 import sys
 import time
@@ -61,14 +60,14 @@ async def run_sleepwalker(username: str) -> None:
         await session.initialize()
         last_chat = time.monotonic()
         while True:
-            status = json.loads(await execute_tool(session, "pass_priority", {"until": "end_of_turn"}))
+            status = (await execute_tool(session, "pass_priority", {"until": "end_of_turn"})).data
             if status.get("game_over") or status.get("player_dead"):
                 return
             if status.get("error"):
                 raise RuntimeError(status["error"])
             if status.get("action_pending"):
                 await asyncio.sleep(ACTION_DELAY_SECS)
-                response = json.loads(await execute_tool(session, "choose_action", _sleepy_action(status)))
+                response = (await execute_tool(session, "choose_action", _sleepy_action(status))).data
                 if response.get("game_over") or response.get("player_dead"):
                     return
                 if not response["success"]:

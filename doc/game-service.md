@@ -173,6 +173,17 @@ There is no join, startup, administration or spectator operation on that listene
 Drive seats concurrently because a tool may be waiting for another player's decision.
 Game end revokes the URL. Requests to a revoked URL return HTTP 410 while that bridge is running, even after it takes a new seat.
 
+For each successful `tools/call`, display `result.content[0].text` and read `result.structuredContent` for automation and logging.
+When `action_pending` is true, the text shows the decision, including legal choices and how to respond.
+This applies to `pass_priority`, `get_action_choices` and follow-up decisions returned directly by `choose_action`.
+Other results, including rejected choices, have JSON text. The Python MCP SDK exposes the structured object as `result.structured_content`.
+
+Pass the seat's last `board_cursor` back to `pass_priority` or `get_action_choices` to omit an unchanged board from the structured result.
+The text still summarizes that board with hand counts. Only a full board lists the acting player's hand.
+The bridge shows Oracle text once per card name per seat. After discarding conversation history, send
+`"_meta": {"reset_card_references": true}` alongside `name` and `arguments` on the next decision request to see those references again.
+Omit `board_cursor` to request the full hand as well. Each game starts with a fresh board and card history.
+
 ## Operator API
 
 All routes require the bearer token. A missing or invalid token returns HTTP 403.

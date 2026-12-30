@@ -59,11 +59,11 @@ over lighter alternatives (mocking the server, unit-testing prompt assembly
 in isolation, etc.) for several reasons:
 
 **The prompt is assembled across a language boundary.** The Java bridge
-receives XMage callbacks, formats game state into JSON, and serves it via
-MCP tools. Python reads those tool results and assembles the final prompt.
-Mocking either side would test the mock, not the real integration. A change
-to how the Java bridge serializes permanents would be invisible to a
-Python-only test.
+returns player-facing text and the structured result of each tool call.
+Python builds the conversation from that text and uses the structured data for
+script assertions, board cursors and logs. The Java and Python tests share
+`tests/fixtures/player_decisions.json` to check both sides of that contract.
+The goldens exercise the complete path from real XMage callbacks to the final prompt.
 
 **Game state is complex and stateful.** Setting up a realistic game state
 (two bolts on the stack, a Marit Lage token from Dark Depths) requires
@@ -218,8 +218,8 @@ identical JSON compares identically.
 
 ### Embedded JSON normalization (`_normalize_embedded_json`)
 
-MCP tool results are JSON strings embedded within the messages array. The
-key order within these strings can vary between runs
+Pending decisions are plain text. Other tool results contain JSON strings
+embedded within the messages array. The key order within these strings can vary between runs
 (`{"blocks":"p10","id":"p7"}` vs `{"id":"p7","blocks":"p10"}`). The
 normalizer parses and re-serializes these with sorted keys.
 
