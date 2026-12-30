@@ -35,8 +35,6 @@ public interface BridgeCallbackDispatcherContext {
 
     void handleGameOver(UUID gameId, Object data);
 
-    void handleEndGameInfo(UUID gameId);
-
     void handleChatMessage(Object data);
 
     void logEvent(ClientCallbackMethod method, Object data);

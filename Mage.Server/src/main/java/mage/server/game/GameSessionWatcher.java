@@ -173,7 +173,12 @@ public class GameSessionWatcher {
             userManager.getUser(userId).ifPresent(user -> {
                 user.removeGameWatchInfo(game.getId());
                 logger.info("Sending GAME_OVER to user " + user.getName() + " (userId=" + userId + ") for game " + game.getId());
-                user.fireCallback(new ClientCallback(ClientCallbackMethod.GAME_OVER, game.getId(), new GameClientMessage(getGameView(), null, message)));
+                ClientCallback callback = new ClientCallback(ClientCallbackMethod.GAME_OVER, game.getId(),
+                        new GameClientMessage(getGameView(), null, message));
+                // Remoting can deliver GAME_OVER before an update that advanced the send cursor.
+                // Include the full visible history once. The bridge deduplicates by event index.
+                callback.setBridgeEvents(game.getBridgeEventsSince(0, getPlayerIdForBridgeEvents()));
+                user.fireCallback(callback);
             });
             if (!userManager.getUser(userId).isPresent()) {
                 logger.warn("GAME_OVER not sent - user not found for userId=" + userId + ", game=" + game.getId());

@@ -126,8 +126,13 @@ the names of the players. Chat also uses the worker login, so comparisons map
 both names to the corresponding player.
 
 Each observer panel owns its own watch and game-over signals and event log.
-The bridges wait for `GAME_OVER` with the final view before releasing a seat.
-The separate `END_GAME_INFO` match summary can arrive first.
+Both single-game and reusable bridges wait for `GAME_OVER` to publish the
+final view. The match summary (`END_GAME_INFO`) can arrive first, and the
+last update can arrive late. `GAME_OVER` includes the player's full visible
+history. The bridge skips events it has already published by index and
+returns the final view's `game_seq` on terminal `pass_priority` calls.
+Single-game pilots can read state and history until they close stdin.
+
 Late callbacks cannot satisfy the next table's waits. A failed scenario cancels
 reserved seats or concedes active games before waiting for the replay threads.
 Cleanup errors fail the test or appear as notes on its original exception.

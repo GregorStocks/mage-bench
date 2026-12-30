@@ -16,9 +16,9 @@ make test           # Python tests only
 make lint           # Python lint only
 ```
 
-- If you need live progress or a concrete failing sub-target, prefer `make check VERBOSE=1` over launching a second blind `make check`.
+- If you need live progress or a concrete failing sub-target, use `make check VERBOSE=1`. This runs every target sequentially, including website checks for a Java-only change. Regular `make check` selects targets from the diff.
 - Match CI's Java 21 and use a Node 22 patch supported by Astro. Check `npm version --json` as well as `node --version`. A system npm with a fixed interpreter can run an older Node even after you prepend a newer one to `PATH`.
-- For large Java refactors, especially under `Mage.Client.Bridge/`, use a module-scoped Maven loop for fast feedback while iterating (e.g. `mvn -pl Mage.Client.Bridge -DskipTests compile`). Still finish with the full `make check` before finalizing.
+- For focused Java feedback, use `make test-java PL=Mage.Client.Bridge TEST=BridgeCallbackHandlerTest`. Both arguments accept comma-separated lists for changes spanning the server and bridge. This runs through the repository's Maven lock and refreshes dependencies. Still finish with `make check`.
 - In one worktree, finish `make check` before starting a live game or golden suite. Maven replaces classes under `target/classes` during compilation. An already running server can fail with `NoClassDefFoundError` while loading an inner class for the first time, even if the class is present when you inspect it later.
 
 ## Code Review

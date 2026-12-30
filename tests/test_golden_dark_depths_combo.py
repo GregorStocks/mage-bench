@@ -1,5 +1,7 @@
 """Golden prompt test: Dark Depths combo with Marit Lage lethal attack."""
 
+import json
+
 from tests.golden_helpers import (
     DECK_DARK_DEPTHS_COMBO,
     DECK_FILLER,
@@ -90,3 +92,12 @@ def test_dark_depths_combo(
         bridge_b=opponent_session,
         spectator=spectator_process,
     )
+
+    # The pilot can still read the lethal attack after the game has finished.
+    session = bridge_session.session
+    final_state = json.loads(session.call_tool("get_game_state"))
+    history = json.loads(session.call_tool("get_game_history"))
+    terminal = json.loads(session.call_tool("pass_priority"))
+    assert history["history"].count("lost 20 life") == 1
+    assert terminal["game_over"] is True
+    assert terminal["game_seq"] == final_state["game_seq"]

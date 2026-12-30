@@ -2,9 +2,13 @@ package mage.server.game;
 
 import mage.constants.MultiplayerAttackOption;
 import mage.constants.RangeOfInfluence;
+import mage.game.BridgeLogEntry;
 import mage.game.Game;
 import mage.game.TwoPlayerDuel;
+import mage.game.events.GameEvent;
 import mage.game.mulligan.MulliganType;
+import mage.interfaces.callback.ClientCallbackMethod;
+import mage.server.TestManagerFactory;
 import mage.server.game.GameSessionWatcher.GameSnapshot;
 import mage.server.managers.ManagerFactory;
 import mage.server.managers.ThreadExecutor;
@@ -147,6 +151,26 @@ public class GameSessionWatcherThreadingTest {
         GameView followUp = getGameViewOnThread(ThreadUtils.THREAD_PREFIX_CALL_REQUEST + "-test-2", watcher);
         assertThat(followUp.getTurn()).isEqualTo(3);
         assertThat(followUp.getGameSeq()).isEqualTo(snapshotSeq);
+    }
+
+    @Test
+    void gameOverIncludesHistoryEvenIfItOvertakesTheLastUpdate() {
+        TestManagerFactory managers = new TestManagerFactory();
+        var user = managers.addRecordingUser("Alice");
+        UUID playerId = UUID.randomUUID();
+        var player = new GameSessionPlayer(managers, liveGame, user.getId(), playerId, lastStableGame);
+
+        liveGame.fireEvent(GameEvent.getEvent(GameEvent.EventType.BEGIN_TURN, null, playerId));
+        player.update();
+        liveGame.fireEvent(GameEvent.getEvent(GameEvent.EventType.LOST_LIFE, null, null, playerId, 3));
+        player.gameOver("Game over");
+
+        var callbacks = user.getCallbacks();
+        assertThat(callbacks).hasSize(2);
+        assertThat(callbacks.get(0).getBridgeEvents()).extracting(BridgeLogEntry::type).containsExactly("BEGIN_TURN");
+        assertThat(callbacks.get(1).getMethod()).isEqualTo(ClientCallbackMethod.GAME_OVER);
+        assertThat(callbacks.get(1).getBridgeEvents()).extracting(BridgeLogEntry::type)
+                .containsExactly("BEGIN_TURN", "LOST_LIFE");
     }
 
     @Test
