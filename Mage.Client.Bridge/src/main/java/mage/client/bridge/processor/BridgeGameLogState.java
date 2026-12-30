@@ -5,10 +5,9 @@ import mage.game.BridgeLogEntry;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 public final class BridgeGameLogState {
     private record PendingOutgoingChat(String message, long sentAtMs) {
@@ -16,22 +15,22 @@ public final class BridgeGameLogState {
 
     private final List<String> unseenChat = new ArrayList<>();
     private final List<BridgePublishedLogEntry> publishedLog = new ArrayList<>();
-    private final Set<Integer> publishedBridgeEventIndexes = new HashSet<>();
+    private final Map<Integer, BridgeLogEntry> pendingBridgeEvents = new HashMap<>();
     private final ArrayDeque<PendingOutgoingChat> pendingOutgoingChatEchoes = new ArrayDeque<>();
     private String lastChatMessage = null;
     private long lastChatTimeMs = 0;
     private int nextPublishedCursor = 0;
-    private int lastPublishedBridgeEventIndex = -1;
+    private int nextBridgeEventIndex = 0;
 
     public void reset() {
         unseenChat.clear();
         publishedLog.clear();
-        publishedBridgeEventIndexes.clear();
+        pendingBridgeEvents.clear();
         pendingOutgoingChatEchoes.clear();
         lastChatMessage = null;
         lastChatTimeMs = 0;
         nextPublishedCursor = 0;
-        lastPublishedBridgeEventIndex = -1;
+        nextBridgeEventIndex = 0;
     }
 
     public void recordOutgoingChatMessage(
@@ -119,18 +118,19 @@ public final class BridgeGameLogState {
             if (event == null) {
                 continue;
             }
-            if (publishedBridgeEventIndexes.contains(event.index())) {
-                continue;
+            if (event.index() < 0) {
+                throw new IllegalArgumentException("Negative bridge event index " + event.index());
             }
-            if (event.index() <= lastPublishedBridgeEventIndex) {
-                throw new IllegalStateException(
-                    "Bridge event fetch returned out-of-order unseen index " + event.index()
-                        + " after " + lastPublishedBridgeEventIndex
-                );
+            if (event.index() >= nextBridgeEventIndex) {
+                pendingBridgeEvents.putIfAbsent(event.index(), event);
             }
-            publishedBridgeEventIndexes.add(event.index());
-            lastPublishedBridgeEventIndex = event.index();
-            publishedLog.add(new BridgePublishedLogEntry(nextPublishedCursor++, event, null));
+        }
+        // Server indexes start at zero and even redacted events keep their slot. Hold a gap
+        // until a delayed callback or GAME_OVER fills it, so published cursors never move.
+        BridgeLogEntry next;
+        while ((next = pendingBridgeEvents.remove(nextBridgeEventIndex)) != null) {
+            publishedLog.add(new BridgePublishedLogEntry(nextPublishedCursor++, next, null));
+            nextBridgeEventIndex++;
         }
     }
 

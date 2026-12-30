@@ -127,10 +127,11 @@ both names to the corresponding player.
 
 Each observer panel owns its own watch and game-over signals and event log.
 Both single-game and reusable bridges wait for `GAME_OVER` to publish the
-final view. The match summary (`END_GAME_INFO`) can arrive first, and the
-last update can arrive late. `GAME_OVER` includes the player's full visible
-history. The bridge skips events it has already published by index and
-returns the final view's `game_seq` on terminal `pass_priority` calls.
+final view. The match summary (`END_GAME_INFO`) can arrive first. Updates
+can arrive out of order, so the bridge holds events after a gap until a
+delayed update or the full player-visible history in `GAME_OVER` fills it.
+This keeps the pilot's log cursor stable even when chat arrives in between.
+Terminal `pass_priority` calls return the final view's `game_seq`.
 Single-game pilots can read state and history until they close stdin.
 
 Late callbacks cannot satisfy the next table's waits. A failed scenario cancels
