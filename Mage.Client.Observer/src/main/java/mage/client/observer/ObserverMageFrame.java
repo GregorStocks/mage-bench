@@ -65,8 +65,8 @@ public class ObserverMageFrame extends MageFrame implements ObserverHealthServer
         return null;
     }
 
-    public ObserverMageFrame() throws MageException {
-        super();
+    public ObserverMageFrame(long startNanos) throws MageException {
+        super(startNanos);
         // Hide toolbar after initialization
         SwingUtilities.invokeLater(this::hideToolbar);
     }
