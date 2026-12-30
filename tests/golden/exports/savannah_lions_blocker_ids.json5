@@ -244,26 +244,341 @@
   "card_images": {},
   "decisions": [
     {
-      "action_result": {},
-      "action_seq": 9,
-      "action_type": "GAME_ASK",
-      "choice_count": 0,
-      "choices": [],
-      "chosen": null,
-      "chosen_args": {},
+      "action_result": {
+        "action_pending": true,
+        "action_taken": "selected_target_1",
+        "action_type": "GAME_ASK",
+        "board": [
+          {
+            "hand": [
+              {
+                "id": "p10",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p11",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p12",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p13",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p14",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p15",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p16",
+                "mana_cost": "{W}",
+                "name": "Savannah Lions",
+                "power": "2",
+                "toughness": "1",
+              }
+            ],
+            "hand_size": 7,
+            "is_active": false,
+            "is_you": true,
+            "library_size": 53,
+            "life": 20,
+            "name": "TestPlayer",
+          },
+          {
+            "hand_size": 7,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 53,
+            "life": 20,
+            "name": "Opponent",
+          }
+        ],
+        "board_cursor": 2,
+        "context": "T1 ()",
+        "game_seq": 9,
+        "message": "Mulligan down to 6 cards?",
+        "respond_with": "choice=yes or choice=no",
+        "response_type": "boolean",
+        "success": true,
+        "your_hand": [
+          {
+            "is_land": true,
+            "name": "Plains",
+            "rules": [
+              "{T}: Add {W}.",
+            ]
+          },
+          {
+            "is_land": true,
+            "name": "Plains",
+            "rules": [
+              "{T}: Add {W}.",
+            ]
+          },
+          {
+            "is_land": true,
+            "name": "Plains",
+            "rules": [
+              "{T}: Add {W}.",
+            ]
+          },
+          {
+            "is_land": true,
+            "name": "Plains",
+            "rules": [
+              "{T}: Add {W}.",
+            ]
+          },
+          {
+            "is_land": true,
+            "name": "Plains",
+            "rules": [
+              "{T}: Add {W}.",
+            ]
+          },
+          {
+            "is_land": true,
+            "name": "Plains",
+            "rules": [
+              "{T}: Add {W}.",
+            ]
+          },
+          {
+            "mana_cost": "{W}",
+            "name": "Savannah Lions",
+            "power": "2",
+            "toughness": "1",
+          }
+        ],
+      },
+      "action_seq": 1,
+      "action_type": "GAME_TARGET",
+      "choice_count": 2,
+      "choices": [
+        {
+          "id": "p2",
+          "index": 0,
+          "is_you": true,
+          "name": "TestPlayer",
+          "target_type": "player",
+        },
+        {
+          "id": "p1",
+          "index": 1,
+          "name": "Opponent",
+          "target_type": "player",
+        }
+      ],
+      "chosen": 1,
+      "chosen_args": {
+        "choice": "1",
+      },
       "index": 0,
       "is_forced": false,
       "llm_event_indices": [
+        1,
         2,
+        4,
+      ],
+      "message": "Select a starting player",
+      "phase": null,
+      "player": "TestPlayer",
+      "response_type": "index",
+      "snapshot_index": 0,
+      "step": null,
+      "subsequent_actions": [
+        "TestPlayer chooses that Opponent take the first turn",
+        "Opponent draws seven cards",
+        "TestPlayer draws seven cards",
+      ],
+      "turn": 1,
+    },
+    {
+      "action_result": {
+        "action_pending": true,
+        "action_taken": "no",
+        "action_type": "GAME_SELECT",
+        "board": [
+          {
+            "hand": [
+              {
+                "id": "p3",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p4",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p5",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p6",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p7",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p8",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p9",
+                "mana_cost": "{W}",
+                "name": "Savannah Lions",
+                "power": "2",
+                "toughness": "1",
+              }
+            ],
+            "hand_size": 7,
+            "is_active": true,
+            "is_you": true,
+            "library_size": 53,
+            "life": 20,
+            "name": "Opponent",
+          },
+          {
+            "hand_size": 7,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 53,
+            "life": 20,
+            "name": "TestPlayer",
+          }
+        ],
+        "board_cursor": 2,
+        "choices": [
+          {
+            "action": "land",
+            "id": "p3",
+            "index": 0,
+            "name": "Plains",
+          },
+          {
+            "action": "land",
+            "id": "p4",
+            "index": 1,
+            "name": "Plains",
+          },
+          {
+            "action": "land",
+            "id": "p5",
+            "index": 2,
+            "name": "Plains",
+          },
+          {
+            "action": "land",
+            "id": "p6",
+            "index": 3,
+            "name": "Plains",
+          },
+          {
+            "action": "land",
+            "id": "p7",
+            "index": 4,
+            "name": "Plains",
+          },
+          {
+            "action": "land",
+            "id": "p8",
+            "index": 5,
+            "name": "Plains",
+          }
+        ],
+        "context": "T1 Precombat Main/Precombat Main (Opponent) YOUR_MAIN",
+        "game_seq": 13,
+        "land_drops_used": 0,
+        "message": "Play spells and abilities",
+        "respond_with": "choice=pN to play, or choice=no to pass",
+        "response_type": "select",
+        "success": true,
+      },
+      "action_seq": 7,
+      "action_type": "GAME_ASK",
+      "choice_count": 0,
+      "choices": [],
+      "chosen": false,
+      "chosen_args": {
+        "choice": "no",
+      },
+      "index": 1,
+      "is_forced": false,
+      "llm_event_indices": [
         3,
+        8,
       ],
       "message": "Mulligan down to 6 cards?",
       "phase": null,
-      "player": "TestPlayer",
+      "player": "Opponent",
       "response_type": "boolean",
       "snapshot_index": 1,
       "step": null,
-      "subsequent_actions": [],
+      "subsequent_actions": [
+        "Opponent keeps hand",
+      ],
       "turn": 1,
     },
     {
@@ -354,7 +669,7 @@
         "response_type": "boolean",
         "success": true,
       },
-      "action_seq": 14,
+      "action_seq": 9,
       "action_type": "GAME_ASK",
       "choice_count": 0,
       "choices": [],
@@ -362,19 +677,95 @@
       "chosen_args": {
         "choice": "no",
       },
-      "index": 1,
+      "index": 2,
       "is_forced": false,
       "llm_event_indices": [
         4,
         5,
         6,
+        7,
+        9,
       ],
       "message": "Mulligan down to 6 cards?",
       "phase": null,
       "player": "TestPlayer",
       "response_type": "boolean",
-      "snapshot_index": 1,
+      "snapshot_index": 2,
       "step": null,
+      "subsequent_actions": [
+        "TestPlayer keeps hand",
+        "Opponent skips Draw step",
+      ],
+      "turn": 1,
+    },
+    {
+      "action_result": {},
+      "action_seq": 13,
+      "action_type": "GAME_SELECT",
+      "choice_count": 6,
+      "choices": [
+        {
+          "action": "land",
+          "id": "p3",
+          "index": 0,
+          "name": "Plains",
+        },
+        {
+          "action": "land",
+          "id": "p4",
+          "index": 1,
+          "name": "Plains",
+        },
+        {
+          "action": "land",
+          "id": "p5",
+          "index": 2,
+          "name": "Plains",
+        },
+        {
+          "action": "land",
+          "id": "p6",
+          "index": 3,
+          "name": "Plains",
+        },
+        {
+          "action": "land",
+          "id": "p7",
+          "index": 4,
+          "name": "Plains",
+        },
+        {
+          "action": "land",
+          "id": "p8",
+          "index": 5,
+          "name": "Plains",
+        }
+      ],
+      "chosen": null,
+      "chosen_args": {},
+      "index": 3,
+      "is_forced": false,
+      "llm_event_indices": [
+        8,
+        11,
+      ],
+      "message": "Play spells and abilities",
+      "phase": "PRECOMBAT_MAIN",
+      "pilot_context": {
+        "land_drops_used": 0,
+        "playable_cards": [
+          "p3",
+          "p4",
+          "p5",
+          "p6",
+          "p7",
+          "p8",
+        ]
+      },
+      "player": "Opponent",
+      "response_type": "select",
+      "snapshot_index": 3,
+      "step": "PRECOMBAT_MAIN",
       "subsequent_actions": [],
       "turn": 1,
     },
@@ -386,24 +777,360 @@
       "choices": [],
       "chosen": null,
       "chosen_args": {},
-      "index": 2,
+      "index": 4,
       "is_forced": false,
       "llm_event_indices": [
-        6,
-        7,
+        9,
+        10,
+        14,
       ],
       "message": "Play instants and activated abilities",
       "phase": "PRECOMBAT_MAIN",
       "player": "TestPlayer",
       "response_type": "boolean",
-      "snapshot_index": 3,
+      "snapshot_index": 4,
       "step": "PRECOMBAT_MAIN",
       "subsequent_actions": [
         "Opponent skips attack",
+      ],
+      "turn": 1,
+    },
+    {
+      "action_result": {
+        "action_pending": true,
+        "action_taken": "selected_0",
+        "action_type": "GAME_SELECT",
+        "board": [
+          {
+            "battlefield": [
+              {
+                "id": "p3",
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ],
+                "tapped": false,
+              }
+            ],
+            "hand": [
+              {
+                "id": "p4",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p5",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p6",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p7",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p8",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p9",
+                "mana_cost": "{W}",
+                "name": "Savannah Lions",
+                "playable": true,
+                "power": "2",
+                "toughness": "1",
+              }
+            ],
+            "hand_size": 6,
+            "is_active": true,
+            "is_you": true,
+            "library_size": 53,
+            "life": 20,
+            "name": "Opponent",
+          },
+          {
+            "hand_size": 7,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 53,
+            "life": 20,
+            "name": "TestPlayer",
+          }
+        ],
+        "board_cursor": 5,
+        "choices": [
+          {
+            "action": "cast",
+            "id": "p9",
+            "index": 0,
+            "mana_cost": "{W}",
+            "name": "Savannah Lions",
+            "power": "2",
+            "toughness": "1",
+          }
+        ],
+        "context": "T1 Postcombat Main/Postcombat Main (Opponent) YOUR_MAIN",
+        "game_seq": 23,
+        "land_drops_used": 1,
+        "message": "Play spells and abilities",
+        "respond_with": "choice=pN to play, or choice=no to pass",
+        "response_type": "select",
+        "success": true,
+        "untapped_lands": 1,
+      },
+      "action_seq": 19,
+      "action_type": "GAME_SELECT",
+      "choice_count": 6,
+      "choices": [
+        {
+          "action": "land",
+          "id": "p3",
+          "index": 0,
+          "name": "Plains",
+        },
+        {
+          "action": "land",
+          "id": "p4",
+          "index": 1,
+          "name": "Plains",
+        },
+        {
+          "action": "land",
+          "id": "p5",
+          "index": 2,
+          "name": "Plains",
+        },
+        {
+          "action": "land",
+          "id": "p6",
+          "index": 3,
+          "name": "Plains",
+        },
+        {
+          "action": "land",
+          "id": "p7",
+          "index": 4,
+          "name": "Plains",
+        },
+        {
+          "action": "land",
+          "id": "p8",
+          "index": 5,
+          "name": "Plains",
+        }
+      ],
+      "chosen": 0,
+      "chosen_args": {
+        "choice": "0",
+      },
+      "index": 5,
+      "is_forced": false,
+      "llm_event_indices": [
+        11,
+        12,
+      ],
+      "message": "Play spells and abilities",
+      "phase": "POSTCOMBAT_MAIN",
+      "pilot_context": {
+        "land_drops_used": 0,
+        "playable_cards": [
+          "p3",
+          "p4",
+          "p5",
+          "p6",
+          "p7",
+          "p8",
+        ]
+      },
+      "player": "Opponent",
+      "response_type": "select",
+      "snapshot_index": 7,
+      "step": "POSTCOMBAT_MAIN",
+      "subsequent_actions": [
         "Opponent puts Plains from hand onto the Battlefield",
         "Opponent plays Plains",
+      ],
+      "turn": 1,
+    },
+    {
+      "action_result": {
+        "action_pending": true,
+        "action_taken": "selected_0",
+        "action_type": "GAME_SELECT",
+        "board": [
+          {
+            "battlefield": [
+              {
+                "id": "p3",
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ],
+                "tapped": true,
+              }
+            ],
+            "hand": [
+              {
+                "id": "p4",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p5",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p6",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p7",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p8",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+            ],
+            "hand_size": 5,
+            "is_active": true,
+            "is_you": true,
+            "library_size": 53,
+            "life": 20,
+            "name": "Opponent",
+          },
+          {
+            "hand_size": 7,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 53,
+            "life": 20,
+            "name": "TestPlayer",
+          }
+        ],
+        "board_cursor": 7,
+        "context": "T1 Postcombat Main/Postcombat Main (Opponent) YOUR_MAIN",
+        "game_seq": 26,
+        "land_drops_used": 1,
+        "message": "Play instants and activated abilities",
+        "respond_with": "choice=yes (confirm) or choice=no (pass)",
+        "response_type": "boolean",
+        "stack": [
+          {
+            "name": "Savannah Lions",
+            "owner": "Opponent",
+          }
+        ],
+        "success": true,
+      },
+      "action_seq": 23,
+      "action_type": "GAME_SELECT",
+      "choice_count": 1,
+      "choices": [
+        {
+          "action": "cast",
+          "id": "p9",
+          "index": 0,
+          "mana_cost": "{W}",
+          "name": "Savannah Lions",
+          "power": "2",
+          "toughness": "1",
+        }
+      ],
+      "chosen": 0,
+      "chosen_args": {
+        "choice": "0",
+      },
+      "index": 6,
+      "is_forced": false,
+      "llm_event_indices": [
+        12,
+        13,
+      ],
+      "message": "Play spells and abilities",
+      "phase": "POSTCOMBAT_MAIN",
+      "pilot_context": {
+        "land_drops_used": 1,
+        "playable_cards": [
+          "p9",
+        ],
+        "untapped_lands": 1,
+      },
+      "player": "Opponent",
+      "response_type": "select",
+      "snapshot_index": 8,
+      "step": "POSTCOMBAT_MAIN",
+      "subsequent_actions": [
         "Opponent casts Savannah Lions from hand",
+      ],
+      "turn": 1,
+    },
+    {
+      "action_result": {},
+      "action_seq": 26,
+      "action_type": "GAME_SELECT",
+      "choice_count": 0,
+      "choices": [],
+      "chosen": null,
+      "chosen_args": {},
+      "index": 7,
+      "is_forced": false,
+      "llm_event_indices": [
+        13,
+        20,
+      ],
+      "message": "Play instants and activated abilities",
+      "phase": "POSTCOMBAT_MAIN",
+      "pilot_context": {
+        "land_drops_used": 1,
+      },
+      "player": "Opponent",
+      "response_type": "boolean",
+      "snapshot_index": 10,
+      "step": "POSTCOMBAT_MAIN",
+      "subsequent_actions": [
         "Opponent puts Savannah Lions from stack onto the Battlefield",
+        "TestPlayer draws a card",
       ],
       "turn": 1,
     },
@@ -537,7 +1264,7 @@
         "success": true,
         "untapped_lands": 1,
       },
-      "action_seq": 38,
+      "action_seq": 34,
       "action_type": "GAME_SELECT",
       "choice_count": 7,
       "choices": [
@@ -588,12 +1315,12 @@
       "chosen_args": {
         "choice": "0",
       },
-      "index": 3,
+      "index": 8,
       "is_forced": false,
       "llm_event_indices": [
-        8,
-        9,
-        10,
+        14,
+        15,
+        16,
       ],
       "message": "Play spells and abilities",
       "phase": "PRECOMBAT_MAIN",
@@ -611,9 +1338,12 @@
       },
       "player": "TestPlayer",
       "response_type": "select",
-      "snapshot_index": 13,
+      "snapshot_index": 14,
       "step": "PRECOMBAT_MAIN",
-      "subsequent_actions": [],
+      "subsequent_actions": [
+        "TestPlayer puts Plains from hand onto the Battlefield",
+        "TestPlayer plays Plains",
+      ],
       "turn": 2,
     },
     {
@@ -732,7 +1462,7 @@
         ],
         "success": true,
       },
-      "action_seq": 41,
+      "action_seq": 38,
       "action_type": "GAME_SELECT",
       "choice_count": 1,
       "choices": [
@@ -750,12 +1480,12 @@
       "chosen_args": {
         "choice": "0",
       },
-      "index": 4,
+      "index": 9,
       "is_forced": false,
       "llm_event_indices": [
-        10,
-        11,
-        12,
+        16,
+        17,
+        18,
       ],
       "message": "Play spells and abilities",
       "phase": "PRECOMBAT_MAIN",
@@ -768,9 +1498,11 @@
       },
       "player": "TestPlayer",
       "response_type": "select",
-      "snapshot_index": 14,
+      "snapshot_index": 15,
       "step": "PRECOMBAT_MAIN",
-      "subsequent_actions": [],
+      "subsequent_actions": [
+        "TestPlayer casts Savannah Lions from hand",
+      ],
       "turn": 2,
     },
     {
@@ -781,11 +1513,12 @@
       "choices": [],
       "chosen": null,
       "chosen_args": {},
-      "index": 5,
+      "index": 10,
       "is_forced": false,
       "llm_event_indices": [
-        12,
-        13,
+        18,
+        19,
+        24,
       ],
       "message": "Play instants and activated abilities",
       "phase": "PRECOMBAT_MAIN",
@@ -794,16 +1527,442 @@
       },
       "player": "TestPlayer",
       "response_type": "boolean",
-      "snapshot_index": 16,
+      "snapshot_index": 17,
       "step": "PRECOMBAT_MAIN",
       "subsequent_actions": [
         "TestPlayer puts Savannah Lions from stack onto the Battlefield",
         "TestPlayer skips attack",
         "Opponent draws a card",
+      ],
+      "turn": 2,
+    },
+    {
+      "action_result": {
+        "action_pending": true,
+        "action_taken": "selected_0",
+        "action_type": "GAME_SELECT",
+        "board": [
+          {
+            "battlefield": [
+              {
+                "id": "p3",
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ],
+                "tapped": false,
+              },
+              {
+                "id": "p4",
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ],
+                "tapped": false,
+              },
+              {
+                "id": "p9",
+                "name": "Savannah Lions",
+                "power": "2",
+                "summoning_sick": false,
+                "tapped": false,
+                "toughness": "1",
+              }
+            ],
+            "hand": [
+              {
+                "id": "p5",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p6",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p7",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p8",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p26",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+            ],
+            "hand_size": 5,
+            "is_active": true,
+            "is_you": true,
+            "library_size": 52,
+            "life": 20,
+            "name": "Opponent",
+          },
+          {
+            "battlefield": [
+              {
+                "id": "p10",
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ],
+                "tapped": true,
+              },
+              {
+                "id": "p16",
+                "name": "Savannah Lions",
+                "power": "2",
+                "summoning_sick": true,
+                "tapped": false,
+                "toughness": "1",
+              }
+            ],
+            "hand_size": 6,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 52,
+            "life": 20,
+            "name": "TestPlayer",
+          }
+        ],
+        "board_cursor": 14,
+        "context": "T2 Precombat Main/Precombat Main (Opponent) YOUR_MAIN",
+        "game_seq": 59,
+        "land_drops_used": 1,
+        "message": "Play spells and abilities",
+        "respond_with": "choice=yes (confirm) or choice=no (pass)",
+        "response_type": "boolean",
+        "success": true,
+        "untapped_lands": 2,
+      },
+      "action_seq": 55,
+      "action_type": "GAME_SELECT",
+      "choice_count": 6,
+      "choices": [
+        {
+          "action": "land",
+          "id": "p4",
+          "index": 0,
+          "name": "Plains",
+        },
+        {
+          "action": "land",
+          "id": "p5",
+          "index": 1,
+          "name": "Plains",
+        },
+        {
+          "action": "land",
+          "id": "p6",
+          "index": 2,
+          "name": "Plains",
+        },
+        {
+          "action": "land",
+          "id": "p7",
+          "index": 3,
+          "name": "Plains",
+        },
+        {
+          "action": "land",
+          "id": "p8",
+          "index": 4,
+          "name": "Plains",
+        },
+        {
+          "action": "land",
+          "id": "p26",
+          "index": 5,
+          "name": "Plains",
+        }
+      ],
+      "chosen": 0,
+      "chosen_args": {
+        "choice": "0",
+      },
+      "index": 11,
+      "is_forced": false,
+      "llm_event_indices": [
+        20,
+        21,
+      ],
+      "message": "Play spells and abilities",
+      "phase": "PRECOMBAT_MAIN",
+      "pilot_context": {
+        "land_drops_used": 0,
+        "playable_cards": [
+          "p4",
+          "p5",
+          "p6",
+          "p7",
+          "p8",
+          "p26",
+        ],
+        "untapped_lands": 1,
+      },
+      "player": "Opponent",
+      "response_type": "select",
+      "snapshot_index": 25,
+      "step": "PRECOMBAT_MAIN",
+      "subsequent_actions": [
         "Opponent puts Plains from hand onto the Battlefield",
         "Opponent plays Plains",
       ],
-      "turn": 2,
+      "turn": 3,
+    },
+    {
+      "action_result": {},
+      "action_seq": 59,
+      "action_type": "GAME_SELECT",
+      "choice_count": 0,
+      "choices": [],
+      "chosen": null,
+      "chosen_args": {},
+      "index": 12,
+      "is_forced": false,
+      "llm_event_indices": [
+        21,
+        22,
+      ],
+      "message": "Play spells and abilities",
+      "phase": "PRECOMBAT_MAIN",
+      "pilot_context": {
+        "land_drops_used": 1,
+        "untapped_lands": 2,
+      },
+      "player": "Opponent",
+      "response_type": "boolean",
+      "snapshot_index": 26,
+      "step": "PRECOMBAT_MAIN",
+      "subsequent_actions": [],
+      "turn": 3,
+    },
+    {
+      "action_result": {
+        "action_pending": true,
+        "action_taken": "batch_attack",
+        "action_type": "GAME_SELECT",
+        "board": [
+          {
+            "battlefield": [
+              {
+                "id": "p3",
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ],
+                "tapped": false,
+              },
+              {
+                "id": "p4",
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ],
+                "tapped": false,
+              },
+              {
+                "id": "p9",
+                "name": "Savannah Lions",
+                "power": "2",
+                "summoning_sick": false,
+                "tapped": true,
+                "toughness": "1",
+              }
+            ],
+            "hand": [
+              {
+                "id": "p5",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p6",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p7",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p8",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p26",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+            ],
+            "hand_size": 5,
+            "is_active": true,
+            "is_you": true,
+            "library_size": 52,
+            "life": 20,
+            "name": "Opponent",
+          },
+          {
+            "battlefield": [
+              {
+                "id": "p10",
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ],
+                "tapped": true,
+              },
+              {
+                "id": "p16",
+                "name": "Savannah Lions",
+                "power": "2",
+                "summoning_sick": true,
+                "tapped": false,
+                "toughness": "1",
+              }
+            ],
+            "hand_size": 6,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 52,
+            "life": 20,
+            "name": "TestPlayer",
+          }
+        ],
+        "board_cursor": 17,
+        "combat": [
+          {
+            "attackers": [
+              {
+                "id": "p9",
+                "name": "Savannah Lions",
+                "power": "2",
+                "toughness": "1",
+              }
+            ],
+            "blocked": false,
+            "defending": "TestPlayer",
+          }
+        ],
+        "context": "T2 Combat/Declare Attackers (Opponent)",
+        "declared": [
+          {
+            "id": "all",
+          }
+        ],
+        "game_seq": 65,
+        "message": "Play instants and activated abilities",
+        "respond_with": "choice=yes (confirm) or choice=no (pass)",
+        "response_type": "boolean",
+        "success": true,
+        "untapped_lands": 2,
+      },
+      "action_seq": 61,
+      "action_type": "GAME_SELECT",
+      "choice_count": 2,
+      "choices": [
+        {
+          "choice_type": "attacker",
+          "id": "p9",
+          "index": 0,
+          "name": "Savannah Lions",
+          "power": "2",
+          "toughness": "1",
+        },
+        {
+          "choice_type": "special",
+          "id": "all",
+          "index": 1,
+          "name": "All attack",
+        }
+      ],
+      "chosen": null,
+      "chosen_args": {
+        "attackers": "all",
+      },
+      "index": 13,
+      "is_forced": false,
+      "llm_event_indices": [
+        22,
+        23,
+      ],
+      "message": "Select attackers",
+      "phase": "COMBAT",
+      "pilot_context": {
+        "combat_phase": "attackers",
+        "untapped_lands": 2,
+      },
+      "player": "Opponent",
+      "response_type": "select",
+      "snapshot_index": 28,
+      "step": "DECLARE_ATTACKERS",
+      "subsequent_actions": [
+        "Opponent attacks TestPlayer with 1 creature",
+      ],
+      "turn": 3,
+    },
+    {
+      "action_result": {},
+      "action_seq": 65,
+      "action_type": "GAME_SELECT",
+      "choice_count": 0,
+      "choices": [],
+      "chosen": null,
+      "chosen_args": {},
+      "index": 14,
+      "is_forced": false,
+      "llm_event_indices": [
+        23,
+        33,
+      ],
+      "message": "Play instants and activated abilities",
+      "phase": "COMBAT",
+      "pilot_context": {
+        "untapped_lands": 2,
+      },
+      "player": "Opponent",
+      "response_type": "boolean",
+      "snapshot_index": 30,
+      "step": "DECLARE_ATTACKERS",
+      "subsequent_actions": [],
+      "turn": 3,
     },
     {
       "action_result": {
@@ -952,7 +2111,7 @@
         "response_type": "boolean",
         "success": true,
       },
-      "action_seq": 68,
+      "action_seq": 67,
       "action_type": "GAME_SELECT",
       "choice_count": 1,
       "choices": [
@@ -969,12 +2128,12 @@
       "chosen_args": {
         "choice": "0",
       },
-      "index": 6,
+      "index": 15,
       "is_forced": false,
       "llm_event_indices": [
-        14,
-        15,
-        16,
+        24,
+        25,
+        26,
       ],
       "message": "Select blockers",
       "phase": "COMBAT",
@@ -991,7 +2150,7 @@
       },
       "player": "TestPlayer",
       "response_type": "select",
-      "snapshot_index": 30,
+      "snapshot_index": 32,
       "step": "DECLARE_BLOCKERS",
       "subsequent_actions": [],
       "turn": 3,
@@ -1143,7 +2302,7 @@
         "response_type": "boolean",
         "success": true,
       },
-      "action_seq": 72,
+      "action_seq": 68,
       "action_type": "GAME_SELECT",
       "choice_count": 0,
       "choices": [],
@@ -1151,20 +2310,22 @@
       "chosen_args": {
         "choice": "yes",
       },
-      "index": 7,
+      "index": 16,
       "is_forced": false,
       "llm_event_indices": [
-        16,
-        17,
-        18,
+        26,
+        27,
+        28,
       ],
       "message": "Select blockers",
       "phase": "COMBAT",
       "player": "TestPlayer",
       "response_type": "boolean",
-      "snapshot_index": 31,
+      "snapshot_index": 33,
       "step": "DECLARE_BLOCKERS",
-      "subsequent_actions": [],
+      "subsequent_actions": [
+        "Attacker: Savannah Lions (2/1) blocked by Savannah Lions (2/1)",
+      ],
       "turn": 3,
     },
     {
@@ -1175,17 +2336,18 @@
       "choices": [],
       "chosen": null,
       "chosen_args": {},
-      "index": 8,
+      "index": 17,
       "is_forced": false,
       "llm_event_indices": [
-        18,
-        19,
+        28,
+        29,
+        30,
       ],
       "message": "Play instants and activated abilities",
       "phase": "COMBAT",
       "player": "TestPlayer",
       "response_type": "boolean",
-      "snapshot_index": 33,
+      "snapshot_index": 35,
       "step": "DECLARE_BLOCKERS",
       "subsequent_actions": [
         "Savannah Lions deals 2 damage to Savannah Lions",
@@ -1203,17 +2365,19 @@
       "choices": [],
       "chosen": null,
       "chosen_args": {},
-      "index": 9,
+      "index": 18,
       "is_forced": false,
       "llm_event_indices": [
-        20,
-        21,
+        30,
+        31,
+        32,
+        34,
       ],
       "message": "Play instants and activated abilities",
       "phase": "POSTCOMBAT_MAIN",
       "player": "TestPlayer",
       "response_type": "boolean",
-      "snapshot_index": 36,
+      "snapshot_index": 39,
       "step": "POSTCOMBAT_MAIN",
       "subsequent_actions": [
         "TestPlayer wants to concede",
@@ -1227,7 +2391,7 @@
     "seq": 84,
   },
   "game_type": "Two Player Duel",
-  "harness_epoch": 63,
+  "harness_epoch": 64,
   "id": "savannah_lions_blocker_ids",
   "llm_events": [
     {
@@ -1248,10 +2412,66 @@
       "type": "game_start",
     },
     {
+      "args": {},
+      "game_seq": 1,
+      "mcp_seq": 1,
+      "player": "TestPlayer",
+      "result": {
+        "action_pending": true,
+        "action_type": "GAME_TARGET",
+        "board": [
+          {
+            "hand": [],
+            "hand_size": 0,
+            "is_active": false,
+            "is_you": true,
+            "library_size": 60,
+            "life": 20,
+            "name": "TestPlayer",
+          },
+          {
+            "hand_size": 0,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 60,
+            "life": 20,
+            "name": "Opponent",
+          }
+        ],
+        "board_cursor": 1,
+        "can_cancel": false,
+        "choices": [
+          {
+            "id": "p2",
+            "index": 0,
+            "is_you": true,
+            "name": "TestPlayer",
+            "target_type": "player",
+          },
+          {
+            "id": "p1",
+            "index": 1,
+            "name": "Opponent",
+            "target_type": "player",
+          }
+        ],
+        "context": "T1 ()",
+        "game_seq": 1,
+        "message": "Select a starting player",
+        "required": true,
+        "respond_with": "choice=pN — must pick a target",
+        "response_type": "index",
+        "stop_reason": "non_priority_action",
+      },
+      "seq": 2,
+      "tool": "pass_priority",
+      "type": "tool_call",
+    },
+    {
       "cost_usd": 0.0,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 2,
+      "seq": 3,
       "tool_calls": [
         {
           "arguments": {
@@ -1263,11 +2483,158 @@
       "type": "llm_response",
     },
     {
+      "args": {},
+      "game_seq": 7,
+      "mcp_seq": 1,
+      "player": "Opponent",
+      "result": {
+        "action_pending": true,
+        "action_type": "GAME_ASK",
+        "board": [
+          {
+            "hand": [
+              {
+                "id": "p3",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p4",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p5",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p6",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p7",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p8",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p9",
+                "mana_cost": "{W}",
+                "name": "Savannah Lions",
+                "power": "2",
+                "toughness": "1",
+              }
+            ],
+            "hand_size": 7,
+            "is_active": false,
+            "is_you": true,
+            "library_size": 53,
+            "life": 20,
+            "name": "Opponent",
+          },
+          {
+            "hand_size": 7,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 53,
+            "life": 20,
+            "name": "TestPlayer",
+          }
+        ],
+        "board_cursor": 1,
+        "context": "T1 ()",
+        "game_seq": 7,
+        "message": "Mulligan down to 6 cards?",
+        "respond_with": "choice=yes or choice=no",
+        "response_type": "boolean",
+        "stop_reason": "non_priority_action",
+        "your_hand": [
+          {
+            "is_land": true,
+            "name": "Plains",
+            "rules": [
+              "{T}: Add {W}.",
+            ]
+          },
+          {
+            "is_land": true,
+            "name": "Plains",
+            "rules": [
+              "{T}: Add {W}.",
+            ]
+          },
+          {
+            "is_land": true,
+            "name": "Plains",
+            "rules": [
+              "{T}: Add {W}.",
+            ]
+          },
+          {
+            "is_land": true,
+            "name": "Plains",
+            "rules": [
+              "{T}: Add {W}.",
+            ]
+          },
+          {
+            "is_land": true,
+            "name": "Plains",
+            "rules": [
+              "{T}: Add {W}.",
+            ]
+          },
+          {
+            "is_land": true,
+            "name": "Plains",
+            "rules": [
+              "{T}: Add {W}.",
+            ]
+          },
+          {
+            "mana_cost": "{W}",
+            "name": "Savannah Lions",
+            "power": "2",
+            "toughness": "1",
+          }
+        ],
+      },
+      "seq": 1,
+      "tool": "pass_priority",
+      "type": "tool_call",
+    },
+    {
       "args": {
         "choice": "1",
       },
       "game_seq": 9,
+      "mcp_seq": 2,
       "player": "TestPlayer",
+      "response_seq": 3,
       "result": {
         "action_pending": true,
         "action_taken": "selected_target_1",
@@ -1405,7 +2772,7 @@
           }
         ],
       },
-      "seq": 3,
+      "seq": 4,
       "tool": "choose_action",
       "type": "tool_call",
     },
@@ -1414,7 +2781,7 @@
       "game_seq": 9,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 4,
+      "seq": 5,
       "tool_calls": [
         {
           "arguments": {},
@@ -1428,7 +2795,9 @@
         "board_cursor": 2,
       },
       "game_seq": 9,
+      "mcp_seq": 3,
       "player": "TestPlayer",
+      "response_seq": 5,
       "result": {
         "action_pending": true,
         "action_type": "GAME_ASK",
@@ -1491,7 +2860,7 @@
           }
         ],
       },
-      "seq": 5,
+      "seq": 6,
       "tool": "pass_priority",
       "type": "tool_call",
     },
@@ -1500,7 +2869,7 @@
       "game_seq": 9,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 6,
+      "seq": 7,
       "tool_calls": [
         {
           "arguments": {
@@ -1515,8 +2884,153 @@
       "args": {
         "choice": "no",
       },
+      "game_seq": 13,
+      "mcp_seq": 2,
+      "player": "Opponent",
+      "result": {
+        "action_pending": true,
+        "action_taken": "no",
+        "action_type": "GAME_SELECT",
+        "board": [
+          {
+            "hand": [
+              {
+                "id": "p3",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p4",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p5",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p6",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p7",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p8",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p9",
+                "mana_cost": "{W}",
+                "name": "Savannah Lions",
+                "power": "2",
+                "toughness": "1",
+              }
+            ],
+            "hand_size": 7,
+            "is_active": true,
+            "is_you": true,
+            "library_size": 53,
+            "life": 20,
+            "name": "Opponent",
+          },
+          {
+            "hand_size": 7,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 53,
+            "life": 20,
+            "name": "TestPlayer",
+          }
+        ],
+        "board_cursor": 2,
+        "choices": [
+          {
+            "action": "land",
+            "id": "p3",
+            "index": 0,
+            "name": "Plains",
+          },
+          {
+            "action": "land",
+            "id": "p4",
+            "index": 1,
+            "name": "Plains",
+          },
+          {
+            "action": "land",
+            "id": "p5",
+            "index": 2,
+            "name": "Plains",
+          },
+          {
+            "action": "land",
+            "id": "p6",
+            "index": 3,
+            "name": "Plains",
+          },
+          {
+            "action": "land",
+            "id": "p7",
+            "index": 4,
+            "name": "Plains",
+          },
+          {
+            "action": "land",
+            "id": "p8",
+            "index": 5,
+            "name": "Plains",
+          }
+        ],
+        "context": "T1 Precombat Main/Precombat Main (Opponent) YOUR_MAIN",
+        "game_seq": 13,
+        "land_drops_used": 0,
+        "message": "Play spells and abilities",
+        "respond_with": "choice=pN to play, or choice=no to pass",
+        "response_type": "select",
+        "success": true,
+      },
+      "seq": 2,
+      "tool": "choose_action",
+      "type": "tool_call",
+    },
+    {
+      "args": {
+        "choice": "no",
+      },
       "game_seq": 14,
+      "mcp_seq": 4,
       "player": "TestPlayer",
+      "response_seq": 7,
       "result": {
         "action_pending": true,
         "action_taken": "no",
@@ -1604,7 +3118,7 @@
         "response_type": "boolean",
         "success": true,
       },
-      "seq": 7,
+      "seq": 8,
       "tool": "choose_action",
       "type": "tool_call",
     },
@@ -1613,7 +3127,7 @@
       "game_seq": 14,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 8,
+      "seq": 9,
       "tool_calls": [
         {
           "arguments": {},
@@ -1624,10 +3138,369 @@
     },
     {
       "args": {
+        "board_cursor": 2,
+      },
+      "game_seq": 19,
+      "mcp_seq": 3,
+      "player": "Opponent",
+      "result": {
+        "action_pending": true,
+        "action_type": "GAME_SELECT",
+        "board": [
+          {
+            "hand": [
+              {
+                "id": "p3",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p4",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p5",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p6",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p7",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p8",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p9",
+                "mana_cost": "{W}",
+                "name": "Savannah Lions",
+                "power": "2",
+                "toughness": "1",
+              }
+            ],
+            "hand_size": 7,
+            "is_active": true,
+            "is_you": true,
+            "library_size": 53,
+            "life": 20,
+            "name": "Opponent",
+          },
+          {
+            "hand_size": 7,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 53,
+            "life": 20,
+            "name": "TestPlayer",
+          }
+        ],
+        "board_cursor": 4,
+        "choices": [
+          {
+            "action": "land",
+            "id": "p3",
+            "index": 0,
+            "name": "Plains",
+          },
+          {
+            "action": "land",
+            "id": "p4",
+            "index": 1,
+            "name": "Plains",
+          },
+          {
+            "action": "land",
+            "id": "p5",
+            "index": 2,
+            "name": "Plains",
+          },
+          {
+            "action": "land",
+            "id": "p6",
+            "index": 3,
+            "name": "Plains",
+          },
+          {
+            "action": "land",
+            "id": "p7",
+            "index": 4,
+            "name": "Plains",
+          },
+          {
+            "action": "land",
+            "id": "p8",
+            "index": 5,
+            "name": "Plains",
+          }
+        ],
+        "context": "T1 Postcombat Main/Postcombat Main (Opponent) YOUR_MAIN",
+        "game_seq": 19,
+        "has_playable_cards": true,
+        "land_drops_used": 0,
+        "message": "Play spells and abilities",
+        "respond_with": "choice=pN to play, or choice=no to pass",
+        "response_type": "select",
+        "stop_reason": "playable_cards",
+      },
+      "seq": 3,
+      "tool": "pass_priority",
+      "type": "tool_call",
+    },
+    {
+      "args": {
+        "choice": "0",
+      },
+      "game_seq": 23,
+      "mcp_seq": 4,
+      "player": "Opponent",
+      "result": {
+        "action_pending": true,
+        "action_taken": "selected_0",
+        "action_type": "GAME_SELECT",
+        "board": [
+          {
+            "battlefield": [
+              {
+                "id": "p3",
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ],
+                "tapped": false,
+              }
+            ],
+            "hand": [
+              {
+                "id": "p4",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p5",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p6",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p7",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p8",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p9",
+                "mana_cost": "{W}",
+                "name": "Savannah Lions",
+                "playable": true,
+                "power": "2",
+                "toughness": "1",
+              }
+            ],
+            "hand_size": 6,
+            "is_active": true,
+            "is_you": true,
+            "library_size": 53,
+            "life": 20,
+            "name": "Opponent",
+          },
+          {
+            "hand_size": 7,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 53,
+            "life": 20,
+            "name": "TestPlayer",
+          }
+        ],
+        "board_cursor": 5,
+        "choices": [
+          {
+            "action": "cast",
+            "id": "p9",
+            "index": 0,
+            "mana_cost": "{W}",
+            "name": "Savannah Lions",
+            "power": "2",
+            "toughness": "1",
+          }
+        ],
+        "context": "T1 Postcombat Main/Postcombat Main (Opponent) YOUR_MAIN",
+        "game_seq": 23,
+        "land_drops_used": 1,
+        "message": "Play spells and abilities",
+        "respond_with": "choice=pN to play, or choice=no to pass",
+        "response_type": "select",
+        "success": true,
+        "untapped_lands": 1,
+      },
+      "seq": 4,
+      "tool": "choose_action",
+      "type": "tool_call",
+    },
+    {
+      "args": {
+        "choice": "0",
+      },
+      "game_seq": 26,
+      "mcp_seq": 5,
+      "player": "Opponent",
+      "result": {
+        "action_pending": true,
+        "action_taken": "selected_0",
+        "action_type": "GAME_SELECT",
+        "board": [
+          {
+            "battlefield": [
+              {
+                "id": "p3",
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ],
+                "tapped": true,
+              }
+            ],
+            "hand": [
+              {
+                "id": "p4",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p5",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p6",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p7",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p8",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+            ],
+            "hand_size": 5,
+            "is_active": true,
+            "is_you": true,
+            "library_size": 53,
+            "life": 20,
+            "name": "Opponent",
+          },
+          {
+            "hand_size": 7,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 53,
+            "life": 20,
+            "name": "TestPlayer",
+          }
+        ],
+        "board_cursor": 7,
+        "context": "T1 Postcombat Main/Postcombat Main (Opponent) YOUR_MAIN",
+        "game_seq": 26,
+        "land_drops_used": 1,
+        "message": "Play instants and activated abilities",
+        "respond_with": "choice=yes (confirm) or choice=no (pass)",
+        "response_type": "boolean",
+        "stack": [
+          {
+            "name": "Savannah Lions",
+            "owner": "Opponent",
+          }
+        ],
+        "success": true,
+      },
+      "seq": 5,
+      "tool": "choose_action",
+      "type": "tool_call",
+    },
+    {
+      "args": {
         "board_cursor": 3,
       },
       "game_seq": 34,
+      "mcp_seq": 5,
       "player": "TestPlayer",
+      "response_seq": 9,
       "result": {
         "action_pending": true,
         "action_type": "GAME_SELECT",
@@ -1793,7 +3666,7 @@
         "response_type": "select",
         "stop_reason": "playable_cards",
       },
-      "seq": 9,
+      "seq": 10,
       "tool": "pass_priority",
       "type": "tool_call",
     },
@@ -1802,7 +3675,7 @@
       "game_seq": 34,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 10,
+      "seq": 11,
       "tool_calls": [
         {
           "arguments": {
@@ -1818,7 +3691,9 @@
         "choice": "0",
       },
       "game_seq": 38,
+      "mcp_seq": 6,
       "player": "TestPlayer",
+      "response_seq": 11,
       "result": {
         "action_pending": true,
         "action_taken": "selected_0",
@@ -1948,7 +3823,7 @@
         "success": true,
         "untapped_lands": 1,
       },
-      "seq": 11,
+      "seq": 12,
       "tool": "choose_action",
       "type": "tool_call",
     },
@@ -1957,7 +3832,7 @@
       "game_seq": 38,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 12,
+      "seq": 13,
       "tool_calls": [
         {
           "arguments": {
@@ -1973,7 +3848,9 @@
         "choice": "0",
       },
       "game_seq": 41,
+      "mcp_seq": 7,
       "player": "TestPlayer",
+      "response_seq": 13,
       "result": {
         "action_pending": true,
         "action_taken": "selected_0",
@@ -2089,7 +3966,7 @@
         ],
         "success": true,
       },
-      "seq": 13,
+      "seq": 14,
       "tool": "choose_action",
       "type": "tool_call",
     },
@@ -2098,7 +3975,7 @@
       "game_seq": 41,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 14,
+      "seq": 15,
       "tool_calls": [
         {
           "arguments": {},
@@ -2109,10 +3986,605 @@
     },
     {
       "args": {
+        "board_cursor": 7,
+      },
+      "game_seq": 55,
+      "mcp_seq": 6,
+      "player": "Opponent",
+      "result": {
+        "action_pending": true,
+        "action_type": "GAME_SELECT",
+        "board": [
+          {
+            "battlefield": [
+              {
+                "id": "p3",
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ],
+                "tapped": false,
+              },
+              {
+                "id": "p9",
+                "name": "Savannah Lions",
+                "power": "2",
+                "summoning_sick": false,
+                "tapped": false,
+                "toughness": "1",
+              }
+            ],
+            "hand": [
+              {
+                "id": "p4",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p5",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p6",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p7",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p8",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p26",
+                "is_land": true,
+                "name": "Plains",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+            ],
+            "hand_size": 6,
+            "is_active": true,
+            "is_you": true,
+            "library_size": 52,
+            "life": 20,
+            "name": "Opponent",
+          },
+          {
+            "battlefield": [
+              {
+                "id": "p10",
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ],
+                "tapped": true,
+              },
+              {
+                "id": "p16",
+                "name": "Savannah Lions",
+                "power": "2",
+                "summoning_sick": true,
+                "tapped": false,
+                "toughness": "1",
+              }
+            ],
+            "hand_size": 6,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 52,
+            "life": 20,
+            "name": "TestPlayer",
+          }
+        ],
+        "board_cursor": 13,
+        "choices": [
+          {
+            "action": "land",
+            "id": "p4",
+            "index": 0,
+            "name": "Plains",
+          },
+          {
+            "action": "land",
+            "id": "p5",
+            "index": 1,
+            "name": "Plains",
+          },
+          {
+            "action": "land",
+            "id": "p6",
+            "index": 2,
+            "name": "Plains",
+          },
+          {
+            "action": "land",
+            "id": "p7",
+            "index": 3,
+            "name": "Plains",
+          },
+          {
+            "action": "land",
+            "id": "p8",
+            "index": 4,
+            "name": "Plains",
+          },
+          {
+            "action": "land",
+            "id": "p26",
+            "index": 5,
+            "name": "Plains",
+          }
+        ],
+        "context": "T2 Precombat Main/Precombat Main (Opponent) YOUR_MAIN",
+        "game_seq": 55,
+        "has_playable_cards": true,
+        "land_drops_used": 0,
+        "message": "Play spells and abilities",
+        "respond_with": "choice=pN to play, or choice=no to pass",
+        "response_type": "select",
+        "stop_reason": "playable_cards",
+        "untapped_lands": 1,
+      },
+      "seq": 6,
+      "tool": "pass_priority",
+      "type": "tool_call",
+    },
+    {
+      "args": {
+        "choice": "0",
+      },
+      "game_seq": 59,
+      "mcp_seq": 7,
+      "player": "Opponent",
+      "result": {
+        "action_pending": true,
+        "action_taken": "selected_0",
+        "action_type": "GAME_SELECT",
+        "board": [
+          {
+            "battlefield": [
+              {
+                "id": "p3",
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ],
+                "tapped": false,
+              },
+              {
+                "id": "p4",
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ],
+                "tapped": false,
+              },
+              {
+                "id": "p9",
+                "name": "Savannah Lions",
+                "power": "2",
+                "summoning_sick": false,
+                "tapped": false,
+                "toughness": "1",
+              }
+            ],
+            "hand": [
+              {
+                "id": "p5",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p6",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p7",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p8",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p26",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+            ],
+            "hand_size": 5,
+            "is_active": true,
+            "is_you": true,
+            "library_size": 52,
+            "life": 20,
+            "name": "Opponent",
+          },
+          {
+            "battlefield": [
+              {
+                "id": "p10",
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ],
+                "tapped": true,
+              },
+              {
+                "id": "p16",
+                "name": "Savannah Lions",
+                "power": "2",
+                "summoning_sick": true,
+                "tapped": false,
+                "toughness": "1",
+              }
+            ],
+            "hand_size": 6,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 52,
+            "life": 20,
+            "name": "TestPlayer",
+          }
+        ],
+        "board_cursor": 14,
+        "context": "T2 Precombat Main/Precombat Main (Opponent) YOUR_MAIN",
+        "game_seq": 59,
+        "land_drops_used": 1,
+        "message": "Play spells and abilities",
+        "respond_with": "choice=yes (confirm) or choice=no (pass)",
+        "response_type": "boolean",
+        "success": true,
+        "untapped_lands": 2,
+      },
+      "seq": 7,
+      "tool": "choose_action",
+      "type": "tool_call",
+    },
+    {
+      "args": {
+        "board_cursor": 14,
+      },
+      "game_seq": 61,
+      "mcp_seq": 8,
+      "player": "Opponent",
+      "result": {
+        "action_pending": true,
+        "action_type": "GAME_SELECT",
+        "board": [
+          {
+            "battlefield": [
+              {
+                "id": "p3",
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ],
+                "tapped": false,
+              },
+              {
+                "id": "p4",
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ],
+                "tapped": false,
+              },
+              {
+                "id": "p9",
+                "name": "Savannah Lions",
+                "power": "2",
+                "summoning_sick": false,
+                "tapped": false,
+                "toughness": "1",
+              }
+            ],
+            "hand": [
+              {
+                "id": "p5",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p6",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p7",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p8",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p26",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+            ],
+            "hand_size": 5,
+            "is_active": true,
+            "is_you": true,
+            "library_size": 52,
+            "life": 20,
+            "name": "Opponent",
+          },
+          {
+            "battlefield": [
+              {
+                "id": "p10",
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ],
+                "tapped": true,
+              },
+              {
+                "id": "p16",
+                "name": "Savannah Lions",
+                "power": "2",
+                "summoning_sick": true,
+                "tapped": false,
+                "toughness": "1",
+              }
+            ],
+            "hand_size": 6,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 52,
+            "life": 20,
+            "name": "TestPlayer",
+          }
+        ],
+        "board_cursor": 15,
+        "choices": [
+          {
+            "choice_type": "attacker",
+            "id": "p9",
+            "index": 0,
+            "name": "Savannah Lions",
+            "power": "2",
+            "toughness": "1",
+          },
+          {
+            "choice_type": "special",
+            "id": "all",
+            "index": 1,
+            "name": "All attack",
+          }
+        ],
+        "combat_phase": "attackers",
+        "context": "T2 Combat/Declare Attackers (Opponent)",
+        "game_seq": 61,
+        "message": "Select attackers",
+        "respond_with": "attackers=p1,p2,... or choice=yes (confirm) or choice=no (skip)",
+        "response_type": "select",
+        "stop_reason": "combat",
+        "untapped_lands": 2,
+      },
+      "seq": 8,
+      "tool": "pass_priority",
+      "type": "tool_call",
+    },
+    {
+      "args": {
+        "attackers": "all",
+      },
+      "game_seq": 65,
+      "mcp_seq": 9,
+      "player": "Opponent",
+      "result": {
+        "action_pending": true,
+        "action_taken": "batch_attack",
+        "action_type": "GAME_SELECT",
+        "board": [
+          {
+            "battlefield": [
+              {
+                "id": "p3",
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ],
+                "tapped": false,
+              },
+              {
+                "id": "p4",
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ],
+                "tapped": false,
+              },
+              {
+                "id": "p9",
+                "name": "Savannah Lions",
+                "power": "2",
+                "summoning_sick": false,
+                "tapped": true,
+                "toughness": "1",
+              }
+            ],
+            "hand": [
+              {
+                "id": "p5",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p6",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p7",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p8",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p26",
+                "is_land": true,
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ]
+              },
+            ],
+            "hand_size": 5,
+            "is_active": true,
+            "is_you": true,
+            "library_size": 52,
+            "life": 20,
+            "name": "Opponent",
+          },
+          {
+            "battlefield": [
+              {
+                "id": "p10",
+                "name": "Plains",
+                "rules": [
+                  "{T}: Add {W}.",
+                ],
+                "tapped": true,
+              },
+              {
+                "id": "p16",
+                "name": "Savannah Lions",
+                "power": "2",
+                "summoning_sick": true,
+                "tapped": false,
+                "toughness": "1",
+              }
+            ],
+            "hand_size": 6,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 52,
+            "life": 20,
+            "name": "TestPlayer",
+          }
+        ],
+        "board_cursor": 17,
+        "combat": [
+          {
+            "attackers": [
+              {
+                "id": "p9",
+                "name": "Savannah Lions",
+                "power": "2",
+                "toughness": "1",
+              }
+            ],
+            "blocked": false,
+            "defending": "TestPlayer",
+          }
+        ],
+        "context": "T2 Combat/Declare Attackers (Opponent)",
+        "declared": [
+          {
+            "id": "all",
+          }
+        ],
+        "game_seq": 65,
+        "message": "Play instants and activated abilities",
+        "respond_with": "choice=yes (confirm) or choice=no (pass)",
+        "response_type": "boolean",
+        "success": true,
+        "untapped_lands": 2,
+      },
+      "seq": 9,
+      "tool": "choose_action",
+      "type": "tool_call",
+    },
+    {
+      "args": {
         "board_cursor": 10,
       },
       "game_seq": 67,
+      "mcp_seq": 8,
       "player": "TestPlayer",
+      "response_seq": 15,
       "result": {
         "action_pending": true,
         "action_type": "GAME_SELECT",
@@ -2269,7 +4741,7 @@
         "response_type": "select",
         "stop_reason": "combat",
       },
-      "seq": 15,
+      "seq": 16,
       "tool": "pass_priority",
       "type": "tool_call",
     },
@@ -2278,7 +4750,7 @@
       "game_seq": 67,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 16,
+      "seq": 17,
       "tool_calls": [
         {
           "arguments": {
@@ -2294,7 +4766,9 @@
         "choice": "0",
       },
       "game_seq": 68,
+      "mcp_seq": 9,
       "player": "TestPlayer",
+      "response_seq": 17,
       "result": {
         "action_pending": true,
         "action_taken": "selected_0",
@@ -2441,7 +4915,7 @@
         "response_type": "boolean",
         "success": true,
       },
-      "seq": 17,
+      "seq": 18,
       "tool": "choose_action",
       "type": "tool_call",
     },
@@ -2450,7 +4924,7 @@
       "game_seq": 68,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 18,
+      "seq": 19,
       "tool_calls": [
         {
           "arguments": {
@@ -2466,7 +4940,9 @@
         "choice": "yes",
       },
       "game_seq": 72,
+      "mcp_seq": 10,
       "player": "TestPlayer",
+      "response_seq": 19,
       "result": {
         "action_pending": true,
         "action_taken": "confirmed",
@@ -2613,7 +5089,7 @@
         "response_type": "boolean",
         "success": true,
       },
-      "seq": 19,
+      "seq": 20,
       "tool": "choose_action",
       "type": "tool_call",
     },
@@ -2622,7 +5098,7 @@
       "game_seq": 72,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 20,
+      "seq": 21,
       "tool_calls": [
         {
           "arguments": {
@@ -2639,7 +5115,9 @@
         "until": "postcombat_main",
       },
       "game_seq": 81,
+      "mcp_seq": 11,
       "player": "TestPlayer",
+      "response_seq": 21,
       "result": {
         "action_pending": true,
         "action_type": "GAME_SELECT",
@@ -2760,7 +5238,7 @@
         "response_type": "boolean",
         "stop_reason": "reached_step",
       },
-      "seq": 21,
+      "seq": 22,
       "tool": "pass_priority",
       "type": "tool_call",
     },
@@ -2769,7 +5247,7 @@
       "game_seq": 81,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 22,
+      "seq": 23,
       "tool_calls": [
         {
           "arguments": {},
@@ -2781,7 +5259,9 @@
     {
       "args": {},
       "game_seq": 81,
+      "mcp_seq": 12,
       "player": "TestPlayer",
+      "response_seq": 23,
       "result": {
         "active_player": "Opponent",
         "available": true,
@@ -2901,8 +5381,37 @@
         "step": "Postcombat Main",
         "turn": 2,
       },
-      "seq": 23,
+      "seq": 24,
       "tool": "get_game_state",
+      "type": "tool_call",
+    },
+    {
+      "args": {
+        "board_cursor": 17,
+      },
+      "game_seq": 85,
+      "mcp_seq": 10,
+      "player": "Opponent",
+      "result": {
+        "action_pending": false,
+        "game_over": true,
+        "game_seq": 85,
+        "stop_reason": "game_over",
+      },
+      "seq": 10,
+      "tool": "pass_priority",
+      "type": "tool_call",
+    },
+    {
+      "args": {},
+      "game_seq": 85,
+      "mcp_seq": 13,
+      "player": "TestPlayer",
+      "result": {
+        "success": true,
+      },
+      "seq": 25,
+      "tool": "concede",
       "type": "tool_call",
     }
   ],
@@ -2912,7 +5421,7 @@
       "model": "test/golden",
       "name": "TestPlayer",
       "tool_calls_failed": 0,
-      "tool_calls_ok": 11,
+      "tool_calls_ok": 13,
       "tools": [
         "get_game_log",
         "get_game_history",
@@ -2932,7 +5441,7 @@
       "name": "Opponent",
       "placement": 1,
       "tool_calls_failed": 0,
-      "tool_calls_ok": 0,
+      "tool_calls_ok": 10,
       "type": "replay",
     }
   ],
@@ -3092,6 +5601,135 @@
       ],
       "priority_player": null,
       "seq": 7,
+      "stack": [],
+      "step": null,
+      "turn": 1,
+    },
+    {
+      "active_player": null,
+      "phase": null,
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Savannah Lions",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Savannah Lions",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": null,
+      "seq": 9,
       "stack": [],
       "step": null,
       "turn": 1,
@@ -7067,6 +9705,174 @@
           "name": "TestPlayer",
         }
       ],
+      "priority_player": "Opponent",
+      "seq": 65,
+      "stack": [],
+      "step": "DECLARE_ATTACKERS",
+      "turn": 3,
+    },
+    {
+      "active_player": "Opponent",
+      "combat": [
+        {
+          "attackers": [
+            {
+              "id": "p9",
+              "name": "Savannah Lions",
+              "power": 2,
+              "toughness": 1,
+            }
+          ],
+          "blockers": [],
+          "defender": "TestPlayer",
+        }
+      ],
+      "phase": "COMBAT",
+      "players": [
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p3",
+              "name": "Plains",
+              "summoning_sick": false,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "face_down": false,
+              "id": "p4",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "face_down": false,
+              "id": "p9",
+              "name": "Savannah Lions",
+              "power": 2,
+              "summoning_sick": false,
+              "tapped": true,
+              "token": false,
+              "toughness": 1,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p5",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p26",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p10",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": true,
+              "token": false,
+            },
+            {
+              "face_down": false,
+              "id": "p16",
+              "name": "Savannah Lions",
+              "power": 2,
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+              "toughness": 1,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p11",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p24",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
       "priority_player": "TestPlayer",
       "seq": 66,
       "stack": [],
@@ -8208,6 +11014,150 @@
       ],
       "priority_player": "Opponent",
       "seq": 80,
+      "stack": [],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 3,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p3",
+              "name": "Plains",
+              "summoning_sick": false,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "face_down": false,
+              "id": "p4",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p9",
+              "name": "Savannah Lions",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p5",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p26",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p10",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": true,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p16",
+              "name": "Savannah Lions",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p11",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p24",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 81,
       "stack": [],
       "step": "POSTCOMBAT_MAIN",
       "turn": 3,

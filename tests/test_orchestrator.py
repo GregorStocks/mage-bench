@@ -171,8 +171,8 @@ def test_print_game_summary_uses_confirmed_outcome(tmp_path, winner, outcome, ca
     assert "Bob" not in caplog.text
 
 
-def test_print_game_summary_turns_and_actions(caplog):
-    """Summary should show turn count and per-player action counts."""
+def test_print_game_summary_turns_and_calls(caplog):
+    """Summary counts calls made by both the pilot and the external player."""
     with tempfile.TemporaryDirectory() as tmpdir:
         game_dir = Path(tmpdir)
         # The observer sees the second round while the server is on turn three.
@@ -184,39 +184,14 @@ def test_print_game_summary_turns_and_actions(caplog):
             json.dumps({"type": "game_end", "winner": "Alice"}),
         ]
         (game_dir / "server_game_events.jsonl").write_text("\n".join(events) + "\n")
-        # LLM JSONL with tool calls
-        alice_llm = [
-            json.dumps({"type": "game_start", "player": "Alice"}),
-            json.dumps(
-                {
-                    "type": "llm_response",
-                    "player": "Alice",
-                    "tool_calls": [{"name": "pass_priority"}],
-                }
-            ),
-            json.dumps(
-                {
-                    "type": "llm_response",
-                    "player": "Alice",
-                    "tool_calls": [
-                        {"name": "get_action_choices"},
-                        {"name": "choose_action"},
-                    ],
-                }
-            ),
-        ]
-        (game_dir / "Alice_llm.jsonl").write_text("\n".join(alice_llm) + "\n")
-        bob_llm = [
-            json.dumps({"type": "game_start", "player": "Bob"}),
-            json.dumps(
-                {
-                    "type": "llm_response",
-                    "player": "Bob",
-                    "tool_calls": [{"name": "pass_priority"}],
-                }
-            ),
-        ]
-        (game_dir / "Bob_llm.jsonl").write_text("\n".join(bob_llm) + "\n")
+        # The model proposed one call, plus two calls issued by the runner.
+        (game_dir / "Alice_llm.jsonl").write_text(
+            json.dumps({"type": "llm_response", "player": "Alice", "tool_calls": [{"name": "pass_priority"}]})
+        )
+        for seat, (player, count) in enumerate([("Alice", 3), ("Bob", 2), ("Carol", 4)]):
+            (game_dir / f"seat-{seat}-mcp.jsonl").write_text(
+                "".join(json.dumps({"type": "tool_call", "player": player, "seq": i + 1}) + "\n" for i in range(count))
+            )
         # Cost files
         (game_dir / "Alice_cost.json").write_text(json.dumps({"cost_usd": 0.05}))
         (game_dir / "Bob_cost.json").write_text(json.dumps({"cost_usd": 0.03}))
@@ -226,8 +201,9 @@ def test_print_game_summary_turns_and_actions(caplog):
 
         output = caplog.text
         assert "Turns: 3" in output
-        assert "Alice: $0.0500 (3 actions)" in output
-        assert "Bob: $0.0300 (1 actions)" in output
+        assert "Alice: $0.0500 (3 calls)" in output
+        assert "Bob: $0.0300 (2 calls)" in output
+        assert "Carol: 4 calls" in output
         assert "Total: $0.0800" in output
 
 

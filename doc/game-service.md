@@ -32,7 +32,7 @@ A pilot uses the configured model. A replay consumes its `script` of MCP calls. 
 The Java service revokes these URLs when the game ends.
 The runner sets a six-hour wall-clock deadline per game, independent of the player clocks below.
 
-The service waits for the server and observer logs to close. The runner then waits for the competitors to finish their last trace writes.
+The service waits for the server, observer and per-seat MCP logs to close. The runner then waits for the competitors to finish their last trace writes.
 Only successful games with a confirmed result reach the merge and export steps.
 A failed seat cancels its own table. The command reports per-game errors and returns a nonzero status for a partial batch.
 Tournament matches award wins only for completed, exported games with a winner. A draw leaves the match undecided.
@@ -258,7 +258,10 @@ A game goes through `starting`, `running` and `closing`. The terminal statuses a
 Terminal records contain no player URLs. The service closes log writers and drains admitted calls before exposing the result.
 If it cannot confirm a clean release it retires the affected slot. Other tables continue playing.
 A completed game directory contains `server_game_events.jsonl` ending in `game_end` and `game_events.jsonl` ending in `game_over`.
-Bridge logs use `seat-0.jsonl`, `seat-1.jsonl` and so on in agent order.
+Bridge callback logs use `seat-0.jsonl`, `seat-1.jsonl` and so on in agent order.
+Each seat also writes a [game call log](logging.md#game-calls-in-seat-n-mcpjsonl)
+such as `seat-0-mcp.jsonl`. Release revokes the URL, drains in-flight requests,
+then closes the writer. An incomplete write fails release.
 After `GAME_OVER`, each bridge saves its player-visible state and history in
 `seat-0-final.json`, `seat-1-final.json` and so on. These files let the operator
 check the final view after revocation. Interrupted games may have partial logs.

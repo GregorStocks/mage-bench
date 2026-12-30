@@ -252,6 +252,7 @@ async def _process_tool_calls(
     choice: _ChoiceLike,
     state: PilotLoopState,
     game_log: GameLogWriter | None,
+    response_seq: int | None = None,
 ) -> tuple[bool, set[str]]:
     """Execute a single LLM tool-calling turn."""
     turn_state = PilotTurnState()
@@ -279,7 +280,13 @@ async def _process_tool_calls(
                 turn_state.chat_messages_this_turn += 1
             tool_start = time.monotonic()
             try:
-                result = await execute_tool(session, fn.name, args, reset_card_references=state.reset_card_references)
+                result = await execute_tool(
+                    session,
+                    fn.name,
+                    args,
+                    reset_card_references=state.reset_card_references,
+                    model_call=(response_seq, tool_call.id) if response_seq is not None else None,
+                )
             except ToolExecutionError as exc:
                 tool_latency_ms = int((time.monotonic() - tool_start) * 1000)
                 if game_log:
@@ -565,6 +572,7 @@ async def run_pilot_loop(
                 if game_dir:
                     write_cost_file(game_dir, username, state.cumulative_cost)
 
+            response_seq = None
             if game_log:
                 llm_event = {"reasoning": choice.message.content}
                 thinking = getattr(choice.message, "reasoning_content", None)
@@ -609,11 +617,11 @@ async def run_pilot_loop(
                 llm_event["cumulative_cost_usd"] = round(state.cumulative_cost, 6)
                 if state.last_game_seq is not None:
                     llm_event["game_seq"] = state.last_game_seq
-                game_log.emit("llm_response", **llm_event)
+                response_seq = game_log.emit("llm_response", **llm_event)
 
             turn_tools_called: set[str] = set()
             if choice.message.tool_calls:
-                finished, turn_tools_called = await _process_tool_calls(session, choice, state, game_log)
+                finished, turn_tools_called = await _process_tool_calls(session, choice, state, game_log, response_seq)
                 if finished:
                     return
             else:

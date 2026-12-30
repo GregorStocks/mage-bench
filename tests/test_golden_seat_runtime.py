@@ -8,10 +8,14 @@ from pathlib import Path
 
 import pytest
 
+from magebench.analysis.blunder.blunder_analysis import build_decision_prompt
+from magebench.analysis.blunder.blunder_context import actions_by_turn, game_overview
+from magebench.game.export_game import build_export
+from magebench.game.game_log import merge_game_log
 from magebench.orchestration import batch_coordination
 from magebench.orchestration.config import Config, ExternalPlayer, PilotPlayer, ReplayPlayer, SleepwalkerPlayer
 from magebench.orchestration.game_processes import PythonRunner, RunningPlayer
-from tests.golden_helpers import DECK_BOLT_AND_BURN, DECK_FILLER, REPO_ROOT
+from tests.golden_helpers import DECK_BOLT_AND_BURN, DECK_FILLER, REPO_ROOT, extract_blunder_decisions
 from tests.golden_test_identities import get_golden_test_identity, golden_test
 
 CLIENT = Path(__file__).parent / "fixtures" / "seat_client.py"
@@ -72,6 +76,64 @@ def _rows(path):
     return [json.loads(line) for line in path.read_text().splitlines()]
 
 
+def _export_duel(session, a, b):
+    rows = _rows(session.game_dir / "seat-0-mcp.jsonl")
+    opponent = _rows(session.game_dir / "seat-1-mcp.jsonl")
+    for seat, (name, calls) in enumerate([(a, rows), (b, opponent)]):
+        for seq, event in enumerate(calls, 1):
+            assert (event["game_id"], event["seat"], event["player"]) == (session.game_id, seat, name)
+            assert event["seq"] == seq
+            assert event["call_id"] == f"{session.game_id}:{seat}:{seq}"
+            assert event["text"]
+            assert event["game_seq"] == event["result"]["game_seq"]
+    assert rows[0]["tool"] == "pass_priority"
+    assert rows[0]["result"]["choices"] == rows[1]["result"]["choices"]
+    assert rows[4]["arguments"] == rows[5]["arguments"] == {"choice": "9"}
+    assert rows[4]["result"]["success"] is rows[5]["result"]["success"] is False
+    assert rows[6]["result"]["success"]
+    assert rows[4]["game_seq"] == rows[5]["game_seq"]
+    merge_game_log(session.game_dir)
+    merged = [e for e in _rows(session.game_dir / "game.jsonl") if e["type"] == "tool_call"]
+    assert sorted(e["call_id"] for e in merged) == sorted(e["call_id"] for e in rows + opponent)
+    game = build_export(session.game_dir)
+    tools = [e for e in game.llm_events if e.type == "tool_call"]
+    assert len(tools) == len(rows + opponent)
+    assert game.players[0].tool_calls_failed == 2
+    assert len(game.decisions) == 11
+    for d in game.decisions:
+        source = game.llm_events[d.llm_event_indices[0]]
+        assert game.snapshots[d.snapshot_index].seq == source.game_seq == d.action_seq
+        assert all(game.llm_events[i].player == d.player for i in d.llm_event_indices)
+    mulligan = game.decisions[1]
+    assert mulligan.chosen_args == {"choice": "no"}
+    assert [
+        game.llm_events[i].mcp_seq for i in mulligan.llm_event_indices if game.llm_events[i].type == "tool_call"
+    ] == [3, 4, 5, 6, 7]
+    land = next(d for d in game.decisions if d.chosen_args == {"choice": "p14"})
+    assert land.pilot_context and "p14" in land.pilot_context.playable_cards
+    assert f"{a} plays Mountain" in land.subsequent_actions
+    target = next(d for d in game.decisions if d.message == "Select any target")
+    assert target.chosen_args == {"choice": "1"}
+    assert f"{a} casts Lightning Bolt targeting {b} from hand" in target.subsequent_actions
+    assert f"{b} has lost the game" in game.decisions[-1].subsequent_actions
+    return rows, game
+
+
+def _blunder_prompts(game, directory, overview):
+    return [
+        build_decision_prompt(
+            overview=overview,
+            decision=d,
+            oracle_texts={},
+            snapshots=game.snapshots,
+            actions_by_turn=actions_by_turn(game.actions),
+            num_players=len(game.players),
+            all_actions=game.actions,
+        )
+        for d in extract_blunder_decisions(game, directory)
+    ]
+
+
 @golden_test("seat_runtime_mixed")
 def test_seat_runtime_mixed(duel):
     a, b, play, _ = duel
@@ -92,6 +154,23 @@ def test_seat_runtime_mixed(duel):
     # The terminal reply ends the pilot loop before another model request.
     assert [row["request"]["messages"][-1]["content"] for row in trace[1:]] == [row["text"] for row in direct[:-1]]
     assert _rows(mixed.game_dir / f"{b}_external.log")[-1]["data"]["player_dead"]
+
+    pilot_rows, pilot_game = _export_duel(mixed, a, b)
+    direct_rows, direct_game = _export_duel(replayed, a, b)
+    assert {row["rpc_id"] for row in direct_rows} == {1}
+    for pilot, external, received, native in zip(pilot_rows[1:], direct_rows[1:], direct, calls, strict=True):
+        assert pilot["model_call_id"] == native["call_id"]
+        assert pilot["text"] == external["text"] == received["text"]
+        assert pilot["result"] == external["result"] == received["data"]
+    # Runner-specific event offsets, game names and model labels differ.
+    # Compare the entire decision record and rendered prompts under the same overview.
+    assert [replace(d, llm_event_indices=[]) for d in pilot_game.decisions] == [
+        replace(d, llm_event_indices=[]) for d in direct_game.decisions
+    ]
+    overview = game_overview(pilot_game)
+    assert _blunder_prompts(pilot_game, mixed.game_dir, overview) == _blunder_prompts(
+        direct_game, replayed.game_dir, overview
+    )
 
 
 @golden_test("seat_runtime_cancel")
@@ -149,3 +228,10 @@ def test_seat_runtime_replay_and_sleepwalker(duel, tmp_path):
     )
     assert game.completed and game.winner == b, game.failure
     assert (game.game_dir / f"{a}_golden_prompt.json").is_file()
+    # Concession left the opening query unanswered. Its snapshot still belongs to the prompt.
+    export = build_export(game.game_dir)
+    opening = export.decisions[0]
+    assert opening.message == "Select a starting player"
+    assert export.snapshots[opening.snapshot_index].seq == opening.action_seq == 1
+    assert opening.chosen_args == {}
+    assert f"{a} wants to concede" in opening.subsequent_actions

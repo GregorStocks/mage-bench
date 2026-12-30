@@ -1,7 +1,7 @@
 {
-  "decision_index": 6,
+  "decision_index": 15,
   "turn": 3,
-  "phase": "PRECOMBAT_MAIN",
+  "phase": "POSTCOMBAT_MAIN",
   "player": "TestPlayer",
   "message": "Play spells and abilities",
   "system": "You are a Magic: The Gathering expert evaluating a single decision from a game replay.\n\
@@ -70,13 +70,13 @@ You are evaluating **TestPlayer**'s decision.\n\
 \n\
 ## Decision\n\
 \n\
-[Decision 6, snapshot=17] Turn 3 PRECOMBAT_MAIN - TestPlayer\n\
-  Board: Opponent: 20hp hand=7 lib=52 gy=[Mountain] | TestPlayer: 20hp hand=[Black Lotus, Plains, Plains, Plains, Plains, Plains] lib=52 bf=[Dark Depths (ice=10), Thespian's Stage (sick)]\n\
+[Decision 15, snapshot=26] Turn 3 POSTCOMBAT_MAIN - TestPlayer\n\
+  Board: Opponent: 20hp hand=7 lib=52 gy=[Mountain] | TestPlayer: 20hp hand=[Plains, Plains, Plains, Plains, Plains] lib=52 bf=[Black Lotus (sick), Dark Depths (ice=10), Thespian's Stage (sick)]\n\
   Untapped lands: 2, Land drops remaining: 0\n\
   Message: Play spells and abilities\n\
-  Choices (1): Black Lotus [id=p10, cast, {0}]\n\
+  Choices (2): Dark Depths [id=p11, activate], Thespian's Stage [id=p16, activate]\n\
 \n\
-  Chosen: (no response)\n\
+  Chosen: Thespian's Stage\n\
 \n\
 ## Tool Reference: choose_action\n\
 \n\

@@ -1,0 +1,206 @@
+"""Joining game-scoped bridge records to native agent events and server queries."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from magebench.game.export_decisions import build_decisions
+from magebench.game.export_game import GameExportError, _read_server_events
+from magebench.game.export_llm_events import read_llm_events
+from magebench.game.harness_epoch import HARNESS_EPOCH
+
+
+def _write(path: Path, *rows: dict):
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+
+
+def _call(seq, game_seq, *, seat=0, tool="pass_priority", args=None, **fields):
+    return {
+        "type": "tool_call",
+        "player": ["Alice", "Bob"][seat],
+        "game_id": "duel",
+        "seat": seat,
+        "seq": seq,
+        "call_id": f"duel:{seat}:{seq}",
+        "rpc_id": 1,
+        "started_at": f"2026-01-01T08:00:0{seq}Z",
+        "ts": f"2026-01-01T08:00:0{seq}.001Z",
+        "latency_ms": 1,
+        "tool": tool,
+        "arguments": {} if args is None else args,
+        "text": "private card reference",
+        "result": {"game_seq": game_seq, "action_pending": True, "message": "Select attackers"},
+        "game_seq": game_seq,
+        **fields,
+    }
+
+
+def _response(player):
+    return {
+        "type": "llm_response",
+        "player": player,
+        "seq": 42,
+        "ts": "2026-01-01T00:00:01.100-08:00",
+        "reasoning": f"{player} explains",
+        "cumulative_cost_usd": 0.20,
+    }
+
+
+def test_identical_native_ids_on_two_seats_and_one_response_across_two_decisions(tmp_path):
+    for seat, player in enumerate(["Alice", "Bob"]):
+        _write(
+            tmp_path / f"{player}_llm.jsonl",
+            _response(player),
+            {"type": "tool_call", "player": player, "tool": "choose_action", "result": "pilot copy"},
+        )
+        _write(
+            tmp_path / f"seat-{seat}-mcp.jsonl",
+            _call(1, 5 + seat, seat=seat),
+            _call(2, 5 + seat, seat=seat, tool="get_action_choices", response_seq=42, model_call_id="first"),
+            _call(
+                3,
+                10 + seat,
+                seat=seat,
+                tool="choose_action",
+                args={"attackers": "all"},
+                response_seq=42,
+                model_call_id="second",
+                result={
+                    "game_seq": 10 + seat,
+                    "success": True,
+                    "action_pending": True,
+                    "response_type": "multi_amount",
+                    "items": [{"description": "Lion", "min": 0, "max": 2}],
+                    "total_min": 2,
+                    "total_max": 2,
+                },
+            ),
+            _call(
+                4,
+                12,
+                seat=seat,
+                tool="choose_action",
+                args={"amounts": [2]},
+                response_seq=42,
+                model_call_id="third",
+                result={"success": True, "game_seq": 12},
+            ),
+        )
+
+    events, costs, _, counts, thinking = read_llm_events(tmp_path, seats=["Alice", "Bob"])
+    assert costs == {"Alice": 0.20, "Bob": 0.20}
+    assert counts == {"Alice": (4, 0), "Bob": (4, 0)}
+    assert sum(thinking.values()) == pytest.approx(3.0)
+    assert len(events) == 10
+    assert "private card reference" not in json.dumps(events)
+    assert "pilot copy" not in json.dumps(events)
+    snapshots = [{"seq": seq} for seq in [5, 6, 10, 11]]
+    decisions = build_decisions(snapshots, [], events, HARNESS_EPOCH)
+    assert [d.action_seq for d in decisions] == [5, 6, 10, 11]
+    assert [d.snapshot_index for d in decisions] == [0, 1, 2, 3]
+    for decision in decisions:
+        linked = [events[i] for i in decision.llm_event_indices]
+        assert {e["player"] for e in linked} == {decision.player}
+        (response,) = [e for e in linked if e["type"] == "llm_response"]
+        assert response["reasoning"] == f"{decision.player} explains"
+        assert {e["response_seq"] for e in linked if "response_seq" in e} == {response["seq"]}
+        if decision.response_type == "multi_amount":
+            assert decision.items[0].description == "Lion"
+            assert decision.total_min == decision.total_max == 2
+            assert decision.chosen_args == {"amounts": [2]}
+        else:
+            assert decision.chosen_args == {"attackers": "all"}
+
+
+def test_overlapping_calls_and_protocol_errors_are_exported_once_in_request_order(tmp_path):
+    blocked = _call(1, 2, ts="2026-01-01T08:00:05Z", latency_ms=4000)
+    denied = _call(2, 2, tool="unlisted", rpc_error={"code": -32603, "message": "Unknown tool: unlisted"})
+    del denied["result"], denied["text"]
+    _write(tmp_path / "seat-0-mcp.jsonl", denied, blocked)
+    events, _, _, counts, _ = read_llm_events(tmp_path, seats=["Alice"])
+    assert counts == {"Alice": (1, 1)}
+    assert [e["mcp_seq"] for e in events] == [1, 2]
+    assert json.loads(events[1]["result"]) == {
+        "success": False,
+        "error_code": -32603,
+        "error": "Unknown tool: unlisted",
+    }
+    with pytest.raises(ValueError, match="Missing server snapshot"):
+        build_decisions([{"seq": 1}], [], events, HARNESS_EPOCH)
+
+
+def test_state_reference_is_expanded_in_write_order_before_sorting(tmp_path):
+    path = tmp_path / "server_game_events.jsonl"
+    reference = {"type": "decision", "seq": 2, "state_hash": "same"}
+    end = {"type": "game_end", "seq": 9, "winner": "Bob"}
+    _write(
+        path,
+        {"type": "decision", "seq": 3, "state": {"turn": 2}},
+        reference,
+        {"type": "decision", "seq": 1, "state": {"turn": 1}},
+        end,
+    )
+    snapshots, _, _, _ = _read_server_events(tmp_path)
+    assert snapshots == [{"seq": 1, "turn": 1}, {"seq": 2, "turn": 2}, {"seq": 3, "turn": 2}]
+    _write(path, reference, end)
+    with pytest.raises(GameExportError, match="state_hash without a previous decision"):
+        _read_server_events(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("rows", "error"),
+    [
+        ([_call(1, 2), _call(1, 2)], "duplicate MCP call"),
+        ([_call(2, 2)], "gap in MCP"),
+        ([_call(1, 2, seat=1)], "expected MCP call for seat"),
+        ([_call(1, 2, game_id="other", call_id="other:0:1")], "different games"),
+        ([_call(1, 2, result={"game_seq": 3})], "inconsistent MCP game_seq"),
+        ([_call(1, 2, args="invalid")], "invalid MCP arguments"),
+        ([_call(1, 2, response_seq=9)], "Missing native response"),
+    ],
+)
+def test_reject_invalid_records(tmp_path, rows, error):
+    _write(tmp_path / "manifest.json", {"game_id": "duel", "seats": ["Alice"]})
+    _write(tmp_path / "Alice_llm.jsonl", _response("Alice"))
+    _write(tmp_path / "seat-0-mcp.jsonl", *rows)
+    with pytest.raises(ValueError, match=error):
+        read_llm_events(tmp_path, seats=["Alice"])
+
+
+def test_runner_log_cannot_substitute_for_missing_bridge_log(tmp_path):
+    _write(tmp_path / "Alice_llm.jsonl", _response("Alice"))
+    with pytest.raises(ValueError, match="expected one MCP log"):
+        read_llm_events(tmp_path, seats=["Alice"])
+
+
+def test_partial_batch_advances_to_a_new_prompt_without_stealing_its_answer(tmp_path):
+    _write(
+        tmp_path / "seat-0-mcp.jsonl",
+        _call(1, 5),
+        _call(
+            2,
+            7,
+            tool="choose_action",
+            args={"attackers": ["p1", "p2"]},
+            result={
+                "success": False,
+                "error_code": "batch_failed",
+                "declared": ["p1"],
+                "failed": [{"id": "p2", "reason": "unknown short ID"}],
+                "action_pending": True,
+                "message": "Confirm attackers",
+                "response_type": "boolean",
+                "game_seq": 7,
+            },
+        ),
+        _call(3, 8, tool="choose_action", args={"choice": "yes"}, result={"success": True, "game_seq": 8}),
+    )
+    events, _, _, counts, _ = read_llm_events(tmp_path, seats=["Alice"])
+    assert counts == {"Alice": (2, 1)}
+    first, confirmation = build_decisions([{"seq": 5}, {"seq": 7}], [], events, HARNESS_EPOCH)
+    assert first.chosen_args == {"attackers": ["p1", "p2"]}
+    assert first.action_result["declared"] == ["p1"]
+    assert first.llm_event_indices == [0, 1]
+    assert confirmation.chosen is True
+    assert confirmation.llm_event_indices == [1, 2]

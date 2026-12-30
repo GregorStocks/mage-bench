@@ -429,6 +429,10 @@ public class BridgeCallbackHandler {
         return gameId;
     }
 
+    int observedGameSeq() {
+        return processor.submit(BridgeCommand.of(() -> processorState.gameState().lastGameView().getGameSeq()));
+    }
+
     /** Observe the seat without executing a tool, consuming chat or advancing priority. */
     Map<String, ?> seatStatus(boolean initialized) {
         return processor.submit(BridgeCommand.of(() -> {

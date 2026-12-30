@@ -132,8 +132,11 @@ Compare `server_game_events.jsonl` with the export to explain the shift.
 For a terminal `pass_priority`, compare its `game_seq` with the `game_over` entry in
 `game_events.jsonl`. The last decision can precede lethal damage by several events.
 The service revokes player URLs at game end. Compare the last actual
-`tool_call` in the pilot's `*_llm.jsonl` with `seat-0-final.json` in
-`result.game_dir` for the final player-visible state and history.
+`tool_call` in `seat-0-mcp.jsonl` with `seat-0-final.json` in `result.game_dir`.
+Use the bridge log for prefetches, scripts and repeated calls. A `choose_action`
+can also supply the next prompt. Follow `llm_event_indices` to the annotated
+call when checking `golden_blunder` and remove obsolete decision files after
+an index change. Counting passes misses chained decisions and the other seat.
 For an epoch change, update the history and value in `src/magebench/game/harness_epoch.py` first.
 Then run `make regen-golden` without a filter so every export embeds the new epoch, and run `make leaderboard`.
 

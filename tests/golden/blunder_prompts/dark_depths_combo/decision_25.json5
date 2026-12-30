@@ -1,9 +1,9 @@
 {
-  "decision_index": 7,
-  "turn": 2,
-  "phase": "POSTCOMBAT_MAIN",
+  "decision_index": 25,
+  "turn": 5,
+  "phase": "COMBAT",
   "player": "TestPlayer",
-  "message": "Play instants and activated abilities",
+  "message": "Select attackers",
   "system": "You are a Magic: The Gathering expert evaluating a single decision from a game replay.\n\
 \n\
 Analyze the decision below. If the play was reasonable, return null.\n\
@@ -56,7 +56,7 @@ Return ONLY valid JSON — either `null` (no blunder) or a single annotation obj
   \"better_line\": \"<what they should have done>\"\n\
 }",
   "user": "## Game Overview\n\
-Game: bolt_on_stack\n\
+Game: dark_depths_combo\n\
 Format: Constructed - Legacy (Two Player Duel)\n\
   TestPlayer (test/golden)\n\
   Opponent (?)\n\
@@ -64,21 +64,25 @@ Format: Constructed - Legacy (Two Player Duel)\n\
 You are evaluating **TestPlayer**'s decision.\n\
 \n\
 ## Card Reference\n\
-- Badlands -- Land — Swamp Mountain: ({T}: Add {B} or {R}.)\n\
-- Lightning Bolt {R} -- Instant: Lightning Bolt deals 3 damage to any target.\n\
-- Memnite {0} -- Artifact Creature — Construct 1/1\n\
-- Plateau -- Land — Mountain Plains: ({T}: Add {R} or {W}.)\n\
-- Taiga -- Land — Mountain Forest: ({T}: Add {R} or {G}.)\n\
+- Black Lotus {0} -- Artifact: {T}, Sacrifice this artifact: Add three mana of any one color.\n\
+- Dark Depths -- Legendary Snow Land: Dark Depths enters with ten ice counters on it. / {3}: Remove an ice counter from Dark Depths. / When Dark Depths has no ice counters on it, sacrifice it. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible.\n\
+- Marit Lage -- Token Legendary Creature — Avatar 20/20: Flying, indestructible\n\
+- Thespian's Stage -- Land: {T}: Add {C}. / {2}, {T}: This land becomes a copy of target land, except it has this ability.\n\
+\n\
+## Prior Context (2 turn cycles ago)\n\
+\n\
+Board: Opponent: 20hp | TestPlayer: 20hp\n\
+\n\
 \n\
 ## Decision\n\
 \n\
-[Decision 7, snapshot=14] Turn 2 POSTCOMBAT_MAIN - TestPlayer\n\
-  Board: Opponent: 20hp hand=8 lib=52 | TestPlayer: 20hp hand=[Badlands, Lightning Bolt, Lightning Bolt, Memnite, Plateau, Taiga] lib=53 bf=[Mountain (sick)]\n\
-  Untapped lands: 1\n\
-  Message: Play instants and activated abilities\n\
-  Choices (2): Lightning Bolt [id=p11, cast, {R}], Lightning Bolt [id=p12, cast, {R}]\n\
+[Decision 25, snapshot=46] Turn 5 COMBAT - TestPlayer\n\
+  Board: Opponent: 20hp hand=7 lib=51 gy=[Mountain, Mountain] | TestPlayer: 20hp hand=[Plains, Plains, Plains, Plains, Plains, Plains] lib=51 bf=[Marit Lage 20/20 (token)] gy=[Black Lotus, Dark Depths, Thespian's Stage]\n\
+  Combat Phase: attackers\n\
+  Message: Select attackers\n\
+  Choices (2): Marit Lage [id=p29], All attack [id=all]\n\
 \n\
-  Chosen: (no response)\n\
+  Chosen: Attack with all (Marit Lage)\n\
 \n\
 ## Tool Reference: choose_action\n\
 \n\

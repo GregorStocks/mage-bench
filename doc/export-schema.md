@@ -18,7 +18,7 @@ TypeScript types are generated from the latest schema: `website/src/types/game-e
 
 ## Seq Number Semantics
 
-The export contains two independent sequence number namespaces that are easily confused:
+Server, player and bridge counters have different scopes.
 
 ### Server seq (`seq` in snapshots, actions, game_over)
 
@@ -30,22 +30,34 @@ The export contains two independent sequence number namespaces that are easily c
 - **Every event has a unique seq value.** No two events share a seq.
 - `game_end` gets its own seq via `nextGameSeq()`.
 
-### LLM seq (`seq` in llm_events, llmTrace)
+### Player and bridge sequences
 
-- Source: `GameLogWriter._seq` — a per-player, per-writer monotonic counter.
-- Completely independent of server seq. Starts at 1 for each player.
-- Cross-referenced to server seq via the `game_seq` field on LLM events (when available).
-- `game_seq` is populated from the bridge's `game_seq` field in JSONL, or extracted from tool call result JSON.
+- Each player's exported `llm_events[].seq` starts at 1 and orders that player's
+  combined timeline. Native logs and traces keep their own writer counters.
+- From epoch 64 the bridge supplies every seat's game calls, including the opening
+  prefetch, scripted moves and rejected choices. `mcp_seq` is the request ordinal in
+  that seat's [local log](logging.md#game-calls-in-seat-n-mcpjsonl).
+- A model-issued call's `response_seq` points to the same player's exported
+  `llm_response.seq`. Several calls can reference the same response. The bridge
+  records the original native sequence before export renumbers the timeline.
+- `game_seq` identifies the observed server position. A `choose_action` result can
+  carry the next prompt, so its position can be later than the action it resolved.
 
 ### What a snapshot "means"
 
 A snapshot is a complete game state captured at a decision point — specifically, when `onPlayerQuery()` fires (before the player responds). The snapshot's `seq` is the server seq of that decision. The snapshot represents "the world as it was when this decision was presented."
 
-Snapshots are deduplicated in raw logs by hash (repeated identical states store `state_hash` instead of `state`), but exports expand all snapshots fully.
+When the state repeats, the server writes `state_hash` in place of `state`.
+The exporter expands the preceding state in file order before sorting by server
+sequence. A pending prompt at concession still has a snapshot and no response.
 
 ### Ordering guarantees
 
-Within the server event log, events are ordered by seq (with ties broken by emission order: turn_change, phase_change, decision). Across the merged game log (`game.jsonl`), events from different sources (server, LLM) are sorted by server seq first, then timestamp, then read order.
+A decision is written when answered, superseded or flushed at game end. The server
+sequence orders snapshots and actions even when the lines arrive out of order.
+The export interleaves player events by game position, then player and local
+sequence. The local merged log (`game.jsonl`) sorts by server sequence, then
+timestamp and read order.
 
 ## Decisions
 
@@ -58,11 +70,17 @@ Key fields:
 - `snapshot_index` — points into `snapshots[]` for the board state
 - `choices` — available choices from the MCP tool result
 - `pilot_context` — overlay data (untapped lands, land drops, playable cards, combat info)
-- `llm_event_indices` — indices into `llm_events[]` covering this decision's LLM interactions
+- `llm_event_indices` — the source tool call first, followed by related responses, repeated reads and attempts
+- `action_seq` — from epoch 64, the server sequence of the prompt being answered
 - `chosen`, `chosen_args`, `action_result` — what the player did
 - `subsequent_actions` — game log messages after the action resolved
 
-The export omits Oracle text. During play, the Java bridge builds card references from the seat's visible `rules` fields. For offline analysis, the annotator supplies Oracle text from the Scryfall cache to `decision_renderer.py`.
+Repeated reads of one player's prompt at the same server sequence share a decision.
+A successful retry supplies the chosen arguments. A chained `choose_action` can
+both answer one decision and supply the next. Consequences start after the prompt
+snapshot and stop at the next recorded prompt across all players.
+
+The export omits the bridge's rendered text block. During play, the Java bridge builds card references from the seat's visible `rules` fields. For offline analysis, the annotator supplies Oracle text from the Scryfall cache to `decision_renderer.py`.
 
 ## Consumers
 

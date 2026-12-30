@@ -465,6 +465,8 @@ class ToolCallEvent(_LlmEventBase):
     args: JsonObject
     result: str
     latency_ms: int | None = field(default=None, metadata={_JSON_KEY_METADATA: "latency_ms"})
+    mcp_seq: int | None = field(default=None, metadata={_JSON_KEY_METADATA: "mcp_seq"})
+    response_seq: int | None = field(default=None, metadata={_JSON_KEY_METADATA: "response_seq"})
 
 
 @dataclass(kw_only=True)
@@ -1569,6 +1571,9 @@ def _is_llm_event(value: object, source: str) -> bool:
         _require_object(obj["args"], f"{source}.args")
     if "result" in obj:
         _require_str(obj["result"], f"{source}.result")
+    for key in ("mcp_seq", "response_seq"):
+        if key in obj:
+            _require_positive_int(obj[key], f"{source}.{key}")
     if "latency_ms" in obj:
         _require_int(obj["latency_ms"], f"{source}.latency_ms")
     if "turns_without_progress" in obj:

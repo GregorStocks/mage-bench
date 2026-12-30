@@ -43,31 +43,196 @@
       "mana_cost": "",
       "oracle_text": "({T}: Add {B} or {R}.)",
       "type_line": "Land — Swamp Mountain",
+    },
+    "Blood Moon": {
+      "mana_cost": "{2}{R}",
+      "oracle_text": "Nonbasic lands are Mountains.",
+      "type_line": "Enchantment",
     }
   },
   "card_images": {},
   "decisions": [
     {
-      "action_result": {},
-      "action_seq": 7,
-      "action_type": "GAME_ASK",
-      "choice_count": 0,
-      "choices": [],
-      "chosen": null,
-      "chosen_args": {},
+      "action_result": {
+        "action_pending": true,
+        "action_taken": "auto_selected_required_target",
+        "action_type": "GAME_ASK",
+        "board": [
+          {
+            "hand": [
+              {
+                "id": "p10",
+                "is_land": true,
+                "name": "Ancient Tomb",
+                "rules": [
+                  "{T}: Add {C}{C}. {this} deals 2 damage to you.",
+                ]
+              },
+              {
+                "id": "p11",
+                "is_land": true,
+                "name": "Ancient Tomb",
+                "rules": [
+                  "{T}: Add {C}{C}. {this} deals 2 damage to you.",
+                ]
+              },
+              {
+                "id": "p12",
+                "is_land": true,
+                "name": "Ancient Tomb",
+                "rules": [
+                  "{T}: Add {C}{C}. {this} deals 2 damage to you.",
+                ]
+              },
+              {
+                "id": "p13",
+                "is_land": true,
+                "name": "Ancient Tomb",
+                "rules": [
+                  "{T}: Add {C}{C}. {this} deals 2 damage to you.",
+                ]
+              },
+              {
+                "id": "p14",
+                "mana_cost": "{2}{R}",
+                "name": "Blood Moon",
+                "rules": [
+                  "Nonbasic lands are Mountains.",
+                ]
+              },
+              {
+                "id": "p15",
+                "mana_cost": "{2}{R}",
+                "name": "Blood Moon",
+                "rules": [
+                  "Nonbasic lands are Mountains.",
+                ]
+              },
+              {
+                "id": "p16",
+                "mana_cost": "{2}{R}",
+                "name": "Blood Moon",
+                "rules": [
+                  "Nonbasic lands are Mountains.",
+                ]
+              },
+            ],
+            "hand_size": 7,
+            "is_active": false,
+            "is_you": true,
+            "library_size": 43,
+            "life": 20,
+            "name": "TestPlayer",
+          },
+          {
+            "hand_size": 7,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 53,
+            "life": 20,
+            "name": "Opponent",
+          }
+        ],
+        "board_cursor": 2,
+        "context": "T1 ()",
+        "game_seq": 7,
+        "message": "Mulligan down to 6 cards?",
+        "respond_with": "choice=yes or choice=no",
+        "response_type": "boolean",
+        "success": true,
+        "warning": "Required target auto-selected. Use get_action_choices first, then index=N.",
+        "your_hand": [
+          {
+            "is_land": true,
+            "name": "Ancient Tomb",
+            "rules": [
+              "{T}: Add {C}{C}. {this} deals 2 damage to you.",
+            ]
+          },
+          {
+            "is_land": true,
+            "name": "Ancient Tomb",
+            "rules": [
+              "{T}: Add {C}{C}. {this} deals 2 damage to you.",
+            ]
+          },
+          {
+            "is_land": true,
+            "name": "Ancient Tomb",
+            "rules": [
+              "{T}: Add {C}{C}. {this} deals 2 damage to you.",
+            ]
+          },
+          {
+            "is_land": true,
+            "name": "Ancient Tomb",
+            "rules": [
+              "{T}: Add {C}{C}. {this} deals 2 damage to you.",
+            ]
+          },
+          {
+            "mana_cost": "{2}{R}",
+            "name": "Blood Moon",
+            "rules": [
+              "Nonbasic lands are Mountains.",
+            ]
+          },
+          {
+            "mana_cost": "{2}{R}",
+            "name": "Blood Moon",
+            "rules": [
+              "Nonbasic lands are Mountains.",
+            ]
+          },
+          {
+            "mana_cost": "{2}{R}",
+            "name": "Blood Moon",
+            "rules": [
+              "Nonbasic lands are Mountains.",
+            ]
+          },
+        ]
+      },
+      "action_seq": 1,
+      "action_type": "GAME_TARGET",
+      "choice_count": 2,
+      "choices": [
+        {
+          "id": "p2",
+          "index": 0,
+          "is_you": true,
+          "name": "TestPlayer",
+          "target_type": "player",
+        },
+        {
+          "id": "p1",
+          "index": 1,
+          "name": "Opponent",
+          "target_type": "player",
+        }
+      ],
+      "chosen": 0,
+      "chosen_args": {
+        "index": 0,
+      },
       "index": 0,
       "is_forced": false,
       "llm_event_indices": [
+        1,
         2,
         3,
       ],
-      "message": "Mulligan down to 6 cards?",
+      "message": "Select a starting player",
       "phase": null,
       "player": "TestPlayer",
-      "response_type": "boolean",
+      "response_type": "index",
       "snapshot_index": 0,
       "step": null,
-      "subsequent_actions": [],
+      "subsequent_actions": [
+        "TestPlayer chooses that they take the first turn",
+        "TestPlayer draws seven cards",
+        "Opponent draws seven cards",
+      ],
       "turn": 1,
     },
     {
@@ -89,39 +254,22 @@
       "index": 1,
       "is_forced": false,
       "llm_event_indices": [
+        3,
         4,
         5,
         6,
         7,
-      ],
-      "message": "Mulligan down to 6 cards?",
-      "phase": null,
-      "player": "TestPlayer",
-      "response_type": "boolean",
-      "snapshot_index": 0,
-      "step": null,
-      "subsequent_actions": [],
-      "turn": 1,
-    },
-    {
-      "action_result": {},
-      "action_seq": 7,
-      "action_type": "GAME_ASK",
-      "choice_count": 0,
-      "choices": [],
-      "chosen": null,
-      "chosen_args": {},
-      "index": 2,
-      "is_forced": false,
-      "llm_event_indices": [
         8,
         9,
+        10,
+        11,
+        13,
       ],
       "message": "Mulligan down to 6 cards?",
       "phase": null,
       "player": "TestPlayer",
       "response_type": "boolean",
-      "snapshot_index": 0,
+      "snapshot_index": 1,
       "step": null,
       "subsequent_actions": [
         "TestPlayer wants to concede",
@@ -135,7 +283,7 @@
     "seq": 9,
   },
   "game_type": "Two Player Duel",
-  "harness_epoch": 63,
+  "harness_epoch": 64,
   "id": "initial_decision",
   "llm_events": [
     {
@@ -156,10 +304,66 @@
       "type": "game_start",
     },
     {
+      "args": {},
+      "game_seq": 1,
+      "mcp_seq": 1,
+      "player": "TestPlayer",
+      "result": {
+        "action_pending": true,
+        "action_type": "GAME_TARGET",
+        "board": [
+          {
+            "hand": [],
+            "hand_size": 0,
+            "is_active": false,
+            "is_you": true,
+            "library_size": 50,
+            "life": 20,
+            "name": "TestPlayer",
+          },
+          {
+            "hand_size": 0,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 60,
+            "life": 20,
+            "name": "Opponent",
+          }
+        ],
+        "board_cursor": 1,
+        "can_cancel": false,
+        "choices": [
+          {
+            "id": "p2",
+            "index": 0,
+            "is_you": true,
+            "name": "TestPlayer",
+            "target_type": "player",
+          },
+          {
+            "id": "p1",
+            "index": 1,
+            "name": "Opponent",
+            "target_type": "player",
+          }
+        ],
+        "context": "T1 ()",
+        "game_seq": 1,
+        "message": "Select a starting player",
+        "required": true,
+        "respond_with": "choice=pN — must pick a target",
+        "response_type": "index",
+        "stop_reason": "non_priority_action",
+      },
+      "seq": 2,
+      "tool": "pass_priority",
+      "type": "tool_call",
+    },
+    {
       "cost_usd": 0.0,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 2,
+      "seq": 3,
       "tool_calls": [
         {
           "arguments": {
@@ -175,7 +379,9 @@
         "index": 0,
       },
       "game_seq": 7,
+      "mcp_seq": 2,
       "player": "TestPlayer",
+      "response_seq": 3,
       "result": {
         "action_pending": true,
         "action_taken": "auto_selected_required_target",
@@ -316,7 +522,7 @@
           },
         ]
       },
-      "seq": 3,
+      "seq": 4,
       "tool": "choose_action",
       "type": "tool_call",
     },
@@ -325,7 +531,7 @@
       "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 4,
+      "seq": 5,
       "tool_calls": [
         {
           "arguments": {},
@@ -339,7 +545,9 @@
         "board_cursor": 2,
       },
       "game_seq": 7,
+      "mcp_seq": 3,
       "player": "TestPlayer",
+      "response_seq": 5,
       "result": {
         "action_pending": true,
         "action_type": "GAME_ASK",
@@ -403,7 +611,7 @@
           },
         ]
       },
-      "seq": 5,
+      "seq": 6,
       "tool": "pass_priority",
       "type": "tool_call",
     },
@@ -412,7 +620,7 @@
       "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 6,
+      "seq": 7,
       "tool_calls": [
         {
           "arguments": {
@@ -428,7 +636,9 @@
         "answer": false,
       },
       "game_seq": 7,
+      "mcp_seq": 4,
       "player": "TestPlayer",
+      "response_seq": 7,
       "result": {
         "error": "GAME_ASK requires choice=\"yes\" or choice=\"no\". This is a yes/no question.",
         "error_code": "missing_param",
@@ -436,7 +646,7 @@
         "retryable": true,
         "success": false,
       },
-      "seq": 7,
+      "seq": 8,
       "tool": "choose_action",
       "type": "tool_call",
     },
@@ -445,7 +655,7 @@
       "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 8,
+      "seq": 9,
       "tool_calls": [
         {
           "arguments": {},
@@ -459,7 +669,9 @@
         "board_cursor": 2,
       },
       "game_seq": 7,
+      "mcp_seq": 5,
       "player": "TestPlayer",
+      "response_seq": 9,
       "result": {
         "action_pending": true,
         "action_type": "GAME_ASK",
@@ -523,7 +735,7 @@
           },
         ]
       },
-      "seq": 9,
+      "seq": 10,
       "tool": "pass_priority",
       "type": "tool_call",
     },
@@ -532,7 +744,7 @@
       "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 10,
+      "seq": 11,
       "tool_calls": [
         {
           "arguments": {},
@@ -544,7 +756,9 @@
     {
       "args": {},
       "game_seq": 7,
+      "mcp_seq": 6,
       "player": "TestPlayer",
+      "response_seq": 11,
       "result": {
         "active_player": "",
         "available": true,
@@ -630,8 +844,37 @@
         "stack": [],
         "turn": 1,
       },
-      "seq": 11,
+      "seq": 12,
       "tool": "get_game_state",
+      "type": "tool_call",
+    },
+    {
+      "args": {
+        "until": "end_of_turn",
+      },
+      "game_seq": 12,
+      "mcp_seq": 1,
+      "player": "Opponent",
+      "result": {
+        "action_pending": false,
+        "game_over": true,
+        "game_seq": 12,
+        "stop_reason": "game_over",
+      },
+      "seq": 1,
+      "tool": "pass_priority",
+      "type": "tool_call",
+    },
+    {
+      "args": {},
+      "game_seq": 12,
+      "mcp_seq": 7,
+      "player": "TestPlayer",
+      "result": {
+        "success": true,
+      },
+      "seq": 13,
+      "tool": "concede",
       "type": "tool_call",
     }
   ],
@@ -641,7 +884,7 @@
       "model": "test/golden",
       "name": "TestPlayer",
       "tool_calls_failed": 1,
-      "tool_calls_ok": 4,
+      "tool_calls_ok": 6,
       "tools": [
         "get_game_log",
         "get_game_history",
@@ -661,7 +904,7 @@
       "name": "Opponent",
       "placement": 1,
       "tool_calls_failed": 0,
-      "tool_calls_ok": 0,
+      "tool_calls_ok": 1,
       "type": "replay",
     }
   ],
@@ -692,6 +935,135 @@
       ],
       "priority_player": null,
       "seq": 1,
+      "stack": [],
+      "step": null,
+      "turn": 1,
+    },
+    {
+      "active_player": null,
+      "phase": null,
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Aether Vial",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Aether Vial",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Aether Vial",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Aether Vial",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Ancient Tomb",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Ancient Tomb",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Badlands",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Ancient Tomb",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Ancient Tomb",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Ancient Tomb",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Ancient Tomb",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Blood Moon",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Blood Moon",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Blood Moon",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 43,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": null,
+      "seq": 7,
       "stack": [],
       "step": null,
       "turn": 1,

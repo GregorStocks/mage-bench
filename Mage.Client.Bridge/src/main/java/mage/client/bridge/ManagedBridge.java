@@ -45,9 +45,16 @@ final class ManagedBridge implements AutoCloseable {
     }
 
     @Override
-    public void close() {
+    public void close() throws IOException {
         players.stop(0);
         control.stop(0);
+        synchronized (this) {
+            // An unexpected disconnect can end the worker before /release.
+            if (current != null) {
+                current.close();
+                current = null;
+            }
+        }
     }
 
     private void command(HttpExchange exchange) throws IOException {
@@ -79,7 +86,7 @@ final class ManagedBridge implements AutoCloseable {
         }
     }
 
-    private synchronized Map<String, ?> join(UUID table, JsonObject body) {
+    private synchronized Map<String, ?> join(UUID table, JsonObject body) throws IOException {
         if (current != null) {
             throw new IllegalStateException("Previous seat has not been released");
         }
@@ -94,7 +101,7 @@ final class ManagedBridge implements AutoCloseable {
         // A warm handler inherits the previous seat's configuration. Each join owns its limit.
         handler.setMaxInteractionsPerTurn(body.has("maxInteractionsPerTurn")
                 ? body.get("maxInteractionsPerTurn").getAsInt() : BridgeCallbackHandler.DEFAULT_MAX_INTERACTIONS_PER_TURN);
-        current = new Seat(table, handler, mcp);
+        current = new Seat(table, handler, mcp, body);
         return Map.of("login", client.getUsername());
     }
 
@@ -115,8 +122,10 @@ final class ManagedBridge implements AutoCloseable {
     private synchronized Map<String, ?> release(UUID table, Path finalView) throws Exception {
         Seat seat = requireSeat(table);
         current = null;
-        seat.drain();
-        seat.handler.releaseSeat();
+        try (seat) {
+            seat.drain();
+            seat.handler.releaseSeat();
+        }
         // The player URL is already revoked. Preserve exactly what that player saw,
         // after GAME_OVER published its last view and before the next join replaces it.
         if (seat.handler.gameEnded()) {
@@ -137,24 +146,33 @@ final class ManagedBridge implements AutoCloseable {
             seat.calls.register();
         }
         try {
-            return seat.mcp.dispatch(body, seat.handler);
+            return seat.mcp.dispatch(body, seat.handler, seat.log);
         } finally {
             seat.calls.arriveAndDeregister();
         }
     }
 
     /** A request admitted before revocation cannot follow the client to its next table. */
-    private static final class Seat {
+    private static final class Seat implements AutoCloseable {
         final UUID table;
         final BridgeCallbackHandler handler;
         final McpServer mcp;
+        final McpCallLog log;
         final String path = "/mcp/" + UUID.randomUUID();
         final Phaser calls = new Phaser(1);
 
-        Seat(UUID table, BridgeCallbackHandler handler, McpServer mcp) {
+        Seat(UUID table, BridgeCallbackHandler handler, McpServer mcp, JsonObject join) throws IOException {
             this.mcp = mcp;
             this.table = table;
             this.handler = handler;
+            log = new McpCallLog(Path.of(join.get("mcpLog").getAsString()),
+                    UUID.fromString(join.get("gameId").getAsString()),
+                    join.get("seat").getAsInt(), join.get("name").getAsString());
+        }
+
+        @Override
+        public void close() throws IOException {
+            log.close();
         }
 
         void drain() throws Exception {

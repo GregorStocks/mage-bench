@@ -28,8 +28,9 @@ Machine-readable JSONL files for post-game analysis. Each line is a JSON object.
 | `game_events.jsonl` | `ObserverGameEventLogger` | Displayed actions, player chat, operator snapshots with permitted hands, game over |
 | `{name}_llm.jsonl` | `pilot.py` per player | LLM reasoning, tool calls + results, costs, errors, stalls, context trims |
 | `{name}_llm_trace.jsonl` | `pilot.py` per player | Full LLM request/response pairs (messages array + complete API response) |
+| `seat-N-mcp.jsonl` | Java bridge | One record per MCP game tool call, including scripts, prefetches, failures and retries |
 | `seat-N.jsonl` | `BridgeCallbackHandler` | Raw callbacks for the zero-based agent index in `manifest.json` |
-| `game.jsonl` | `game_log.py` post-game merge | Both event logs and all `*_llm.jsonl` files in game sequence and timestamp order |
+| `game.jsonl` | `game_log.py` post-game merge | Server, observer, bridge calls and native player events in game sequence and timestamp order |
 
 `export_game.py` reads the server log for replay snapshots, actions and the
 `game_end` result. The server's `seq` orders that log. The observer numbers its
@@ -37,10 +38,33 @@ own events with `seq` and records the observed `game_seq` for the merge.
 
 The Java service closes the logs before reporting completion. It checks the final
 `game_end` in the server log and `game_over` in the observer log. The runner
-waits for the Python competitors to exit and flush their traces before merging.
-It checks the result against the server log and counts turns from observer snapshots.
+waits for all competitors to exit and flush their traces before merging.
+The runner checks the result and turn count against the server log and counts calls from each seat's MCP log.
 A cancelled or failed game keeps its raw diagnostics. The runner never adds an
 artificial end event or infers a winner from eliminations.
+
+### Game calls in seat-N-mcp.jsonl
+
+Each agent has a zero-based seat in `manifest.json`. Built-in CPUs have no bridge.
+Each line records one `tools/call` request and its reply. Initialization,
+tool discovery and supervisor status polls do not count as game calls.
+
+- `game_id`, `seat`, `player` and `seq` identify the service game, agent and request order.
+  `call_id` joins the game ID, seat and ordinal. Clients can reuse `rpc_id`.
+- `started_at` and `ts` are UTC request and completion times. `latency_ms` uses a monotonic clock.
+  Overlapping calls can finish out of order. Use `seq` to recover request order.
+- `tool` and `arguments` are the received call. `text` is the exact MCP text block and
+  `result` is the full structured object. A protocol rejection has `rpc_error` instead.
+  `game_seq` comes from the result. For tools without that field the bridge records
+  the position it observed when the call completed.
+- The pilot attaches `response_seq` and `model_call_id` in request metadata for
+  model-issued calls. They link to the player's native response and tool call.
+  The opening prefetch and scripted calls need no native trace.
+
+The merge and export use the bridge as the sole source of game calls. The pilot's
+own `tool_call` rows remain useful for diagnostics. Only the local logs contain
+the raw text block and protocol IDs. To see the model's complete conversation,
+inspect the request in `{name}_llm_trace.jsonl`.
 
 ### Event types in game_events.jsonl
 

@@ -117,6 +117,15 @@ def _follows_failed_choose_action_retry(
 
 def _collect_decision_sources(llm_events: list[dict], harness_epoch: int) -> list[tuple[int, dict]]:
     """Collect decision sources, dropping synthetic blanks after failed retries."""
+    # A choose_action reply may already offer the next decision. Reading
+    # that same prompt again (including after a failure) is not a new choice.
+    if any("mcp_seq" in event for event in llm_events):
+        prompts: dict[tuple[str, int], tuple[int, dict]] = {}
+        for i, event in enumerate(llm_events):
+            if _is_decision_source(event):
+                prompts.setdefault((event["player"], event["game_seq"]), (i, event))
+        return sorted(prompts.values(), key=lambda source: source[1]["game_seq"])
+
     is_v2 = harness_epoch >= 20
     candidate_sources: list[tuple[int, dict]] = []
     for i, event in enumerate(llm_events):
@@ -338,9 +347,16 @@ def build_decisions(
     """Build canonical decision records from export data."""
     is_v2 = harness_epoch >= 20
     decision_sources = _collect_decision_sources(llm_events, harness_epoch)
+    responses = {
+        (event["player"], event["seq"]): i
+        for i, event in enumerate(llm_events)
+        if event["type"] == "llm_response" and "seq" in event
+    }
+    snapshot_indices = {snap["seq"]: i for i, snap in enumerate(snapshots) if "seq" in snap}
     decisions: list[Decision] = []
 
     for ds_idx, (event_idx, source_event) in enumerate(decision_sources):
+        bridge = "mcp_seq" in source_event
         choices_result = _parse_json(source_event.get("result"))
         player = source_event["player"]
 
@@ -368,11 +384,26 @@ def build_decisions(
             if ev.get("player") != player:
                 continue
 
-            if ev.get("type") == "llm_response":
+            if bridge:
+                if ev["type"] != "tool_call":
+                    continue
+                # A response can issue several tools, even spanning prompts.
+                # Only the identified response belongs to these calls.
+                if "response_seq" in ev:
+                    response_idx = responses[player, ev["response_seq"]]
+                    if response_idx not in llm_event_indices:
+                        llm_event_indices.append(response_idx)
+                llm_event_indices.append(j)
+                if ev["tool"] != "choose_action":
+                    if _is_decision_source(ev) and ev["game_seq"] != action_seq:
+                        break
+                    continue
+            elif ev.get("type") == "llm_response":
                 llm_event_indices.append(j)
 
             if ev.get("type") == "tool_call" and ev.get("tool") == "choose_action":
-                llm_event_indices.append(j)
+                if not bridge:
+                    llm_event_indices.append(j)
                 assert "args" in ev, f"choose_action event missing args: {ev!r}"
                 raw_args = ev["args"]
                 assert isinstance(raw_args, dict), f"choose_action args must be an object, got {raw_args!r}"
@@ -380,8 +411,13 @@ def build_decisions(
                 action_result = _parse_json(ev.get("result"))
                 chosen_index = _resolve_chosen_index(chosen_args, available_choices, action_result)
                 game_seq_raw = ev.get("game_seq", action_seq)
-                if isinstance(game_seq_raw, int) and not isinstance(game_seq_raw, bool):
+                # The bridge reply may already be the next prompt, after
+                # the server logged the consequences of this action.
+                if not bridge and isinstance(game_seq_raw, int) and not isinstance(game_seq_raw, bool):
                     action_seq = game_seq_raw
+                # A partially failed batch can still advance to another prompt.
+                if bridge and action_result.get("action_pending") and ev["game_seq"] != action_seq:
+                    break
                 if _is_failed_choose_action_result(action_result):
                     continue
                 break
@@ -392,7 +428,12 @@ def build_decisions(
                 break
 
         choices_seq = source_event.get("game_seq") or 0
-        if choices_seq:
+        snap_idx: int | None
+        if bridge:
+            if choices_seq not in snapshot_indices:
+                raise ValueError(f"Missing server snapshot for {player} at game_seq {choices_seq}")
+            snap_idx = snapshot_indices[choices_seq]
+        elif choices_seq:
             snap_idx = _find_snapshot_index_by_seq(snapshots, choices_seq)
         else:
             choices_ts = source_event.get("ts")

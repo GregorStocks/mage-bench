@@ -9,14 +9,13 @@ from pathlib import Path
 from types import TracebackType
 from zoneinfo import ZoneInfo
 
+GAME_LOG_TZ = ZoneInfo("America/Los_Angeles")
 # XMage 1.4.64 dropped the final period. Archived actions can use either spelling.
 LOST_GAME_RE = re.compile(r"^(.+?) has lost the game\.?$")
 
 
 class GameLogWriter:
     """Appends JSONL events to {player}_llm.jsonl."""
-
-    _TZ = ZoneInfo("America/Los_Angeles")
 
     def __init__(self, game_dir: Path, player_name: str, suffix: str = "llm") -> None:
         self._path = game_dir / f"{player_name}_{suffix}.jsonl"
@@ -25,9 +24,10 @@ class GameLogWriter:
         self._last_cumulative_cost_usd = 0.0
         self._file = open(self._path, "a")
 
-    def emit(self, event_type: str, **fields: object) -> None:
+    def emit(self, event_type: str, **fields: object) -> int:
+        """Write an event and return its seat-local sequence for correlating MCP calls."""
         self._seq += 1
-        ts = datetime.now(self._TZ).isoformat(timespec="microseconds")
+        ts = datetime.now(GAME_LOG_TZ).isoformat(timespec="microseconds")
         if "cumulative_cost_usd" in fields:
             cost_value = fields["cumulative_cost_usd"]
             assert isinstance(cost_value, (str, int, float)) and not isinstance(cost_value, bool), (
@@ -46,6 +46,7 @@ class GameLogWriter:
         }
         self._file.write(json.dumps(event, separators=(",", ":")) + "\n")
         self._file.flush()
+        return self._seq
 
     def last_cumulative_cost_usd(self) -> float:
         return self._last_cumulative_cost_usd
@@ -90,7 +91,7 @@ def _parse_ts(value: str | None) -> float | None:
 def merge_game_log(game_dir: Path) -> None:
     """Merge game event files into game.jsonl, sorted by game_seq then timestamp.
 
-    Merges: server_game_events.jsonl, game_events.jsonl, and all *_llm.jsonl files.
+    Merges: server_game_events.jsonl, game_events.jsonl, bridge calls and native player events.
     Events with game_seq sort before events without, ordered by game_seq ascending.
     Events without game_seq fall back to timestamp ordering.
     """
@@ -98,7 +99,7 @@ def merge_game_log(game_dir: Path) -> None:
     order = 0
 
     # Collect from all source files
-    for pattern in ["server_game_events.jsonl", "game_events.jsonl", "*_llm.jsonl"]:
+    for pattern in ["server_game_events.jsonl", "game_events.jsonl", "seat-*-mcp.jsonl", "*_llm.jsonl"]:
         for path in game_dir.glob(pattern):
             for line_num, line in enumerate(path.read_text().splitlines(), 1):
                 line = line.strip()
@@ -106,6 +107,8 @@ def merge_game_log(game_dir: Path) -> None:
                     continue
                 try:
                     event = json.loads(line)
+                    if pattern == "*_llm.jsonl" and event["type"] == "tool_call":
+                        continue  # The bridge already recorded this call.
                     # game_seq from server log (uses "seq") or observer's game_seq field
                     if path.name == "server_game_events.jsonl":
                         game_seq: int | None = event.get("seq")

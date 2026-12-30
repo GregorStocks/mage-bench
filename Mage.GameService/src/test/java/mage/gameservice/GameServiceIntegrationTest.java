@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -120,6 +121,18 @@ class GameServiceIntegrationTest {
         assertThat(sixthInteraction(shortLimit).get("action_taken").getAsString())
                 .isEqualTo("auto_passed_loop_detected");
         control("DELETE", path(shortLimit), null, 200);
+        var recorded = mcpCalls(shortLimit);
+        assertThat(recorded).extracting(row -> row.get("tool").getAsString())
+                .containsExactly(" concede", "pass_priority", "get_action_choices", "choose_action",
+                        "choose_action", "choose_action", "choose_action", "choose_action");
+        assertThat(recorded.getFirst().getAsJsonObject("rpc_error").get("code").getAsInt()).isEqualTo(-32603);
+        assertThat(recorded.get(1).get("text").getAsString()).contains("Select a starting player");
+        assertThat(recorded.get(3).getAsJsonObject("result").get("action_pending").getAsBoolean()).isTrue();
+        for (var failure : recorded.subList(4, 7)) {
+            assertThat(failure.getAsJsonObject("arguments").get("choice").getAsString()).isEqualTo("9");
+            assertThat(failure.getAsJsonObject("result").get("success").getAsBoolean()).isFalse();
+        }
+        assertThat(work.resolve("limited/seat-1-mcp.jsonl")).isEmptyFile();
 
         var next = running(create("next").get());
         String nextUrl = next.seats().getFirst().endpoint();
@@ -145,6 +158,8 @@ class GameServiceIntegrationTest {
         assertThat(workers).noneMatch(ProcessHandle::isAlive);
         assertThat(catalog).doesNotExist();
         assertThat(work.resolve("runtime/seat_0_0/db/cards.h2.mv.db")).doesNotExist();
+        assertThat(mcpCalls(shortLimit)).isEqualTo(recorded);
+        assertThat(mcpCalls(next)).hasSize(11); // Four denied calls, then the seven game calls.
         for (var stopped : List.of(next, last)) {
             assertCancelledLog(stopped);
         }
@@ -344,6 +359,24 @@ class GameServiceIntegrationTest {
             assertThat(new String(slow.getInputStream().readAllBytes(), StandardCharsets.US_ASCII))
                     .startsWith("HTTP/1.1 410");
         }
+    }
+
+    private static List<JsonObject> mcpCalls(LiveGame.View game) throws IOException {
+        var lines = Files.readAllLines(Path.of(game.gameDir(), "seat-0-mcp.jsonl"));
+        var calls = lines.stream().map(line -> JsonParser.parseString(line).getAsJsonObject()).toList();
+        for (int i = 0; i < calls.size(); i++) {
+            var row = calls.get(i);
+            assertThat(row.get("game_id").getAsString()).isEqualTo(game.gameId().toString());
+            assertThat(row.get("seat").getAsInt()).isZero();
+            assertThat(row.get("player").getAsString()).isEqualTo("Alpha");
+            assertThat(row.get("seq").getAsInt()).isEqualTo(i + 1);
+            assertThat(row.get("call_id").getAsString()).isEqualTo(game.gameId() + ":0:" + (i + 1));
+            assertThat(row.get("rpc_id").getAsInt()).isOne();
+            assertThat(row.get("game_seq").getAsInt()).isNotNegative();
+            assertThat(Instant.parse(row.get("ts").getAsString()))
+                    .isAfterOrEqualTo(Instant.parse(row.get("started_at").getAsString()));
+        }
+        return calls;
     }
 
     private JsonObject sixthInteraction(LiveGame.View game) throws Exception {

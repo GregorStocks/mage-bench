@@ -142,26 +142,189 @@
   "card_images": {},
   "decisions": [
     {
-      "action_result": {},
-      "action_seq": 7,
-      "action_type": "GAME_ASK",
-      "choice_count": 0,
-      "choices": [],
-      "chosen": null,
-      "chosen_args": {},
+      "action_result": {
+        "action_pending": true,
+        "action_taken": "selected_target_0",
+        "action_type": "GAME_ASK",
+        "board": [
+          {
+            "hand": [
+              {
+                "id": "p10",
+                "is_land": true,
+                "name": "Badlands",
+                "rules": [
+                  "{T}: Add {B}.",
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p11",
+                "mana_cost": "{R}",
+                "name": "Lightning Bolt",
+                "rules": [
+                  "{this} deals 3 damage to any target.",
+                ]
+              },
+              {
+                "id": "p12",
+                "mana_cost": "{R}",
+                "name": "Lightning Bolt",
+                "rules": [
+                  "{this} deals 3 damage to any target.",
+                ]
+              },
+              {
+                "id": "p13",
+                "mana_cost": "{0}",
+                "name": "Memnite",
+                "power": "1",
+                "toughness": "1",
+              },
+              {
+                "id": "p14",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p15",
+                "is_land": true,
+                "name": "Plateau",
+                "rules": [
+                  "{T}: Add {R}.",
+                  "{T}: Add {W}.",
+                ]
+              },
+              {
+                "id": "p16",
+                "is_land": true,
+                "name": "Taiga",
+                "rules": [
+                  "{T}: Add {G}.",
+                  "{T}: Add {R}.",
+                ]
+              },
+            ],
+            "hand_size": 7,
+            "is_active": false,
+            "is_you": true,
+            "library_size": 53,
+            "life": 20,
+            "name": "TestPlayer",
+          },
+          {
+            "hand_size": 7,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 53,
+            "life": 20,
+            "name": "Opponent",
+          }
+        ],
+        "board_cursor": 2,
+        "context": "T1 ()",
+        "game_seq": 7,
+        "message": "Mulligan down to 6 cards?",
+        "respond_with": "choice=yes or choice=no",
+        "response_type": "boolean",
+        "success": true,
+        "your_hand": [
+          {
+            "is_land": true,
+            "name": "Badlands",
+            "rules": [
+              "{T}: Add {B}.",
+              "{T}: Add {R}.",
+            ]
+          },
+          {
+            "mana_cost": "{R}",
+            "name": "Lightning Bolt",
+            "rules": [
+              "{this} deals 3 damage to any target.",
+            ]
+          },
+          {
+            "mana_cost": "{R}",
+            "name": "Lightning Bolt",
+            "rules": [
+              "{this} deals 3 damage to any target.",
+            ]
+          },
+          {
+            "mana_cost": "{0}",
+            "name": "Memnite",
+            "power": "1",
+            "toughness": "1",
+          },
+          {
+            "is_land": true,
+            "name": "Mountain",
+            "rules": [
+              "{T}: Add {R}.",
+            ]
+          },
+          {
+            "is_land": true,
+            "name": "Plateau",
+            "rules": [
+              "{T}: Add {R}.",
+              "{T}: Add {W}.",
+            ]
+          },
+          {
+            "is_land": true,
+            "name": "Taiga",
+            "rules": [
+              "{T}: Add {G}.",
+              "{T}: Add {R}.",
+            ]
+          },
+        ]
+      },
+      "action_seq": 1,
+      "action_type": "GAME_TARGET",
+      "choice_count": 2,
+      "choices": [
+        {
+          "id": "p2",
+          "index": 0,
+          "is_you": true,
+          "name": "TestPlayer",
+          "target_type": "player",
+        },
+        {
+          "id": "p1",
+          "index": 1,
+          "name": "Opponent",
+          "target_type": "player",
+        }
+      ],
+      "chosen": 0,
+      "chosen_args": {
+        "choice": "0",
+      },
       "index": 0,
       "is_forced": false,
       "llm_event_indices": [
+        1,
         2,
         3,
       ],
-      "message": "Mulligan down to 6 cards?",
+      "message": "Select a starting player",
       "phase": null,
       "player": "TestPlayer",
-      "response_type": "boolean",
-      "snapshot_index": 1,
+      "response_type": "index",
+      "snapshot_index": 0,
       "step": null,
-      "subsequent_actions": [],
+      "subsequent_actions": [
+        "TestPlayer chooses that they take the first turn",
+        "TestPlayer draws seven cards",
+        "Opponent draws seven cards",
+      ],
       "turn": 1,
     },
     {
@@ -296,7 +459,7 @@
         "response_type": "select",
         "success": true,
       },
-      "action_seq": 13,
+      "action_seq": 7,
       "action_type": "GAME_ASK",
       "choice_count": 0,
       "choices": [],
@@ -307,9 +470,11 @@
       "index": 1,
       "is_forced": false,
       "llm_event_indices": [
+        3,
         4,
         5,
         6,
+        8,
       ],
       "message": "Mulligan down to 6 cards?",
       "phase": null,
@@ -317,7 +482,124 @@
       "response_type": "boolean",
       "snapshot_index": 1,
       "step": null,
-      "subsequent_actions": [],
+      "subsequent_actions": [
+        "TestPlayer keeps hand",
+      ],
+      "turn": 1,
+    },
+    {
+      "action_result": {
+        "action_pending": true,
+        "action_taken": "no",
+        "action_type": "GAME_SELECT",
+        "board": [
+          {
+            "hand": [
+              {
+                "id": "p3",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p4",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p5",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p6",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p7",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p8",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p9",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+            ],
+            "hand_size": 7,
+            "is_active": false,
+            "is_you": true,
+            "library_size": 53,
+            "life": 20,
+            "name": "Opponent",
+          },
+          {
+            "hand_size": 7,
+            "is_active": true,
+            "is_you": false,
+            "library_size": 53,
+            "life": 20,
+            "name": "TestPlayer",
+          }
+        ],
+        "board_cursor": 2,
+        "context": "T1 Precombat Main/Precombat Main (TestPlayer)",
+        "game_seq": 14,
+        "message": "Play instants and activated abilities",
+        "respond_with": "choice=yes (confirm) or choice=no (pass)",
+        "response_type": "boolean",
+        "success": true,
+      },
+      "action_seq": 9,
+      "action_type": "GAME_ASK",
+      "choice_count": 0,
+      "choices": [],
+      "chosen": false,
+      "chosen_args": {
+        "choice": "no",
+      },
+      "index": 2,
+      "is_forced": false,
+      "llm_event_indices": [
+        7,
+        10,
+      ],
+      "message": "Mulligan down to 6 cards?",
+      "phase": null,
+      "player": "Opponent",
+      "response_type": "boolean",
+      "snapshot_index": 2,
+      "step": null,
+      "subsequent_actions": [
+        "Opponent keeps hand",
+        "TestPlayer skips Draw step",
+      ],
       "turn": 1,
     },
     {
@@ -362,11 +644,12 @@
       ],
       "chosen": null,
       "chosen_args": {},
-      "index": 2,
+      "index": 3,
       "is_forced": false,
       "llm_event_indices": [
-        6,
-        7,
+        8,
+        9,
+        11,
       ],
       "message": "Play spells and abilities",
       "phase": "PRECOMBAT_MAIN",
@@ -382,7 +665,30 @@
       },
       "player": "TestPlayer",
       "response_type": "select",
-      "snapshot_index": 2,
+      "snapshot_index": 3,
+      "step": "PRECOMBAT_MAIN",
+      "subsequent_actions": [],
+      "turn": 1,
+    },
+    {
+      "action_result": {},
+      "action_seq": 14,
+      "action_type": "GAME_SELECT",
+      "choice_count": 0,
+      "choices": [],
+      "chosen": null,
+      "chosen_args": {},
+      "index": 4,
+      "is_forced": false,
+      "llm_event_indices": [
+        10,
+        15,
+      ],
+      "message": "Play instants and activated abilities",
+      "phase": "PRECOMBAT_MAIN",
+      "player": "Opponent",
+      "response_type": "boolean",
+      "snapshot_index": 4,
       "step": "PRECOMBAT_MAIN",
       "subsequent_actions": [
         "TestPlayer skips attack",
@@ -512,7 +818,7 @@
         "success": true,
         "untapped_lands": 1,
       },
-      "action_seq": 23,
+      "action_seq": 19,
       "action_type": "GAME_SELECT",
       "choice_count": 5,
       "choices": [
@@ -554,12 +860,12 @@
       "chosen_args": {
         "choice": "p14",
       },
-      "index": 3,
+      "index": 5,
       "is_forced": false,
       "llm_event_indices": [
-        8,
-        9,
-        10,
+        11,
+        12,
+        13,
       ],
       "message": "Play spells and abilities",
       "phase": "POSTCOMBAT_MAIN",
@@ -575,9 +881,12 @@
       },
       "player": "TestPlayer",
       "response_type": "select",
-      "snapshot_index": 6,
+      "snapshot_index": 7,
       "step": "POSTCOMBAT_MAIN",
-      "subsequent_actions": [],
+      "subsequent_actions": [
+        "TestPlayer puts Mountain from hand onto the Battlefield",
+        "TestPlayer plays Mountain",
+      ],
       "turn": 1,
     },
     {
@@ -612,11 +921,12 @@
       ],
       "chosen": null,
       "chosen_args": {},
-      "index": 4,
+      "index": 6,
       "is_forced": false,
       "llm_event_indices": [
-        10,
-        11,
+        13,
+        14,
+        16,
       ],
       "message": "Play spells and abilities",
       "phase": "POSTCOMBAT_MAIN",
@@ -631,7 +941,7 @@
       },
       "player": "TestPlayer",
       "response_type": "select",
-      "snapshot_index": 7,
+      "snapshot_index": 8,
       "step": "POSTCOMBAT_MAIN",
       "subsequent_actions": [
         "Opponent draws a card",
@@ -640,43 +950,83 @@
     },
     {
       "action_result": {},
-      "action_seq": 29,
+      "action_seq": 28,
       "action_type": "GAME_SELECT",
-      "choice_count": 2,
+      "choice_count": 8,
       "choices": [
         {
-          "action": "cast",
-          "id": "p11",
+          "action": "land",
+          "id": "p3",
           "index": 0,
-          "mana_cost": "{R}",
-          "name": "Lightning Bolt",
+          "name": "Mountain",
         },
         {
-          "action": "cast",
-          "id": "p12",
+          "action": "land",
+          "id": "p4",
           "index": 1,
-          "mana_cost": "{R}",
-          "name": "Lightning Bolt",
+          "name": "Mountain",
+        },
+        {
+          "action": "land",
+          "id": "p5",
+          "index": 2,
+          "name": "Mountain",
+        },
+        {
+          "action": "land",
+          "id": "p6",
+          "index": 3,
+          "name": "Mountain",
+        },
+        {
+          "action": "land",
+          "id": "p7",
+          "index": 4,
+          "name": "Mountain",
+        },
+        {
+          "action": "land",
+          "id": "p8",
+          "index": 5,
+          "name": "Mountain",
+        },
+        {
+          "action": "land",
+          "id": "p9",
+          "index": 6,
+          "name": "Mountain",
+        },
+        {
+          "action": "land",
+          "id": "p23",
+          "index": 7,
+          "name": "Mountain",
         }
       ],
       "chosen": null,
       "chosen_args": {},
-      "index": 5,
+      "index": 7,
       "is_forced": false,
       "llm_event_indices": [
-        12,
-        13,
+        15,
+        21,
       ],
-      "message": "Play instants and activated abilities",
+      "message": "Play spells and abilities",
       "phase": "PRECOMBAT_MAIN",
       "pilot_context": {
+        "land_drops_used": 0,
         "playable_cards": [
-          "p11",
-          "p12",
-        ],
-        "untapped_lands": 1,
+          "p3",
+          "p4",
+          "p5",
+          "p6",
+          "p7",
+          "p8",
+          "p9",
+          "p23",
+        ]
       },
-      "player": "TestPlayer",
+      "player": "Opponent",
       "response_type": "select",
       "snapshot_index": 10,
       "step": "PRECOMBAT_MAIN",
@@ -795,7 +1145,7 @@
         "success": true,
         "untapped_lands": 1,
       },
-      "action_seq": 33,
+      "action_seq": 29,
       "action_type": "GAME_SELECT",
       "choice_count": 2,
       "choices": [
@@ -818,23 +1168,31 @@
       "chosen_args": {
         "choice": "no",
       },
-      "index": 6,
+      "index": 8,
       "is_forced": false,
       "llm_event_indices": [
-        14,
-        15,
         16,
+        17,
+        18,
+        19,
+        20,
       ],
       "message": "Play instants and activated abilities",
       "phase": "PRECOMBAT_MAIN",
       "pilot_context": {
+        "playable_cards": [
+          "p11",
+          "p12",
+        ],
         "untapped_lands": 1,
       },
       "player": "TestPlayer",
       "response_type": "select",
-      "snapshot_index": 10,
+      "snapshot_index": 11,
       "step": "PRECOMBAT_MAIN",
-      "subsequent_actions": [],
+      "subsequent_actions": [
+        "Opponent skips attack",
+      ],
       "turn": 2,
     },
     {
@@ -860,10 +1218,11 @@
       ],
       "chosen": null,
       "chosen_args": {},
-      "index": 7,
+      "index": 9,
       "is_forced": false,
       "llm_event_indices": [
-        16,
+        20,
+        22,
       ],
       "message": "Play instants and activated abilities",
       "phase": "COMBAT",
@@ -876,7 +1235,7 @@
       },
       "player": "TestPlayer",
       "response_type": "select",
-      "snapshot_index": 11,
+      "snapshot_index": 13,
       "step": "DECLARE_ATTACKERS",
       "subsequent_actions": [
         "TestPlayer wants to concede",
@@ -890,7 +1249,7 @@
     "seq": 35,
   },
   "game_type": "Two Player Duel",
-  "harness_epoch": 63,
+  "harness_epoch": 64,
   "id": "board_cursor_dedup",
   "llm_events": [
     {
@@ -911,10 +1270,66 @@
       "type": "game_start",
     },
     {
+      "args": {},
+      "game_seq": 1,
+      "mcp_seq": 1,
+      "player": "TestPlayer",
+      "result": {
+        "action_pending": true,
+        "action_type": "GAME_TARGET",
+        "board": [
+          {
+            "hand": [],
+            "hand_size": 0,
+            "is_active": false,
+            "is_you": true,
+            "library_size": 60,
+            "life": 20,
+            "name": "TestPlayer",
+          },
+          {
+            "hand_size": 0,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 60,
+            "life": 20,
+            "name": "Opponent",
+          }
+        ],
+        "board_cursor": 1,
+        "can_cancel": false,
+        "choices": [
+          {
+            "id": "p2",
+            "index": 0,
+            "is_you": true,
+            "name": "TestPlayer",
+            "target_type": "player",
+          },
+          {
+            "id": "p1",
+            "index": 1,
+            "name": "Opponent",
+            "target_type": "player",
+          }
+        ],
+        "context": "T1 ()",
+        "game_seq": 1,
+        "message": "Select a starting player",
+        "required": true,
+        "respond_with": "choice=pN — must pick a target",
+        "response_type": "index",
+        "stop_reason": "non_priority_action",
+      },
+      "seq": 2,
+      "tool": "pass_priority",
+      "type": "tool_call",
+    },
+    {
       "cost_usd": 0.0,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 2,
+      "seq": 3,
       "tool_calls": [
         {
           "arguments": {
@@ -930,7 +1345,9 @@
         "choice": "0",
       },
       "game_seq": 7,
+      "mcp_seq": 2,
       "player": "TestPlayer",
+      "response_seq": 3,
       "result": {
         "action_pending": true,
         "action_taken": "selected_target_0",
@@ -1074,7 +1491,7 @@
           },
         ]
       },
-      "seq": 3,
+      "seq": 4,
       "tool": "choose_action",
       "type": "tool_call",
     },
@@ -1083,7 +1500,7 @@
       "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 4,
+      "seq": 5,
       "tool_calls": [
         {
           "arguments": {},
@@ -1097,7 +1514,9 @@
         "board_cursor": 2,
       },
       "game_seq": 7,
+      "mcp_seq": 3,
       "player": "TestPlayer",
+      "response_seq": 5,
       "result": {
         "action_pending": true,
         "action_type": "GAME_ASK",
@@ -1163,7 +1582,7 @@
           },
         ]
       },
-      "seq": 5,
+      "seq": 6,
       "tool": "pass_priority",
       "type": "tool_call",
     },
@@ -1172,7 +1591,7 @@
       "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 6,
+      "seq": 7,
       "tool_calls": [
         {
           "arguments": {
@@ -1185,10 +1604,161 @@
     },
     {
       "args": {
+        "until": "end_of_turn",
+      },
+      "game_seq": 9,
+      "mcp_seq": 1,
+      "player": "Opponent",
+      "result": {
+        "action_pending": true,
+        "action_type": "GAME_ASK",
+        "board": [
+          {
+            "hand": [
+              {
+                "id": "p3",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p4",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p5",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p6",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p7",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p8",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p9",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+            ],
+            "hand_size": 7,
+            "is_active": false,
+            "is_you": true,
+            "library_size": 53,
+            "life": 20,
+            "name": "Opponent",
+          },
+          {
+            "hand_size": 7,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 53,
+            "life": 20,
+            "name": "TestPlayer",
+          }
+        ],
+        "board_cursor": 1,
+        "context": "T1 ()",
+        "game_seq": 9,
+        "message": "Mulligan down to 6 cards?",
+        "respond_with": "choice=yes or choice=no",
+        "response_type": "boolean",
+        "stop_reason": "non_priority_action",
+        "your_hand": [
+          {
+            "is_land": true,
+            "name": "Mountain",
+            "rules": [
+              "{T}: Add {R}.",
+            ]
+          },
+          {
+            "is_land": true,
+            "name": "Mountain",
+            "rules": [
+              "{T}: Add {R}.",
+            ]
+          },
+          {
+            "is_land": true,
+            "name": "Mountain",
+            "rules": [
+              "{T}: Add {R}.",
+            ]
+          },
+          {
+            "is_land": true,
+            "name": "Mountain",
+            "rules": [
+              "{T}: Add {R}.",
+            ]
+          },
+          {
+            "is_land": true,
+            "name": "Mountain",
+            "rules": [
+              "{T}: Add {R}.",
+            ]
+          },
+          {
+            "is_land": true,
+            "name": "Mountain",
+            "rules": [
+              "{T}: Add {R}.",
+            ]
+          },
+          {
+            "is_land": true,
+            "name": "Mountain",
+            "rules": [
+              "{T}: Add {R}.",
+            ]
+          },
+        ]
+      },
+      "seq": 1,
+      "tool": "pass_priority",
+      "type": "tool_call",
+    },
+    {
+      "args": {
         "choice": "no",
       },
       "game_seq": 13,
+      "mcp_seq": 4,
       "player": "TestPlayer",
+      "response_seq": 7,
       "result": {
         "action_pending": true,
         "action_taken": "no",
@@ -1320,7 +1890,7 @@
         "response_type": "select",
         "success": true,
       },
-      "seq": 7,
+      "seq": 8,
       "tool": "choose_action",
       "type": "tool_call",
     },
@@ -1329,7 +1899,7 @@
       "game_seq": 13,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 8,
+      "seq": 9,
       "tool_calls": [
         {
           "arguments": {},
@@ -1340,10 +1910,111 @@
     },
     {
       "args": {
+        "choice": "no",
+      },
+      "game_seq": 14,
+      "mcp_seq": 2,
+      "player": "Opponent",
+      "result": {
+        "action_pending": true,
+        "action_taken": "no",
+        "action_type": "GAME_SELECT",
+        "board": [
+          {
+            "hand": [
+              {
+                "id": "p3",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p4",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p5",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p6",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p7",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p8",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p9",
+                "is_land": true,
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+            ],
+            "hand_size": 7,
+            "is_active": false,
+            "is_you": true,
+            "library_size": 53,
+            "life": 20,
+            "name": "Opponent",
+          },
+          {
+            "hand_size": 7,
+            "is_active": true,
+            "is_you": false,
+            "library_size": 53,
+            "life": 20,
+            "name": "TestPlayer",
+          }
+        ],
+        "board_cursor": 2,
+        "context": "T1 Precombat Main/Precombat Main (TestPlayer)",
+        "game_seq": 14,
+        "message": "Play instants and activated abilities",
+        "respond_with": "choice=yes (confirm) or choice=no (pass)",
+        "response_type": "boolean",
+        "success": true,
+      },
+      "seq": 2,
+      "tool": "choose_action",
+      "type": "tool_call",
+    },
+    {
+      "args": {
         "board_cursor": 3,
       },
       "game_seq": 19,
+      "mcp_seq": 5,
       "player": "TestPlayer",
+      "response_seq": 9,
       "result": {
         "action_pending": true,
         "action_type": "GAME_SELECT",
@@ -1475,7 +2146,7 @@
         "response_type": "select",
         "stop_reason": "playable_cards",
       },
-      "seq": 9,
+      "seq": 10,
       "tool": "pass_priority",
       "type": "tool_call",
     },
@@ -1484,7 +2155,7 @@
       "game_seq": 19,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 10,
+      "seq": 11,
       "tool_calls": [
         {
           "arguments": {
@@ -1500,7 +2171,9 @@
         "choice": "p14",
       },
       "game_seq": 23,
+      "mcp_seq": 6,
       "player": "TestPlayer",
+      "response_seq": 11,
       "result": {
         "action_pending": true,
         "action_taken": "selected_2",
@@ -1623,7 +2296,7 @@
         "success": true,
         "untapped_lands": 1,
       },
-      "seq": 11,
+      "seq": 12,
       "tool": "choose_action",
       "type": "tool_call",
     },
@@ -1632,7 +2305,7 @@
       "game_seq": 23,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 12,
+      "seq": 13,
       "tool_calls": [
         {
           "arguments": {},
@@ -1643,10 +2316,187 @@
     },
     {
       "args": {
+        "until": "end_of_turn",
+      },
+      "game_seq": 28,
+      "mcp_seq": 3,
+      "player": "Opponent",
+      "result": {
+        "action_pending": true,
+        "action_type": "GAME_SELECT",
+        "board": [
+          {
+            "hand": [
+              {
+                "id": "p3",
+                "is_land": true,
+                "name": "Mountain",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p4",
+                "is_land": true,
+                "name": "Mountain",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p5",
+                "is_land": true,
+                "name": "Mountain",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p6",
+                "is_land": true,
+                "name": "Mountain",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p7",
+                "is_land": true,
+                "name": "Mountain",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p8",
+                "is_land": true,
+                "name": "Mountain",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p9",
+                "is_land": true,
+                "name": "Mountain",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+              {
+                "id": "p23",
+                "is_land": true,
+                "name": "Mountain",
+                "playable": true,
+                "rules": [
+                  "{T}: Add {R}.",
+                ]
+              },
+            ],
+            "hand_size": 8,
+            "is_active": true,
+            "is_you": true,
+            "library_size": 52,
+            "life": 20,
+            "name": "Opponent",
+          },
+          {
+            "battlefield": [
+              {
+                "id": "p14",
+                "name": "Mountain",
+                "rules": [
+                  "{T}: Add {R}.",
+                ],
+                "tapped": false,
+              }
+            ],
+            "hand_size": 6,
+            "is_active": false,
+            "is_you": false,
+            "library_size": 53,
+            "life": 20,
+            "name": "TestPlayer",
+          }
+        ],
+        "board_cursor": 5,
+        "choices": [
+          {
+            "action": "land",
+            "id": "p3",
+            "index": 0,
+            "name": "Mountain",
+          },
+          {
+            "action": "land",
+            "id": "p4",
+            "index": 1,
+            "name": "Mountain",
+          },
+          {
+            "action": "land",
+            "id": "p5",
+            "index": 2,
+            "name": "Mountain",
+          },
+          {
+            "action": "land",
+            "id": "p6",
+            "index": 3,
+            "name": "Mountain",
+          },
+          {
+            "action": "land",
+            "id": "p7",
+            "index": 4,
+            "name": "Mountain",
+          },
+          {
+            "action": "land",
+            "id": "p8",
+            "index": 5,
+            "name": "Mountain",
+          },
+          {
+            "action": "land",
+            "id": "p9",
+            "index": 6,
+            "name": "Mountain",
+          },
+          {
+            "action": "land",
+            "id": "p23",
+            "index": 7,
+            "name": "Mountain",
+          }
+        ],
+        "context": "T1 Precombat Main/Precombat Main (Opponent) YOUR_MAIN",
+        "game_seq": 28,
+        "land_drops_used": 0,
+        "message": "Play spells and abilities",
+        "respond_with": "choice=pN to play, or choice=no to pass",
+        "response_type": "select",
+        "stop_reason": "turn_advanced",
+      },
+      "seq": 3,
+      "tool": "pass_priority",
+      "type": "tool_call",
+    },
+    {
+      "args": {
         "board_cursor": 6,
       },
       "game_seq": 29,
+      "mcp_seq": 7,
       "player": "TestPlayer",
+      "response_seq": 13,
       "result": {
         "action_pending": true,
         "action_type": "GAME_SELECT",
@@ -1758,7 +2608,7 @@
         "stop_reason": "playable_cards",
         "untapped_lands": 1,
       },
-      "seq": 13,
+      "seq": 14,
       "tool": "pass_priority",
       "type": "tool_call",
     },
@@ -1767,7 +2617,7 @@
       "game_seq": 29,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 14,
+      "seq": 15,
       "tool_calls": [
         {
           "arguments": {},
@@ -1781,7 +2631,9 @@
         "board_cursor": 7,
       },
       "game_seq": 29,
+      "mcp_seq": 8,
       "player": "TestPlayer",
+      "response_seq": 15,
       "result": {
         "action_pending": true,
         "action_type": "GAME_SELECT",
@@ -1810,7 +2662,7 @@
         "response_type": "select",
         "untapped_lands": 1,
       },
-      "seq": 15,
+      "seq": 16,
       "tool": "get_action_choices",
       "type": "tool_call",
     },
@@ -1819,7 +2671,7 @@
       "game_seq": 29,
       "player": "TestPlayer",
       "reasoning": null,
-      "seq": 16,
+      "seq": 17,
       "tool_calls": [
         {
           "arguments": {
@@ -1835,7 +2687,9 @@
         "choice": "no",
       },
       "game_seq": 33,
+      "mcp_seq": 9,
       "player": "TestPlayer",
+      "response_seq": 17,
       "result": {
         "action_pending": true,
         "action_taken": "passed_priority",
@@ -1947,8 +2801,37 @@
         "success": true,
         "untapped_lands": 1,
       },
-      "seq": 17,
+      "seq": 18,
       "tool": "choose_action",
+      "type": "tool_call",
+    },
+    {
+      "args": {
+        "until": "end_of_turn",
+      },
+      "game_seq": 36,
+      "mcp_seq": 4,
+      "player": "Opponent",
+      "result": {
+        "action_pending": false,
+        "game_over": true,
+        "game_seq": 36,
+        "stop_reason": "game_over",
+      },
+      "seq": 4,
+      "tool": "pass_priority",
+      "type": "tool_call",
+    },
+    {
+      "args": {},
+      "game_seq": 36,
+      "mcp_seq": 10,
+      "player": "TestPlayer",
+      "result": {
+        "success": true,
+      },
+      "seq": 19,
+      "tool": "concede",
       "type": "tool_call",
     }
   ],
@@ -1958,7 +2841,7 @@
       "model": "test/golden",
       "name": "TestPlayer",
       "tool_calls_failed": 0,
-      "tool_calls_ok": 8,
+      "tool_calls_ok": 10,
       "tools": [
         "get_game_log",
         "get_game_history",
@@ -1978,7 +2861,7 @@
       "name": "Opponent",
       "placement": 1,
       "tool_calls_failed": 0,
-      "tool_calls_ok": 0,
+      "tool_calls_ok": 4,
       "type": "replay",
     }
   ],
@@ -2138,6 +3021,135 @@
       ],
       "priority_player": null,
       "seq": 7,
+      "stack": [],
+      "step": null,
+      "turn": 1,
+    },
+    {
+      "active_player": null,
+      "phase": null,
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Badlands",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Lightning Bolt",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Lightning Bolt",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Memnite",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Mountain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plateau",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Taiga",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": null,
+      "seq": 9,
       "stack": [],
       "step": null,
       "turn": 1,
@@ -3459,6 +4471,144 @@
       ],
       "priority_player": "Opponent",
       "seq": 32,
+      "stack": [],
+      "step": "DECLARE_ATTACKERS",
+      "turn": 2,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "COMBAT",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p14",
+              "name": "Mountain",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Badlands",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Lightning Bolt",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Lightning Bolt",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Memnite",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plateau",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Taiga",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 33,
       "stack": [],
       "step": "DECLARE_ATTACKERS",
       "turn": 2,

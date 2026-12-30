@@ -365,7 +365,7 @@ async def test_scripted_chat_completion_skips_assert_action_steps():
     assert response.choices[0].message.tool_calls[0].function.arguments == '{"amounts": [1, 1]}'
 
 
-def test_strip_volatile_sorts_llm_events_by_seq_player():
+def test_strip_volatile_preserves_decision_event_indices():
     data = {
         "llm_events": [
             {
@@ -405,15 +405,15 @@ def test_strip_volatile_sorts_llm_events_by_seq_player():
 
     _strip_volatile(data)
 
-    # Sorted by (seq, player); wall-clock timing stripped before sorting.
+    # The event order is part of the decision evidence.
     events = data["llm_events"]
     assert all("ts" not in e for e in events)
     assert all("latency_ms" not in e for e in events)
     assert [(e["player"], e["seq"]) for e in events] == [
+        ("B", 2),
+        ("A", 2),
         ("A", 1),
         ("B", 1),
-        ("A", 2),
-        ("B", 2),
     ]
 
     trace = data["llmTrace"]

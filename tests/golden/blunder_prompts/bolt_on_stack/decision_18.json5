@@ -1,7 +1,7 @@
 {
-  "decision_index": 11,
-  "turn": 7,
-  "phase": "COMBAT",
+  "decision_index": 18,
+  "turn": 4,
+  "phase": "PRECOMBAT_MAIN",
   "player": "TestPlayer",
   "message": "Play instants and activated abilities",
   "system": "You are a Magic: The Gathering expert evaluating a single decision from a game replay.\n\
@@ -52,11 +52,11 @@ Return ONLY valid JSON — either `null` (no blunder) or a single annotation obj
 {\n\
   \"severity\": \"questionable\" | \"minor\" | \"moderate\" | \"major\",\n\
   \"description\": \"<what went wrong in concrete game terms>\",\n\
-  \"actionTaken\": \"<what they actually did>\",\n\
-  \"betterLine\": \"<what they should have done>\"\n\
+  \"action_taken\": \"<what they actually did>\",\n\
+  \"better_line\": \"<what they should have done>\"\n\
 }",
   "user": "## Game Overview\n\
-Game: dark_depths_combo\n\
+Game: bolt_on_stack\n\
 Format: Constructed - Legacy (Two Player Duel)\n\
   TestPlayer (test/golden)\n\
   Opponent (?)\n\
@@ -64,36 +64,34 @@ Format: Constructed - Legacy (Two Player Duel)\n\
 You are evaluating **TestPlayer**'s decision.\n\
 \n\
 ## Card Reference\n\
-- Dark Depths -- Legendary Snow Land: Dark Depths enters with ten ice counters on it. / {3}: Remove an ice counter from Dark Depths. / When Dark Depths has no ice counters on it, sacrifice it. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible.\n\
-- Thespian's Stage -- Land: {T}: Add {C}. / {2}, {T}: This land becomes a copy of target land, except it has this ability.\n\
-\n\
-## Prior Context (2 turn cycles ago)\n\
-\n\
-Board: Opponent: 20hp gy=[Mountain] | TestPlayer: 20hp bf=[Plains]\n\
-\n\
+- Badlands -- Land — Swamp Mountain: ({T}: Add {B} or {R}.)\n\
+- Lightning Bolt {R} -- Instant: Lightning Bolt deals 3 damage to any target.\n\
+- Memnite {0} -- Artifact Creature — Construct 1/1\n\
+- Plateau -- Land — Mountain Plains: ({T}: Add {R} or {W}.)\n\
+- Taiga -- Land — Mountain Forest: ({T}: Add {R} or {G}.)\n\
 \n\
 ## Decision\n\
 \n\
-[Decision 11, snapshot=47] Turn 7 COMBAT - TestPlayer\n\
-  Board: Opponent: 20hp hand=7 lib=50 gy=[Mountain, Mountain, Mountain] | TestPlayer: 20hp hand=[Plains, Plains, Plains, Plains, Plains, Plains] lib=50 bf=[Dark Depths (ice=10), Plains, Plains, Thespian's Stage (sick)]\n\
-  Untapped lands: 4\n\
+[Decision 18, snapshot=25] Turn 4 PRECOMBAT_MAIN - TestPlayer\n\
+  Board: Opponent: 20hp hand=8 lib=51 gy=[Mountain] | TestPlayer: 20hp hand=[Lightning Bolt, Lightning Bolt, Memnite, Plains, Plateau, Taiga] lib=52 bf=[Badlands (sick), Mountain]\n\
+  Untapped lands: 2\n\
   Message: Play instants and activated abilities\n\
-  Choices (2): Dark Depths [id=p10, activate], Thespian's Stage [id=p16, activate]\n\
+  Choices (2): Lightning Bolt [id=p11, cast, {R}], Lightning Bolt [id=p12, cast, {R}]\n\
 \n\
-  Chosen: Thespian's Stage\n\
+  Chosen: Lightning Bolt\n\
 \n\
 ## Tool Reference: choose_action\n\
 \n\
 Players respond to each pending action by calling choose_action. Respond to pending action. Blocks until an action is pending. Use choice for ID/index/yes/no, attackers/blockers for batch combat.\n\
 \n\
 Parameters:\n\
+- choice (string): ID (\"p3\"), index (\"0\"), or yes/no. yes=mulligan/confirm, no=keep/pass.\n\
 - amount (integer): Amount value (for amount actions)\n\
 - amounts (array): Multiple amount values (for multi_amount)\n\
-- auto_tap (boolean): Auto-tap mana (default true). Set false with mana_plan to require complete plan.\n\
 - pile (integer): Pile number: 1 or 2\n\
-- mana_plan (string): Comma-separated permanent IDs to tap for mana (e.g. \"p1,p5:1\"). :N selects ability on multi-ability lands. Pool colors (RED, BLUE, etc.) only SPEND existing pool mana, not produce. Auto-tap fills remaining pips.\n\
-- attackers (string): Batch attack: comma-separated IDs (e.g. \"p1,p2\") or \"all\". Auto-confirms.\n\
-- blockers (string): Batch block: comma-separated \"blocker:attacker\" pairs (e.g. \"p5:p1,p6:p2\"). Auto-confirms.\n\
 - text (string): Text value for GAME_CHOOSE_CHOICE (pick option by name)\n\
-- choice (string): ID (\"p3\"), index (\"0\"), or yes/no. yes=mulligan/confirm, no=keep/pass.",
+- mana_plan (string): Comma-separated permanent IDs to tap for mana (e.g. \"p1,p5:1\"). :N selects ability on multi-ability lands. Pool colors (RED, BLUE, etc.) only SPEND existing pool mana, not produce. Auto-tap fills remaining pips.\n\
+- auto_tap (boolean): Auto-tap mana (default true). Set false with mana_plan to require complete plan.\n\
+- attackers (string): Batch attack: comma-separated IDs (e.g. \"p1,p2\") or \"all\". Auto-confirms.\n\
+- blockers (string): Batch block: comma-separated \"blocker:attacker\" pairs (e.g. \"p5:p1,p6:p2\"). Auto-confirms.",
 }
