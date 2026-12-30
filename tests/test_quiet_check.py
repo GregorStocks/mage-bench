@@ -44,7 +44,7 @@ def test_make_check_runs_java_unit_tests_through_test_java() -> None:
     assert makefile.count(".PHONY: test-java") == 1
     assert makefile.count("\ntest-java:") == 1
 
-    assert "TEST_JAVA_MODULES := Mage.Server,Mage.Client.Bridge,Mage.Client.Observer" in makefile
+    assert "TEST_JAVA_MODULES := Mage.Server,Mage.Client.Bridge,Mage.Client.Observer,Mage.GameService" in makefile
     assert "PL ?= $(TEST_JAVA_MODULES)" in makefile
     # The install pass must build the dependency chain from the reactor (-am)
     # so tests never compile against stale org.mage jars in the local repo.

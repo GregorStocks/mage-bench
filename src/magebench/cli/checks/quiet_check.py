@@ -85,6 +85,7 @@ TARGET_TRIGGERS: dict[str, list[str]] = {
         "Mage.Client/",
         "Mage.Client.Bridge/",
         "Mage.Client.Observer/",
+        "Mage.GameService/",
         "pom.xml",
     ],
     "test-js": ["website/"],

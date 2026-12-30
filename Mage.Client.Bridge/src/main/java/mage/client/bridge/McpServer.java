@@ -12,7 +12,6 @@ import org.apache.log4j.Logger;
 import mage.client.bridge.tools.*;
 
 import java.io.IOException;
-import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -21,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 
 /**
  * MCP (Model Context Protocol) server using HTTP transport.
@@ -90,7 +90,8 @@ public class McpServer {
             // pass_priority blocked the only handler thread, making the
             // subsequent concede unreachable until the HTTP socket timed out.
             httpServer.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
-            httpServer.createContext("/mcp", this::handleHttpRequest);
+            httpServer.createContext("/mcp", exchange ->
+                    handleHttpRequest(exchange, body -> dispatch(body, client.getCallbackHandler())));
             httpServer.start();
             logger.info("MCP HTTP server started on port " + port);
 
@@ -123,16 +124,32 @@ public class McpServer {
         }
     }
 
-    private void handleHttpRequest(HttpExchange exchange) throws IOException {
-        // Only accept POST
-        if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
-            exchange.sendResponseHeaders(405, -1);
-            exchange.close();
-            return;
+    record Reply(int status, byte[] body) {
+        Reply(int status) {
+            this(status, new byte[0]);
         }
+    }
 
-        String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+    static void handleHttpRequest(HttpExchange exchange, Function<String, Reply> dispatch) throws IOException {
+        try (exchange) {
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                exchange.sendResponseHeaders(405, -1);
+                return;
+            }
+            // A slow network peer must not keep a seat occupied while reading or writing.
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            Reply reply = dispatch.apply(body);
+            if (reply.body.length == 0) {
+                exchange.sendResponseHeaders(reply.status, -1);
+                return;
+            }
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(reply.status, reply.body.length);
+            exchange.getResponseBody().write(reply.body);
+        }
+    }
 
+    Reply dispatch(String body, BridgeCallbackHandler handler) {
         try {
             JsonObject message = JsonParser.parseString(body).getAsJsonObject();
             String method = message.has("method") ? message.get("method").getAsString() : null;
@@ -142,9 +159,7 @@ public class McpServer {
             // Handle notifications (no id) — return 202 Accepted
             if (id == null) {
                 handleNotification(method);
-                exchange.sendResponseHeaders(202, -1);
-                exchange.close();
-                return;
+                return new Reply(202);
             }
 
             // Handle requests (have id) — return JSON-RPC response
@@ -153,30 +168,20 @@ public class McpServer {
             response.put("id", id);
 
             try {
-                Object result = handleRequest(method, params);
+                Object result = handleRequest(method, params, handler);
                 response.put("result", result);
             } catch (Exception e) {
                 logger.warn("[" + client.getUsername() + "] MCP request failed (" + method + "): " + e.getMessage());
                 response.put("error", errorObject(-32603, exceptionMessage(e)));
             }
 
-            byte[] responseBytes = gson.toJson(response).getBytes(StandardCharsets.UTF_8);
-            exchange.getResponseHeaders().set("Content-Type", "application/json");
-            exchange.sendResponseHeaders(200, responseBytes.length);
-            try (OutputStream os = exchange.getResponseBody()) {
-                os.write(responseBytes);
-            }
+            return new Reply(200, gson.toJson(response).getBytes(StandardCharsets.UTF_8));
         } catch (Exception e) {
             logger.error("Error handling MCP HTTP request", e);
-            byte[] errorBytes = gson.toJson(Map.of(
+            return new Reply(200, gson.toJson(Map.of(
                     "jsonrpc", "2.0",
                     "error", errorObject(-32700, "Parse error: " + exceptionMessage(e))
-            )).getBytes(StandardCharsets.UTF_8);
-            exchange.getResponseHeaders().set("Content-Type", "application/json");
-            exchange.sendResponseHeaders(200, errorBytes.length);
-            try (OutputStream os = exchange.getResponseBody()) {
-                os.write(errorBytes);
-            }
+            )).getBytes(StandardCharsets.UTF_8));
         }
     }
 
@@ -201,11 +206,11 @@ public class McpServer {
         }
     }
 
-    private Object handleRequest(String method, JsonObject params) {
+    private Object handleRequest(String method, JsonObject params, BridgeCallbackHandler handler) {
         return switch (method) {
             case "initialize" -> handleInitialize();
             case "tools/list" -> handleToolsList();
-            case "tools/call" -> handleToolsCall(params);
+            case "tools/call" -> handleToolsCall(params, handler);
             default -> throw new RuntimeException("Unknown method: " + method);
         };
     }
@@ -223,7 +228,7 @@ public class McpServer {
         return Map.of("tools", registry.getDefinitions());
     }
 
-    private Map<String, Object> handleToolsCall(JsonObject params) {
+    private Map<String, Object> handleToolsCall(JsonObject params, BridgeCallbackHandler handler) {
         String toolName = params.has("name") && !params.get("name").isJsonNull()
                 ? params.get("name").getAsString() : null;
         if (toolName == null) {
@@ -231,7 +236,7 @@ public class McpServer {
         }
         JsonObject arguments = params.has("arguments") ? params.getAsJsonObject("arguments") : new JsonObject();
 
-        Map<String, Object> toolResult = registry.call(toolName, arguments, client.getCallbackHandler());
+        Map<String, Object> toolResult = registry.call(toolName, arguments, handler);
 
         // Format as MCP tool result
         return Map.of(

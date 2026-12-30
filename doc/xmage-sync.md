@@ -62,6 +62,8 @@ Update the base in these instructions for the following import.
   A missing set or collector number, including an unmatched suffix, must produce an import error.
 - Keep watch failures structured through `WatchResult`. Apply upstream spectator access rules without exposing ban details to players.
 - Open the human response window before prompting the client. Resetting answers must preserve asynchronous commands.
+  Check for abort under the response lock before waiting, including cancellation during the starting player prompt.
+- Keep the game service's loopback server startup and packaged plugin loading working without a desktop distribution.
 - Check the game event collector, bridge event cursors, short IDs, deterministic test decks, oracle text and hidden information.
   Assess whether any changes to priority or tool semantics require a harness epoch update.
 

@@ -221,13 +221,18 @@ verify-decks:
 # TEST-filtered runs require an explicit PL= (surefire fails in modules without
 # the class) and disable the build cache so a partial test run is never cached
 # (and later replayed) as the module's full test result.
-TEST_JAVA_MODULES := Mage.Server,Mage.Client.Bridge,Mage.Client.Observer
+TEST_JAVA_MODULES := Mage.Server,Mage.Client.Bridge,Mage.Client.Observer,Mage.GameService
 PL ?= $(TEST_JAVA_MODULES)
 .PHONY: test-java
 test-java:
 	$(if $(and $(TEST),$(filter file,$(origin PL))),$(error TEST= requires PL=<module> so the filter targets the module containing the test))
 	$(MVN_LOCKED) -q -pl $(PL) -am -DskipTests -T 1C install
 	$(MVN_LOCKED) test -pl $(PL) $(if $(TEST),-Dtest="$(TEST)" -Dmaven.build.cache.enabled=false,)
+
+.PHONY: build-game-service
+build-game-service:
+	$(MVN_LOCKED) -q -pl Mage.GameService -am -DskipTests -T 1C package
+
 # Analyze a game for blunders using Opus 4.6 via OpenRouter
 # Usage: make blunders GAME=game_20260214_185313_g1
 #        make blunders GAME=website/public/games/game_20260214_185313_g1.json.gz

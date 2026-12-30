@@ -3700,6 +3700,8 @@ class BridgeCallbackHandlerTest {
             client.awaitCallbackListenerIdle();
             first.awaitProcessorIdle();
             assertThat(first.concede()).isTrue();
+            first.releaseSeat();
+            assertThat(first.gameEnded()).isTrue();
 
             first.joinNextTable(joinTableDeckPath(), secondTable, "Bob");
             BridgeCallbackHandler second = client.getCallbackHandler();
@@ -3727,9 +3729,11 @@ class BridgeCallbackHandlerTest {
                 client.onCallback(new ClientCallback(ClientCallbackMethod.USER_REQUEST_DIALOG, otherGame, request, false));
             }
             client.onCallback(new ClientCallback(ClientCallbackMethod.GAME_INIT, secondGame, gameView(1), false));
+            assertThat(second.awaitReady(secondTable)).isEqualTo(secondGame);
             client.awaitCallbackListenerIdle();
             second.awaitProcessorIdle();
 
+            assertThat(second.gameEnded()).isFalse();
             assertThat(seats).containsExactly("Alice", "Bob");
             assertThat(games).containsExactly(firstGame, secondGame);
             assertThat(grants).containsExactly(secondGame);

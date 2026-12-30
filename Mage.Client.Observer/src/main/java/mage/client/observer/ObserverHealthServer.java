@@ -3,7 +3,9 @@ package mage.client.observer;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
+import mage.remote.WorkerControl;
 import org.apache.log4j.Logger;
 
 import java.io.IOException;
@@ -41,11 +43,16 @@ final class ObserverHealthServer implements AutoCloseable {
         httpServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         // A blocked watch/end request must not prevent cancellation.
         httpServer.setExecutor(Thread::startVirtualThread);
-        httpServer.createContext("/wait-for-commands", exchange -> handleReady(exchange, commandsReady));
-        httpServer.createContext("/health", exchange -> handleReady(exchange, lobbyReady));
+        register("/wait-for-commands", exchange -> handleReady(exchange, commandsReady));
+        register("/health", exchange -> handleReady(exchange, lobbyReady));
         for (String path : new String[]{"/create-table", "/start-match", "/watch", "/wait-for-game-end", "/finish-game"}) {
-            httpServer.createContext(path, this::handleCommand);
+            register(path, this::handleCommand);
         }
+    }
+
+    private void register(String path, HttpHandler handler) {
+        httpServer.createContext(path, Boolean.getBoolean("xmage.observer.managed")
+                ? WorkerControl.authenticated(handler) : handler);
     }
 
     public void start() {
@@ -155,7 +162,9 @@ final class ObserverHealthServer implements AutoCloseable {
             sendJson(exchange, 500, Map.of("error", e.toString()));
             return;
         }
-        sendJson(exchange, 200, Map.of("tableId", game.tableId.toString()));
+        UUID gameId = game.gameId;
+        sendJson(exchange, 200, gameId == null ? Map.of("tableId", game.tableId.toString())
+                : Map.of("tableId", game.tableId.toString(), "gameId", gameId.toString()));
     }
 
     private synchronized ObserverGame dispatch(String command, JsonObject req) throws Exception {

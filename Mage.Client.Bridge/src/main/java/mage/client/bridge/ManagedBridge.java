@@ -1,0 +1,148 @@
+package mage.client.bridge;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import mage.remote.WorkerControl;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Phaser;
+import java.util.concurrent.TimeUnit;
+
+/** A private worker control listener and a separate, player-only MCP listener. */
+final class ManagedBridge implements AutoCloseable {
+    private static final Gson JSON = new Gson();
+    private final BridgeMageClient client;
+    private final McpServer mcp;
+    private final HttpServer control;
+    private final HttpServer players;
+    private volatile Seat current;
+
+    ManagedBridge(BridgeMageClient client) throws IOException {
+        this.client = client;
+        this.mcp = new McpServer(client);
+        var loopback = new InetSocketAddress("127.0.0.1", 0);
+        control = HttpServer.create(loopback, 0);
+        control.setExecutor(Thread::startVirtualThread);
+        control.createContext("/", WorkerControl.authenticated(this::command));
+        players = HttpServer.create(loopback, 0);
+        players.setExecutor(Thread::startVirtualThread);
+        players.createContext("/", exchange -> McpServer.handleHttpRequest(exchange,
+                body -> play(exchange.getRequestURI().getRawPath(), body)));
+    }
+
+    void start(Path portFile) throws IOException {
+        players.start();
+        control.start();
+        WorkerControl.publishPort(portFile, control.getAddress().getPort());
+    }
+
+    @Override
+    public void close() {
+        players.stop(0);
+        control.stop(0);
+    }
+
+    private void command(HttpExchange exchange) throws IOException {
+        try (exchange) {
+            if (!"POST".equals(exchange.getRequestMethod())) {
+                exchange.sendResponseHeaders(405, -1);
+                return;
+            }
+            int status = 200;
+            Map<String, ?> result;
+            try {
+                JsonObject body = JSON.fromJson(
+                        new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8), JsonObject.class);
+                UUID table = UUID.fromString(body.get("tableId").getAsString());
+                result = switch (exchange.getRequestURI().getPath()) {
+                    case "/join" -> join(table, body);
+                    case "/ready" -> ready(table);
+                    case "/release" -> release(table);
+                    default -> throw new IllegalArgumentException("Unknown bridge command");
+                };
+            } catch (Exception failure) {
+                status = 500;
+                result = Map.of("error", failure.toString());
+            }
+            byte[] response = JSON.toJson(result).getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(status, response.length);
+            exchange.getResponseBody().write(response);
+        }
+    }
+
+    private synchronized Map<String, ?> join(UUID table, JsonObject body) {
+        if (current != null) {
+            throw new IllegalStateException("Previous seat has not been released");
+        }
+        String name = body.get("name").getAsString();
+        client.getCallbackHandler().joinNextTable(body.get("deck").getAsString(), table, name);
+        BridgeCallbackHandler handler = client.getCallbackHandler();
+        handler.setBridgeLogPath(body.get("bridgeLog").getAsString());
+        current = new Seat(table, handler);
+        return Map.of("login", client.getUsername());
+    }
+
+    private Seat requireSeat(UUID table) {
+        Seat seat = current;
+        if (seat == null || !seat.table.equals(table)) {
+            throw new IllegalStateException("No seat for table " + table);
+        }
+        return seat;
+    }
+
+    private Map<String, ?> ready(UUID table) throws Exception {
+        Seat seat = requireSeat(table);
+        UUID game = seat.handler.awaitReady(table);
+        return Map.of("gameId", game, "endpoint", "http://127.0.0.1:" + players.getAddress().getPort() + seat.path);
+    }
+
+    private synchronized Map<String, ?> release(UUID table) throws Exception {
+        Seat seat = requireSeat(table);
+        current = null;
+        seat.drain();
+        seat.handler.releaseSeat();
+        return Map.of("released", true);
+    }
+
+    private McpServer.Reply play(String path, String body) {
+        Seat seat;
+        synchronized (this) {
+            seat = current;
+            if (seat == null || !seat.path.equals(path) || seat.handler.gameEnded()) {
+                return new McpServer.Reply(410);
+            }
+            seat.calls.register();
+        }
+        try {
+            return mcp.dispatch(body, seat.handler);
+        } finally {
+            seat.calls.arriveAndDeregister();
+        }
+    }
+
+    /** A request admitted before revocation cannot follow the client to its next table. */
+    private static final class Seat {
+        final UUID table;
+        final BridgeCallbackHandler handler;
+        final String path = "/mcp/" + UUID.randomUUID();
+        final Phaser calls = new Phaser(1);
+
+        Seat(UUID table, BridgeCallbackHandler handler) {
+            this.table = table;
+            this.handler = handler;
+        }
+
+        void drain() throws Exception {
+            int phase = calls.arriveAndDeregister();
+            calls.awaitAdvanceInterruptibly(phase, 20, TimeUnit.SECONDS);
+        }
+    }
+}

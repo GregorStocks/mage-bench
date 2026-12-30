@@ -1,0 +1,122 @@
+package mage.gameservice;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class LiveGameTest {
+    @TempDir Path directory;
+
+    private JsonObject request() throws IOException {
+        Path deck = Files.createFile(directory.resolve("deck.dck"));
+        return new Gson().toJsonTree(Map.of(
+                "gameDir", directory.toString(), "gameType", "Two Player Duel",
+                "deckType", "Constructed - Legacy", "skipInitShuffling", true,
+                "choosingPlayer", "Alpha", "timeoutSeconds", 60, "players", List.of(
+                        Map.of("name", "Alpha", "type", "cpu", "deck", deck.toString()),
+                        Map.of("name", "Bravo", "type", "cpu", "deck", deck.toString())))).getAsJsonObject();
+    }
+
+    private static CompletableFuture<JsonObject> reply(String key) {
+        JsonObject body = new JsonObject();
+        body.addProperty(key, UUID.randomUUID().toString());
+        return CompletableFuture.completedFuture(body);
+    }
+
+    @Test
+    void engineErrorTakesPrecedenceOverResultAndIsReadAfterRelease() throws Exception {
+        LiveGame game = new LiveGame(GameRequest.parse(request(), 0), (path, body, timeout) -> switch (path) {
+            case "/create-table" -> reply("tableId");
+            case "/start-match" -> reply("gameId");
+            case "/wait-for-game-end" -> CompletableFuture.completedFuture(new JsonObject());
+            case "/finish-game" -> {
+                try {
+                    Files.writeString(directory.resolve("server_game_events.jsonl"),
+                            """
+                            {"type":"game_end","winner":null,"error":"critical test failure"}
+                            """);
+                } catch (IOException failure) {
+                    yield CompletableFuture.failedFuture(failure);
+                }
+                yield CompletableFuture.completedFuture(new JsonObject());
+            }
+            default -> throw new AssertionError(path);
+        }, List.of());
+
+        var terminal = game.run();
+        assertThat(terminal.status()).isEqualTo("failed");
+        assertThat(terminal.error()).isEqualTo("critical test failure");
+        assertThat(terminal.winner()).isNull();
+        assertThat(game.reusable()).isTrue();
+    }
+
+    @Test
+    void cancellationWhileCreatingStillReleasesTheAllocatedTable() throws Exception {
+        var creating = new CompletableFuture<Void>();
+        var created = new CompletableFuture<JsonObject>();
+        var closing = new CompletableFuture<Void>();
+        var closed = new CompletableFuture<JsonObject>();
+        LiveGame game = new LiveGame(GameRequest.parse(request(), 0), (path, body, timeout) -> switch (path) {
+            case "/create-table" -> {
+                creating.complete(null);
+                yield created;
+            }
+            case "/finish-game" -> {
+                closing.complete(null);
+                yield closed;
+            }
+            default -> throw new AssertionError(path);
+        }, List.of());
+        var result = CompletableFuture.supplyAsync(game::run, Thread::startVirtualThread);
+        creating.get(5, TimeUnit.SECONDS);
+        game.cancel();
+        created.complete(reply("tableId").join());
+        closing.get(5, TimeUnit.SECONDS);
+        assertThat(game.view().status()).isEqualTo("closing");
+        assertThat(game.ready).isNotDone();
+        assertThat(result).isNotDone();
+        closed.complete(new JsonObject());
+        assertThat(result.get(5, TimeUnit.SECONDS).status()).isEqualTo("cancelled");
+        assertThat(game.reusable()).isTrue();
+    }
+
+    @Test
+    void uncertainCleanupRetiresTheSlotAndPreservesBothErrors() throws Exception {
+        LiveGame game = new LiveGame(GameRequest.parse(request(), 0), (path, body, timeout) -> switch (path) {
+            case "/create-table" -> reply("tableId");
+            case "/start-match" -> CompletableFuture.failedFuture(new Worker.Rejected("start rejected"));
+            case "/finish-game" -> CompletableFuture.failedFuture(new IOException("lost finish response"));
+            default -> throw new AssertionError(path);
+        }, List.of());
+        var terminal = game.run();
+        assertThat(terminal.status()).isEqualTo("failed");
+        assertThat(terminal.error()).contains("start rejected", "lost finish response");
+        assertThat(game.reusable()).isFalse();
+    }
+
+    @Test
+    void invalidSeatAndDeadlineAreRejectedBeforeAllocation() throws Exception {
+        var body = request();
+        var seat = body.getAsJsonArray("players").get(1).getAsJsonObject();
+        seat.addProperty("name", "ALPHA");
+        assertThatThrownBy(() -> GameRequest.parse(body, 1)).hasMessageContaining("Duplicate player");
+        seat.addProperty("name", "Bravo");
+        seat.addProperty("type", "agent");
+        assertThatThrownBy(() -> GameRequest.parse(body, 0)).hasMessageContaining("Too many agent seats");
+        body.addProperty("timeoutSeconds", 0);
+        assertThatThrownBy(() -> GameRequest.parse(body, 1)).hasMessageContaining("timeoutSeconds");
+    }
+}

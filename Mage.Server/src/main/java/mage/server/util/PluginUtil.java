@@ -30,6 +30,15 @@ public class PluginUtil {
     public static final PluginClassLoader classLoader = new PluginClassLoader();
 
     public static Class<?> loadPlugin(Plugin plugin, String lookupClassName) {
+        // The packaged game service declares these plugins as Maven runtime
+        // dependencies. It has no desktop distribution's plugins directory.
+        if (Boolean.getBoolean("xmage.server.classpathPlugins")) {
+            try {
+                return Class.forName(lookupClassName);
+            } catch (ClassNotFoundException missing) {
+                throw new IllegalStateException("Missing service plugin " + lookupClassName, missing);
+            }
+        }
         try {
             logger.debug("Loading plugin: " + lookupClassName + " from " + plugin.getJar());
             if (plugin.getName() == null || plugin.getName().isEmpty()
