@@ -3,6 +3,8 @@ package mage.gameservice;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import mage.client.util.AiPuppeteerConfig;
+import mage.constants.MatchBufferTime;
+import mage.constants.MatchTimeLimit;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,7 +14,8 @@ import java.util.Map;
 
 /** Inputs are resolved by the caller. One service game always owns a single XMage game. */
 record GameRequest(Path directory, AiPuppeteerConfig match, String choosingPlayer,
-                   boolean skipInitShuffling, int timeoutSeconds) {
+                   boolean skipInitShuffling, int timeoutSeconds, MatchTimeLimit timeLimit,
+                   MatchBufferTime bufferTime, int customStartLife) {
     private static final Gson JSON = new Gson();
 
     static GameRequest parse(JsonObject body, int agentsPerTable) {
@@ -27,6 +30,7 @@ record GameRequest(Path directory, AiPuppeteerConfig match, String choosingPlaye
         var names = new HashSet<String>();
         for (var seat : match.getPlayers()) {
             require(seat != null && seat.name != null && !seat.name.isBlank(), "Missing player name");
+            require(!seat.name.contains("/") && !seat.name.contains("\\"), "Invalid player name " + seat.name);
             require(names.add(seat.name.toLowerCase(Locale.ROOT)), "Duplicate player " + seat.name);
             if ("agent".equals(seat.type)) {
                 seat.type = "bridge";
@@ -34,6 +38,8 @@ record GameRequest(Path directory, AiPuppeteerConfig match, String choosingPlaye
             var type = seat.getPlayerType();
             require(type.isWorkablePlayer() && type.isAI() == seat.isBot() && (seat.ai == null || seat.isBot()),
                     "Invalid AI for " + seat.name);
+            require(seat.maxInteractionsPerTurn == null || (seat.isHeadless() && seat.maxInteractionsPerTurn > 0),
+                    "Invalid maxInteractionsPerTurn for " + seat.name);
             require(seat.deck != null && Path.of(seat.deck).isAbsolute() && Files.isRegularFile(Path.of(seat.deck)),
                     "Expected an absolute deck file for " + seat.name);
         }
@@ -43,13 +49,24 @@ record GameRequest(Path directory, AiPuppeteerConfig match, String choosingPlaye
                 "Unknown choosingPlayer");
         Path directory = Path.of(string(body, "gameDir"));
         require(directory.isAbsolute(), "gameDir must be absolute");
-        require(body.has("timeoutSeconds") && body.get("timeoutSeconds").isJsonPrimitive()
-                && body.getAsJsonPrimitive("timeoutSeconds").isNumber(), "Missing timeoutSeconds");
-        int timeout = Integer.parseInt(body.get("timeoutSeconds").getAsString());
+        int timeout = integer(body, "timeoutSeconds");
         require(timeout > 0, "timeoutSeconds must be positive");
         require(body.has("skipInitShuffling") && body.get("skipInitShuffling").isJsonPrimitive()
                 && body.getAsJsonPrimitive("skipInitShuffling").isBoolean(), "Missing skipInitShuffling");
-        return new GameRequest(directory.normalize(), match, choosing, body.get("skipInitShuffling").getAsBoolean(), timeout);
+        MatchTimeLimit limit = body.has("matchTimeLimit")
+                ? MatchTimeLimit.valueOf(string(body, "matchTimeLimit")) : MatchTimeLimit.NONE;
+        MatchBufferTime buffer = body.has("matchBufferTime")
+                ? MatchBufferTime.valueOf(string(body, "matchBufferTime")) : MatchBufferTime.NONE;
+        int life = body.has("customStartLife") ? integer(body, "customStartLife") : 0;
+        require(life >= 0, "customStartLife must be nonnegative");
+        return new GameRequest(directory.normalize(), match, choosing, body.get("skipInitShuffling").getAsBoolean(),
+                timeout, limit, buffer, life);
+    }
+
+    private static int integer(JsonObject body, String key) {
+        require(body.has(key) && body.get(key).isJsonPrimitive() && body.getAsJsonPrimitive(key).isNumber(),
+                "Expected integer " + key);
+        return Integer.parseInt(body.get(key).getAsString());
     }
 
     private static String string(JsonObject body, String key) {
@@ -66,6 +83,7 @@ record GameRequest(Path directory, AiPuppeteerConfig match, String choosingPlaye
 
     Map<String, Object> tableOptions(int timeout) {
         return Map.of("gameDir", directory.toString(), "playersConfig", match, "timeout", timeout,
-                "choosingPlayer", choosingPlayer, "skipInitShuffling", skipInitShuffling, "winsNeeded", 1);
+                "choosingPlayer", choosingPlayer, "skipInitShuffling", skipInitShuffling, "winsNeeded", 1,
+                "matchTimeLimit", timeLimit.name(), "matchBufferTime", bufferTime.name(), "customStartLife", customStartLife);
     }
 }

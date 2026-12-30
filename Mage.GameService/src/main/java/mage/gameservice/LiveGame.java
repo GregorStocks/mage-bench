@@ -211,8 +211,16 @@ final class LiveGame {
         for (int i = 0; i < agents.size(); i++) {
             checkCancelled();
             var player = agents.get(i);
-            var reply = allocate(clients.get(i), "/join", Map.of("tableId", tableId, "name", player.name,
-                    "deck", player.deck, "bridgeLog", request.directory().resolve("seat-" + i + ".jsonl").toString()));
+            var join = new JsonObject();
+            join.addProperty("tableId", tableId.toString());
+            join.addProperty("name", player.name);
+            join.addProperty("deck", player.deck);
+            join.addProperty("bridgeLog", request.directory().resolve("seat-" + i + ".jsonl").toString());
+            join.addProperty("errorLog", request.directory().resolve(player.name + "_errors.log").toString());
+            if (player.maxInteractionsPerTurn != null) {
+                join.addProperty("maxInteractionsPerTurn", player.maxInteractionsPerTurn);
+            }
+            var reply = allocate(clients.get(i), "/join", join);
             logins.add(reply.get("login").getAsString());
         }
         checkCancelled();

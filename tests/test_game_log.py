@@ -60,6 +60,13 @@ def test_parse_ts_empty():
     assert _parse_ts("") is None
 
 
+def test_merge_rejects_truncated_player_trace(tmp_path):
+    (tmp_path / "Alice_llm.jsonl").write_text('{"type":"game_start"}\n{"type":')
+    with pytest.raises(ValueError, match=r"Alice_llm.jsonl:2: invalid game log entry"):
+        merge_game_log(tmp_path)
+    assert not (tmp_path / "game.jsonl").exists()
+
+
 def test_merge_game_log_invalid_timestamp_raises():
     with tempfile.TemporaryDirectory() as tmpdir:
         game_dir = Path(tmpdir)

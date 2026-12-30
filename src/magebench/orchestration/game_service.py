@@ -5,8 +5,9 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -17,6 +18,7 @@ from magebench.common.process_manager import jvm_oom_preexec_fn, kill_tree
 
 # The service can spend 30 seconds finishing a table and another 30 draining seats.
 _CLEANUP_SECONDS = 90
+_WATCH_PRINT_LOCK = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -26,11 +28,12 @@ class Seat:
     endpoint: str = field(repr=False)
 
 
-@dataclass(frozen=True)
+@dataclass
 class Game:
     game_id: str
     xmage_game_id: str
     seats: tuple[Seat, ...]
+    winner: str | None = field(init=False, default=None)
 
 
 @dataclass(frozen=True)
@@ -50,9 +53,8 @@ class GameService:
             timeout=timeout,
             trust_env=False,
         )
-        if response.status_code == 202:
-            raise TimeoutError(f"Game still running after {method} {path}")
-        if response.status_code not in (200, 201):
+        expected = (200, 202) if "/await?" in path else (200, 201)
+        if response.status_code not in expected:
             raise RuntimeError(f"{method} {path} returned HTTP {response.status_code}: {response.text}")
         record = response.json()
         if not isinstance(record, dict):
@@ -64,7 +66,9 @@ class GameService:
         # A CPU-only game can already be finishing by the time the HTTP request returns.
         if record["status"] not in ("running", "closing", "completed"):
             raise RuntimeError(f"Game {record['gameId']} {record['status']} during startup: {record['error']}")
-        print(f"Watch game: {record['watchCommand']}", flush=True)
+        # Concurrent POSTs can finish together. Keep each command on its own line.
+        with _WATCH_PRINT_LOCK:
+            print(f"Watch game: {record['watchCommand']}", flush=True)
         return Game(record["gameId"], record["xmageGameId"], tuple(Seat(**seat) for seat in record["seats"]))
 
     def cancel(self, game: Game) -> None:
@@ -73,13 +77,22 @@ class GameService:
             raise RuntimeError(f"Game {game.game_id} {record['status']} during cancellation: {record['error']}")
 
     @contextmanager
-    def play(self, request: dict) -> Iterator[Game]:
+    def play(self, request: dict, *, check_players: Callable[[], None] | None = None) -> Iterator[Game]:
         """Publish the result only after release. Cancel before the caller joins any blocked player threads."""
         game = self.create(request)
         try:
             yield game
-            timeout = request["timeoutSeconds"] + _CLEANUP_SECONDS
-            result = self._request("GET", f"/games/{game.game_id}/await?timeout={timeout}", timeout + 5)
+            # Short long-polls let a failed player abort its table even when XMage
+            # is waiting for that player's decision. Replays can wait in one call.
+            timeout = 1 if check_players is not None else request["timeoutSeconds"] + _CLEANUP_SECONDS
+            while True:
+                if check_players is not None:
+                    check_players()
+                result = self._request("GET", f"/games/{game.game_id}/await?timeout={timeout}", timeout + 5)
+                if result["status"] not in ("running", "closing"):
+                    break
+                if check_players is None:
+                    raise TimeoutError(f"Game still running after {timeout}s: {game.game_id}")
         except BaseException as primary:
             try:
                 self.cancel(game)
@@ -88,6 +101,8 @@ class GameService:
             raise
         if result["status"] != "completed":
             raise RuntimeError(f"Game {game.game_id} {result['status']}: {result['error']}")
+
+        game.winner = result["winner"]
 
 
 def _wait_for_service(proc: subprocess.Popen[bytes], run: Path, timeout: float) -> GameService:
@@ -105,7 +120,7 @@ def _wait_for_service(proc: subprocess.Popen[bytes], run: Path, timeout: float) 
 
 @contextmanager
 def start_game_service(
-    project_root: Path, *, tables: int, agents_per_table: int, allowed_sets: str, run_dir: Path
+    project_root: Path, *, tables: int, agents_per_table: int, run_dir: Path, allowed_sets: str | None = None
 ) -> Iterator[GameService]:
     """Start the packaged service once and reap it even if readiness or shutdown fails."""
     run_dir.mkdir(mode=0o700, parents=True)
@@ -113,7 +128,7 @@ def start_game_service(
     jar = project_root / "Mage.GameService" / "target" / "mage-game-service.jar"
     command = [
         "java",
-        f"-Dxmage.sets.allowed={allowed_sets}",
+        *([f"-Dxmage.sets.allowed={allowed_sets}"] if allowed_sets is not None else []),
         "-jar",
         str(jar),
         str(run_dir / "service"),
@@ -125,6 +140,7 @@ def start_game_service(
         proc = subprocess.Popen(
             command,
             cwd=project_root,
+            start_new_session=True,
             stdout=log,
             stderr=subprocess.STDOUT,
             env=env,

@@ -107,7 +107,7 @@ class Scenario:
         self.record("await")
         if self.status == "completed":
             self._write_logs()
-        return httpx2.Response(200, json={"status": self.status, "error": "game error"})
+        return httpx2.Response(200, json={"status": self.status, "winner": None, "error": "game error"})
 
     def _write_logs(self) -> None:
         (self.game_dir / "game_events.jsonl").write_text('{"type":"game_over","game_seq":7}\n')

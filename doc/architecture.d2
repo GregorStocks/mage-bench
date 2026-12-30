@@ -156,7 +156,7 @@ classes: {
 
 orchestrator: Orchestrator {class: primary}
 
-duel: DUEL {
+duel: GAME SERVICE AND PLAYERS {
   class: section
 
   server: XMage Server {class: core}
@@ -179,20 +179,19 @@ duel: DUEL {
     pilot -> llm {class: ext-edge}
   }
 
-  spectator: Spectator {class: core}
+  spectator: Headless Observer {class: core}
 
   a.bridge <-> server {class: accent-edge}
   b.bridge <-> server {class: accent-edge}
   spectator -> server {class: dim-edge}
 }
 
-orchestrator -> duel: spawns {class: mid-edge}
+orchestrator -> duel: schedules {class: mid-edge}
 
 artifacts: ARTIFACTS {
   class: section
   logs: Pilot Logs {class: artifact}
   events: Game Events {class: artifact}
-  video: Video {class: artifact}
 }
 
 duel -> artifacts {class: dim-edge}
@@ -200,7 +199,6 @@ duel -> artifacts {class: dim-edge}
 pipeline: PIPELINE {
   class: section
   export: Export {class: core}
-  youtube: YouTube Upload {class: core}
   blunder: Blunder Analysis {class: core}
   opus: Claude Opus {class: ext}
   export -> blunder: decisions {class: internal-edge}
@@ -209,4 +207,3 @@ pipeline: PIPELINE {
 
 artifacts.logs -> pipeline.export {class: dim-edge}
 artifacts.events -> pipeline.export {class: dim-edge}
-artifacts.video -> pipeline.youtube {class: dim-edge}

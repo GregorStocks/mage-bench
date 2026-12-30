@@ -107,7 +107,10 @@ final class Worker implements AutoCloseable, LiveGame.Channel {
         Path log = directory.resolve("process.log");
         String classpath = Arrays.stream(System.getProperty("java.class.path").split(File.pathSeparator))
                 .map(entry -> Path.of(entry).toAbsolutePath().toString()).collect(Collectors.joining(File.pathSeparator));
+        // As in the golden suite, favor fast class loading for the card catalog
+        // and send small loopback MCP responses without a delayed ACK.
         var args = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-XX:TieredStopAtLevel=1", "-Dsun.net.httpserver.nodelay=true",
                 "--add-opens=java.base/java.io=ALL-UNNAMED", "-Djava.awt.headless=true", "-cp", classpath));
         args.addAll(flags);
         if (portProperty != null) {

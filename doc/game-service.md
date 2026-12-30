@@ -4,6 +4,41 @@ Run independent single-game matches with one persistent server, one headless obs
 Java owns the clients, joins, deadlines and logs. The caller supplies decks and drives the agents through MCP.
 The service needs Java 21. It runs without Python, a display or Xvfb.
 
+## Run a benchmark
+
+From the checkout root, use `make run` for a free two-CPU Jumpstart duel.
+The Python runner builds the packaged service, starts it once and shuts it down after the last game.
+To use a jar you have already built with `make build-game-service`, pass `ARGS=--skip-compile`.
+
+```sh
+make run
+make run CONFIG=jumpstart-dumb GAMES=2
+printf '%s\n' '["configs/jumpstart-dumb.json","configs/jumpstart-dumb.json"]' > tmp/batch.json
+uv run python -m magebench.cli --batch-config-manifest tmp/batch.json
+```
+
+A manifest is a nonempty JSON array of config paths, one per game. Relative paths start at the checkout root.
+Matchmaking and deck choices run in request order. Up to ten tables play at once.
+Each table has enough bridge workers for the largest requested agent lineup. CPU-only batches use none.
+In the [tournament phase](seasons.md), `make tournament-game GAMES=3` plays up to three matches.
+Ready matches run in parallel and the same service handles subsequent games of each series and later rounds.
+
+Copy the printed `uv run mage-watch` command into another terminal while the game is running.
+Each Python competitor receives its own game-specific URL through `MAGEBENCH_SEAT_ENDPOINT`.
+A pilot uses the configured model. A replay consumes its `script` of MCP calls. A sleepwalker passes and answers required prompts.
+The Java service revokes these URLs when the game ends.
+The runner sets a six-hour wall-clock deadline per game, independent of the player clocks below.
+
+The service waits for the server and observer logs to close. The runner then waits for the competitors to finish their last trace writes.
+Only successful games with a confirmed result reach the merge and export steps.
+A failed seat cancels its own table. The command reports per-game errors and returns a nonzero status for a partial batch.
+Tournament matches award wins only for completed, exported games with a winner. A draw leaves the match undecided.
+
+`skipPostGamePrompts` disables automatic export and analysis, as in the free CPU config.
+The tournament runner handles those steps itself to associate each replay with the bracket.
+The [log directory](logging.md) contains structured game data. The old `--observer` and `--record` switches have been removed.
+[Existing videos](youtube.md) can still be uploaded manually.
+
 ## Start a service
 
 From the repository root, build once and start two tables with up to two agents each.
@@ -102,7 +137,10 @@ Use an empty `choosingPlayer` string to let XMage pick the chooser. With `skipIn
 Each game gets a separate random stream, including when two games overlap or reuse the same server thread.
 CPU search tasks get their own seeds at submission, so a simulated roll cannot change the next real roll.
 Time-limited CPU searches can still make different decisions under load.
-The game and deck types must exist on the server. Each match is one game with no player chess clock.
+The game and deck types must exist on the server. Each match is one game.
+Optional `matchTimeLimit` and `matchBufferTime` use XMage enum names such as `MIN__60` and `SEC__10`.
+Each defaults to `NONE`. A positive `customStartLife` overrides the format's starting life. Zero selects the format value.
+Agent seats may specify a positive `maxInteractionsPerTurn` for loop protection. The bridge uses 25 when omitted and enforces a minimum of five.
 The wall-clock deadline covers setup and play. Cleanup can take additional time.
 
 Use `cpu` for a server AI or `agent` for a bridge. They can share a table.

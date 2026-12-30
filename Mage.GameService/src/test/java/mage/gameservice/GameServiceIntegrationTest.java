@@ -57,6 +57,13 @@ class GameServiceIntegrationTest {
         assertThat(send("GET", url + "/games", null, null).get().statusCode()).isEqualTo(403);
         checkWatchAccess();
         cpuDuel("cpu1");
+        var shortGame = game("short", "cpu");
+        shortGame.addProperty("customStartLife", 8);
+        shortGame.addProperty("matchTimeLimit", "MIN__60");
+        shortGame.addProperty("matchBufferTime", "NONE");
+        var terminal = completed(view(control("POST", "/games", shortGame, 201)));
+        assertThat(lastEvent(terminal, "server_game_events.jsonl", "game_end")
+                .getAsJsonObject("life_totals").get("Alpha").getAsInt()).isEqualTo(8);
         cpuDuel("cpu2");
 
         // Neither table needs to wait for a decision at the other one.
@@ -91,12 +98,21 @@ class GameServiceIntegrationTest {
         assertThat(watch(failed).has("players")).isFalse();
         assertThat(work.resolve("broken/seat-0-final.json")).doesNotExist();
 
+        var limited = game("limited", "agent");
+        limited.getAsJsonArray("players").get(0).getAsJsonObject().addProperty("maxInteractionsPerTurn", 5);
+        var shortLimit = running(send("POST", url + "/games", auth, limited).get());
+        assertThat(sixthInteraction(shortLimit).get("action_taken").getAsString())
+                .isEqualTo("auto_passed_loop_detected");
+        control("DELETE", path(shortLimit), null, 200);
+
         var next = running(create("next").get());
         String nextUrl = next.seats().getFirst().endpoint();
         assertThat(URI.create(nextUrl).getPort()).isEqualTo(URI.create(oldUrl).getPort());
         assertThat(nextUrl).isNotEqualTo(oldUrl);
         assertThat(tool(oldUrl, "concede", Map.of()).get().statusCode()).isEqualTo(410);
-        prompt(next);
+        assertThat(next.seats().getFirst().login()).isEqualTo(shortLimit.seats().getFirst().login());
+        // The same worker must restore the normal limit for a new seat.
+        assertThat(sixthInteraction(next).get("success").getAsBoolean()).isFalse();
         finishOtherTable(second);
         assertThat(watch(first)).isEqualTo(stoppedBoard);
         assertThat(watch(next).toString()).doesNotContain("other table only");
@@ -305,15 +321,31 @@ class GameServiceIntegrationTest {
         }
     }
 
-    private void finishOtherTable(LiveGame.View game) throws Exception {
+    private JsonObject sixthInteraction(LiveGame.View game) throws Exception {
         String alpha = game.seats().getFirst().endpoint();
-        String bravo = game.seats().getLast().endpoint();
+        prompt(game);
+        chooseStartingPlayer(alpha);
+        // An invalid yes/no response keeps the same mulligan decision pending.
+        for (int i = 3; i <= 5; i++) {
+            assertThat(result(tool(alpha, "choose_action", Map.of("choice", "9")).get())
+                    .get("success").getAsBoolean()).isFalse();
+        }
+        return result(tool(alpha, "choose_action", Map.of("choice", "9")).get());
+    }
+
+    private void chooseStartingPlayer(String alpha) throws Exception {
         var choices = result(tool(alpha, "get_action_choices", Map.of()).get()).getAsJsonArray("choices");
         String target = choices.asList().stream().map(c -> c.getAsJsonObject())
                 .filter(c -> c.get("name").getAsString().equals("Alpha")).findFirst().orElseThrow()
                 .get("id").getAsString();
         var choose = result(tool(alpha, "choose_action", Map.of("choice", target)).get());
         assertThat(choose.get("action_type").getAsString()).isEqualTo("GAME_ASK");
+    }
+
+    private void finishOtherTable(LiveGame.View game) throws Exception {
+        String alpha = game.seats().getFirst().endpoint();
+        String bravo = game.seats().getLast().endpoint();
+        chooseStartingPlayer(alpha);
         checkHand(alpha, "Alpha");
         var keep = tool(alpha, "choose_action", Map.of("choice", "no"));
         assertThat(result(tool(bravo, "pass_priority", Map.of()).get()).get("action_type").getAsString())

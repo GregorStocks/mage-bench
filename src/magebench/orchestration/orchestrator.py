@@ -6,40 +6,28 @@ import argparse
 import json
 import os
 import subprocess
+from collections.abc import Iterator
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import httpx2
+from openai import OpenAIError
+
 from magebench.common.llm_cost import DEFAULT_LLM_PROVIDER, required_api_key_env
 from magebench.common.log import get_logger, setup_logging
-from magebench.common.port import find_available_port, wait_for_port
-from magebench.common.process_manager import ProcessManager, jvm_oom_preexec_fn
+from magebench.common.process_manager import shutdown_on_signal
 from magebench.leaderboard.website_data import generate_all_website_data
-from magebench.orchestration.batch_coordination import (
-    GameSession,
-    finalize_game,
-    setup_game,
-    wait_for_all_games,
-)
+from magebench.orchestration.batch_coordination import MAX_TABLES, GameSession, finalize_game, play_games
 from magebench.orchestration.config import Config
-from magebench.orchestration.game_finalization import (
-    print_run_cost_summary,
-    run_git,
-)
-from magebench.orchestration.game_processes import (
-    bring_to_foreground_macos,
-    start_server,
-    wait_with_pilot_monitoring,
-)
-from magebench.orchestration.post_game_analysis import (
-    AnnotationFailure,
-    resolve_annotation_failures,
-)
-from magebench.orchestration.xml_config import modify_server_config
+from magebench.orchestration.deck_choice import resolve_choice_decks
+from magebench.orchestration.game_finalization import print_run_cost_summary, run_git
+from magebench.orchestration.game_service import GameService, start_game_service
+from magebench.orchestration.post_game_analysis import AnnotationFailure, resolve_annotation_failures
 
 logger = get_logger(__name__)
-
 _LOG_TIMESTAMP_TZ = ZoneInfo("America/Los_Angeles")
 
 
@@ -60,40 +48,15 @@ def _missing_llm_api_keys(config: Config) -> list[str]:
     return errors
 
 
-def _missing_llm_api_keys_for_run(config: Config) -> list[str]:
-    """Return missing-key validation errors for a single config or batch manifest."""
-    if not config.batch_config_files:
-        return _missing_llm_api_keys(config)
-
-    errors: list[str] = []
-    for config_file in config.batch_config_files:
-        game_config = Config(config_file=config_file)
-        game_config.load_config()
-        errors.extend(f"{config_file}: {missing}" for missing in _missing_llm_api_keys(game_config))
-    return errors
-
-
 def parse_args() -> Config:
     """Parse command line arguments."""
     parser = argparse.ArgumentParser(description="XMage AI Puppeteer")
-    parser.add_argument("--config", type=Path, help="Path to player config JSON")
-    parser.add_argument(
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--config", type=Path, help="Path to player config JSON")
+    source.add_argument(
         "--batch-config-manifest",
         type=Path,
         help="Path to a JSON array of per-game config files",
-    )
-    parser.add_argument(
-        "--observer",
-        action="store_true",
-        help="Launch the observer spectator client (auto-requests hand permissions)",
-    )
-    parser.add_argument(
-        "--record",
-        nargs="?",
-        const=True,
-        default=False,
-        metavar="PATH",
-        help="Record game to video file (optionally specify output path)",
     )
     parser.add_argument(
         "--games",
@@ -112,13 +75,8 @@ def parse_args() -> Config:
         help="Skip compilation (caller already compiled)",
     )
     args = parser.parse_args()
-    assert not (args.config and args.batch_config_manifest), (
-        "--config and --batch-config-manifest are mutually exclusive"
-    )
-
-    record_output = None
-    if args.record and args.record is not True:
-        record_output = Path(args.record)
+    if args.games < 1:
+        parser.error("--games must be positive")
 
     batch_config_files: list[Path] = []
     config_file = args.config
@@ -133,7 +91,6 @@ def parse_args() -> Config:
                 f"Batch config manifest entry {index} must be a non-empty string path"
             )
             path = Path(item)
-            assert path.exists(), f"Batch config file not found: {path}"
             batch_config_files.append(path)
         config_file = batch_config_files[0]
         if args.games != 1:
@@ -145,62 +102,10 @@ def parse_args() -> Config:
     return Config(
         config_file=config_file,
         batch_config_files=batch_config_files,
-        observer=args.observer,
-        record=bool(args.record),
-        record_output=record_output,
         num_games=num_games,
         debug=args.debug,
         skip_compile=args.skip_compile,
     )
-
-
-def compile_project(
-    project_root: Path,
-    *,
-    observer: bool = False,
-) -> bool:
-    """Compile the project using Maven."""
-    logger.info("Compiling project...")
-    modules = "Mage.Server,Mage.Client,Mage.Client.Bridge"
-    if observer:
-        modules += ",Mage.Client.Observer"
-
-    cmd = [
-        "mvn",
-        "-q",
-        "-DskipTests",
-        "-pl",
-        modules,
-        "-am",
-        "install",
-    ]
-
-    result = subprocess.run(cmd, cwd=project_root, preexec_fn=jvm_oom_preexec_fn())
-    return result.returncode == 0
-
-
-def refresh_observer_resources(project_root: Path) -> bool:
-    """Refresh observer client resources under target/classes."""
-    result = subprocess.run(
-        [
-            "mvn",
-            "-q",
-            "-pl",
-            "Mage.Client.Observer",
-            "resources:resources",
-        ],
-        cwd=project_root,
-        preexec_fn=jvm_oom_preexec_fn(),
-    )
-    return result.returncode == 0
-
-
-def clean_stale_h2_locks(project_root: Path) -> None:
-    """Remove stale H2 lock files left by previously killed server processes."""
-    db_dir = project_root / "Mage.Server" / "db"
-    for lock_file in db_dir.glob("*.lock.db"):
-        logger.info("Removing stale DB lock file: %s", lock_file)
-        lock_file.unlink()
 
 
 def _check_regular_season_block(project_root: Path) -> str | None:
@@ -227,209 +132,159 @@ def _check_regular_season_block(project_root: Path) -> str | None:
 
 @dataclass
 class OrchestratorRunResult:
-    """Result of a programmatic orchestrator run."""
+    """One entry per request, including games that failed to launch."""
 
-    exit_code: int
-    sessions: list[GameSession] = field(default_factory=list)
+    sessions: list[GameSession]
+    exit_code: int = 0
     pilot_costs: dict[int, float] = field(default_factory=dict)
     blunder_costs: dict[int, float] = field(default_factory=dict)
-    post_game_failures: list[str] = field(default_factory=list)
+
+    @property
+    def requested(self) -> int:
+        return len(self.sessions)
+
+    @property
+    def launched(self) -> int:
+        return sum(s.game_id is not None for s in self.sessions)
+
+    @property
+    def completed(self) -> int:
+        return sum(s.completed and s.failure is None for s in self.sessions)
+
+    @property
+    def failures(self) -> dict[int, str]:
+        return {s.index: s.failure for s in self.sessions if s.failure is not None}
 
 
-def run_orchestrator(config: Config, project_root: Path | None = None) -> OrchestratorRunResult:
-    """Run one orchestrator job programmatically."""
+@contextmanager
+def benchmark_service(
+    project_root: Path, config: Config, *, tables: int, agents_per_table: int
+) -> Iterator[GameService]:
+    """Build and start one headless service per command, including best-of-N series."""
+    if not config.skip_compile:
+        subprocess.run(["make", "build-game-service"], cwd=project_root, check=True)
+    stamp = datetime.now(_LOG_TIMESTAMP_TZ).strftime("%Y%m%d_%H%M%S_%f")
+    with (
+        shutdown_on_signal(),
+        start_game_service(
+            project_root,
+            tables=min(tables, MAX_TABLES),
+            agents_per_table=agents_per_table,
+            run_dir=(project_root / config.log_dir / f"run_{stamp}").resolve(),
+        ) as service,
+    ):
+        yield service
+
+
+def _schedule(config: Config, project_root: Path) -> list[GameSession]:
+    assert config.config_file is not None, "No game config supplied"
+    assert config.num_games > 0, "At least one game required"
+    paths = config.batch_config_files if config.batch_config_files else [config.config_file] * config.num_games
+    assert len(paths) == config.num_games, "Game count must match the manifest"
+    config.timestamp = datetime.now(_LOG_TIMESTAMP_TZ).strftime("%Y%m%d_%H%M%S")
+    log_dir = (project_root / config.log_dir).resolve()
+    log_dir.mkdir(parents=True, exist_ok=True)
+    matchups: list[tuple[str, ...]] = []
+    formats: list[str] = []
+    sessions = []
+    for index, path in enumerate(paths):
+        game = config.new_game_config(path)
+        suffix = f"_g{index + 1}" if config.num_games > 1 else ""
+        session = GameSession(index, log_dir / f"game_{config.timestamp}{suffix}", game)
+        sessions.append(session)
+        try:
+            game.load_config(cross_game_round_robin=matchups, cross_game_format_picks=formats)
+            if not game.skip_post_game_prompts and not game.tournament_game:
+                block = _check_regular_season_block(project_root)
+                if block:
+                    raise ValueError(block)
+            missing = _missing_llm_api_keys(game)
+            if missing:
+                raise ValueError(", ".join(missing))
+            resolve_choice_decks(game.pilot_players, project_root, game.deck_type)
+            game.resolve_random_decks(project_root)
+        except (OSError, ValueError, RuntimeError, AssertionError, KeyError, OpenAIError) as exc:
+            session.fail(f"Setup failed: {exc}")
+    return sessions
+
+
+def _update_log_links(config: Config, project_root: Path, game_dir: Path) -> None:
+    branch = run_git("rev-parse --abbrev-ref HEAD", project_root)
+    names = [f"last-branch-{branch.replace('/', '-')}"]
+    if not config.batch_config_files:
+        names.append(f"last-{config.run_tag}")
+    for name in names:
+        link = game_dir.parent / name
+        link.unlink(missing_ok=True)
+        link.symlink_to(game_dir.name)
+
+
+def run_orchestrator(
+    config: Config, project_root: Path | None = None, *, service: GameService | None = None
+) -> OrchestratorRunResult:
+    """Play a batch on a new service or the tournament's existing service."""
     if project_root is None:
         project_root = Path.cwd().resolve()
-
-    config.load_config()
-
-    if not config.skip_post_game_prompts and not config.tournament_game:
-        season_block = _check_regular_season_block(project_root)
-        if season_block:
-            logger.error(season_block)
-            return OrchestratorRunResult(exit_code=2)
-
-    pm = ProcessManager()
-    port_reservation = None
-    sessions: list[GameSession] = []
-    batch = config.num_games > 1
-    pilot_costs: dict[int, float] = {}
-    blunder_costs: dict[int, float] = {}
-    post_game_failures: list[str] = []
-
-    try:
-        if batch and config.record_output:
-            logger.error("--record=PATH cannot be used with --games (use --record without a path instead)")
-            return OrchestratorRunResult(exit_code=2)
-
-        missing_llm_keys = _missing_llm_api_keys_for_run(config)
-        if missing_llm_keys:
-            logger.error("LLM players configured without required API keys:")
-            for missing in missing_llm_keys:
-                logger.error("  - %s", missing)
-            logger.error("Set the required key(s) or use a non-LLM config (e.g. make run).")
-            return OrchestratorRunResult(exit_code=2)
-
-        config.timestamp = datetime.now(_LOG_TIMESTAMP_TZ).strftime("%Y%m%d_%H%M%S")
-
-        if config.record and not config.observer:
-            logger.info("Recording requires observer mode, enabling --observer")
-            config.observer = True
-
-        log_dir = (project_root / config.log_dir).resolve()
-        log_dir.mkdir(parents=True, exist_ok=True)
-
-        if config.skip_compile:
-            logger.info("Skipping compilation (--skip-compile)")
-        else:
-            if not compile_project(project_root, observer=config.observer):
-                logger.error("Compilation failed")
-                return OrchestratorRunResult(exit_code=1)
-            if config.observer:
-                logger.info("Refreshing observer resources...")
-                if not refresh_observer_resources(project_root):
-                    logger.error("Failed to refresh observer resources")
-                    return OrchestratorRunResult(exit_code=1)
-
-        logger.info("Finding available port starting from %d...", config.start_port)
-        port_reservation = find_available_port(config.start_port)
-        config.port = port_reservation.port
-        logger.info("Using port %d", config.port)
-
-        if batch:
-            server_config_path = log_dir / f"server_config_{config.timestamp}.xml"
-            server_log = log_dir / f"server_{config.timestamp}.log"
-        else:
-            first_game_dir = log_dir / f"game_{config.timestamp}"
-            first_game_dir.mkdir(parents=True, exist_ok=True)
-            server_config_path = first_game_dir / "server_config.xml"
-            server_log = first_game_dir / "server.log"
-
-        modify_server_config(
-            source=project_root / "Mage.Server" / "config" / "config.xml",
-            destination=server_config_path,
-            port=config.port,
-        )
-
-        logger.info("Server log: %s", server_log)
-
-        if not config.skip_compile:
-            clean_stale_h2_locks(project_root)
-
-        logger.info("Starting XMage server...")
-        start_server(pm, project_root, config, server_config_path, server_log)
-
-        if not wait_for_port(config.server, config.port, config.server_wait):
-            logger.error("Server failed to start within %ds", config.server_wait)
-            logger.error("Check %s for details", server_log)
-            return OrchestratorRunResult(exit_code=1)
-
-        port_reservation.release()
-        port_reservation = None
-        logger.info("Server is ready!")
-
-        if config.config_file:
-            logger.info("Using config: %s", config.config_file)
-        if batch:
-            logger.info("Starting %d parallel games...", config.num_games)
-
-        used_player_names: set[str] = set()
-        cross_game_round_robin: list[tuple[str, ...]] = []
-        cross_game_format_picks: list[str] = []
-        for index in range(config.num_games):
-            try:
-                session = setup_game(
-                    index,
-                    config.num_games,
-                    config,
-                    pm,
-                    project_root,
-                    log_dir,
-                    config.timestamp,
-                    used_player_names=used_player_names if batch else None,
-                    cross_game_round_robin=cross_game_round_robin if batch else None,
-                    cross_game_format_picks=cross_game_format_picks if batch else None,
-                )
-            except (TimeoutError, RuntimeError) as exc:
-                if not batch:
-                    raise
-                game_label = f"Game {index + 1}/{config.num_games}"
-                logger.error("%s: failed to launch, skipping: %s", game_label, exc)
-                continue
-            sessions.append(session)
-
-        if batch and not sessions:
-            logger.error("No games launched successfully")
-            return OrchestratorRunResult(exit_code=1)
-
-        if not batch:
-            bring_to_foreground_macos()
-
-        last_game_dir = sessions[-1].game_dir
-        if config.config_file and not config.batch_config_files:
-            last_link = log_dir / f"last-{config.run_tag}"
-            last_link.unlink(missing_ok=True)
-            last_link.symlink_to(last_game_dir.name)
-        branch = run_git("rev-parse --abbrev-ref HEAD", project_root)
-        if branch:
-            safe_branch = branch.replace("/", "-")
-            branch_link = log_dir / f"last-branch-{safe_branch}"
-            branch_link.unlink(missing_ok=True)
-            branch_link.symlink_to(last_game_dir.name)
-
-        if batch:
-            results = wait_for_all_games(sessions)
-            deferred: list[AnnotationFailure] = []
-            for session in sessions:
-                spectator_rc = results.get(session.index, -1)
-                pilot_costs[session.index], blunder_costs[session.index] = finalize_game(
-                    session,
-                    project_root,
-                    spectator_rc,
-                    deferred_failures=deferred,
-                    post_game_failures=post_game_failures,
-                )
-            resolve_annotation_failures(deferred)
-        else:
-            session = sessions[0]
-            assert session.spectator_proc is not None
-            if session.pilot_procs:
-                spectator_rc = wait_with_pilot_monitoring(session.spectator_proc, session.pilot_procs, pm)
-            else:
-                spectator_rc = session.spectator_proc.wait()
-            pilot_costs[session.index], blunder_costs[session.index] = finalize_game(
-                session,
-                project_root,
-                spectator_rc,
-                post_game_failures=post_game_failures,
+    sessions = _schedule(config, project_root)
+    result = OrchestratorRunResult(sessions)
+    pending = [s for s in sessions if s.failure is None]
+    if pending:
+        runtime = (
+            benchmark_service(
+                project_root, config, tables=len(pending), agents_per_table=max(len(s.config.agents) for s in pending)
             )
-
-        print_run_cost_summary(sessions, pilot_costs, blunder_costs)
-
-        if post_game_failures:
-            logger.error("")
-            logger.error("!" * 60)
-            logger.error("FAILURES")
-            logger.error("!" * 60)
-            for msg in post_game_failures:
-                logger.error("  %s", msg)
-            logger.error("!" * 60)
-
-        if not config.skip_post_game_prompts:
-            generate_all_website_data()
-            logger.info("Website data regenerated")
-
-        return OrchestratorRunResult(
-            exit_code=0,
-            sessions=sessions,
-            pilot_costs=pilot_costs,
-            blunder_costs=blunder_costs,
-            post_game_failures=post_game_failures,
+            if service is None
+            else nullcontext(service)
         )
-    finally:
-        if port_reservation is not None:
-            port_reservation.release()
-        pm.cleanup()
+        try:
+            with runtime as active_service:
+                play_games(pending, active_service, project_root)
+        except (OSError, RuntimeError, subprocess.SubprocessError, httpx2.HTTPError) as exc:
+            for session in pending:
+                if session.failure is None:
+                    session.fail(f"Service failed: {exc}")
+
+    launched = [s for s in sessions if s.game_id is not None]
+    if launched:
+        _update_log_links(config, project_root, launched[-1].game_dir)
+
+    deferred: list[AnnotationFailure] = []
+    finalized = []
+    for session in sessions:
+        if session.failure is not None:
+            continue
+        try:
+            result.pilot_costs[session.index], result.blunder_costs[session.index] = finalize_game(
+                session, project_root, deferred_failures=deferred
+            )
+        except (OSError, RuntimeError, ValueError, KeyError, AssertionError) as exc:
+            session.fail(f"Finalization failed: {exc}")
+        else:
+            finalized.append(session)
+
+    unresolved = resolve_annotation_failures(deferred)
+    for session in sessions:
+        if session.game_dir.name in unresolved:
+            session.fail(unresolved[session.game_dir.name])
+
+    # An annotation failure can leave a published replay when the user chooses emit.
+    if any(not s.config.skip_post_game_prompts for s in finalized):
+        generate_all_website_data()
+    if len(finalized) != len(sessions):
+        logger.warning("Costs unavailable for %d unfinalized game(s)", len(sessions) - len(finalized))
+    if finalized:
+        print_run_cost_summary(finalized, result.pilot_costs, result.blunder_costs)
+    failed = len(result.failures)
+    logger.info(
+        "Games requested: %d, launched: %d, completed: %d, failed: %d",
+        result.requested,
+        result.launched,
+        result.completed,
+        failed,
+    )
+    if failed:
+        result.exit_code = 1 if pending else 2
+    return result
 
 
 def main() -> int:

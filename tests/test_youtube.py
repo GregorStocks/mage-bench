@@ -7,7 +7,6 @@ from unittest.mock import patch
 
 import pytest
 
-from magebench.common.json5_utils import loads_json5
 from magebench.common.youtube_upload import (
     YouTubeUploadError,
     _build_description,
@@ -15,11 +14,7 @@ from magebench.common.youtube_upload import (
     upload_to_youtube,
 )
 from magebench.game.export_game import GameExportError, export_game
-from magebench.orchestration.post_game_analysis import (
-    save_youtube_url,
-    update_website_youtube_url,
-    upload_and_export,
-)
+from magebench.orchestration.post_game_analysis import export_and_analyze
 
 
 def _make_meta(players=None):
@@ -129,67 +124,6 @@ def test_build_description():
         )
 
 
-def test_save_youtube_url():
-    """Should add youtube_url to game_meta.json."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        game_dir = Path(tmpdir)
-        meta = {"timestamp": "20260210_120000", "players": []}
-        (game_dir / "game_meta.json").write_text(json.dumps(meta))
-
-        save_youtube_url(game_dir, "https://youtu.be/abc123")
-
-        updated = json.loads((game_dir / "game_meta.json").read_text())
-        assert updated["youtube_url"] == "https://youtu.be/abc123"
-        assert updated["timestamp"] == "20260210_120000"
-
-
-def test_save_youtube_url_no_meta():
-    """Should do nothing if game_meta.json doesn't exist."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        game_dir = Path(tmpdir)
-        save_youtube_url(game_dir, "https://youtu.be/abc123")
-        assert not (game_dir / "game_meta.json").exists()
-
-
-def test_update_website_youtube_url_patches_game_json():
-    """Should patch youtube_url into the per-game website export."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        project_root = Path(tmpdir)
-        games_dir = project_root / "website" / "public" / "games"
-        games_dir.mkdir(parents=True)
-
-        game_id = "game_20260210_120000"
-        game_dir = Path(tmpdir) / game_id
-
-        game_data = {
-            "version": 9,
-            "id": game_id,
-            "youtube_url": "",
-            "total_turns": 10,
-        }
-        (games_dir / f"{game_id}.json5").write_text(json.dumps(game_data))
-
-        index_data = [{"id": game_id, "youtube_url": "", "total_turns": 10}]
-        (games_dir / "index.json").write_text(json.dumps(index_data))
-
-        update_website_youtube_url(game_dir, "https://youtu.be/xyz", project_root)
-
-        updated_game = loads_json5((games_dir / f"{game_id}.json5").read_text())
-        assert updated_game["youtube_url"] == "https://youtu.be/xyz"
-
-        updated_index = json.loads((games_dir / "index.json").read_text())
-        assert updated_index[0]["youtube_url"] == "https://youtu.be/xyz"
-
-
-def test_update_website_youtube_url_no_files():
-    """Should do nothing if website files don't exist."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        project_root = Path(tmpdir)
-        game_dir = Path(tmpdir) / "game_20260210_120000"
-        # Should not raise
-        update_website_youtube_url(game_dir, "https://youtu.be/xyz", project_root)
-
-
 def test_export_game_wraps_operational_errors():
     with tempfile.TemporaryDirectory() as tmpdir:
         game_dir = Path(tmpdir) / "game_20260210_120000"
@@ -221,98 +155,30 @@ def test_upload_to_youtube_wraps_operational_errors():
             upload_to_youtube(game_dir)
 
 
-def test_upload_and_export_returns_zero_without_api_key():
-    """Without OPENROUTER_API_KEY, should export without annotation and return 0.0."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        game_dir = Path(tmpdir) / "game_20260210_120000"
-        game_dir.mkdir()
-        project_root = Path(tmpdir)
-        (project_root / "website" / "public" / "games").mkdir(parents=True)
-        (game_dir / "game_meta.json").write_text(json.dumps(_make_meta()))
-        (game_dir / "game_events.jsonl").write_text("")
-        with (
-            patch.dict("os.environ", {"OPENROUTER_API_KEY": ""}, clear=False),
-            patch("magebench.orchestration.post_game_analysis._export_game") as mock_export,
-            patch("magebench.orchestration.post_game_analysis._upload_to_youtube"),
-        ):
-            # _export_game returns a path to the temp export file
-            export_path = Path(tmpdir) / "export" / "game_20260210_120000.json"
-            export_path.parent.mkdir(parents=True)
-            export_path.write_text("{}")
-            mock_export.return_value = export_path
-            result = upload_and_export(game_dir, project_root)
-    assert result == 0.0
+def test_export_preserves_historical_recording_without_upload(tmp_path, monkeypatch):
+    game_dir = tmp_path / "game_20260210_120000"
+    game_dir.mkdir()
+    recording = game_dir / "recording.mov"
+    recording.write_bytes(b"movie")
+    meta = game_dir / "game_meta.json"
+    meta.write_text(json.dumps({"youtube_url": "https://youtu.be/abc"}))
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    export = tmp_path / "game.json"
+    export.write_text("{}")
+    with (
+        patch("magebench.common.youtube_upload.upload_to_youtube") as upload,
+        patch("magebench.orchestration.post_game_analysis._export_game", return_value=export),
+    ):
+        assert export_and_analyze(game_dir, tmp_path) == 0.0
+    upload.assert_not_called()
+    assert recording.read_bytes() == b"movie"
+    assert json.loads(meta.read_text())["youtube_url"] == "https://youtu.be/abc"
+    assert (tmp_path / "website/public/games/game.json").read_text() == "{}"
 
 
-def test_upload_and_export_skips_youtube_without_recording():
-    """Without recording.mov, should skip YouTube upload but still export."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        game_dir = Path(tmpdir) / "game_20260210_120000"
-        game_dir.mkdir()
-        project_root = Path(tmpdir)
-        (project_root / "website" / "public" / "games").mkdir(parents=True)
-        (game_dir / "game_meta.json").write_text(json.dumps(_make_meta()))
-        (game_dir / "game_events.jsonl").write_text("")
-        with (
-            patch.dict("os.environ", {"OPENROUTER_API_KEY": ""}, clear=False),
-            patch("magebench.orchestration.post_game_analysis._upload_to_youtube") as mock_yt,
-            patch("magebench.orchestration.post_game_analysis._export_game") as mock_export,
-        ):
-            export_path = Path(tmpdir) / "export" / "game_20260210_120000.json"
-            export_path.parent.mkdir(parents=True)
-            export_path.write_text("{}")
-            mock_export.return_value = export_path
-            upload_and_export(game_dir, project_root)
-        mock_yt.assert_not_called()
-
-
-def test_upload_and_export_continues_after_youtube_upload_error():
-    """A YouTube upload failure should still export the game."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        game_id = "game_20260210_120000"
-        game_dir = Path(tmpdir) / game_id
-        game_dir.mkdir()
-        (game_dir / "recording.mov").write_bytes(b"movie")
-        project_root = Path(tmpdir)
-        final_games_dir = project_root / "website" / "public" / "games"
-        final_games_dir.mkdir(parents=True)
-        (game_dir / "game_meta.json").write_text(json.dumps(_make_meta()))
-        (game_dir / "game_events.jsonl").write_text("")
-        with (
-            patch.dict("os.environ", {"OPENROUTER_API_KEY": ""}, clear=False),
-            patch(
-                "magebench.orchestration.post_game_analysis._upload_to_youtube",
-                side_effect=YouTubeUploadError("auth failed"),
-            ),
-            patch("magebench.orchestration.post_game_analysis._export_game") as mock_export,
-        ):
-            export_path = Path(tmpdir) / "export" / f"{game_id}.json"
-            export_path.parent.mkdir(parents=True)
-            export_path.write_text("{}")
-            mock_export.return_value = export_path
-
-            result = upload_and_export(game_dir, project_root)
-
-        assert result == 0.0
-        assert (final_games_dir / f"{game_id}.json").exists()
-
-
-def test_upload_and_export_returns_zero_on_export_error():
-    """A website export failure should be logged and skipped."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        game_dir = Path(tmpdir) / "game_20260210_120000"
-        game_dir.mkdir()
-        project_root = Path(tmpdir)
-        (project_root / "website" / "public" / "games").mkdir(parents=True)
-        (game_dir / "game_meta.json").write_text(json.dumps(_make_meta()))
-        (game_dir / "game_events.jsonl").write_text("")
-        with (
-            patch.dict("os.environ", {"OPENROUTER_API_KEY": ""}, clear=False),
-            patch(
-                "magebench.orchestration.post_game_analysis._export_game",
-                side_effect=GameExportError("bad export"),
-            ),
-        ):
-            result = upload_and_export(game_dir, project_root)
-
-        assert result == 0.0
+def test_export_propagates_failure(tmp_path):
+    with (
+        patch("magebench.orchestration.post_game_analysis._export_game", side_effect=GameExportError("missing events")),
+        pytest.raises(GameExportError, match="missing events"),
+    ):
+        export_and_analyze(tmp_path, tmp_path)

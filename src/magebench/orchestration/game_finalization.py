@@ -3,25 +3,20 @@
 from __future__ import annotations
 
 import json
-import re
 import shlex
 import subprocess
-from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
-from zoneinfo import ZoneInfo
 
 from magebench.common.log import get_logger
 from magebench.game.game_log import read_decklist
 from magebench.game.harness_epoch import HARNESS_EPOCH
-from magebench.orchestration.config import Config, PilotPlayer, Player
+from magebench.orchestration.config import Config, PilotPlayer
 
 if TYPE_CHECKING:
     from magebench.orchestration.batch_coordination import GameSession
 
 logger = get_logger(__name__)
-
-_LOG_TIMESTAMP_TZ = ZoneInfo("America/Los_Angeles")
 
 
 def run_git(cmd: str, cwd: Path) -> str:
@@ -43,63 +38,11 @@ def run_git(cmd: str, cwd: Path) -> str:
         raise RuntimeError(f"git command failed in {cwd}: {' '.join(argv)}: {detail}") from exc
 
 
-def ensure_game_over_event(game_dir: Path, spectator_exit_code: int = -1) -> None:
-    """Append a game_over event to game_events.jsonl if one is missing."""
-    events_file = game_dir / "game_events.jsonl"
-    has_game_over = False
-    max_seq = 0
-    if events_file.exists():
-        try:
-            with open(events_file) as f:
-                for line in f:
-                    line = line.strip()
-                    if not line:
-                        continue
-                    try:
-                        event = json.loads(line)
-                    except json.JSONDecodeError:
-                        continue
-                    seq = event.get("seq", 0)
-                    if isinstance(seq, int) and seq > max_seq:
-                        max_seq = seq
-                    if event.get("type") == "game_over":
-                        has_game_over = True
-                        break
-        except OSError:
-            pass
-
-    if not has_game_over:
-        if spectator_exit_code == 0:
-            reason = "spectator_closed"
-            message = "Game interrupted (spectator window closed)"
-        else:
-            reason = "spectator_crashed"
-            message = f"Game ended (spectator exited with code {spectator_exit_code})"
-        ts = datetime.now(_LOG_TIMESTAMP_TZ).isoformat(timespec="milliseconds")
-        event = {
-            "ts": ts,
-            "seq": max_seq + 1,
-            "type": "game_over",
-            "message": message,
-            "reason": reason,
-        }
-        try:
-            with open(events_file, "a") as f:
-                f.write(json.dumps(event, separators=(",", ":")) + "\n")
-        except OSError:
-            pass
-
-
 def write_error_log(game_dir: Path) -> None:
     """Combine per-player error logs into a unified errors.log."""
     error_lines: list[str] = []
     for log_file in sorted(game_dir.glob("*_errors.log")):
-        try:
-            error_lines.extend(
-                f"[{log_file.stem}] {line}" for line in log_file.read_text().splitlines() if line.strip()
-            )
-        except OSError:
-            pass
+        error_lines.extend(f"[{log_file.stem}] {line}" for line in log_file.read_text().splitlines() if line.strip())
 
     error_log = game_dir / "errors.log"
     if error_lines:
@@ -114,12 +57,7 @@ def write_game_meta(game_dir: Path, config: Config, project_root: Path) -> None:
     assert config.game_type, "game_meta requires non-empty config.game_type"
     assert config.deck_type, "game_meta requires non-empty config.deck_type"
     players = []
-    all_players: list[tuple[Player, str]] = [
-        *((p, "pilot") for p in config.pilot_players),
-        *((p, "sleepwalker") for p in config.sleepwalker_players),
-        *((p, "cpu") for p in config.cpu_players),
-    ]
-    for player, ptype in all_players:
+    for player, ptype in config.players:
         entry: dict[str, str | list[str]] = {"name": player.name, "type": ptype}
         if player.deck:
             entry["deck_path"] = player.deck
@@ -156,111 +94,46 @@ def write_game_meta(game_dir: Path, config: Config, project_root: Path) -> None:
     (game_dir / "game_meta.json").write_text(json.dumps(meta, indent=2) + "\n")
 
 
-def print_game_summary(game_dir: Path) -> float:
-    """Print a summary of game results and costs after the game ends."""
+def print_game_summary(game_dir: Path, winner: str | None) -> float:
+    """Summarize the authoritative result and the closed server and agent logs."""
     logger.info("=" * 60)
     logger.info("GAME SUMMARY")
     logger.info("=" * 60)
-
-    game_over_found = False
-    for log_file in sorted(game_dir.glob("*_pilot.log")) + sorted(game_dir.glob("*_mcp.log")):
-        try:
-            text = log_file.read_text()
-            for line in text.splitlines():
-                if "Game over:" in line:
-                    game_over_found = True
-                    logger.info("  %s", line.strip())
-                    break
-        except OSError:
-            pass
-
-    if not game_over_found:
-        events_file = game_dir / "game_events.jsonl"
-        if events_file.exists():
-            try:
-                for line in events_file.read_text().splitlines():
-                    line = line.strip()
-                    if not line:
-                        continue
-                    try:
-                        event = json.loads(line)
-                    except json.JSONDecodeError:
-                        continue
-                    if event.get("type") == "game_over":
-                        reason = event.get("reason")
-                        msg = event.get("message")
-                        if reason == "spectator_closed":
-                            game_over_found = True
-                            logger.info("  %s", msg)
-                        elif reason not in ("timeout_or_killed", "spectator_crashed") and msg:
-                            game_over_found = True
-                            logger.info("  Game over: %s", msg)
-                        break
-            except OSError:
-                pass
-
-    if not game_over_found:
-        logger.info("  Game did not finish (killed or disconnected)")
-
+    if winner is None:
+        logger.info("  Draw")
+    else:
+        logger.info("  Winner: %s", winner)
     max_turn = 0
-    events_file = game_dir / "game_events.jsonl"
-    if events_file.exists():
-        try:
-            turn_pattern = re.compile(r"TURN (\d+) for ")
-            for line in events_file.read_text().splitlines():
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    event = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                msg = event.get("message")
-                match = turn_pattern.search(msg) if msg else None
-                if match:
-                    max_turn = max(max_turn, int(match.group(1)))
-        except OSError:
-            pass
+    # Observer snapshots count rounds. The server advances a turn per player.
+    with (game_dir / "server_game_events.jsonl").open() as events:
+        for line in events:
+            event = json.loads(line)
+            if event["type"] == "turn_change":
+                max_turn = max(max_turn, event["turn"])
     if max_turn > 0:
         logger.info("  Turns: %d", max_turn)
 
-    llm_files = sorted(game_dir.glob("*_llm.jsonl"))
     player_actions: dict[str, int] = {}
-    for llm_file in llm_files:
-        player = llm_file.stem.replace("_llm", "")
+    for llm_file in sorted(game_dir.glob("*_llm.jsonl")):
         actions = 0
-        try:
-            for line in llm_file.read_text().splitlines():
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    entry = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                if entry.get("type") == "llm_response" and entry.get("tool_calls"):
+        with llm_file.open() as entries:
+            for line in entries:
+                entry = json.loads(line)
+                if entry["type"] == "llm_response" and entry.get("tool_calls"):
                     actions += len(entry["tool_calls"])
-        except OSError:
-            pass
         if actions > 0:
-            player_actions[player] = actions
+            player_actions[llm_file.stem.removesuffix("_llm")] = actions
 
     cost_files = sorted(game_dir.glob("*_cost.json"))
     total_cost = 0.0
     if cost_files or player_actions:
         logger.info("")
         for cost_file in cost_files:
-            try:
-                data = json.loads(cost_file.read_text())
-                cost = data.get("cost_usd", 0.0)
-                player = cost_file.stem.replace("_cost", "")
-                total_cost += cost
-                actions_str = ""
-                if player in player_actions:
-                    actions_str = f" ({player_actions.pop(player)} actions)"
-                logger.info("  %s: $%.4f%s", player, cost, actions_str)
-            except (OSError, json.JSONDecodeError):
-                pass
+            cost = json.loads(cost_file.read_text())["cost_usd"]
+            player = cost_file.stem.removesuffix("_cost")
+            total_cost += cost
+            actions_str = f" ({player_actions.pop(player)} actions)" if player in player_actions else ""
+            logger.info("  %s: $%.4f%s", player, cost, actions_str)
         for player, actions in player_actions.items():
             logger.info("  %s: %d actions", player, actions)
         logger.info("  Total: $%.4f", total_cost)
@@ -274,7 +147,7 @@ def print_run_cost_summary(
     pilot_costs: dict[int, float],
     blunder_costs: dict[int, float],
 ) -> None:
-    """Print aggregate cost summary across all games."""
+    """Print aggregate costs for finalized games."""
     logger.info("")
     logger.info("=" * 60)
     logger.info("COST SUMMARY")
@@ -283,8 +156,8 @@ def print_run_cost_summary(
     grand_pilot = 0.0
     grand_blunder = 0.0
     for session in sessions:
-        pilot = pilot_costs.get(session.index, 0.0)
-        blunder = blunder_costs.get(session.index, 0.0)
+        pilot = pilot_costs[session.index]
+        blunder = blunder_costs[session.index]
         grand_pilot += pilot
         grand_blunder += blunder
 

@@ -14,12 +14,11 @@ import asyncio
 import json
 import sys
 from collections.abc import Awaitable, Callable
-from contextlib import ExitStack
 from pathlib import Path
 
 from magebench.common.log import get_logger, setup_logging
 from magebench.game.game_log import GameLogWriter
-from magebench.pilot.bridge_transport import build_bridge_launch_args, spawn_bridge_http
+from magebench.pilot.bridge_transport import connect_to_seat
 from magebench.pilot.pilot import build_initial_message
 from magebench.pilot.pilot_bridge import execute_tool
 from magebench.pilot.pilot_rendering import render_context, render_for_pilot
@@ -110,7 +109,7 @@ async def execute_replay_script(
 ) -> list[dict]:
     """Execute a replay script and return the captured prompt messages.
 
-    This is the shared core of both ``run_replay`` (async MCP subprocess) and
+    This is the shared core of both ``run_replay`` (assigned MCP seat) and
     the persistent-session path in golden_helpers. The ``call_tool`` callable
     abstracts over the transport — async MCP SDK or sync JSON-RPC (wrapped).
     """
@@ -264,142 +263,50 @@ async def execute_replay_script(
 
 
 async def run_replay(
-    server: str,
-    port: int,
     username: str,
-    project_root: Path,
     script: list[dict],
-    deck_path: Path | None = None,
-    game_dir: Path | None = None,
-    table_id: str | None = None,
+    game_dir: Path,
     *,
     skip_postscript: bool = False,
-) -> list[dict]:
-    """Run the replay pilot.
-
-    Executes scripted MCP tool calls, captures the final prompt, concedes.
-
-    Returns the captured prompt messages array (what the LLM would see).
-    """
-    logger.info("[replay] Starting for %s@%s:%s", username, server, port)
-    if script:
-        logger.info("[replay] Script has %d calls", len(script))
-
+) -> None:
+    """Execute scripted calls, capture the prompt and concede if the game is still running."""
     system_prompt = _load_default_system_prompt()
+    with GameLogWriter(game_dir, username) as game_log:
+        try:
+            async with connect_to_seat() as session:
+                await session.initialize()
+                tools = await session.list_tools()
+                game_log.emit("game_start", available_tools=[tool.name for tool in tools.tools])
 
-    launch_args = build_bridge_launch_args(
-        server=server,
-        port=port,
-        username=username,
-        deck_path=deck_path,
-        table_id=table_id,
-        error_log_path=game_dir / f"{username}_errors.log" if game_dir else None,
-    )
+                async def call_tool(name: str, arguments: dict) -> str:
+                    return await execute_tool(session, name, arguments)
 
-    logger.info("[replay] Spawning bridge client...")
-
-    game_log = None
-    with ExitStack() as log_stack:
-        if game_dir:
-            game_log = log_stack.enter_context(GameLogWriter(game_dir, username))
-
-        async with spawn_bridge_http(
-            mvn_args=launch_args.mvn_args,
-            project_root=project_root,
-            jvm_args=launch_args.jvm_args,
-            log_file=game_dir / f"{username}_mcp.log" if game_dir else None,
-        ) as session:
-            result = await session.initialize()
-            logger.debug("[replay] MCP initialized: %s", result.server_info)
-
-            tools_result = await session.list_tools()
-            tool_names = [t.name for t in tools_result.tools]
-            logger.debug("[replay] Available tools: %s", tool_names)
-
-            if game_log:
-                game_log.emit("game_start", available_tools=tool_names)
-
-            # Execute script via shared helper.
-            async def call_tool(name: str, arguments: dict) -> str:
-                return await execute_tool(session, name, arguments)
-
-            prompt = await execute_replay_script(
-                call_tool,
-                script,
-                system_prompt,
-                game_log,
-                skip_postscript=skip_postscript,
-            )
-
-            # Write prompt to file
-            if game_dir:
+                prompt = await execute_replay_script(
+                    call_tool, script, system_prompt, game_log, skip_postscript=skip_postscript
+                )
                 prompt_path = game_dir / f"{username}_golden_prompt.json"
                 prompt_path.write_text(json.dumps(prompt, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
                 logger.info("[replay] Prompt written to %s", prompt_path)
-
-            # --- Concede to end the game ---
-            logger.info("[replay] Conceding game...")
-            concede_result = await execute_tool(session, "concede", {})
-            logger.debug("[replay] Concede result: %s", concede_result)
-
-            if game_log:
-                game_log.emit("game_end", reason="replay_script_complete")
-
-            logger.info("[replay] Done")
-            return prompt
+                outcome = json.loads(await execute_tool(session, "concede", {}))
+                if not outcome["success"]:
+                    raise RuntimeError(f"{username} did not confirm game end")
+        finally:
+            game_log.emit("game_end")
 
 
 def main() -> int:
-    """Main entry point for CLI usage."""
     setup_logging()
-    parser = argparse.ArgumentParser(description="Replay pilot for XMage golden tests")
-    parser.add_argument("--server", default="localhost", help="XMage server address")
-    parser.add_argument("--port", type=int, default=17171, help="XMage server port")
-    parser.add_argument("--username", default="Replay", help="Player username")
-    parser.add_argument("--project-root", type=Path, help="Project root directory")
-    parser.add_argument("--deck", type=Path, help="Path to deck file (.dck)")
-    parser.add_argument("--script", type=Path, help="Path to script JSON file")
-    parser.add_argument("--game-dir", type=Path, help="Game log directory")
-    parser.add_argument("--table-id", help="UUID of the specific table to join")
-    parser.add_argument(
-        "--skip-postscript",
-        action="store_true",
-        help="Skip post-script get_game_state and get_game_history calls",
-    )
+    parser = argparse.ArgumentParser(description="Run a script on an assigned XMage service seat")
+    parser.add_argument("--username", required=True)
+    parser.add_argument("--script", type=Path, required=True)
+    parser.add_argument("--game-dir", type=Path, required=True)
+    parser.add_argument("--skip-postscript", action="store_true", help="Skip final state and history calls")
     args = parser.parse_args()
-
-    # Determine project root
-    if args.project_root:
-        project_root = args.project_root.resolve()
-    else:
-        project_root = Path.cwd().resolve()
-        if project_root.name == "puppeteer" and project_root.parent.name == "src":
-            project_root = project_root.parent.parent.parent
-        elif project_root.name == "puppeteer":
-            project_root = project_root.parent
-
-    # Load script
-    script: list[dict] = []
-    if args.script:
-        script = json.loads(args.script.read_text())
-
-    try:
-        asyncio.run(
-            run_replay(
-                server=args.server,
-                port=args.port,
-                username=args.username,
-                project_root=project_root,
-                deck_path=args.deck,
-                script=script,
-                game_dir=args.game_dir,
-                table_id=args.table_id,
-                skip_postscript=args.skip_postscript,
-            )
+    asyncio.run(
+        run_replay(
+            args.username, json.loads(args.script.read_text()), args.game_dir, skip_postscript=args.skip_postscript
         )
-    except KeyboardInterrupt:
-        pass
-
+    )
     return 0
 
 

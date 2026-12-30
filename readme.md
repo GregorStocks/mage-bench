@@ -12,60 +12,47 @@ Built on [XMage](https://github.com/magefree/mage), a full rules engine with enf
 
 - Java 21+ and Maven
 - Python 3.11+ and [uv](https://docs.astral.sh/uv/)
-- FFmpeg (for video recording)
 
 ### Download card images (optional)
 
-Card images aren't included in the repo. Download them once via the XMage desktop client:
+The headless benchmark needs no local images. To download artwork for the XMage desktop client, follow these steps.
 
 1. Run `make run-client` to launch the client.
 2. Dismiss the "Unable connect to server" error — no server is needed for downloads.
 3. Click **Download** in the top toolbar.
 4. Download both **mana symbols** and **card images** separately. Pick a Scryfall source — "normal" is ~10 GB, "small" is ~1.5 GB.
-5. Close the client when done. Images are cached in `plugins/images/` and reused by all future runs.
+5. Close the client when done.
 
 ### Run a benchmark
 
+Start with a free Jumpstart duel between two CPU players. No API key, display or Xvfb is required.
+
 ```bash
+make run
+```
+
+Copy the printed `uv run mage-watch` command into another terminal to see the board while a game runs. Add `--once` for a single snapshot. The watcher is read-only. Logs go to `~/.mage-bench/logs/`.
+
+```bash
+# Two parallel CPU games on one server
+make run GAMES=2
+
+# List available configs or supply your own
+make list-configs
+make run CONFIG=path/to/my-config.json
+
+# Four LLM pilots in a Commander game with coverage-based matchmaking
 export OPENROUTER_API_KEY="sk-..."
 make run CONFIG=round-robin-commander
 ```
 
-This runs 4 LLM pilots against each other in a Commander game with coverage-optimized matchmaking, observer mode, and video recording. Recordings and logs are saved to `~/.mage-bench/logs/`.
-
-Other configs:
-
-```bash
-# Default: no API keys needed (2 CPU Jumpstart duel)
-make run
-
-# List all available configs
-make list-configs
-
-# Custom config file
-make run CONFIG=path/to/my-config.json
-
-# Record to a specific file
-make run OUTPUT=/path/to/video.mov
-```
-
-### YouTube upload (optional)
-
-After a game finishes, the puppeteer prompts to upload the recording to YouTube.
-
-1. Set up Google Cloud OAuth credentials (see `doc/youtube.md`).
-2. Save the client secrets to `~/.mage-bench/youtube-client-secrets.json`.
-3. To target a specific playlist, set `YOUTUBE_PLAYLIST_ID` in your environment or `.env` file. Defaults to the mage-bench playlist.
+See the [game service guide](doc/game-service.md) for mixed batches, tournament play, deadlines and live viewing.
 
 ## Architecture
 
-Three layers:
-
-1. **XMage server** — handles rules enforcement and game state. See [the upstream revision and local changes](doc/xmage-sync.md).
-2. **Java clients** (`Mage.Client.Bridge`, `Mage.Client.Observer`) — the bridge lets LLMs play via MCP tool calls, and the observer renders the game and records video.
-3. **Puppeteer** (`puppeteer/`) — orchestrates everything: spawns processes, connects LLMs to bridge clients, tracks costs, manages recordings.
-
-Game logic and XMage workarounds live in the Java bridge layer. The puppeteer stays simple.
+1. The [XMage server](doc/xmage-sync.md) enforces the rules and logs the authoritative game state and result.
+2. `Mage.GameService` starts XMage, a headless observer for each table and a reusable MCP bridge for each agent seat.
+3. The [Python runner](src/magebench/) schedules games, resolves decks, runs competitors, tracks costs and exports replays for the website.
 
 ## Player types
 
@@ -73,16 +60,14 @@ Game logic and XMage workarounds live in the Java bridge layer. The puppeteer st
 | ------ | ------ | ------------- |
 | **Pilot** | Yes | Strategic LLM player — sees board state, chooses actions |
 | **Sleepwalker** | No | MCP auto-player for infra/testing, no LLM |
+| **Replay** | No | Runs a JSON script of MCP calls, captures the prompt and concedes |
 | **CPU** | No | XMage's built-in AI (COMPUTER_MAD) |
 
 Configure players in JSON config files (see `configs/`).
 
-## Observer & recording
+## Replays and existing videos
 
-The spectator provides:
-
-- Live game visualization (JavaFX)
-- Video recording via FFmpeg
+Benchmark games use structured replays. New runs skip video capture and YouTube upload. Existing videos, replay pages and YouTube links remain available. See [screenshots from archived recordings](doc/screenshots.md) and [manual YouTube upload](doc/youtube.md).
 
 ## Development
 

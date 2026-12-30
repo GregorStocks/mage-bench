@@ -507,3 +507,52 @@ def test_find_game_export_path_prefers_json5_gz_and_falls_back_to_json5(tmp_path
     assert find_game_export_path("game_a", tmp_path) == gz_path
     assert find_game_export_path("game_b", tmp_path) == tmp_path / "game_b.json5"
     assert find_game_export_path("missing", tmp_path) is None
+
+
+@pytest.mark.parametrize(
+    ("ending", "error"),
+    [
+        ([], "missing game_end"),
+        ([{"type": "game_end", "seq": 3, "cancelled": True, "winner": None}], "cancelled"),
+        ([{"type": "game_end", "seq": 3}], "missing winner"),
+    ],
+)
+def test_no_winner_from_partial_game_actions(tmp_path, ending, error):
+    events = [
+        {"type": "game_action", "message": "Bob has lost the game", "seq": 1},
+        {"type": "game_action", "message": "Alice has won the game", "seq": 2},
+        *ending,
+    ]
+    (tmp_path / "server_game_events.jsonl").write_text("".join(json.dumps(event) + "\n" for event in events))
+    with pytest.raises(GameExportError, match=error):
+        read_game_winner(tmp_path)
+    with pytest.raises(GameExportError, match=error):
+        export_game(tmp_path, tmp_path / "games")
+    assert not (tmp_path / "games").exists()
+
+
+def test_explicit_draw_preserves_historical_link_and_has_no_first_place(tmp_path):
+    game = tmp_path / "game_20260301_120000"
+    game.mkdir()
+    meta = {
+        "game_type": "Two Player Duel",
+        "deck_type": "Limited",
+        "harness_epoch": 9,
+        "players": [
+            {"name": "Alice", "type": "cpu", "deck_name": "Cats"},
+            {"name": "Bob", "type": "cpu", "deck_name": "Dogs"},
+        ],
+        "youtube_url": "https://youtu.be/old-video",
+    }
+    (game / "game_meta.json").write_text(json.dumps(meta))
+    events = [
+        {"type": "game_action", "message": "Bob has lost the game", "seq": 1},
+        {"type": "game_action", "message": "Alice has won the game", "seq": 2},
+        {"type": "game_end", "seq": 3, "winner": None},
+    ]
+    (game / "server_game_events.jsonl").write_text("".join(json.dumps(event) + "\n" for event in events))
+    assert read_game_winner(game) is None
+    exported = load_raw_game_export(export_game(game, tmp_path / "games"))
+    assert exported["youtube_url"] == meta["youtube_url"]
+    assert exported["winner"] is None
+    assert all("placement" not in p for p in exported["players"])
