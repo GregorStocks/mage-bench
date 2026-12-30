@@ -125,7 +125,6 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
     private final ErrorDialog errorDialog;
     private final UserListsDialog userListsDialog;
     private static CallbackClient callbackClient;
-    private static Preferences PREFS = null;
     private final JPanel fakeTopPanel;
     private WhatsNewDialog whatsNewDialog; // can be null
     private JLabel title;
@@ -159,10 +158,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
     // TODO: migrate to own preferences like MageSettings and add ready-only and fresh install modes support
     //  current workaround - delete or rename whole registry tree in HKEY_CURRENT_USER\Software\JavaSoft\Prefs\mage\client
     public static Preferences getPreferences() {
-        if (PREFS == null) {
-            PREFS = Preferences.userNodeForPackage(MageFrame.class);
-        }
-        return PREFS;
+        return MagePreferences.prefs();
     }
 
     public static boolean isSkipSmallSymbolGenerationForExisting() {

@@ -2,6 +2,7 @@ package mage.client.observer;
 
 import mage.client.MageFrame;
 import mage.client.MagePane;
+import mage.client.SessionHandler;
 import mage.client.chat.ChatPanelBasic;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.game.GamePanel;
@@ -32,6 +33,7 @@ public class ObserverGamePanel extends GamePanel {
 
     private final RoundTracker roundTracker = new RoundTracker();
     private final ObserverLayoutManager layoutManager = new ObserverLayoutManager();
+    private final ObserverHands hands = new ObserverHands();
     private final ObserverHandManager handManager = new ObserverHandManager();
     private final ObserverZonePanelManager zonePanelManager = new ObserverZonePanelManager();
     private final ObserverPlayerPanelStyler playerPanelStyler = new ObserverPlayerPanelStyler();
@@ -42,62 +44,23 @@ public class ObserverGamePanel extends GamePanel {
     private Path recordingPath;
     private Thread shutdownHook;
 
-    private CombinedChatPanel combinedChatPanel;
     private boolean chatPanelReplaced = false;
 
-    private final ObserverGame observerGame;
     private final Path gameDirPath;
 
-    ObserverGamePanel(ObserverGame observerGame) {
-        this.observerGame = observerGame;
-        if (observerGame != null) {
-            gameDirPath = observerGame.directory;
-        } else {
-            String configured = System.getProperty("xmage.observer.gameDir");
-            gameDirPath = configured == null || configured.isEmpty() ? null : Paths.get(configured);
-        }
+    ObserverGamePanel() {
+        String configured = System.getProperty("xmage.observer.gameDir");
+        gameDirPath = configured == null || configured.isEmpty() ? null : Paths.get(configured);
     }
 
-    /**
-     * The golden harness must not start replay until the observer has issued its
-     * initial hand-permission requests for the current GameView. Signaling
-     * readiness from watchGame() is too early and can interleave those dialogs
-     * with the first replay decisions, but keepAlive spectators can also miss the
-     * init(GameView) path entirely. Request permissions and complete the health
-     * signal from every callback path that carries a real GameView instead.
-     */
     private void recordGameView(GameView game) {
-        try {
-            gameEventLogger.init(gameDirPath);
-            handManager.requestHandPermissions(game);
-            gameEventLogger.writeStateSnapshotIfChanged(game, roundTracker, getLoadedCards());
-            if (observerGame != null) {
-                observerGame.watching.complete(null);
-            }
-        } catch (RuntimeException error) {
-            if (observerGame != null) {
-                observerGame.fail(error);
-            }
-            throw error;
-        }
-    }
-
-    /**
-     * Surface a failed gameWatchStart through the health server so the golden
-     * harness's watch command fails fast with a real error instead of
-     * timing out after the panel was silently removed.
-     */
-    @Override
-    protected void onWatchGameFailed(UUID requestedGameId, String failReason) {
-        if (observerGame != null) {
-            observerGame.fail(new IllegalStateException(
-                    "gameWatchStart failed for game " + requestedGameId + ": " + failReason));
-        }
+        gameEventLogger.init(gameDirPath);
+        hands.requestPermissions(SessionHandler.getSession(), getGameId(), game);
+        gameEventLogger.writeStateSnapshotIfChanged(game, roundTracker, getLoadedCards());
     }
 
     @Override
     public synchronized void watchGame(UUID currentTableId, UUID parentTableId, UUID gameId, MagePane gamePane) {
-        handManager.resetForGame(gameId);
         replaceChatWithCombinedPanel();
         super.watchGame(currentTableId, parentTableId, gameId, gamePane);
     }
@@ -117,10 +80,7 @@ public class ObserverGamePanel extends GamePanel {
             playerChatPanel.useExtendedView(ChatPanelBasic.VIEW_MODE.GAME);
             playerChatPanel.disableInput();
 
-            combinedChatPanel = new CombinedChatPanel();
-            combinedChatPanel.setPlayerChatPanel(playerChatPanel);
-            combinedChatPanel.setRoundTracker(roundTracker);
-            combinedChatPanel.setGamePanel(this);
+            var combinedChatPanel = new CombinedChatPanel(playerChatPanel, roundTracker, gameEventLogger);
 
             Field gameChatField = GamePanel.class.getDeclaredField("gameChatPanel");
             gameChatField.setAccessible(true);
@@ -216,26 +176,16 @@ public class ObserverGamePanel extends GamePanel {
         try {
             super.endMessage(messageId, gameView, options, message);
             gameEventLogger.logGameOver(message);
-        } catch (RuntimeException error) {
-            if (observerGame != null) {
-                observerGame.fail(error);
-            }
-            throw error;
         } finally {
             costDisplay.stop();
         }
-        if (observerGame != null) {
-            observerGame.ended.complete(null);
-            logger.info("Game ended (keepAlive mode, staying alive for next game)");
-        } else {
-            logger.info("Game ended, will auto-close in 10 seconds");
-            var exitTimer = new Timer(10000, e -> {
-                logger.info("Auto-closing observer spectator");
-                System.exit(0);
-            });
-            exitTimer.setRepeats(false);
-            exitTimer.start();
-        }
+        logger.info("Game ended, will auto-close in 10 seconds");
+        var exitTimer = new Timer(10000, e -> {
+            logger.info("Auto-closing observer spectator");
+            System.exit(0);
+        });
+        exitTimer.setRepeats(false);
+        exitTimer.start();
     }
 
     /**
@@ -273,10 +223,6 @@ public class ObserverGamePanel extends GamePanel {
     public void onActivated() {
         layoutManager.removeSplitterFromRestore(this);
         super.onActivated();
-    }
-
-    void logChatEvent(String type, String message, String username) {
-        gameEventLogger.logChatEvent(type, message, username);
     }
 
     @Override

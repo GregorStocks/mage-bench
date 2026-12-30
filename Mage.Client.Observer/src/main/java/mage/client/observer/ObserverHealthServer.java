@@ -23,7 +23,7 @@ import java.util.concurrent.TimeoutException;
 final class ObserverHealthServer implements AutoCloseable {
 
     interface Tables {
-        UUID createTable(JsonObject request) throws Exception;
+        ObserverGame createTable(JsonObject request) throws Exception;
         void startMatch(UUID tableId);
         void watchTable(UUID tableId);
         void finishTable(ObserverGame game) throws Exception;
@@ -71,10 +71,17 @@ final class ObserverHealthServer implements AutoCloseable {
         lobbyReady.countDown();
     }
 
-    // Called on the EDT, including while finishTable waits for the EDT to drain.
-    ObserverGame gameForWatch(UUID tableId, UUID gameId) {
+    ObserverGame currentGame() {
+        return current;
+    }
+
+    synchronized void finishCurrentTable() throws Exception {
         ObserverGame game = current;
-        return game != null && game.owns(tableId, gameId) ? game : null;
+        if (game != null) {
+            current = null;
+            game.cancel();
+            tables.finishTable(game);
+        }
     }
 
     private void handleReady(HttpExchange exchange, CountDownLatch latch) throws IOException {
@@ -125,7 +132,7 @@ final class ObserverHealthServer implements AutoCloseable {
             int timeout = parseTimeout(req.get("timeout").getAsString());
             game = dispatch(command, req);
             // Wait outside the lifecycle lock so /finish-game can cancel a pending request.
-            if (command.equals("/watch")) {
+            if (command.equals("/watch") || (command.equals("/start-match") && game.watchOnStart)) {
                 game.watching.get(timeout, TimeUnit.SECONDS);
             } else if (command.equals("/wait-for-game-end")) {
                 game.ended.get(timeout, TimeUnit.SECONDS);
@@ -158,7 +165,7 @@ final class ObserverHealthServer implements AutoCloseable {
             if (game != null) {
                 throw new IllegalStateException("Previous table still owned: " + game.tableId);
             }
-            current = new ObserverGame(directory, tables.createTable(req));
+            current = tables.createTable(req);
             return current;
         }
         UUID tableId = UUID.fromString(req.get("tableId").getAsString());
@@ -174,7 +181,7 @@ final class ObserverHealthServer implements AutoCloseable {
                 game.started = true;
             }
             case "/watch" -> {
-                if (!game.started || game.gameId != null) {
+                if (!game.started || game.watchOnStart || game.gameId != null) {
                     throw new IllegalStateException("Cannot watch table " + tableId + " in its current state");
                 }
                 game.gameId = UUID.fromString(req.get("gameId").getAsString());
@@ -185,11 +192,7 @@ final class ObserverHealthServer implements AutoCloseable {
                     throw new IllegalStateException("Not watching table " + tableId);
                 }
             }
-            case "/finish-game" -> {
-                current = null;
-                game.cancel();
-                tables.finishTable(game);
-            }
+            case "/finish-game" -> finishCurrentTable();
             default -> throw new IllegalArgumentException("Unknown observer command " + command);
         }
         return game;

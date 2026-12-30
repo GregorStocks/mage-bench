@@ -74,7 +74,7 @@ Run these commands sequentially. Maven replaces class files during compilation, 
 make build
 make check
 make test
-xvfb-run -a make test-golden
+make test-golden
 xvfb-run -a make run
 ```
 

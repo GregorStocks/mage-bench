@@ -2,6 +2,10 @@ package mage.client.util;
 
 import com.google.gson.Gson;
 import com.google.gson.annotations.SerializedName;
+import mage.constants.MultiplayerAttackOption;
+import mage.constants.RangeOfInfluence;
+import mage.constants.SkillLevel;
+import mage.game.match.MatchOptions;
 import mage.players.PlayerType;
 import org.apache.log4j.Logger;
 
@@ -9,6 +13,7 @@ import java.io.File;
 import java.io.FileReader;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Configuration for AI puppeteer games, allowing specification of player types.
@@ -56,6 +61,27 @@ public class AiPuppeteerConfig {
 
     public String getDeckType() {
         return deckType;
+    }
+
+    /** Shared rules for tables owned by the desktop or headless observer. */
+    public MatchOptions createMatchOptions(String gameType, String deckType, String serverAddress) {
+        MatchOptions options = new MatchOptions("AI Puppeteer", gameType, players.size() > 2);
+        for (PlayerConfig player : players) {
+            options.getPlayerTypes().add(player.getPlayerType());
+        }
+        options.setDeckType(deckType);
+        options.setAttackOption(MultiplayerAttackOption.MULTIPLE);
+        options.setRange(RangeOfInfluence.ALL);
+        options.setFreeMulligans(gameType.toLowerCase(Locale.ROOT).contains("commander") ? 1 : 0);
+        options.setSkillLevel(SkillLevel.CASUAL);
+        options.setRollbackTurnsAllowed(true);
+        options.setQuitRatio(100);
+        options.setMinimumRating(0);
+        options.setSpectatorsAllowed(true);
+        options.setBannedUsers(IgnoreList.getIgnoredUsers(serverAddress));
+        // Bots can finish before the owner receives the start response.
+        options.setWatchBeforeStart(getBotCount() == players.size());
+        return options;
     }
 
     public int getBotCount() {

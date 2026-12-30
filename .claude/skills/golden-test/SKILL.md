@@ -103,6 +103,16 @@ Give helper unit tests a name outside the `test_golden_*.py` pattern.
 
 Use the make targets only. Direct `pytest -m golden` is blocked.
 
+To retain raw games for a before/after comparison, use a fresh directory
+under the system temporary directory for each run. Pytest clears its base
+directory and blunder evaluation checks that exports live under the system
+temporary directory. `-rP` includes timings and RSS for passing workers.
+
+```bash
+scratch=$(mktemp -d)
+PYTEST_ADDOPTS="-rP --basetemp=$scratch/games" make test-golden
+```
+
 Before regenerating existing exports, check `tests/weird/test_convention_harness_epoch.py`.
 A change to logged actions can shift `game_seq` and `snapshot_id` even when the decisions stay the same.
 Compare `server_game_events.jsonl` with the export to explain the shift.

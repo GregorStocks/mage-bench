@@ -1835,7 +1835,6 @@ public class TablesPanel extends javax.swing.JPanel {
             }
             DeckCardLists testDeck = DeckImporter.importDeckFromFile(testDeckFile, false);
 
-            int numPlayers = config.getPlayers().size();
             // Only auto-pick decks for bots that don't already have a resolved deck path
             int botsNeedingDecks = 0;
             for (AiPuppeteerConfig.PlayerConfig p : config.getPlayers()) {
@@ -1847,13 +1846,7 @@ public class TablesPanel extends javax.swing.JPanel {
 
             String gameTypeStr = config.getGameType() != null ? config.getGameType() : "Commander Free For All";
             String deckTypeStr = config.getDeckType() != null ? config.getDeckType() : "Variant Magic - Freeform Commander";
-            MatchOptions options = new MatchOptions("AI Puppeteer", gameTypeStr, numPlayers > 2);
-            for (AiPuppeteerConfig.PlayerConfig player : config.getPlayers()) {
-                options.getPlayerTypes().add(player.getPlayerType());
-            }
-            options.setDeckType(deckTypeStr);
-            options.setAttackOption(MultiplayerAttackOption.MULTIPLE);
-            options.setRange(RangeOfInfluence.ALL);
+            MatchOptions options = config.createMatchOptions(gameTypeStr, deckTypeStr, SessionHandler.getSession().getServerHost());
             String winsNeededEnv = System.getenv("XMAGE_AI_PUPPETEER_WINS_NEEDED");
             options.setWinsNeeded(winsNeededEnv != null ? Integer.parseInt(winsNeededEnv) : 1);
             String timeLimitEnv = System.getenv("XMAGE_AI_PUPPETEER_MATCH_TIME_LIMIT");
@@ -1873,14 +1866,6 @@ public class TablesPanel extends javax.swing.JPanel {
             if (choosingPlayerEnv != null && !choosingPlayerEnv.isEmpty()) {
                 options.setChoosingPlayerName(choosingPlayerEnv);
             }
-            options.setFreeMulligans(gameTypeStr.toLowerCase().contains("commander") ? 1 : 0);
-            options.setSkillLevel(SkillLevel.CASUAL);
-            options.setRollbackTurnsAllowed(true);
-            options.setQuitRatio(100);
-            options.setMinimumRating(0);
-            options.setSpectatorsAllowed(true);
-            String serverAddress = SessionHandler.getSession().getServerHost();
-            options.setBannedUsers(IgnoreList.getIgnoredUsers(serverAddress));
             String gameDir = System.getProperty("xmage.observer.gameDir");
             if (gameDir != null) {
                 options.setGameLogDir(gameDir);
@@ -1965,7 +1950,9 @@ public class TablesPanel extends javax.swing.JPanel {
                 starter.setDaemon(true);
                 starter.start();
             }
-            maybeAutoWatchAiPuppeteerTable(table.getTableId());
+            if (!options.isWatchBeforeStart()) {
+                maybeAutoWatchAiPuppeteerTable(table.getTableId());
+            }
         } catch (HeadlessException ex) {
             handleError(ex);
         }

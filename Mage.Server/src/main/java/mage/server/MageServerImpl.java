@@ -297,14 +297,15 @@ public class MageServerImpl implements MageServer {
         });
     }
 
+    private UUID connectedUserId(String sessionId) throws MageException {
+        return managerFactory.sessionManager().getSession(sessionId).map(Session::getUserId)
+                .orElseThrow(() -> new MageException("No connected user for session"));
+    }
+
     @Override
     public void tableRemove(final String sessionId, final UUID roomId, final UUID tableId) throws MageException {
-        execute("removeTable", sessionId, () -> {
-            managerFactory.sessionManager().getSession(sessionId).ifPresent(session -> {
-                UUID userId = session.getUserId();
-                managerFactory.tableManager().removeTable(userId, tableId);
-            });
-        });
+        // Finish cancellation before the owner releases its table and starts another one.
+        managerFactory.tableManager().removeTable(connectedUserId(sessionId), tableId);
     }
 
     @Override
@@ -528,12 +529,8 @@ public class MageServerImpl implements MageServer {
 
     @Override
     public void chatJoin(final UUID chatId, final String sessionId, final String userName) throws MageException {
-        execute("joinChat", sessionId, () -> {
-            managerFactory.sessionManager().getSession(sessionId).ifPresent(session -> {
-                UUID userId = session.getUserId();
-                managerFactory.chatManager().joinChat(chatId, userId);
-            });
-        });
+        // Register membership before a subsequent watch can start a CPU game. Broadcasts remain async.
+        managerFactory.chatManager().joinChat(chatId, connectedUserId(sessionId));
     }
 
     @Override

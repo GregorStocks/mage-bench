@@ -6,6 +6,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.net.HttpURLConnection;
+import java.nio.file.Path;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -38,8 +39,8 @@ public class ObserverHealthServerTest implements ObserverHealthServer.Tables {
     }
 
     @Override
-    public UUID createTable(JsonObject request) {
-        return tableId;
+    public ObserverGame createTable(JsonObject request) {
+        return new ObserverGame(Path.of(request.get("gameDir").getAsString()), tableId, false);
     }
 
     @Override
@@ -49,7 +50,8 @@ public class ObserverHealthServerTest implements ObserverHealthServer.Tables {
 
     @Override
     public void watchTable(UUID tableId) {
-        game = server.gameForWatch(tableId, gameId);
+        game = server.currentGame();
+        assertTrue(game.acceptsWatch(tableId, gameId));
         watchEntered.countDown();
         if (failure != null) {
             game.watching.completeExceptionally(new IllegalStateException(failure));
@@ -60,7 +62,7 @@ public class ObserverHealthServerTest implements ObserverHealthServer.Tables {
 
     @Override
     public void finishTable(ObserverGame game) {
-        assertNull(server.gameForWatch(game.tableId, gameId));
+        assertNull(server.currentGame());
         releases++;
     }
 
@@ -106,8 +108,8 @@ public class ObserverHealthServerTest implements ObserverHealthServer.Tables {
         signalWatch = false;
         command("create-table", 200);
         command("start-match", 200);
-        assertNull(server.gameForWatch(previous.tableId, previous.gameId));
-        assertNull(server.gameForWatch(tableId, previous.gameId));
+        assertFalse(server.currentGame().acceptsWatch(previous.tableId, previous.gameId));
+        assertFalse(server.currentGame().acceptsWatch(tableId, previous.gameId));
         assertTrue(command("watch", 408, 0).contains("timeout"));
         previous.watching.completeExceptionally(new IllegalStateException("late failure"));
         previous.ended.complete(null);

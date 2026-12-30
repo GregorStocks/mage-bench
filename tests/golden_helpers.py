@@ -18,8 +18,6 @@ import itertools
 import json
 import os
 import re
-import select
-import shutil
 import subprocess
 import sys
 import time
@@ -298,7 +296,7 @@ DECK_SAVANNAH_LIONS = "tests/decks/savannah_lions.dck"
 DECK_ANCIENT_STIRRINGS = "tests/decks/ancient_stirrings.dck"
 DECK_MDFC_LAND_AND_SUSPEND = "tests/decks/mdfc_land_and_suspend.dck"
 DECK_GRIZZLY_BEARS = "tests/decks/grizzly_bears.dck"
-DECK_TWO_MEMNITES = "tests/decks/two_savannah_lions.dck"
+DECK_TWO_LIONS = "tests/decks/two_savannah_lions.dck"
 
 
 # Main classes for direct java -cp launches (from each module's pom.xml exec-maven-plugin config)
@@ -413,7 +411,7 @@ def _build_java_cmd(
     max_metaspace: str | None = None,
 ) -> list[str]:
     """Build a ``java -cp`` command with JVM flags and system properties."""
-    jvm_flags = ["--add-opens=java.base/java.io=ALL-UNNAMED"]
+    jvm_flags = ["--add-opens=java.base/java.io=ALL-UNNAMED", "-Djava.awt.headless=true"]
     if max_heap is not None:
         jvm_flags.append(f"-Xmx{max_heap}")
     if max_metaspace is not None:
@@ -427,40 +425,9 @@ def _build_java_cmd(
     return cmd
 
 
-@contextmanager
-def worker_client_env(worker_id: str) -> Generator[dict[str, str], None, None]:
-    """Give the worker a display that outlives all three clients."""
-    env = os.environ.copy()
-    if sys.platform != "linux":
-        yield env
-        return
-
-    # xvfb-run --auto-servernum can choose the same display in two workers.
-    # Let Xvfb atomically bind a free display and publish it once it is ready.
-    xvfb = shutil.which("Xvfb")
-    assert xvfb is not None, "Golden tests require Xvfb on Linux"
-    label = f"{worker_id}-display"
-    with subprocess.Popen(
-        [xvfb, "-displayfd", "1", "-nolisten", "tcp", "-screen", "0", "1920x1080x24"],
-        stdout=subprocess.PIPE,
-    ) as display:
-        try:
-            assert display.stdout is not None
-            assert select.select([display.stdout], [], [], 10)[0], "Xvfb did not report its display"
-            number = display.stdout.readline().strip()
-            assert number.isdigit(), f"Invalid Xvfb display number: {number!r}"
-            env["DISPLAY"] = f":{int(number)}"
-            register_observed_process(label, display.pid)
-            yield env
-            assert display.poll() is None, f"Xvfb for {worker_id} exited prematurely"
-        finally:
-            unregister_observed_process(label)
-            display.terminate()
-            try:
-                display.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                display.kill()
-                raise
+def headless_java_env() -> dict[str, str]:
+    """Run the same JVMs on a desktop and on a machine with no display server."""
+    return {key: value for key, value in os.environ.items() if key not in {"DISPLAY", "WAYLAND_DISPLAY"}}
 
 
 def stop_client(proc: subprocess.Popen, timeout: int) -> None:
@@ -794,6 +761,37 @@ class SpectatorProcess:
 
     def finish_game(self, game_dir: Path, table_id: str) -> None:
         self._command("finish-game", game_dir, tableId=table_id)
+
+
+def assert_observer_log(game_dir: Path) -> list[dict]:
+    """Check the operator view independently of the server log used for exports."""
+    events = [json.loads(line) for line in (game_dir / "game_events.jsonl").read_text().splitlines()]
+    assert [event["seq"] for event in events] == list(range(1, len(events) + 1))
+    game_seqs = [event["game_seq"] for event in events if "game_seq" in event]
+    assert game_seqs == sorted(game_seqs)
+    assert [event["type"] for event in events].count("game_over") == 1
+    assert events[-1]["type"] == "game_over"
+    final_view = next(event for event in reversed(events) if event["type"] == "state_snapshot")
+    assert events[-1]["game_seq"] == final_view["game_seq"]
+
+    server_end = json.loads((game_dir / "server_game_events.jsonl").read_text().splitlines()[-1])
+    assert server_end["type"] == "game_end"
+    assert server_end["winner"] in events[-1]["message"]
+    assert server_end["life_totals"] == {p["name"]: p["life"] for p in final_view["players"]}
+
+    # The server and observer can assign different IDs to interchangeable
+    # copies of a card. Compare each seat's zones, preserving multiplicity.
+    def zones(player: dict) -> tuple[list[str], list[tuple[str, bool]]]:
+        hand = sorted(card["name"] for card in player["hand"])
+        board = sorted((card["name"], card["tapped"]) for card in player["battlefield"])
+        return hand, board
+
+    authoritative = {p["name"]: p for p in server_end["state"]["players"]}
+    for player in final_view["players"]:
+        expected = authoritative[player["name"]]
+        assert player["library_count"] == expected["library_size"]
+        assert zones(player) == zones(expected)
+    return events
 
 
 def _run_scripted_opponent(bridge: BridgeSession, script: list[dict]) -> None:

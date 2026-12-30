@@ -141,7 +141,7 @@ Common fix patterns:
 3. Run the specific golden test multiple times:
 
    ```bash
-   for i in 1 2 3 4 5; do echo "=== Run $i ==="; xvfb-run make test-golden K=<test_name> 2>&1 | grep -E 'PASSED|FAILED|Error'; done
+   for i in 1 2 3 4 5; do echo "=== Run $i ==="; make test-golden K=<test_name> 2>&1 | grep -E 'PASSED|FAILED|Error'; done
    ```
 
    All runs should pass. A flake fix that doesn't survive 5 consecutive local runs isn't a fix.

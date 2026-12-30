@@ -65,6 +65,10 @@ public class TableController {
         this.managerFactory = managerFactory;
         this.timeoutExecutor = managerFactory.threadExecutor().getTimeoutExecutor();
         this.userId = userId;
+        if (options.isWatchBeforeStart() && (userId == null || !options.isSpectatorsAllowed()
+                || options.getPlayerTypes().stream().anyMatch(type -> !type.isAI()))) {
+            throw new IllegalArgumentException("Only an owned, spectatable all-computer table can wait for its observer");
+        }
         this.options = options;
         this.match = GameFactory.instance.createMatch(options.getGameType(), options);
         if (userId != null) {
@@ -635,7 +639,13 @@ public class TableController {
         return playerOpt;
     }
 
-    public void leaveTableAll() {
+    public synchronized void leaveTableAll() {
+        if (table.getState() == TableState.DUELING) {
+            // Cancel the whole game in TableManager.removeTable. Quitting seats
+            // individually can award the last one a win. Closing the match here
+            // would clear the game before the worker can finish the server log.
+            return;
+        }
         for (UUID leavingUserId : userPlayerMap.keySet()) {
             leaveTable(leavingUserId);
         }
@@ -757,6 +767,11 @@ public class TableController {
             gameOptions.globalEmblemCards = match.getOptions().getGlobalEmblemCards();
             gameOptions.skipInitShuffling = match.getOptions().isSkipInitShuffling();
             gameOptions.gameLogDir = match.getOptions().getGameLogDir();
+            gameOptions.watchBeforeStart = match.getOptions().isWatchBeforeStart();
+            if (gameOptions.watchBeforeStart && (userId == null || !userPlayerMap.isEmpty()
+                    || match.getGame().getPlayers().values().stream().anyMatch(Player::isHuman))) {
+                throw new IllegalStateException("Only an owned, all-computer table can wait for its observer");
+            }
             // Resolve fixed choosing player if configured (for deterministic tests)
             if (choosingPlayerId == null && match.getOptions().getChoosingPlayerName() != null) {
                 String targetName = match.getOptions().getChoosingPlayerName();
@@ -774,6 +789,12 @@ public class TableController {
             // and their follow-up gameWatchStart RPC resolves the controller by gameId —
             // advertising DUELING first opens a window where the watch silently fails.
             table.initGame();
+            if (gameOptions.watchBeforeStart) {
+                WatchResult result = watchTable(userId);
+                if (!result.isSuccess()) {
+                    throw new IllegalStateException("Cannot attach table owner: " + result.getFailReason());
+                }
+            }
             String creator = null;
             StringBuilder opponent = new StringBuilder();
             for (Entry<UUID, UUID> entry : userPlayerMap.entrySet()) { // do only for no AI players
