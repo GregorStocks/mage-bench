@@ -52,7 +52,7 @@ final class Worker implements AutoCloseable, LiveGame.Channel {
 
     static Worker observer(Path root, int serverPort, String login) throws Exception {
         Worker owner = launch(root.resolve(login), ObserverMain.class, List.of(
-                "-Xmx512m", "-Dxmage.observer.keepAlive=true", "-Dxmage.observer.managed=true",
+                "-Xmx512m",
                 "-Dxmage.aiPuppeteer.server=127.0.0.1", "-Dxmage.aiPuppeteer.port=" + serverPort,
                 "-Dxmage.aiPuppeteer.user=" + login, "-Dxmage.aiPuppeteer.password="
         ), "xmage.observer.healthPortFile");

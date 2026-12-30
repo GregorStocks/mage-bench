@@ -115,7 +115,6 @@ class TestWorktreeSetup:
         with (
             patch.object(worktree_setup, "PROJECT_ROOT", project_root),
             patch.object(worktree_setup, "SHARED_IMAGES", shared_images),
-            patch.object(worktree_setup, "CLIENT_MODULES", ["Mod-A"]),
             patch("pathlib.Path.home", return_value=tmp_path),
             patch.object(
                 worktree_setup,
@@ -125,7 +124,7 @@ class TestWorktreeSetup:
         ):
             yield
 
-    def test_creates_symlinks_and_maven_config(self, tmp_path: Path) -> None:
+    def test_links_only_desktop_client_images_and_creates_maven_config(self, tmp_path: Path) -> None:
         project_root = self._setup_project(tmp_path)
         shared_images = tmp_path / "shared-images"
 
@@ -137,9 +136,11 @@ class TestWorktreeSetup:
         assert (tmp_path / ".m2" / "build-cache").is_dir()
 
         # Symlink created
-        link = project_root / "Mod-A" / "plugins" / "images"
+        link = project_root / "Mage.Client" / "plugins" / "images"
         assert link.is_symlink()
         assert link.resolve() == shared_images.resolve()
+
+        assert not (project_root / "Mage.Client.Observer" / "plugins").exists()
 
         # Per-worktree Maven local repo created
         assert (project_root / ".m2-repo").is_dir()
@@ -151,12 +152,44 @@ class TestWorktreeSetup:
         assert content.startswith("-Dmaven.repo.local=")
         assert str(project_root.resolve() / ".m2-repo") in content
 
+    def test_existing_observer_images_are_untouched(self, tmp_path: Path) -> None:
+        project_root = self._setup_project(tmp_path)
+        observer_images = project_root / "Mage.Client.Observer" / "plugins" / "images"
+        observer_images.mkdir(parents=True)
+        (observer_images / "card.jpg").write_bytes(b"old artwork")
+        shared_images = tmp_path / "shared-images"
+
+        with self._patches(project_root, tmp_path, shared_images):
+            worktree_setup.main()
+
+        assert not observer_images.is_symlink()
+        assert (observer_images / "card.jpg").read_bytes() == b"old artwork"
+        assert not (shared_images / "card.jpg").exists()
+
+    def test_conflicting_desktop_art_stops_before_moving_any_file(self, tmp_path: Path) -> None:
+        project_root = self._setup_project(tmp_path)
+        images = project_root / "Mage.Client" / "plugins" / "images"
+        images.mkdir(parents=True)
+        (images / "other.jpg").write_bytes(b"other")
+        (images / "card.jpg").write_bytes(b"local")
+        shared_images = tmp_path / "shared-images"
+        shared_images.mkdir()
+        (shared_images / "card.jpg").write_bytes(b"shared")
+
+        with self._patches(project_root, tmp_path, shared_images), pytest.raises(FileExistsError, match=r"card\.jpg"):
+            worktree_setup.main()
+
+        assert (images / "other.jpg").read_bytes() == b"other"
+        assert (images / "card.jpg").read_bytes() == b"local"
+        assert (shared_images / "card.jpg").read_bytes() == b"shared"
+        assert not (shared_images / "other.jpg").exists()
+
     def test_existing_dir_moved(self, tmp_path: Path) -> None:
         project_root = self._setup_project(tmp_path)
         shared_images = tmp_path / "shared-images"
 
         # Pre-existing images directory with a file
-        mod_dir = project_root / "Mod-A" / "plugins" / "images"
+        mod_dir = project_root / "Mage.Client" / "plugins" / "images"
         mod_dir.mkdir(parents=True)
         (mod_dir / "card.jpg").write_text("img data")
 
@@ -166,7 +199,7 @@ class TestWorktreeSetup:
         # File moved to shared location
         assert (shared_images / "card.jpg").read_text() == "img data"
         # Original replaced by symlink
-        link = project_root / "Mod-A" / "plugins" / "images"
+        link = project_root / "Mage.Client" / "plugins" / "images"
         assert link.is_symlink()
 
     def test_existing_symlink_untouched(self, tmp_path: Path) -> None:
@@ -175,7 +208,7 @@ class TestWorktreeSetup:
         shared_images.mkdir(parents=True)
 
         # Pre-existing symlink
-        plugins_dir = project_root / "Mod-A" / "plugins"
+        plugins_dir = project_root / "Mage.Client" / "plugins"
         plugins_dir.mkdir(parents=True)
         (plugins_dir / "images").symlink_to(shared_images)
 

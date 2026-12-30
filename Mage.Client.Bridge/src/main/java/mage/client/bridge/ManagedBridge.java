@@ -32,7 +32,7 @@ final class ManagedBridge implements AutoCloseable {
         var loopback = new InetSocketAddress("127.0.0.1", 0);
         control = HttpServer.create(loopback, 0);
         control.setExecutor(Thread::startVirtualThread);
-        control.createContext("/", WorkerControl.authenticated(this::command));
+        control.createContext("/", WorkerControl.fromEnvironment().authenticated(this::command));
         players = HttpServer.create(loopback, 0);
         players.setExecutor(Thread::startVirtualThread);
         players.createContext("/", exchange -> McpServer.handleHttpRequest(exchange,

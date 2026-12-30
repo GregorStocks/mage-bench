@@ -62,7 +62,7 @@ final class ObserverTables implements ObserverHealthServer.Tables {
             throw new IllegalStateException("Failed to create table for " + gameDir);
         }
         UUID tableId = table.getTableId();
-        LOGGER.info("keepAlive: created table " + tableId + " in " + gameDir);
+        LOGGER.info("Created table " + tableId + " in " + gameDir);
         try {
             // Headless seats bring their own decks when they join.
             for (AiPuppeteerConfig.PlayerConfig bot : config.getBots()) {

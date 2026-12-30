@@ -108,7 +108,7 @@ final class ObserverGame {
 
     private void recordView(Session session, GameView view) {
         Objects.requireNonNull(view, "Missing observer game view");
-        // As on the desktop, begin the log with the first view, after joining game chat.
+        // Begin the log with the first view after joining game chat.
         events.init(directory);
         hands.requestPermissions(session, gameId, view);
         rounds.update(view);

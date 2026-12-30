@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "setup": "uv run python scripts/worktree_setup.py",
+    "setup": "uv run python -m magebench.cli.worktree_setup",
     "run": "make run"
   }
 }

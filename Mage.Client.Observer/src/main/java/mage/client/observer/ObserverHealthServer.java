@@ -3,7 +3,6 @@ package mage.client.observer;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import mage.remote.WorkerControl;
 import org.apache.log4j.Logger;
@@ -21,7 +20,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-/** Loopback control channel for one keepAlive observer. */
+/** Loopback control channel for one headless table owner. */
 final class ObserverHealthServer implements AutoCloseable {
 
     interface Tables {
@@ -35,27 +34,18 @@ final class ObserverHealthServer implements AutoCloseable {
     private final HttpServer httpServer;
     private final Gson gson = new Gson();
     private final CountDownLatch commandsReady = new CountDownLatch(1);
-    private final CountDownLatch lobbyReady = new CountDownLatch(1);
     private Tables tables;
     private volatile ObserverGame current;
 
-    ObserverHealthServer() throws IOException {
+    ObserverHealthServer(WorkerControl control) throws IOException {
         httpServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         // A blocked watch/end request must not prevent cancellation.
         httpServer.setExecutor(Thread::startVirtualThread);
-        register("/wait-for-commands", exchange -> handleReady(exchange, commandsReady));
-        register("/health", exchange -> handleReady(exchange, lobbyReady));
-        if (Boolean.getBoolean("xmage.observer.managed")) {
-            register("/snapshot/", this::handleSnapshot);
-        }
+        httpServer.createContext("/wait-for-commands", control.authenticated(this::handleReady));
+        httpServer.createContext("/snapshot/", control.authenticated(this::handleSnapshot));
         for (String path : new String[]{"/create-table", "/start-match", "/watch", "/wait-for-game-end", "/finish-game"}) {
-            register(path, this::handleCommand);
+            httpServer.createContext(path, control.authenticated(this::handleCommand));
         }
-    }
-
-    private void register(String path, HttpHandler handler) {
-        httpServer.createContext(path, Boolean.getBoolean("xmage.observer.managed")
-                ? WorkerControl.authenticated(handler) : handler);
     }
 
     public void start() {
@@ -72,13 +62,9 @@ final class ObserverHealthServer implements AutoCloseable {
         return httpServer.getAddress().getPort();
     }
 
-    synchronized void signalKeepAliveReady(Tables tables) {
+    synchronized void signalReady(Tables tables) {
         this.tables = Objects.requireNonNull(tables);
         commandsReady.countDown();
-    }
-
-    public void signalLobbyReady() {
-        lobbyReady.countDown();
     }
 
     ObserverGame currentGame() {
@@ -94,7 +80,7 @@ final class ObserverHealthServer implements AutoCloseable {
         }
     }
 
-    private void handleReady(HttpExchange exchange, CountDownLatch latch) throws IOException {
+    private void handleReady(HttpExchange exchange) throws IOException {
         if (!"GET".equals(exchange.getRequestMethod())) {
             exchange.sendResponseHeaders(405, -1);
             exchange.close();
@@ -107,7 +93,7 @@ final class ObserverHealthServer implements AutoCloseable {
                 return;
             }
             int timeout = parseTimeout(query.substring("timeout=".length()));
-            if (latch.await(timeout, TimeUnit.SECONDS)) {
+            if (commandsReady.await(timeout, TimeUnit.SECONDS)) {
                 sendJson(exchange, 200, Map.of("status", "ready"));
             } else {
                 sendJson(exchange, 408, Map.of("status", "timeout"));
@@ -187,8 +173,7 @@ final class ObserverHealthServer implements AutoCloseable {
         if (gameId != null) {
             result.addProperty("gameId", gameId.toString());
         }
-        if (command.equals("/finish-game") && Boolean.getBoolean("xmage.observer.managed")
-                && game.snapshot() != null) {
+        if (command.equals("/finish-game") && game.snapshot() != null) {
             result.add("state", game.snapshot().toJson(false));
         }
         sendJson(exchange, 200, result);
