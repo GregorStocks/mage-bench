@@ -11,7 +11,11 @@ import mage.game.TwoPlayerMatch;
 import mage.game.match.MatchOptions;
 import mage.player.human.HumanPlayer;
 import mage.util.RandomUtil;
+import mage.util.ThreadUtils;
+import mage.util.XmageThreadFactory;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -108,11 +112,12 @@ class GameRandomTest {
         assertThat(first).isEqualTo(solo);
     }
 
-    @Test
-    void simulationSeedsFollowSubmissionOrderWithoutConsumingGameDraws() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {ThreadUtils.THREAD_PREFIX_AI_SIMULATION_MAD, ThreadUtils.THREAD_PREFIX_AI_SIMULATION_MCTS})
+    void simulationSeedsFollowSubmissionOrderWithoutConsumingGameDraws(String worker) throws Exception {
         var first = simulations();
         var second = simulations();
-        try (var pool = Executors.newSingleThreadExecutor()) {
+        try (var pool = Executors.newSingleThreadExecutor(new XmageThreadFactory(worker))) {
             Random outside = pool.submit(RandomUtil::getRandom).get(10, TimeUnit.SECONDS);
             int left = pool.submit(first.getFirst()).get(10, TimeUnit.SECONDS);
             int right = pool.submit(first.getLast()).get(10, TimeUnit.SECONDS);
@@ -126,11 +131,18 @@ class GameRandomTest {
     private static List<Callable<Integer>> simulations() {
         return RandomUtil.runWithFreshRandom(() -> {
             RandomUtil.setSeed(42);
-            var left = RandomUtil.forSimulation(RandomUtil::nextInt);
-            var right = RandomUtil.forSimulation(RandomUtil::nextInt);
+            // MCTS prepares hidden cards on the game thread, then submits parallel searches.
+            RandomUtil.runSimulation(RandomUtil::nextInt);
+            var left = RandomUtil.forSimulation(GameRandomTest::simulatedDraw);
+            var right = RandomUtil.forSimulation(GameRandomTest::simulatedDraw);
             assertThat(RandomUtil.nextInt()).isEqualTo(new Random(42).nextInt());
             return List.of(left, right);
         });
+    }
+
+    private static int simulatedDraw() {
+        ThreadUtils.ensureRunInGameThread();
+        return RandomUtil.nextInt();
     }
 
     @Test

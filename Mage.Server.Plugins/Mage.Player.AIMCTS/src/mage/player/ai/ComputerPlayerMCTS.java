@@ -38,8 +38,6 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
     private static final Logger logger = Logger.getLogger(ComputerPlayerMCTS.class);
     private int poolSize;
 
-    private ExecutorService threadPoolSimulations = null;
-
     public ComputerPlayerMCTS(String name, RangeOfInfluence range, int skill) {
         super(name, range);
         human = false;
@@ -91,7 +89,7 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
 
     protected void calculateActions(Game game, NextAction action) {
         if (root == null) {
-            Game sim = createMCTSGame(game);
+            Game sim = RandomUtil.runSimulation(() -> createMCTSGame(game));
             MCTSPlayer player = (MCTSPlayer) sim.getPlayer(playerId);
             player.setNextAction(action);
             root = new MCTSNode(playerId, sim);
@@ -166,43 +164,17 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
 
         if (thinkTime > 0) {
             if (USE_MULTIPLE_THREADS) {
-                if (this.threadPoolSimulations == null) {
-                    // same params as Executors.newFixedThreadPool
-                    // no needs errors check in afterExecute here cause that pool used for FutureTask with result check already
-                    this.threadPoolSimulations = new ThreadPoolExecutor(
-                            poolSize,
-                            poolSize,
-                            0L,
-                            TimeUnit.MILLISECONDS,
-                            new LinkedBlockingQueue<>(),
-                            new XmageThreadFactory(ThreadUtils.THREAD_PREFIX_AI_SIMULATION_MCTS) // TODO: add player/game to thread name?
-                    );
-                }
-
                 List<MCTSExecutor> tasks = new ArrayList<>();
                 for (int i = 0; i < poolSize; i++) {
-                    Game sim = createMCTSGame(game);
+                    Game sim = RandomUtil.runSimulation(() -> createMCTSGame(game));
                     MCTSPlayer player = (MCTSPlayer) sim.getPlayer(playerId);
                     player.setNextAction(action);
                     MCTSExecutor exec = new MCTSExecutor(sim, playerId, thinkTime);
                     tasks.add(exec);
                 }
 
-                try {
-                    var simulations = tasks.stream().map(task -> RandomUtil.forSimulation(task::call)).toList();
-                    List<Future<Boolean>> runningTasks = threadPoolSimulations.invokeAll(simulations, thinkTime, TimeUnit.SECONDS);
-                    for (Future<Boolean> runningTask : runningTasks) {
-                        runningTask.get();
-                    }
-                } catch (InterruptedException | CancellationException e) {
-                    logger.warn("applyMCTS timeout");
-                } catch (ExecutionException e) {
-                    // real games: must catch and log
-                    // unit tests: must raise again for fast fail
-                    if (this.isTestMode() && this.isFastFailInTestMode()) {
-                        throw new IllegalStateException("One of the simulated games raise the error: " + e, e);
-                    }
-                }
+                var simulations = tasks.stream().map(task -> RandomUtil.forSimulation(task::call)).toList();
+                runSimulations(simulations, thinkTime);
 
                 int simCount = 0;
                 for (MCTSExecutor task : tasks) {
@@ -252,6 +224,24 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
 //            displayMemory();
         }
 
+    }
+
+    // Join every search before merging its tree. A player must not keep a
+    // pool of live threads on the server after its table has been released.
+    static void runSimulations(List<Callable<Boolean>> simulations, int thinkTime) {
+        var factory = new XmageThreadFactory(ThreadUtils.THREAD_PREFIX_AI_SIMULATION_MCTS);
+        try (var workers = Executors.newFixedThreadPool(simulations.size(), factory)) {
+            for (var result : workers.invokeAll(simulations, thinkTime, TimeUnit.SECONDS)) {
+                if (!result.isCancelled()) {
+                    result.get();
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted during Monte Carlo search", e);
+        } catch (ExecutionException e) {
+            throw new IllegalStateException("Monte Carlo simulation failed", e.getCause());
+        }
     }
 
     //try to ensure that there are at least THINK_MIN_RATIO simulations per node at all times

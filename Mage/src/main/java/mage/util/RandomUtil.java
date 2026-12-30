@@ -1,9 +1,8 @@
 package mage.util;
 
-import java.awt.*;
+import java.awt.Color;
 import java.util.Collection;
 import java.util.Random;
-import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.function.Supplier;
 
@@ -38,13 +37,22 @@ public final class RandomUtil {
         }
     }
 
-    /** Assign seeds in submission order, independently of scheduling and real game draws. */
-    public static <T> Callable<T> forSimulation(Supplier<T> simulation) {
-        long seed = STREAMS.get().simulationSeeds().nextLong();
-        return () -> runWithFreshRandom(() -> {
+    private static <T> T runSimulation(long seed, Supplier<T> simulation) {
+        return runWithFreshRandom(() -> {
             setSeed(seed);
             return simulation.get();
         });
+    }
+
+    /** Simulation setup can shuffle copied decks on the game thread itself. */
+    public static <T> T runSimulation(Supplier<T> simulation) {
+        return runSimulation(STREAMS.get().simulationSeeds().nextLong(), simulation);
+    }
+
+    /** Assign seeds in submission order, independently of scheduling and real game draws. */
+    public static <T> Callable<T> forSimulation(Supplier<T> simulation) {
+        long seed = STREAMS.get().simulationSeeds().nextLong();
+        return () -> runSimulation(seed, simulation);
     }
 
     public static int nextInt() {
