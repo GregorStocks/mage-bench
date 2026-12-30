@@ -4,16 +4,14 @@ import mage.cards.repository.CardScanner;
 import mage.client.MageFrame;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.util.EDTExceptionHandler;
+import mage.remote.WorkerControl;
 import org.apache.log4j.Logger;
 
 import javax.swing.*;
 import java.awt.*;
 import java.io.IOException;
 import java.nio.charset.Charset;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 
 /**
  * Entry point for the observer-optimized XMage client.
@@ -48,13 +46,10 @@ public class ObserverMain {
         if (file == null || file.isBlank()) {
             throw new IllegalStateException("keepAlive requires xmage.observer.healthPortFile");
         }
-        Path target = Path.of(file);
-        Path tmp = target.resolveSibling(target.getFileName() + ".tmp");
         ObserverHealthServer server = new ObserverHealthServer();
         server.start();
         try {
-            Files.writeString(tmp, server.getPort() + "\n", StandardCharsets.UTF_8);
-            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            WorkerControl.publishPort(Path.of(file), server.getPort());
             return server;
         } catch (IOException e) {
             server.close();

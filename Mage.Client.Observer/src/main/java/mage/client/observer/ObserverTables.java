@@ -14,6 +14,7 @@ import mage.view.TableView;
 import org.apache.log4j.Logger;
 
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.UUID;
 
 /** Table operations for the connected observer session. */
@@ -28,6 +29,16 @@ final class ObserverTables implements ObserverHealthServer.Tables {
     @Override
     public ObserverGame createTable(JsonObject cmd) throws Exception {
         AiPuppeteerConfig config = new Gson().fromJson(cmd.get("playersConfig"), AiPuppeteerConfig.class);
+        // Reject bad requests before creating a table or reserving any players.
+        var type = session.getGameTypes().stream().filter(t -> t.getName().equals(config.getGameType()))
+                .findFirst().orElseThrow(() -> new IllegalArgumentException("Unknown game type " + config.getGameType()));
+        int players = config.getPlayers().size();
+        if (players < type.getMinPlayers() || players > type.getMaxPlayers()) {
+            throw new IllegalArgumentException("Invalid player count for " + type.getName() + ": " + players);
+        }
+        if (!Arrays.asList(session.getDeckTypes()).contains(config.getDeckType())) {
+            throw new IllegalArgumentException("Unknown deck type " + config.getDeckType());
+        }
         UUID roomId = session.getMainRoomId();
         String gameDir = cmd.get("gameDir").getAsString();
         String choosingPlayer = cmd.get("choosingPlayer").getAsString();

@@ -1,0 +1,128 @@
+# Local XMage game service
+
+Run independent single-game matches with one persistent server, one headless observer per table and a warm bridge process for each agent seat.
+Java owns the clients, joins, deadlines and logs. The caller supplies decks and drives the agents through MCP.
+The service needs Java 21. It runs without Python, a display or Xvfb.
+
+## Start a service
+
+From the repository root, build once and start two tables with up to two agents each.
+
+```sh
+make build-game-service
+run=$(mktemp -d)
+java -jar Mage.GameService/target/mage-game-service.jar "$run/service" 2 2 &
+service_pid=$!
+```
+
+The three arguments are a new service directory, the table count (1–10) and the number of agent seats per table (zero for CPU-only use).
+The service creates the directory. Its parent must already exist.
+Keep the jar alongside its `lib/` directory and run it from the checkout root to load `Mage.Server/config/config.xml`.
+For the two example decks below you can shorten startup by adding `-Dxmage.sets.allowed=9ED,M10,KLD` before `-jar`.
+
+Wait for the ready message. The service publishes `service.json` atomically after all workers connect.
+The following examples use `jq` and `curl`.
+
+```sh
+url=$(jq -er .url "$run/service/service.json")
+token=$(jq -er .token "$run/service/service.json")
+control() {
+    local method="$1"
+    local route="$2"
+    shift 2
+    curl --fail-with-body --silent --show-error -X "$method" "$url$route" \
+        -H "Authorization: Bearer $token" -H 'Content-Type: application/json' "$@"
+}
+```
+
+This is a local test service with a loopback XMage server in test mode.
+Keep the operator token, game directories and worker files private.
+Give each agent just its own MCP URL. Treat that URL as a credential until it is revoked.
+
+## Create a game
+
+```sh
+jq -n --arg dir "$run/cpu" --arg decks "$PWD/tests/decks" '{
+    gameDir: $dir,
+    gameType: "Two Player Duel",
+    deckType: "Constructed - Legacy",
+    choosingPlayer: "Alpha",
+    skipInitShuffling: true,
+    timeoutSeconds: 120,
+    players: [
+        {name: "Alpha", type: "cpu", deck: ($decks + "/two_savannah_lions.dck")},
+        {name: "Bravo", type: "cpu", deck: ($decks + "/filler_opponent.dck")}
+    ]
+}' > "$run/request.json"
+control POST /games --data-binary "@$run/request.json" > "$run/created.json"
+id=$(jq -er .gameId "$run/created.json")
+control GET "/games/$id/await?timeout=120" | jq .
+```
+
+Use a new absolute directory for each game and absolute paths to existing deck files.
+All fields in the example are required. Player names must be unique ignoring case.
+Use an empty `choosingPlayer` string to let XMage pick the chooser. With `skipInitShuffling` set, XMage keeps the seat and deck order and starts each game with seed 42.
+Each game gets a separate random stream, including when two games overlap or reuse the same server thread.
+CPU search tasks get their own seeds at submission, so a simulated roll cannot change the next real roll.
+Time-limited CPU searches can still make different decisions under load.
+The game and deck types must exist on the server. Each match is one game with no player chess clock.
+The wall-clock deadline covers setup and play. Cleanup can take additional time.
+
+Use `cpu` for a server AI or `agent` for a bridge. They can share a table.
+CPU players use XMage's standard `COMPUTER_MAD` AI unless you select another installed AI with `ai`.
+The existing harness seat types `bot`, `bridge`, `pilot`, `sleepwalker` and `replay` also work.
+
+## Drive an agent
+
+```sh
+jq --arg dir "$run/duel" '.gameDir = $dir | .players[].type = "agent"' \
+    "$run/request.json" > "$run/duel.json"
+control POST /games --data-binary "@$run/duel.json" > "$run/active.json"
+duel=$(jq -er .gameId "$run/active.json")
+alpha=$(jq -er '.seats[] | select(.name == "Alpha").endpoint' "$run/active.json")
+curl --fail-with-body --silent --show-error "$alpha" -H 'Content-Type: application/json' \
+    --data '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"pass_priority","arguments":{}}}' | jq .
+control DELETE "/games/$duel" | jq .
+```
+
+Each entry in `seats` gives the requested player `name`, the warm client's server `login` and a game-specific `endpoint`.
+An agent can list and call player tools through JSON-RPC over HTTP POST.
+There is no join, startup, administration or spectator operation on that listener.
+Drive seats concurrently because a tool may be waiting for another player's decision.
+Game end revokes the URL. Requests to a revoked URL return HTTP 410 while that bridge is running, even after it takes a new seat.
+
+## Operator API
+
+All routes require the bearer token. A missing or invalid token returns HTTP 403.
+
+| Request | Result |
+| --- | --- |
+| `POST /games` | Waits for readiness or a terminal startup result. HTTP 201 includes the game record. Check its `status` before using the seats. |
+| `GET /games` | Lists active games, including those starting or closing. |
+| `GET /games/{gameId}` | Returns the current or final record. Records remain available for the service lifetime. |
+| `GET /games/{gameId}/await?timeout=N` | Waits up to N seconds. HTTP 200 returns a final record. HTTP 202 returns the current record and leaves the game running. Zero polls once. |
+| `DELETE /games/{gameId}` | Cancels the whole table and waits for cleanup. An already finished game keeps its result. |
+| `POST /shutdown` | Stops admitting games, cancels active tables and closes clients. Wait for the service process to exit before removing files. |
+
+Use the service's `gameId` in these routes. The separate `xmageGameId` is assigned by XMage during startup.
+HTTP 400 indicates a malformed request or a directory that already exists. HTTP 409 indicates there is no free slot or shutdown has begun.
+An unknown game returns HTTP 404.
+
+A game goes through `starting`, `running` and `closing`. The terminal statuses are as follows.
+
+- `completed` includes the server's `winner`, or null for a draw.
+- `cancelled` means the operator or shutdown interrupted the game. XMage records `cancelled: true` and a null winner when a running game is cancelled.
+- `failed` includes `error` and no winner. Causes include a rejected join, engine failure, missed deadline and cleanup failure.
+
+Terminal records contain no player URLs. The service closes log writers and drains admitted calls before exposing the result.
+If it cannot confirm a clean release it retires the affected slot. Other tables continue playing.
+A completed game directory contains `server_game_events.jsonl` ending in `game_end` and `game_events.jsonl` ending in `game_over`.
+Bridge logs use `seat-0.jsonl`, `seat-1.jsonl` and so on in agent order. Interrupted games may have partial logs.
+Worker directories under the service directory contain `pid`, `port` and `process.log` for diagnostics.
+
+```sh
+control POST /shutdown
+wait "$service_pid"
+```
+
+Run `make test-java PL=Mage.GameService` to exercise the service, including two CPU games and concurrent agent duels.

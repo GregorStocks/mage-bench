@@ -24,6 +24,7 @@ import org.apache.log4j.Logger;
 
 import java.util.Collection;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -191,21 +192,46 @@ public class BridgeClient {
             }
         }
 
-        // Start MCP server on HTTP
-        int mcpPort = getIntProperty("xmage.bridge.mcpPort", 0);
-        if (mcpPort == 0) {
-            logger.error("xmage.bridge.mcpPort system property is required for bridge MCP mode");
-            System.exit(1);
+        try {
+            serve(client, session, connection, keepAlive);
+        } finally {
+            client.stop();
+            logger.info("Disconnecting...");
+            session.connectStop(false, false);
+            logger.info("Done.");
         }
-        logger.info("Starting MCP HTTP server on port " + mcpPort + "...");
-        McpServer mcpServer = new McpServer(client, keepAlive);
+    }
 
-        // Run MCP server in separate thread so we can monitor client state
-        Thread.ofVirtual().name("MCP-Server").start(() -> mcpServer.start(mcpPort));
+    private static void serve(BridgeMageClient client, Session session, Connection connection, boolean keepAlive)
+            throws IOException {
+        String portFile = System.getProperty("xmage.bridge.controlPortFile");
+        if (portFile != null) {
+            if (!keepAlive) {
+                throw new IllegalStateException("Managed bridge requires keepAlive");
+            }
+            try (ManagedBridge managed = new ManagedBridge(client)) {
+                managed.start(Path.of(portFile));
+                waitForDisconnect(client, session, connection, true);
+            }
+        } else {
+            int mcpPort = getIntProperty("xmage.bridge.mcpPort", 0);
+            if (mcpPort == 0) {
+                logger.error("xmage.bridge.mcpPort system property is required for bridge MCP mode");
+                System.exit(1);
+            }
+            McpServer mcpServer = new McpServer(client, keepAlive);
+            Thread.ofVirtual().name("MCP-Server").start(() -> mcpServer.start(mcpPort));
+            try {
+                waitForDisconnect(client, session, connection, keepAlive);
+            } finally {
+                mcpServer.stop();
+            }
+        }
+    }
 
-        // In keepAlive mode, stdin is the lifecycle signal — when the Python
-        // side closes stdin, we shut down. In non-keepAlive mode, we watch
-        // client.isRunning() (game over) instead.
+    private static void waitForDisconnect(BridgeMageClient client, Session session, Connection connection,
+                                          boolean keepAlive) {
+        // Closing the parent's pipe ends a warm client's lifetime between games.
         java.util.concurrent.atomic.AtomicBoolean stdinClosed = new java.util.concurrent.atomic.AtomicBoolean(false);
         Thread.ofVirtual().name("MCP-Stdin-Watcher").start(() -> {
             try {
@@ -221,7 +247,7 @@ public class BridgeClient {
         outer:
         while (true) {
             long lastPingTime = System.currentTimeMillis();
-            while (keepAlive ? !stdinClosed.get() : client.isRunning()) {
+            while (client.isRunning() && (!keepAlive || !stdinClosed.get())) {
                 try {
                     Thread.sleep(1000);
                     long now = System.currentTimeMillis();
@@ -236,6 +262,9 @@ public class BridgeClient {
             }
 
             if (keepAlive) {
+                if (!stdinClosed.get()) {
+                    throw new IllegalStateException("Warm bridge disconnected before shutdown");
+                }
                 logger.info("Stdin closed (keepAlive mode), shutting down");
                 break;
             }
@@ -291,12 +320,6 @@ public class BridgeClient {
                 break;
             }
         }
-        mcpServer.stop();
-        client.stop();
-
-        logger.info("Disconnecting...");
-        session.connectStop(false, false);
-        logger.info("Done.");
     }
 
     private static UUID createAndStartCpuMatch(

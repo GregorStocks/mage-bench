@@ -56,6 +56,7 @@ import mage.view.PlayerView;
 import mage.view.StackAbilityView;
 import mage.view.TableClientMessage;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.apache.log4j.Logger;
@@ -66,6 +67,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -3655,7 +3657,7 @@ class BridgeCallbackHandlerTest {
     }
 
     @Test
-    void consecutiveJoinsIsolateStartGameChatRequestsAndGameOver() throws Exception {
+    void consecutiveJoinsIsolateStartGameChatRequestsAndGameOver(@TempDir Path logs) throws Exception {
         UUID firstTable = UUID.randomUUID();
         UUID firstGame = UUID.randomUUID();
         UUID firstChat = UUID.randomUUID();
@@ -3688,6 +3690,8 @@ class BridgeCallbackHandlerTest {
             BridgeCallbackHandler initial = client.getCallbackHandler();
             initial.joinNextTable(joinTableDeckPath(), firstTable, "Alice");
             BridgeCallbackHandler first = client.getCallbackHandler();
+            Path firstLog = logs.resolve("first.jsonl");
+            first.setBridgeLogPath(firstLog.toString());
             assertThatThrownBy(() -> first.joinNextTable(joinTableDeckPath(), secondTable, "Bob"))
                 .hasMessageContaining("previous table is active");
             client.onCallback(startGameCallback(firstTable, firstGame));
@@ -3700,15 +3704,25 @@ class BridgeCallbackHandlerTest {
             client.awaitCallbackListenerIdle();
             first.awaitProcessorIdle();
             assertThat(first.concede()).isTrue();
+            first.releaseSeat();
+            assertThat(first.gameEnded()).isTrue();
+            String beforeReuse = Files.readString(firstLog);
 
             first.joinNextTable(joinTableDeckPath(), secondTable, "Bob");
             BridgeCallbackHandler second = client.getCallbackHandler();
+            Path secondLog = logs.resolve("second.jsonl");
+            second.setBridgeLogPath(secondLog.toString());
             assertThat(second).isNotSameAs(first);
             assertThatThrownBy(() -> second.awaitGameStart(firstTable)).hasMessageContaining("Joined");
+            client.onCallback(new ClientCallback(ClientCallbackMethod.JOINED_TABLE, firstTable,
+                new TableClientMessage().withTable(firstTable, null), false));
             client.onCallback(startGameCallback(firstTable, firstGame));
             client.onCallback(startGameCallback(secondTable, secondGame));
             assertThat(second.awaitGameStart(secondTable)).isEqualTo(secondGame);
             client.onCallback(startGameCallback(secondTable, UUID.randomUUID()));
+            client.onCallback(new ClientCallback(ClientCallbackMethod.GAME_ERROR, firstGame, "old error", false));
+            client.onCallback(new ClientCallback(ClientCallbackMethod.GAME_INFORM_PERSONAL, firstGame,
+                new GameClientMessage(gameView(99), Map.of(), "old message"), false));
             client.onCallback(new ClientCallback(ClientCallbackMethod.GAME_UPDATE, firstGame, gameView(100), false));
             client.onCallback(new ClientCallback(ClientCallbackMethod.GAME_OVER, firstGame,
                 new GameClientMessage(gameView(101), Map.of(), "late end"), false));
@@ -3727,9 +3741,14 @@ class BridgeCallbackHandlerTest {
                 client.onCallback(new ClientCallback(ClientCallbackMethod.USER_REQUEST_DIALOG, otherGame, request, false));
             }
             client.onCallback(new ClientCallback(ClientCallbackMethod.GAME_INIT, secondGame, gameView(1), false));
+            assertThat(second.awaitReady(secondTable)).isEqualTo(secondGame);
             client.awaitCallbackListenerIdle();
             second.awaitProcessorIdle();
 
+            assertThat(second.gameEnded()).isFalse();
+            assertThat(Files.readString(firstLog)).isEqualTo(beforeReuse);
+            assertThat(Files.readString(secondLog)).contains(secondGame.toString(), secondChat.toString())
+                .doesNotContain(firstTable.toString(), firstGame.toString(), firstChat.toString());
             assertThat(seats).containsExactly("Alice", "Bob");
             assertThat(games).containsExactly(firstGame, secondGame);
             assertThat(grants).containsExactly(secondGame);

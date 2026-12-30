@@ -236,6 +236,9 @@ public class ServerGameEventLogCollector extends EmptyDataCollector {
             // A partially resolved game can already have eliminations or a single survivor.
             event.put("winner", null);
             event.put("error", game.getFailureReason());
+        } else if (game.wasCancelled()) {
+            event.put("winner", null);
+            event.put("cancelled", true);
         } else {
             addGameResult(game, seq, event);
         }

@@ -25,11 +25,8 @@ public class MCTSExecutor implements Callable<Boolean> {
     @Override
     public Boolean call() {
         simCount = 0;
-        MCTSNode current;
-
-
-        while (true) {
-            current = root;
+        while (!Thread.currentThread().isInterrupted()) {
+            MCTSNode current = root;
 
             // Selection
             while (!current.isLeaf()) {
@@ -59,6 +56,7 @@ public class MCTSExecutor implements Callable<Boolean> {
             // Backpropagation
             current.backpropagate(result);
         }
+        return true;
     }
 
     public MCTSNode getRoot() {

@@ -79,12 +79,14 @@ TARGET_TRIGGERS: dict[str, list[str]] = {
     # only these modules' sources reach the TEST_JAVA_MODULES test classpaths
     "test-java": [
         "Mage.Server/",
+        "Mage.Server.Plugins/",
         "Mage/",
         "Mage.Common/",
         "Mage.Sets/",
         "Mage.Client/",
         "Mage.Client.Bridge/",
         "Mage.Client.Observer/",
+        "Mage.GameService/",
         "pom.xml",
     ],
     "test-js": ["website/"],

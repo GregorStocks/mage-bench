@@ -18,6 +18,7 @@ import mage.server.managers.ManagerFactory;
 import mage.server.record.UserStatsRepository;
 import mage.server.tournament.TournamentFactory;
 import mage.server.util.*;
+import mage.server.util.config.Config;
 import mage.server.util.config.GamePlugin;
 import mage.server.util.config.Plugin;
 import mage.util.DebugUtil;
@@ -42,6 +43,7 @@ import java.net.InetAddress;
 import java.nio.charset.Charset;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.function.Consumer;
 
 /**
  * @author BetaSteward_at_googlemail.com, JayDi85
@@ -80,7 +82,7 @@ public final class Main {
     private static final File extensionFolder = new File("extensions");
     private static final String defaultConfigPath = Paths.get("config", "config.xml").toString();
 
-    private static TransporterServer server;
+    private static MageTransporterServer server;
 
     // Special test mode:
     // - fast game buttons;
@@ -95,6 +97,11 @@ public final class Main {
     private static boolean detailsMode;
 
     public static void main(String[] args) {
+        start(args, config -> {});
+    }
+
+    /** Start the configured XMage listener and return its bound port. */
+    public static int start(String[] args, Consumer<Config> configure) {
         logger.info("Starting MAGE SERVER version: " + version);
         logger.info("Java version: " + System.getProperty("java.version"));
         DebugUtil.printLogsInfo(logger);
@@ -145,14 +152,14 @@ public final class Main {
             Session.isAsyncMessagesEnabled() ? "enabled" : "disabled"));
 
         logger.info(String.format("Reading configuration from path=%s", configPath));
-        final ConfigWrapper config = new ConfigWrapper(ConfigFactory.loadFromFile(configPath));
-
+        Config loaded = ConfigFactory.loadFromFile(configPath);
+        configure.accept(loaded);
+        final ConfigWrapper config = new ConfigWrapper(loaded);
 
         if (config.isAuthenticationActivated()) {
             logger.info("Check authorized user DB version ...");
             if (!AuthorizedUserRepository.getInstance().checkAlterAndMigrateAuthorizedUser()) {
-                logger.fatal("Failed to start server.");
-                return;
+                throw new IllegalStateException("Failed to initialize the authorized user database");
             }
             logger.info("Done.");
         }
@@ -304,7 +311,7 @@ public final class Main {
         try {
             // Parameter: serializationtype => jboss
             InvokerLocator serverLocator = new InvokerLocator(connection.getURI());
-            if (!isAlreadyRunning(config, serverLocator)) {
+            if (config.getPort() == 0 || !isAlreadyRunning(config, serverLocator)) {
                 server = new MageTransporterServer(
                         managerFactory,
                         serverLocator,
@@ -313,17 +320,19 @@ public final class Main {
                         new MageServerInvocationHandler(managerFactory)
                 );
                 server.start();
+                connection.setPort(server.connector.getServerInvoker().getServerBindPort());
                 logger.info("Started MAGE server - listening on " + connection.toString());
 
                 if (testMode) {
                     logger.info("MAGE server running in test mode");
                 }
                 initStatistics();
+                return connection.getPort();
             } else {
-                logger.fatal("Unable to start MAGE server - another server is already started");
+                throw new IllegalStateException("Another MAGE server is already listening at " + connection);
             }
         } catch (Exception ex) {
-            logger.fatal("Failed to start server - " + connection.toString(), ex);
+            throw new IllegalStateException("Failed to start server - " + connection, ex);
         }
     }
 

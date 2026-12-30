@@ -80,8 +80,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -103,6 +105,8 @@ public class BridgeCallbackHandler {
     private final BridgePassPriorityFlowManager passPriorityFlowManager;
     private final BridgeConcedeFlowManager concedeFlowManager;
     private final BridgeStartGameFlow startGame;
+    private final CompletableFuture<Void> initialized = new CompletableFuture<>();
+    private final CompletableFuture<Void> ended = new CompletableFuture<>();
     private final BridgeCallbackIngress callbackIngress;
     private final BridgeMcpActionApi mcpActionApi;
     private final BridgeMcpQueryApi mcpQueryApi;
@@ -260,6 +264,15 @@ public class BridgeCallbackHandler {
         this.mcpActionApi = new BridgeMcpActionApi(processor, actionCommandService);
         this.processor.setAfterMessageHook(message -> {
             publishedQueryState.publishProcessorState(message);
+            if (startGame != null) {
+                var state = processorState.gameState();
+                if (state.lastGameView() != null && !initialized.isDone()) {
+                    initialized.complete(null);
+                }
+                if (state.gameOverObserved()) {
+                    ended.complete(null);
+                }
+            }
         });
         this.processor.start();
     }
@@ -406,6 +419,28 @@ public class BridgeCallbackHandler {
             throw new IllegalStateException("No table joined");
         }
         return startGame.awaitResult(tableId);
+    }
+
+    UUID awaitReady(UUID tableId) throws Exception {
+        UUID gameId = awaitGameStart(tableId);
+        initialized.get(60, TimeUnit.SECONDS);
+        return gameId;
+    }
+
+    boolean gameEnded() {
+        return ended.isDone();
+    }
+
+    void releaseSeat() throws Exception {
+        // The owner cancels the whole table first. Never concede on its behalf.
+        if (!processor.submit(BridgeCommand.of(this::cancelUnstartedSeat))) {
+            ended.get(20, TimeUnit.SECONDS);
+        }
+        processor.submit(BridgeCommand.of(() -> {
+            bridgeLogPath = null;
+            errorLogPath = null;
+            return null;
+        }));
     }
 
     public void reset() {

@@ -19,6 +19,7 @@ make lint           # Python lint only
 - If you need live progress or a concrete failing sub-target, use `make check VERBOSE=1`. This runs every target sequentially, including website checks for a Java-only change. Regular `make check` selects targets from the diff.
 - Match CI's Java 21 and use a Node 22 patch supported by Astro. Check `npm version --json` as well as `node --version`. A system npm with a fixed interpreter can run an older Node even after you prepend a newer one to `PATH`.
 - For focused Java feedback, use `make test-java PL=Mage.Client.Bridge TEST=BridgeCallbackHandlerTest`. Both arguments accept comma-separated lists for changes spanning the server and bridge. This runs through the repository's Maven lock and refreshes dependencies. Still finish with `make check`.
+- For game service changes, `make test-java PL=Mage.GameService` runs real headless games on Surefire's classpath. Also run the packaged example in `doc/game-service.md` after `make build-game-service`. The distribution has its own manifest and plugin loading, so passing tests alone can miss a broken jar.
 - In one worktree, finish `make check` before starting a live game or golden suite. Maven replaces classes under `target/classes` during compilation. An already running server can fail with `NoClassDefFoundError` while loading an inner class for the first time, even if the class is present when you inspect it later.
 
 ## Code Review

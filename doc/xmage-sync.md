@@ -62,6 +62,12 @@ Update the base in these instructions for the following import.
   A missing set or collector number, including an unmatched suffix, must produce an import error.
 - Keep watch failures structured through `WatchResult`. Apply upstream spectator access rules without exposing ban details to players.
 - Open the human response window before prompting the client. Resetting answers must preserve asynchronous commands.
+  Check for abort under the response lock before waiting, including cancellation during the starting player prompt.
+- Keep the game service's loopback server startup and packaged plugin loading working without a desktop distribution.
+- Give each game worker an independent random stream. Keep seat order fixed when initial shuffling is disabled.
+  Isolate simulated shuffles and rolls, including search setup on the game thread.
+  Keep MAD's node budget on each search tree, including pruned branches and triggered abilities.
+  Recognize both AI worker types as simulation threads and join Monte Carlo searches before merging their trees.
 - Check the game event collector, bridge event cursors, short IDs, deterministic test decks, oracle text and hidden information.
   Assess whether any changes to priority or tool semantics require a harness epoch update.
 
