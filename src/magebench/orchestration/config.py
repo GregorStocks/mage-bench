@@ -499,7 +499,7 @@ class Config:
     game_type: str | None = None  # e.g. "Two Player Duel", "Commander Free For All"
     deck_type: str | None = None  # e.g. "Constructed - Legacy", "Variant Magic - Freeform Commander"
     deck_type_candidates: list[str] = field(default_factory=list)  # Multi-format rotation
-    custom_start_life: int = 0  # 0 = use game type default
+    custom_start_life: int | None = None  # 0 explicitly selects the game type's starting life
 
     # Post-game behavior
     skip_post_game_prompts: bool = False  # Skip automatic website export and annotation
@@ -538,6 +538,8 @@ class Config:
             data = json.load(f)
             self.match_time_limit = data.get("matchTimeLimit")
             self.match_buffer_time = data.get("matchBufferTime")
+            self.custom_start_life = data.get("customStartLife")
+            self._validate_match_rules()
             self.game_type = data.get("gameType")
             raw_deck_type = data.get("deckType")
             if isinstance(raw_deck_type, list):
@@ -548,7 +550,6 @@ class Config:
                 self.deck_type = raw_deck_type
                 if raw_deck_type:
                     self.deck_type_candidates = [raw_deck_type]
-            self.custom_start_life = data.get("customStartLife", 0)
             self.skip_post_game_prompts = data.get("skipPostGamePrompts", False)
             self.tournament_game = data.get("tournamentGame", False)
             self.skip_init_shuffling = data.get("skipInitShuffling", False)
@@ -655,10 +656,19 @@ class Config:
             *((p, "cpu") for p in self.cpu_players),
         ]
 
+    def _validate_match_rules(self) -> None:
+        if not isinstance(self.match_time_limit, str) or not self.match_time_limit:
+            raise ValueError("matchTimeLimit is required (use NONE for an untimed game)")
+        if not isinstance(self.match_buffer_time, str) or not self.match_buffer_time:
+            raise ValueError("matchBufferTime is required (use NONE for no buffer)")
+        if type(self.custom_start_life) is not int or self.custom_start_life < 0:
+            raise ValueError("customStartLife must be a nonnegative integer (use 0 for the format's starting life)")
+
     def game_request(self, project_root: Path, game_dir: Path) -> dict:
         """Only resolved decks and match rules cross the service boundary."""
         if not self.game_type or not self.deck_type:
             raise ValueError("gameType and deckType are required")
+        self._validate_match_rules()
         players = []
         for player, kind in self.players:
             if not player.deck:
@@ -675,22 +685,19 @@ class Config:
             if isinstance(player, PilotPlayer) and player.max_interactions_per_turn is not None:
                 seat["maxInteractionsPerTurn"] = player.max_interactions_per_turn
             players.append(seat)
-        request = {
+        return {
             "gameDir": str(game_dir),
             "gameType": self.game_type,
             "deckType": self.deck_type,
             "players": players,
             "choosingPlayer": "",
             "skipInitShuffling": self.skip_init_shuffling,
+            "matchTimeLimit": self.match_time_limit,
+            "matchBufferTime": self.match_buffer_time,
             "customStartLife": self.custom_start_life,
             # Separate wall-clock deadline for setup and all seats combined.
             "timeoutSeconds": 6 * 3600,
         }
-        if self.match_time_limit is not None:
-            request["matchTimeLimit"] = self.match_time_limit
-        if self.match_buffer_time is not None:
-            request["matchBufferTime"] = self.match_buffer_time
-        return request
 
     def resolve_random_decks(self, project_root: Path) -> None:
         """Replace any deck="random" with a randomly chosen deck from the registry."""

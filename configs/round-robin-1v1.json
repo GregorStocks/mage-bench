@@ -3,6 +3,7 @@
   "deckType": ["Constructed - Standard", "Constructed - Modern", "Constructed - Legacy"],
   "matchTimeLimit": "MIN__60",
   "matchBufferTime": "NONE",
+  "customStartLife": 0,
   "players": [
     {"type": "pilot", "preset": "round-robin", "personality": "random", "deck": "random"},
     {"type": "pilot", "preset": "round-robin", "personality": "random", "deck": "random"}

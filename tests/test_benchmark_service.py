@@ -34,6 +34,9 @@ def _config(tmp_path: Path, name: str, *, agent: bool = False, export: bool = Fa
         json.dumps(
             {
                 "gameType": "Two Player Duel",
+                "matchTimeLimit": "NONE",
+                "matchBufferTime": "NONE",
+                "customStartLife": 0,
                 "deckType": "Constructed - Legacy",
                 "skipPostGamePrompts": not export,
                 "players": players,
@@ -270,6 +273,17 @@ def test_player_launcher_never_starts_a_bridge_or_exposes_url_in_argv(player, mo
     assert args[:3] == [sys.executable, "-m", f"magebench.pilot.{module}"]
     assert not {"private-endpoint", "--server", "--port", "--project-root"}.intersection(args)
     assert launch.call_args.kwargs["env"][SEAT_ENDPOINT] == seat.endpoint
+
+
+def test_missing_clock_fails_before_service_start(tmp_path, controller):
+    path = _config(tmp_path, "missing-clock")
+    spec = json.loads(path.read_text())
+    del spec["matchTimeLimit"]
+    path.write_text(json.dumps(spec))
+    result = orchestrator.run_orchestrator(Config(config_file=path, log_dir=tmp_path), ROOT)
+    assert result.exit_code == 2
+    assert "matchTimeLimit" in result.failures[0]
+    controller.assert_not_called()
 
 
 def test_setup_errors_report_every_game_without_starting_java(tmp_path, controller):

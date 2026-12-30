@@ -31,6 +31,9 @@ def test_benchmark_replay(
                 "skipPostGamePrompts": True,
                 "skipInitShuffling": True,
                 "gameType": "Two Player Duel",
+                "matchTimeLimit": "NONE",
+                "matchBufferTime": "NONE",
+                "customStartLife": 0,
                 "deckType": "Constructed - Legacy",
                 "players": [
                     {

@@ -681,6 +681,9 @@ def golden_request(game_dir: Path, decks: Mapping[str, str], *, player_type: str
         "deckType": "Constructed - Legacy",
         "choosingPlayer": next(iter(decks)),
         "skipInitShuffling": True,
+        "matchTimeLimit": "NONE",
+        "matchBufferTime": "NONE",
+        "customStartLife": 0,
         "timeoutSeconds": 240,
         "players": [{"type": player_type, "name": name, "deck": str(REPO_ROOT / deck)} for name, deck in decks.items()],
     }

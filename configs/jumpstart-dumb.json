@@ -2,6 +2,9 @@
   "skipPostGamePrompts": true,
   "gameType": "Two Player Duel",
   "deckType": "Limited",
+  "matchTimeLimit": "NONE",
+  "matchBufferTime": "NONE",
+  "customStartLife": 0,
   "players": [
     {"type": "cpu", "name": "Mage 1", "deck": "random"},
     {"type": "cpu", "name": "Mage 2", "deck": "random"}
