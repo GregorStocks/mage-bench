@@ -24,6 +24,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
+import java.util.zip.ZipFile;
 
 /** One supervised JVM. Its stdin is a lifetime pipe, never a player transport. */
 final class Worker implements AutoCloseable, LiveGame.Channel {
@@ -33,6 +34,7 @@ final class Worker implements AutoCloseable, LiveGame.Channel {
     private static final Gson JSON = new Gson();
     private static final HttpClient HTTP = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
     private final Process process;
+    private final Path directory;
     private final String token;
     private boolean closed;
     final int port;
@@ -74,11 +76,28 @@ final class Worker implements AutoCloseable, LiveGame.Channel {
         ), "xmage.bridge.controlPortFile");
     }
 
-    private Worker(Process process, String token, int port) {
+    private Worker(Process process, Path directory, String token, int port) {
         this.process = process;
+        this.directory = directory;
         this.token = token;
         this.port = port;
         this.exit = process.onExit();
+    }
+
+    // A client must have the server's card data before its first lookup, but
+    // each JVM needs its own writable H2 files and locks.
+    private static void copyCardDatabase(Path directory) throws IOException {
+        Path backup = directory.resolveSibling("server").resolve(ServerProcess.CARD_BACKUP);
+        try (var archive = new ZipFile(backup.toFile())) {
+            var entry = archive.getEntry(ServerProcess.CARD_DATABASE);
+            if (entry == null) {
+                throw new IOException("Missing " + ServerProcess.CARD_DATABASE + " in " + backup);
+            }
+            Path db = Files.createDirectory(directory.resolve("db"));
+            try (var input = archive.getInputStream(entry)) {
+                Files.copy(input, db.resolve(ServerProcess.CARD_DATABASE));
+            }
+        }
     }
 
     private static Worker launch(Path directory, Class<?> main, List<String> flags, String portProperty)
@@ -92,6 +111,7 @@ final class Worker implements AutoCloseable, LiveGame.Channel {
                 "--add-opens=java.base/java.io=ALL-UNNAMED", "-Djava.awt.headless=true", "-cp", classpath));
         args.addAll(flags);
         if (portProperty != null) {
+            copyCardDatabase(directory);
             args.add("-D" + portProperty + "=" + portFile);
         }
         args.add(main.getName());
@@ -116,7 +136,7 @@ final class Worker implements AutoCloseable, LiveGame.Channel {
                     throw new TimeoutException("Worker never signalled readiness, see " + log);
                 }
             }
-            return new Worker(child, token, Integer.parseInt(Files.readString(portFile).trim()));
+            return new Worker(child, directory, token, Integer.parseInt(Files.readString(portFile).trim()));
         } catch (Exception failure) {
             child.destroyForcibly().waitFor();
             throw failure;
@@ -158,6 +178,7 @@ final class Worker implements AutoCloseable, LiveGame.Channel {
         }
         int status = process.exitValue();
         closed = true;
+        Files.delete(directory.resolve("db").resolve(ServerProcess.CARD_DATABASE));
         if (status != 0) {
             throw new IOException("Worker " + process.pid() + " exited " + status);
         }

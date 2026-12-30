@@ -117,8 +117,15 @@ A game goes through `starting`, `running` and `closing`. The terminal statuses a
 Terminal records contain no player URLs. The service closes log writers and drains admitted calls before exposing the result.
 If it cannot confirm a clean release it retires the affected slot. Other tables continue playing.
 A completed game directory contains `server_game_events.jsonl` ending in `game_end` and `game_events.jsonl` ending in `game_over`.
-Bridge logs use `seat-0.jsonl`, `seat-1.jsonl` and so on in agent order. Interrupted games may have partial logs.
+Bridge logs use `seat-0.jsonl`, `seat-1.jsonl` and so on in agent order.
+After `GAME_OVER`, each bridge saves its player-visible state and history in
+`seat-0-final.json`, `seat-1-final.json` and so on. These files let the operator
+check the final view after revocation. Interrupted games may have partial logs.
 Worker directories under the service directory contain `pid`, `port` and `process.log` for diagnostics.
+At startup the server takes an online H2 backup of its card catalog. Each client gets
+a private copy so its first lookup avoids loading every card class and never shares a live
+database lock with another worker. The service deletes the backup after startup and
+removes the databases when the workers exit.
 
 ```sh
 control POST /shutdown

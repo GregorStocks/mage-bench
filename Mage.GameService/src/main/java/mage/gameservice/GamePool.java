@@ -51,6 +51,7 @@ final class GamePool implements AutoCloseable {
                     throw failure;
                 }
             }
+            Files.delete(root.resolve("server").resolve(ServerProcess.CARD_BACKUP));
             for (int i = 0; i < workers.size(); i += agentsPerTable + 1) {
                 Slot slot = new Slot(workers.get(i), List.copyOf(workers.subList(i + 1, i + 1 + agentsPerTable)));
                 slots.add(slot);
