@@ -152,8 +152,6 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
     );
     private static UpdateMemUsageTask updateMemUsageTask;
 
-    private static long startTime;
-
     public static JDesktopPane getDesktop() {
         return desktopPane;
     }
@@ -205,7 +203,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         }
     }
 
-    public MageFrame() throws MageException {
+    public MageFrame(long startNanos) throws MageException {
         setWindowTitle();
 
         // mac os only: enable full screen support in java 8 (java 11+ try to use it all the time)
@@ -388,7 +386,8 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         setConnectButtonText(NOT_CONNECTED_BUTTON);
         SwingUtilities.invokeLater(() -> {
             updateMemUsageTask.execute();
-            LOGGER.info("Client start up time: " + ((System.currentTimeMillis() - startTime) / 1000 + " seconds"));
+            double elapsedSeconds = (System.nanoTime() - startNanos) / 1_000_000_000.0;
+            LOGGER.info(String.format(Locale.ROOT, "Client start up time: %.3f seconds", elapsedSeconds));
 
             if (isAiPuppeteerAutoConnectEnabled() || Boolean.parseBoolean(MageFrame.getPreferences().get("autoConnect", "false"))) {
                 startAutoConnect();
@@ -1709,7 +1708,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
      * @param args the command line arguments
      */
     public static void main(final String[] args) {
-
+        long startNanos = System.nanoTime();
         LOGGER.info("Starting MAGE CLIENT version: " + VERSION);
         LOGGER.info("Java version: " + System.getProperty("java.version"));
         DebugUtil.printLogsInfo(LOGGER);
@@ -1720,7 +1719,6 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
             LOGGER.warn("* Insert at the the end: -Dfile.encoding=UTF-8 -Dsun.jnu.encoding=UTF-8");
         }
 
-        startTime = System.currentTimeMillis();
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> LOGGER.fatal(null, e));
 
         SwingUtilities.invokeLater(() -> {
@@ -1765,7 +1763,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
 
             // FIRST GUI CALL (create main window with all prepared frames, dialogs, etc)
             try {
-                instance = new MageFrame();
+                instance = new MageFrame(startNanos);
                 EDTExceptionHandler.registerMainApp(instance);
             } catch (Throwable e) {
                 LOGGER.fatal("Critical error on start up, app will be closed: " + e.getMessage(), e);

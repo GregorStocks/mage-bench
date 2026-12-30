@@ -62,6 +62,7 @@ public class ObserverMain {
     }
 
     public static void main(final String[] args) {
+        long startNanos = System.nanoTime();
         // Same setup as MageFrame.main()
         System.setProperty("java.util.Arrays.useLegacyMergeSort", "true");
         LOGGER.info("Starting MAGE OBSERVER CLIENT");
@@ -154,7 +155,7 @@ public class ObserverMain {
                     // so the harness can long-poll readiness during startup.
                     healthServer = startConfiguredHealthServer();
                 }
-                ObserverMageFrame observerFrame = new ObserverMageFrame();
+                ObserverMageFrame observerFrame = new ObserverMageFrame(startNanos);
                 if (healthServer != null) {
                     observerFrame.setHealthServer(healthServer);
                 }

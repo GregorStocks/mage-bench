@@ -45,12 +45,13 @@ public class StartMultiGamesTest {
     }
 
     private void startGame() throws Exception {
+        long startNanos = System.nanoTime();
         frame = null;
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> logger.fatal(null, e));
         SwingUtilities.invokeLater(() -> {
             synchronized (sync) {
                 try {
-                    frame = new MageFrame();
+                    frame = new MageFrame(startNanos);
                 } catch (Throwable e) {
                     Assert.fail("Can't start client app");
                 }
