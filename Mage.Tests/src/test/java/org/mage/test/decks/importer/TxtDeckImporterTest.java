@@ -102,7 +102,7 @@ public class TxtDeckImporterTest {
     }
 
     @Test
-    public void test_WrongSetCodeFallsBackToAvailablePrinting() throws Exception {
+    public void test_WrongSetCodeReportsBothMissingPrintings() throws Exception {
         // External sites sometimes attach a precon set code to a card not in that set in XMage
         String deckText = ""
                 + "1 [NCC] An Offer You Can't Refuse\n"
@@ -114,10 +114,9 @@ public class TxtDeckImporterTest {
         TxtDeckImporter importer = new TxtDeckImporter(false);
         DeckCardLists imported = importer.importDeck(deckFile.getAbsolutePath(), errors, false);
 
-        Assert.assertEquals("", errors.toString());
-        Assert.assertEquals(2, imported.getCards().size());
-        Assert.assertEquals("An Offer You Can't Refuse", imported.getCards().get(0).getCardName());
-        Assert.assertEquals("An Offer You Can't Refuse", imported.getCards().get(1).getCardName());
+        Assert.assertTrue(imported.getCards().isEmpty());
+        Assert.assertTrue(errors.toString(), errors.toString().contains("[NCC] An Offer You Can't Refuse"));
+        Assert.assertTrue(errors.toString(), errors.toString().contains("An Offer You Can't Refuse (PLST)"));
     }
 
     @Test
@@ -126,12 +125,12 @@ public class TxtDeckImporterTest {
                 + "1 Adventurer's Inn [FIN] (F)\n"
                 + "1 Angel of Destiny <planeswalker stamp> [ZNR] (F)\n"
                 + "1 Angel of Vitality <beginner box> [FDN] (F)\n"
-                + "1 Arcane Denial [MB1]\n"
+                + "1 Arcane Denial [CMA]\n"
                 + "1 Arcane Signet <01a0ab04-25a9-797f-9b7a-4c2ae8dfb536> [FRC]\n"
                 + "1 Archangel of Thune [IMA]\n"
                 + "1 Avacyn, Angel of Hope [AVR]\n"
                 + "1 Avengers Hangar <019ea7c9-5e5c-7f2e-8697-154442124907> [MSH]\n"
-                + "1 Angel of Vitality [PLIST]\n";
+                + "1 Angel of Vitality [M20]\n";
         File deckFile = tempFolder.newFile("mtggoldfish.txt");
         Files.write(deckFile.toPath(), deckText.getBytes(StandardCharsets.UTF_8));
 
@@ -149,6 +148,7 @@ public class TxtDeckImporterTest {
         Assert.assertEquals("Angel of Vitality", imported.getCards().get(2).getCardName());
         Assert.assertEquals("FDN", imported.getCards().get(2).getSetCode());
         Assert.assertEquals("Arcane Denial", imported.getCards().get(3).getCardName());
+        Assert.assertEquals("CMA", imported.getCards().get(3).getSetCode());
         Assert.assertEquals("Arcane Signet", imported.getCards().get(4).getCardName());
         Assert.assertEquals("FRC", imported.getCards().get(4).getSetCode());
         Assert.assertEquals("Archangel of Thune", imported.getCards().get(5).getCardName());
@@ -158,5 +158,6 @@ public class TxtDeckImporterTest {
         Assert.assertEquals("Avengers Hangar", imported.getCards().get(7).getCardName());
         Assert.assertEquals("MSH", imported.getCards().get(7).getSetCode());
         Assert.assertEquals("Angel of Vitality", imported.getCards().get(8).getCardName());
+        Assert.assertEquals("M20", imported.getCards().get(8).getSetCode());
     }
 }

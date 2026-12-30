@@ -7,7 +7,6 @@ import mage.util.CardUtil;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 
 /**
  * Deck import: helper class to mock cards repository
@@ -46,20 +45,6 @@ public class CardLookup {
             res = findCardByCriteria(frontName, normalizedSet, normalizedNumber);
         }
 
-        // 3. Same set without strict collector number (when a variant number is missing in XMage)
-        if (res == null && normalizedSet != null && normalizedNumber != null) {
-            res = findCardByCriteria(name, normalizedSet, null);
-            if (res == null && frontName != null) {
-                res = findCardByCriteria(frontName, normalizedSet, null);
-            }
-        }
-
-        // 4. Fallback to any available printing by name when promo/reprint set is missing in XMage:
-        // for deckstats / arena: 1 Codie, Ravenous Codex (PFRA) 168p
-        if (res == null) {
-            res = lookupCardInfo(name);
-        }
-
         return res;
     }
 
@@ -74,20 +59,11 @@ public class CardLookup {
             cardCriteria.minCardNumber(intCardNumber);
             cardCriteria.maxCardNumber(intCardNumber);
         }
-        List<CardInfo> foundCards = lookupCardInfo(cardCriteria);
-
-        CardInfo res = null;
-
-        // if possible then use strict card number
-        if (cardNumber != null) {
-            res = foundCards.stream().filter(c -> Objects.equals(c.getCardNumber(), cardNumber)).findAny().orElse(null);
-        }
-
-        if (res == null) {
-            res = foundCards.stream().findAny().orElse(null);
-        }
-
-        return res;
+        // The numeric index groups variants such as 6p and 6s. Respect the full requested printing.
+        return lookupCardInfo(cardCriteria).stream()
+                .filter(card -> cardNumber == null || cardNumber.equals(card.getCardNumber()))
+                .findFirst()
+                .orElse(null);
     }
 
 }

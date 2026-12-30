@@ -187,11 +187,11 @@ public class DeckImportAutoDetectTest {
     }
 
     @Test
-    public void test_AutoDetect_DeckstatsAndArenaSectionsPromoAndMultiFace() {
-        // Deckstats "Copy for Deckstats" with //Section headers, missing promo set (PFRA), and A // B cards
+    public void test_AutoDetect_DeckstatsAndArenaSectionsAndMultiFace() {
+        // Deckstats "Copy for Deckstats" with //Section headers and A // B cards
         String deckstats = ""
                 + "//Commander\n"
-                + "1 Codie, Ravenous Codex (PFRA) 168p\n"
+                + "1 Codie, Ravenous Codex (FRA) 168\n"
                 + "\n"
                 + "//Main\n"
                 + "3 The Theorist, Jace Beleren (FRA) 443\n"
@@ -226,7 +226,7 @@ public class DeckImportAutoDetectTest {
         // Deckstats "Copy for Arena"
         String arena = ""
                 + "Commander\n"
-                + "1 Codie, Ravenous Codex (PFRA) 168p\n"
+                + "1 Codie, Ravenous Codex (FRA) 168\n"
                 + "\n"
                 + "Deck\n"
                 + "3 The Theorist, Jace Beleren (FRA) 443\n"
@@ -243,9 +243,18 @@ public class DeckImportAutoDetectTest {
         Assert.assertEquals("SOS", arenaImported.getCards().get(3).getSetCode());
         Assert.assertEquals("306", arenaImported.getCards().get(3).getCardNumber());
         Assert.assertEquals("Codie, Ravenous Codex", arenaImported.getSideboard().get(0).getCardName());
+    }
 
-        // Negative case: genuinely unknown card name still reports an import error
-        String missingCard = "1 Nonexistent Fake Card Name (FRA) 1\n";
+    @Test
+    public void missingPrintingsAreReportedWithoutSubstitutingOtherCards() {
+        assertMissingCard("1 Nonexistent Fake Card Name (FRA) 1");
+        assertMissingCard("1 Codie, Ravenous Codex (PFRA) 168p");
+        assertMissingCard("1 Codie, Ravenous Codex (FRA) 999");
+        assertMissingCard("1 Benalish Marshal (PDOM) 6x");
+        assertMissingCard("1 Bloodline Recollector // Ancestral Craving (FRA) 999");
+    }
+
+    private static void assertMissingCard(String missingCard) {
         String ext = DeckImporter.detectDeckFileExt(missingCard);
         Assert.assertEquals(".mtga", ext);
         String tempPath = DeckUtil.writeTextToTempFile("cbimportdeck", ext, missingCard);
@@ -255,7 +264,7 @@ public class DeckImportAutoDetectTest {
             DeckCardLists missingResult = DeckImporter.importDeckFromFile(tempPath, errors, false);
             Assert.assertTrue(missingResult.getCards().isEmpty());
             Assert.assertTrue("Expected missing card error, got: " + errors,
-                    errors.toString().contains("Could not find card"));
+                    errors.toString().contains("Could not find card for '" + missingCard + "'"));
         } finally {
             new File(tempPath).delete();
         }

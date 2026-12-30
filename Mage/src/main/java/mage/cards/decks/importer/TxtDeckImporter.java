@@ -4,7 +4,6 @@ import mage.cards.decks.CardNameUtil;
 import mage.cards.decks.DeckCardInfo;
 import mage.cards.decks.DeckCardLists;
 import mage.cards.repository.CardInfo;
-import mage.cards.repository.CardRepository;
 
 import java.util.Arrays;
 import java.util.HashSet;
@@ -162,9 +161,9 @@ public class TxtDeckImporter extends PlainTextDeckImporter {
             }
         }
 
-        CardInfo cardInfo = CardRepository.instance.findPreferredCoreExpansionCard(lineName, setCode);
+        CardInfo cardInfo = getCardLookup().lookupCardInfo(lineName, setCode, null);
         if (cardInfo == null) {
-            sbMessage.append("Could not find card: '").append(lineName).append("' at line ").append(lineCount).append('\n');
+            sbMessage.append("Could not find card: '").append(line).append("' at line ").append(lineCount).append('\n');
         } else {
             for (int i = 0; i < cardAmount; i++) {
                 if (!sideboard && !singleLineSideBoard) {
