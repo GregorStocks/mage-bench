@@ -510,6 +510,10 @@ async def run_pilot_loop(
         _record_tool_execution_failure(exc, username, game_dir, game_log)
         raise
     state = PilotLoopState(history=[{"role": "user", "content": initial_message}])
+    # A restart can follow a raw response with no public choice or interrupt
+    # the two writes. Both streams must use the same fresh session number.
+    sessions = [log.session for log in (game_log, trace_log) if log is not None]
+    agent_session = max(sessions) if sessions else None
     agent_turn = 0
     if game_log:
         state.cumulative_cost = game_log.last_cumulative_cost_usd()
@@ -556,7 +560,7 @@ async def run_pilot_loop(
             if trace_log:
                 trace_log.emit(
                     "llm_call",
-                    agent_session=trace_log.session,
+                    agent_session=agent_session,
                     agent_turn=agent_turn,
                     latency_ms=latency_ms,
                     request=create_kwargs,
@@ -601,7 +605,7 @@ async def run_pilot_loop(
             response_seq = None
             if game_log:
                 llm_event: dict = {
-                    "agent_session": game_log.session,
+                    "agent_session": agent_session,
                     "agent_turn": agent_turn,
                     "latency_ms": latency_ms,
                     "reasoning": choice.message.content,

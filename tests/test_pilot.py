@@ -11,6 +11,7 @@ import pytest
 from mcp.types import CallToolResult, TextContent, Tool
 from openai import OpenAIError
 
+from magebench.game.game_log import GameLogWriter
 from magebench.pilot.pilot import (
     MAX_CHAT_MESSAGES_PER_TURN,
     MAX_CONSECUTIVE_EMPTY_CHOICES,
@@ -1125,6 +1126,32 @@ async def test_missing_display_text_is_an_error():
     session.call_tool = AsyncMock(return_value=CallToolResult(content=[], structured_content={"game_seq": 3}))
     with pytest.raises(ToolExecutionError, match="one text block"):
         await execute_tool(session, "get_action_choices", {})
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("_no_prefetch")
+async def test_pilot_restart_after_empty_choices_keeps_trace_and_replay_in_sync(tmp_path):
+    session = _make_session()
+    session.call_tool.return_value = _mock_tool_result('{"game_over": true}')
+    client = MagicMock()
+    empty = MagicMock(choices=[])
+    empty.model_dump.return_value = {"choices": []}
+    answer = _make_llm_response("pass_priority", "{}")
+    answer.model_dump.return_value = {"id": "second-session"}
+    client.chat.completions.create = AsyncMock(side_effect=[empty, asyncio.CancelledError(), answer])
+
+    async def play():
+        with GameLogWriter(tmp_path, "A") as log, GameLogWriter(tmp_path, "A", suffix="llm_trace") as trace:
+            await run_pilot_loop(session, client, "test-model", "prompt", _TOOLS, {}, game_log=log, trace_log=trace)
+
+    with pytest.raises(asyncio.CancelledError):
+        await play()
+    await play()
+    private = [json.loads(line) for line in (tmp_path / "A_llm_trace.jsonl").read_text().splitlines()]
+    events = [json.loads(line) for line in (tmp_path / "A_llm.jsonl").read_text().splitlines()]
+    assert [(row["agent_session"], row["agent_turn"]) for row in private] == [(1, 1), (2, 1)]
+    (reply,) = [event for event in events if event["type"] == "llm_response"]
+    assert (reply["agent_session"], reply["agent_turn"]) == (2, 1)
 
 
 @pytest.mark.asyncio

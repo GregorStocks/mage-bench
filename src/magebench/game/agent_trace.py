@@ -36,14 +36,14 @@ def _project(event: dict) -> dict:
     if kind != "llm_response" and kind not in ACTIVITIES:
         raise ValueError("Unknown native event type")
     if not isinstance(event["native"], dict):
-        raise ValueError("Expected a native record")
+        raise TypeError("Expected a native record")
     when = datetime.fromisoformat(event["ts"])
     if when.tzinfo is None:
         raise ValueError("Native timestamps require a time zone")
     fields: dict = {"ts": when.astimezone(GAME_LOG_TZ).isoformat()}
     public = event["public"]
     if not isinstance(public, dict):
-        raise ValueError("Expected an explicit public object")
+        raise TypeError("Expected an explicit public object")
     allowed = {"latency_ms", "usage"}
     if kind == "llm_response":
         allowed.update(_TEXT_FIELDS)
@@ -87,7 +87,7 @@ def _capture(stream: TextIO, game_dir: Path, player: str, endpoint: str) -> None
                 fields = _project(record)
                 if "session_id" in record:
                     session = _identifier(record["session_id"], "session_id")
-                    fields["agent_session"] = sessions.setdefault(session, len(sessions) + 1)
+                    fields["agent_session"] = sessions.setdefault(session, log.session + len(sessions))
                 if "turn_id" in record:
                     turn = _identifier(record["turn_id"], "turn_id")
                     session_turns = turns.setdefault(fields.get("agent_session"), {})

@@ -110,6 +110,18 @@ def test_reject_malformed_trace_without_forwarding_its_payload(tmp_path, invalid
     assert len((tmp_path / "Alice_llm.jsonl").read_text().splitlines()) == 1
 
 
+def test_reopened_external_stream_continues_session_numbers(tmp_path):
+    _capture(tmp_path, _record(), _record(type="restart", session_id="second"))
+    _capture(tmp_path, _record(), _record(turn_id="another-turn"))
+    events = [json.loads(line) for line in (tmp_path / "Alice_llm.jsonl").read_text().splitlines()]
+    assert [(e["seq"], e["agent_session"], e["agent_turn"]) for e in events] == [
+        (1, 1, 1),
+        (2, 2, 1),
+        (3, 3, 1),
+        (4, 3, 2),
+    ]
+
+
 def test_pilot_reopen_resumes_both_counters_and_redacts_credentials(tmp_path):
     for session in (1, 2):
         with GameLogWriter(tmp_path, "Alice", secrets=("provider-secret", "seat-secret")) as log:
