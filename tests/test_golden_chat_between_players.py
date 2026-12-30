@@ -2,6 +2,7 @@
 
 from tests.golden_helpers import (
     DECK_FILLER,
+    assert_observer_log,
     run_golden_scenario,
 )
 from tests.golden_test_identities import golden_test
@@ -74,3 +75,12 @@ def test_chat_between_players(
         bridge_b=opponent_session,
         spectator=spectator_process,
     )
+
+    # The operator log uses the XMage login for chat and the seat name for board state.
+    events = assert_observer_log(tmp_path / "chat_between_players")
+    assert [(e["from"], e["message"]) for e in events if e["type"] == "player_chat"] == [
+        (bridge_session.login, "Good luck have fun!"),
+        (opponent_session.login, "You too, glhf!"),
+    ]
+    snapshots = [e for e in events if e["type"] == "state_snapshot"]
+    assert any([len(player["hand"]) for player in view["players"]] == [7, 7] for view in snapshots)

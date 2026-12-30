@@ -30,6 +30,7 @@ from tests.golden_helpers import (
     _wait_for_commands,
     _wait_for_health,
     compute_module_classpath,
+    headless_java_env,
     print_rss_summary,
     print_timing_summary,
     read_health_port_file,
@@ -38,7 +39,6 @@ from tests.golden_helpers import (
     stop_client,
     timed_phase,
     unregister_observed_process,
-    worker_client_env,
 )
 from tests.golden_test_identities import (
     GoldenTestIdentity,
@@ -164,14 +164,13 @@ def _start_xmage_server(project_root: Path) -> _OwnedXmageServer:
         server_cp,
         MAIN_CLASS_SERVER,
         {
-            "java.awt.headless": "true",
             "xmage.sets.allowed": allowed_sets,
             "xmage.config.path": str(config_path),
         },
         max_heap="512m",
     )
 
-    env = os.environ.copy()
+    env = headless_java_env()
     env.update(
         {
             "XMAGE_AI_PUPPETEER": "1",
@@ -286,9 +285,8 @@ def golden_identity(request: pytest.FixtureRequest) -> GoldenTestIdentity:
 
 
 @pytest.fixture(scope="session")
-def _worker_client_env(worker_id):
-    with worker_client_env(worker_id) as env:
-        yield env
+def _worker_client_env():
+    return headless_java_env()
 
 
 def _worker_bridge(xmage_server, project_root: Path, worker_id: str, env: dict[str, str], role: str):
@@ -342,9 +340,6 @@ def _worker_spectator(xmage_server, project_root, worker_id, _worker_client_env)
         cp,
         MAIN_CLASS_OBSERVER,
         {
-            "xmage.aiPuppeteer.autoConnect": "true",
-            "xmage.aiPuppeteer.disableWhatsNew": "true",
-            "xmage.observer.noWindow": "true",
             "xmage.observer.keepAlive": "true",
             "xmage.observer.healthPortFile": str(health_port_file),
             "xmage.aiPuppeteer.server": server,
@@ -356,28 +351,15 @@ def _worker_spectator(xmage_server, project_root, worker_id, _worker_client_env)
     )
 
     spectator_log = tmp_dir / "spectator.log"
-    env = _worker_client_env.copy()
-    env.update(
-        {
-            "XMAGE_AI_PUPPETEER": "1",
-            "XMAGE_AI_PUPPETEER_USER": username,
-            "XMAGE_AI_PUPPETEER_PASSWORD": "",
-            "XMAGE_AI_PUPPETEER_SERVER": server,
-            "XMAGE_AI_PUPPETEER_PORT": str(port),
-            "XMAGE_AI_PUPPETEER_DISABLE_WHATS_NEW": "1",
-            "XMAGE_AI_PUPPETEER_SKIP_INIT_SHUFFLING": "true",
-            "XMAGE_AI_PUPPETEER_WINS_NEEDED": "1",
-        }
-    )
-
     with open(spectator_log, "w") as log_fh:
         proc = subprocess.Popen(
             spectator_cmd,
-            cwd=project_root / "Mage.Client.Observer",
+            # A headless observer must work without the desktop module's plugins or image cache.
+            cwd=tmp_dir,
             stdin=subprocess.PIPE,
             stdout=log_fh,
             stderr=subprocess.STDOUT,
-            env=env,
+            env=_worker_client_env,
             preexec_fn=jvm_oom_preexec_fn(),
         )
         try:

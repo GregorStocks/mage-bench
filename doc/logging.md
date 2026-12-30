@@ -18,11 +18,24 @@ Machine-readable JSONL files for post-game analysis. Each line is a compact JSON
 | File | Source | Contents |
 | --- | --- | --- |
 | `game_meta.json` | `orchestrator.py` at game start | Decklists, models, system prompts, format, git info |
-| `game_events.jsonl` | Spectator (`ObserverGamePanel`) | Game actions, player chat, state snapshots (all hands visible), game over |
+| `server_game_events.jsonl` | `ServerGameEventLogCollector` | Authoritative decisions and their snapshots, actions, turn and phase changes, final state and result |
+| `game_events.jsonl` | `ObserverGameEventLogger` | Displayed actions, player chat, operator snapshots with permitted hands, game over |
 | `{name}_llm.jsonl` | `pilot.py` per player | LLM reasoning, tool calls + results, costs, errors, stalls, context trims |
 | `{name}_llm_trace.jsonl` | `pilot.py` per player | Full LLM request/response pairs (messages array + complete API response) |
 | `{name}_bridge.jsonl` | `BridgeCallbackHandler` per player | Raw callback dump — every callback the bridge sees (data hoarding) |
-| `game.jsonl` | `orchestrator.py` post-game merge | Unified log: `game_events.jsonl` + all `*_llm.jsonl` sorted by timestamp (excludes trace files) |
+| `game.jsonl` | `game_log.py` post-game merge | Both event logs and all `*_llm.jsonl` files in game sequence and timestamp order |
+
+`export_game.py` reads the server log for replay snapshots, actions and the
+`game_end` result. The server's `seq` orders that log. The observer numbers its
+own events with `seq` and records the observed `game_seq` for the merge.
+
+The headless table owner (`ObserverGame`) and desktop spectator
+(`ObserverGamePanel`) use the same logger. Game chat supplies player speech
+and formatted actions, including the `TURN` messages used to count turns.
+Game views supply the operator's hands. The terminal `GAME_OVER` callback
+supplies the summary and closes the log. `game_finalization.py` uses this
+log for summaries and adds a terminal record for interrupted games.
+`game_gz_bootstrap.py` checks for it before rebuilding a missing export.
 
 ### Event types in game_events.jsonl
 

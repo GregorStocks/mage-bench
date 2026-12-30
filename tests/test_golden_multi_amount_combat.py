@@ -2,7 +2,7 @@
 
 from tests.golden_helpers import (
     DECK_GRIZZLY_BEARS,
-    DECK_TWO_MEMNITES,
+    DECK_TWO_LIONS,
     run_golden_scenario,
 )
 from tests.golden_test_identities import golden_test
@@ -36,7 +36,7 @@ def test_multi_amount_combat(
         project_root=project_root,
         game_dir=tmp_path / "multi_amount_combat",
         deck_a=DECK_GRIZZLY_BEARS,
-        deck_b=DECK_TWO_MEMNITES,
+        deck_b=DECK_TWO_LIONS,
         script_a=[
             # Choose TestPlayer as starting player, keep hand.
             {"name": "pass_priority", "arguments": {}},

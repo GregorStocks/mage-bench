@@ -116,16 +116,25 @@ A golden test has three inputs:
 
 ### Isolation and timing
 
-The default two workers use six client JVMs. Serial runs use three.
-On Linux each worker owns a virtual display for the lifetime of its clients.
-The server, display and client PIDs appear in the RSS snapshots.
+The default two workers use up to six client JVMs. Serial runs use up to three.
+The server and clients run with `java.awt.headless=true` and no display.
+The RSS snapshots include the server and client PIDs.
+
+One XMage connection per worker owns the table and receives observer events.
+The CPU duel needs no bridge logins. Its owner seats both bots and asks
+the server to wait until the owner has joined game chat and received hand
+permissions. This lets the observer capture turn one even if the bots could
+finish before the response to `/start-match` arrives. On a CPU table that
+request waits for a live view because the initial watch precedes game start.
 
 The `@golden_test(...)` case ID determines player names and log labels.
 Keep that ID stable when varying test order. Game-state snapshot IDs depend on
 the names of the players. Chat also uses the worker login, so comparisons map
 both names to the corresponding player.
 
-Each observer panel owns its own watch and game-over signals and event log.
+Each table owns its watch and game-over signals, hand requests and event log.
+The observer processes callbacks in session message order and checks the
+table, game and chat IDs before writing to that log.
 Both single-game and reusable bridges wait for `GAME_OVER` to publish the
 final view. The match summary (`END_GAME_INFO`) can arrive first. Updates
 can arrive out of order, so the bridge holds events after a gap until a
@@ -136,6 +145,8 @@ Single-game pilots can read state and history until they close stdin.
 
 Late callbacks cannot satisfy the next table's waits. A failed scenario cancels
 reserved seats or concedes active games before waiting for the replay threads.
+If neither player can concede, the owner cancels the entire table. The
+server wakes pending choices and waits for the game thread to finish its log.
 Cleanup errors fail the test or appear as notes on its original exception.
 
 Worker logs live under `tmp/golden-<worker>-{bridge,opponent,spectator}/`.

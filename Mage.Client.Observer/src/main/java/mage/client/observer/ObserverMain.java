@@ -18,9 +18,10 @@ import java.nio.file.StandardCopyOption;
 /**
  * Entry point for the observer-optimized XMage client.
  *
- * This creates a ObserverMageFrame instead of a regular MageFrame,
- * which uses ObserverGamePane/ObserverGamePanel for watching games.
- * The observer panel automatically requests hand permission from all players.
+ * With xmage.observer.keepAlive=true, HeadlessObserver handles table requests
+ * over the loopback control API and stays connected until stdin closes.
+ * Desktop runs use ObserverMageFrame and ObserverGamePanel. Both modes
+ * request permission to see players' hands.
  *
  * Usage:
  *   java -jar mage-client-observer.jar [standard XMage client args]
@@ -34,8 +35,8 @@ import java.nio.file.StandardCopyOption;
  *   XMAGE_AI_PUPPETEER_PORT           - Server port
  *   XMAGE_AI_PUPPETEER_USER           - Username
  *
- * The lobby UI is automatically hidden in observer mode. In AI puppeteer mode,
- * game creation and auto-watch are handled by the standard TablesPanel logic.
+ * The desktop observer hides the lobby. TablesPanel handles desktop AI
+ * puppeteer table creation and auto-watch.
  */
 public class ObserverMain {
 

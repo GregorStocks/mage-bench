@@ -1,5 +1,6 @@
 """Tests for java -cp classpath computation and JVM command building."""
 
+import os
 import sys
 from unittest.mock import patch
 
@@ -10,14 +11,27 @@ from tests.golden_helpers import (
     _reactor_module_cache,
     _replace_reactor_jars,
     compute_module_classpath,
+    headless_java_env,
 )
 
 
 def test_build_java_cmd_basic():
     cmd = _build_java_cmd("/some/classpath.jar", "com.example.Main", {})
     assert cmd[0] == "java"
+    assert "-Djava.awt.headless=true" in cmd
     assert "--add-opens=java.base/java.io=ALL-UNNAMED" in cmd
     assert cmd[-3:] == ["-cp", "/some/classpath.jar", "com.example.Main"]
+
+
+def test_headless_java_env_keeps_the_parent_display_private(monkeypatch):
+    monkeypatch.setenv("DISPLAY", ":1")
+    monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
+    monkeypatch.setenv("JAVA_HOME", "/jdk")
+    child = headless_java_env()
+    assert "DISPLAY" not in child and "WAYLAND_DISPLAY" not in child
+    assert child["JAVA_HOME"] == "/jdk"
+    assert os.environ["DISPLAY"] == ":1"
+    assert os.environ["WAYLAND_DISPLAY"] == "wayland-0"
 
 
 def test_build_java_cmd_system_props():
