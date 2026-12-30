@@ -2,6 +2,7 @@ package mage.server.game;
 
 import mage.MageException;
 import mage.game.Game;
+import mage.util.RandomUtil;
 import mage.util.ThreadUtils;
 import org.apache.log4j.Logger;
 
@@ -29,6 +30,10 @@ public class GameWorker implements Callable<Boolean> {
 
     @Override
     public Boolean call() {
+        return RandomUtil.runWithFreshRandom(this::play);
+    }
+
+    private Boolean play() {
         boolean endProcessed = false;
         try {
             // play game

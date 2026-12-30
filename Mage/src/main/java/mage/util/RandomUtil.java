@@ -4,36 +4,63 @@ import java.awt.*;
 import java.util.Collection;
 import java.util.Random;
 import java.util.Set;
-import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.function.Supplier;
 
 /**
  * Created by IGOUDT on 5-9-2016.
  */
 public final class RandomUtil {
 
-    private static final Random random = new Random(); // thread safe with seed support
+    private record Streams(Random game, Random simulationSeeds) {
+        Streams() {
+            this(new Random(), new Random());
+        }
+    }
+
+    private static final ThreadLocal<Streams> STREAMS = ThreadLocal.withInitial(Streams::new);
 
     private RandomUtil() {
     }
 
     public static Random getRandom() {
-        return random;
+        return STREAMS.get().game();
+    }
+
+    /** The server reuses its worker threads. Scope both streams to this game only. */
+    public static <T> T runWithFreshRandom(Supplier<T> game) {
+        Streams previous = STREAMS.get();
+        STREAMS.set(new Streams());
+        try {
+            return game.get();
+        } finally {
+            STREAMS.set(previous);
+        }
+    }
+
+    /** Assign seeds in submission order, independently of scheduling and real game draws. */
+    public static <T> Callable<T> forSimulation(Supplier<T> simulation) {
+        long seed = STREAMS.get().simulationSeeds().nextLong();
+        return () -> runWithFreshRandom(() -> {
+            setSeed(seed);
+            return simulation.get();
+        });
     }
 
     public static int nextInt() {
-        return random.nextInt();
+        return getRandom().nextInt();
     }
 
     public static int nextInt(int max) {
-        return random.nextInt(max);
+        return getRandom().nextInt(max);
     }
 
     public static boolean nextBoolean() {
-        return random.nextBoolean();
+        return getRandom().nextBoolean();
     }
 
     public static double nextDouble() {
-        return random.nextDouble();
+        return getRandom().nextDouble();
     }
 
     public static Color nextColor() {
@@ -41,7 +68,8 @@ public final class RandomUtil {
     }
 
     public static void setSeed(long newSeed) {
-        random.setSeed(newSeed);
+        getRandom().setSeed(newSeed);
+        STREAMS.get().simulationSeeds().setSeed(~newSeed);
     }
 
     public static <T> T randomFromCollection(Collection<T> collection) {

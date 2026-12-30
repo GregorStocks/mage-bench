@@ -61,7 +61,10 @@ control GET "/games/$id/await?timeout=120" | jq .
 
 Use a new absolute directory for each game and absolute paths to existing deck files.
 All fields in the example are required. Player names must be unique ignoring case.
-Use an empty `choosingPlayer` string to let XMage pick the chooser. With `skipInitShuffling` set, the initial deck order and XMage's test seed are deterministic.
+Use an empty `choosingPlayer` string to let XMage pick the chooser. With `skipInitShuffling` set, XMage keeps the seat and deck order and starts each game with seed 42.
+Each game gets a separate random stream, including when two games overlap or reuse the same server thread.
+CPU search tasks get their own seeds at submission, so a simulated roll cannot change the next real roll.
+Time-limited CPU searches can still make different decisions under load.
 The game and deck types must exist on the server. Each match is one game with no player chess clock.
 The wall-clock deadline covers setup and play. Cleanup can take additional time.
 

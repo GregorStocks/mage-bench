@@ -13,6 +13,7 @@ import mage.game.combat.CombatGroup;
 import mage.player.ai.MCTSPlayer.NextAction;
 import mage.players.Player;
 import mage.players.PlayerImpl;
+import mage.util.RandomUtil;
 import mage.util.ThreadUtils;
 import mage.util.XmageThreadFactory;
 import org.apache.log4j.Logger;
@@ -188,7 +189,8 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
                 }
 
                 try {
-                    List<Future<Boolean>> runningTasks = threadPoolSimulations.invokeAll(tasks, thinkTime, TimeUnit.SECONDS);
+                    var simulations = tasks.stream().map(task -> RandomUtil.forSimulation(task::call)).toList();
+                    List<Future<Boolean>> runningTasks = threadPoolSimulations.invokeAll(simulations, thinkTime, TimeUnit.SECONDS);
                     for (Future<Boolean> runningTask : runningTasks) {
                         runningTask.get();
                     }

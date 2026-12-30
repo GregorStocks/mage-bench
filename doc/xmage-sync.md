@@ -64,6 +64,8 @@ Update the base in these instructions for the following import.
 - Open the human response window before prompting the client. Resetting answers must preserve asynchronous commands.
   Check for abort under the response lock before waiting, including cancellation during the starting player prompt.
 - Keep the game service's loopback server startup and packaged plugin loading working without a desktop distribution.
+- Give each game worker an independent random stream. Seed AI simulations separately at submission.
+  Keep seat order fixed when initial shuffling is disabled.
 - Check the game event collector, bridge event cursors, short IDs, deterministic test decks, oracle text and hidden information.
   Assess whether any changes to priority or tool semantics require a harness epoch update.
 

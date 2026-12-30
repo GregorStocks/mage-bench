@@ -200,7 +200,10 @@ public abstract class MatchImpl implements Match {
     protected void initGame(Game game) throws GameException {
         game.setTableId(this.tableId);
         addGame(); // raises only the number
-        shufflePlayers();
+        // The table sets up seats before the game worker applies its seed.
+        if (!options.isSkipInitShuffling()) {
+            shufflePlayers();
+        }
         for (MatchPlayer matchPlayer : this.players) {
             if (!matchPlayer.hasQuit() && matchPlayer.getDeck() != null) {
                 matchPlayer.getPlayer().init(game);

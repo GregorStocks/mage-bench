@@ -1176,6 +1176,10 @@ public abstract class GameImpl implements Game {
             return;
         }
         if (state.getPlayers().values().iterator().hasNext()) {
+            if (gameOptions.skipInitShuffling) {
+                // Seed before any setup choices, including format-specific initialization.
+                RandomUtil.setSeed(42);
+            }
             init(choosingPlayerId);
             play(startingPlayerId);
         }
@@ -1414,10 +1418,6 @@ public abstract class GameImpl implements Game {
         });
 
         //20091005 - 103.1
-        if (gameOptions.skipInitShuffling) {
-            // Seed the game RNG for deterministic shuffling, coin flips, etc.
-            RandomUtil.setSeed(42);
-        }
         if (!gameOptions.skipInitShuffling) { //don't shuffle in test mode for card injection on top of player's libraries
             for (Player player : state.getPlayers().values()) {
                 player.shuffleLibrary(null, this);

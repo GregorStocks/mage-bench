@@ -439,7 +439,8 @@ public class ComputerPlayer6 extends ComputerPlayer {
         // TODO: all actions added and calculated one by one,
         //  multithreading do not supported here
         // run new game simulation in parallel thread
-        FutureTask<Integer> task = new FutureTask<>(() -> addActions(root, maxDepth, Integer.MIN_VALUE, Integer.MAX_VALUE));
+        FutureTask<Integer> task = new FutureTask<>(RandomUtil.forSimulation(
+                () -> addActions(root, maxDepth, Integer.MIN_VALUE, Integer.MAX_VALUE)));
         threadPoolSimulations.execute(task);
         try {
             int maxSeconds = maxThinkTimeSecs;
