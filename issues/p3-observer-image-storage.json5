@@ -1,0 +1,19 @@
+{
+  "title": "Use the shared image cache when starting an observer",
+  "description": "In a worktree with Mage.Client.Observer/plugins/images linked to a populated ~/.mage-bench/images, run make run with fresh Java preferences. \
+The spectator log reports 70 missing SVG mana symbols at every size even though the shared cache contains 69 of them, including W.svg and B.svg. \
+The same warnings appear in make test-golden K=chat_between_players. \
+Since the XMage 1.4.64 update, CardImageUtils.getImagesDir defaults to ~/xmage/images. \
+MageFrame.main runs ImageStorageConfig.initializeOnStartup to detect the existing plugins/images collection, but ObserverMain constructs its frame without this step. \
+Ensure the observer resolves an existing collection before loading symbols and card art, and verify both fresh profiles and custom image paths. \
+Coordinate with observer-plugin-scan-images so loading the collection does not require scanning it for plugins.",
+  "status": "open",
+  "priority": 3,
+  "type": "bug",
+  "labels": [
+    "spectator",
+    "images",
+  ],
+  "created_at": "2026-12-29T18:31:47.200729-08:00",
+  "updated_at": "2026-12-29T18:31:47.200729-08:00",
+}
