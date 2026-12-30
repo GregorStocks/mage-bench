@@ -56,11 +56,16 @@ class GameServiceIntegrationTest {
         }
         assertThat(send("GET", url + "/games", null, null).get().statusCode()).isEqualTo(403);
         checkWatchAccess();
+        for (String rule : List.of("matchTimeLimit", "matchBufferTime", "customStartLife")) {
+            var missing = game("incomplete", "cpu");
+            missing.remove(rule);
+            assertThat(control("POST", "/games", missing, 400)).contains(rule);
+            assertThat(work.resolve("incomplete")).doesNotExist();
+        }
         cpuDuel("cpu1");
         var shortGame = game("short", "cpu");
         shortGame.addProperty("customStartLife", 8);
         shortGame.addProperty("matchTimeLimit", "MIN__60");
-        shortGame.addProperty("matchBufferTime", "NONE");
         var terminal = completed(view(control("POST", "/games", shortGame, 201)));
         assertThat(lastEvent(terminal, "server_game_events.jsonl", "game_end")
                 .getAsJsonObject("life_totals").get("Alpha").getAsInt()).isEqualTo(8);
@@ -201,6 +206,7 @@ class GameServiceIntegrationTest {
         String deck = type.equals("cpu") ? DECKS.resolve("two_savannah_lions.dck").toString() : FILLER;
         return JSON.toJsonTree(Map.of("gameDir", work.resolve(name).toString(), "gameType", "Two Player Duel",
                 "deckType", "Constructed - Legacy", "choosingPlayer", "Alpha", "skipInitShuffling", true,
+                "matchTimeLimit", "NONE", "matchBufferTime", "NONE", "customStartLife", 0,
                 "timeoutSeconds", 150, "players", List.of(
                         Map.of("name", "Alpha", "type", type, "deck", deck),
                         Map.of("name", "Bravo", "type", type, "deck", FILLER)))).getAsJsonObject();

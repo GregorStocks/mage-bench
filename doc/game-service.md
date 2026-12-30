@@ -123,6 +123,9 @@ jq -n --arg dir "$run/cpu" --arg decks "$PWD/tests/decks" '{
     deckType: "Constructed - Legacy",
     choosingPlayer: "Alpha",
     skipInitShuffling: true,
+    matchTimeLimit: "NONE",
+    matchBufferTime: "NONE",
+    customStartLife: 0,
     timeoutSeconds: 120,
     players: [
         {name: "Alpha", type: "cpu", deck: ($decks + "/two_savannah_lions.dck")},
@@ -141,8 +144,9 @@ Each game gets a separate random stream, including when two games overlap or reu
 CPU search tasks get their own seeds at submission, so a simulated roll cannot change the next real roll.
 Time-limited CPU searches can still make different decisions under load.
 The game and deck types must exist on the server. Each match is one game.
-Optional `matchTimeLimit` and `matchBufferTime` use XMage enum names such as `MIN__60` and `SEC__10`.
-Each defaults to `NONE`. A positive `customStartLife` overrides the format's starting life. Zero selects the format value.
+Game configs and service requests must specify all three match settings.
+Use XMage enum names such as `MIN__60` for `matchTimeLimit` and `SEC__10` for `matchBufferTime`.
+Set both to `NONE` for untimed play. Set `customStartLife` to `0` for the format's starting life or a positive integer to override it.
 Agent seats may specify a positive `maxInteractionsPerTurn` for loop protection. The bridge uses 25 when omitted and enforces a minimum of five.
 The wall-clock deadline covers setup and play. Cleanup can take additional time.
 

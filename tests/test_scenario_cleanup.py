@@ -81,6 +81,9 @@ class Scenario:
             assert path == "/games"
             assert json["gameDir"] == str(self.game_dir)
             assert json["skipInitShuffling"] is True
+            assert json["matchTimeLimit"] == "NONE"
+            assert json["matchBufferTime"] == "NONE"
+            assert json["customStartLife"] == 0
             assert json["choosingPlayer"] == self.identity.player_a_name
             self.game_dir.mkdir()
             seats = []
