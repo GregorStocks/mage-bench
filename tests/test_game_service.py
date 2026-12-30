@@ -112,7 +112,16 @@ def test_await_timeout_cancels_game_before_raising(monkeypatch):
     service = GameService(123, "http://127.0.0.1:8000", "private")
     request = Mock(
         side_effect=[
-            httpx2.Response(201, json={"gameId": "a", "xmageGameId": "b", "status": "running", "seats": []}),
+            httpx2.Response(
+                201,
+                json={
+                    "gameId": "a",
+                    "xmageGameId": "b",
+                    "status": "running",
+                    "seats": [],
+                    "watchCommand": "uv run mage-watch /run a",
+                },
+            ),
             httpx2.Response(202, json={"status": "running"}),
             httpx2.Response(200, json={"status": "cancelled"}),
         ]

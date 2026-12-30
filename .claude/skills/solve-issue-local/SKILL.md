@@ -33,6 +33,7 @@ If you run targeted Ruff fixes or formatting on "changed files only", remember t
 ## Test Considerations
 
 - Use `make test-golden` for stress runs too. Shuffle with a temporary pytest plugin loaded through `PYTEST_ADDOPTS="-rP -p <module>"`. Give every xdist worker the same seed. Keep case IDs stable because player names affect `snapshot_id`. For repeated runs, give each run its own temporary base directory. RSS is for the entire service tree, so count it once across workers.
+- To inspect a stalled golden, use the printed `uv run mage-watch` command from the suite's `service.log`. The replay log can skip a change of decision maker when the board stays the same. A player tool can advance priority, so inspect the observer snapshot instead. Keep both `service.json` and `watch.json` out of test artifacts.
 
 - If your code changes prompt rendering, bridge responses, MCP tool output, replay behavior, or exported game data, proactively search existing goldens for the affected prompt fragment or behavior and regenerate every impacted golden before moving on.
 - If you move a canonical file or schema path, search `conftest.py` and shared test fixtures for hardcoded repo paths before relying on the full test suite.

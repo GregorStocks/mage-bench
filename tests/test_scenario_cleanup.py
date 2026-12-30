@@ -88,7 +88,14 @@ class Scenario:
                 assert player["deck"] == str(golden.REPO_ROOT / deck)
                 seats.append({"name": player["name"], "login": f"login_{i}", "endpoint": f"http://seat/{i}"})
             return httpx2.Response(
-                201, json={"gameId": "game", "xmageGameId": "xmage", "status": "running", "seats": seats}
+                201,
+                json={
+                    "gameId": "game",
+                    "xmageGameId": "xmage",
+                    "status": "running",
+                    "seats": seats,
+                    "watchCommand": "uv run mage-watch '/table one' game",
+                },
             )
         if method == "DELETE":
             self.record("cancel")
@@ -122,8 +129,9 @@ def scenario(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Scenario:
     return Scenario(tmp_path, monkeypatch)
 
 
-def test_service_releases_before_comparisons(scenario: Scenario) -> None:
+def test_service_releases_before_comparisons(scenario: Scenario, capsys: pytest.CaptureFixture[str]) -> None:
     assert scenario.run().prompt == [{"role": "assistant"}]
+    assert "Watch game: uv run mage-watch '/table one' game" in capsys.readouterr().out
     assert scenario.events == ["create", "await", "compare", "export"]
 
 

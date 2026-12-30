@@ -45,6 +45,9 @@ final class ObserverHealthServer implements AutoCloseable {
         httpServer.setExecutor(Thread::startVirtualThread);
         register("/wait-for-commands", exchange -> handleReady(exchange, commandsReady));
         register("/health", exchange -> handleReady(exchange, lobbyReady));
+        if (Boolean.getBoolean("xmage.observer.managed")) {
+            register("/snapshot/", this::handleSnapshot);
+        }
         for (String path : new String[]{"/create-table", "/start-match", "/watch", "/wait-for-game-end", "/finish-game"}) {
             register(path, this::handleCommand);
         }
@@ -125,6 +128,22 @@ final class ObserverHealthServer implements AutoCloseable {
         return timeout;
     }
 
+    private void handleSnapshot(HttpExchange exchange) throws IOException {
+        try (exchange) {
+            if (!"GET".equals(exchange.getRequestMethod())) {
+                exchange.sendResponseHeaders(405, -1);
+                return;
+            }
+            // Capture the reference once. A late poll must never inspect a replacement table.
+            ObserverGame game = current;
+            if (game == null || !exchange.getRequestURI().getRawPath().equals("/snapshot/" + game.tableId)) {
+                sendJson(exchange, 200, Map.of("released", true));
+                return;
+            }
+            sendJson(exchange, 200, Map.of("state", game.snapshot().toJson(true)));
+        }
+    }
+
     private void handleCommand(HttpExchange exchange) throws IOException {
         if (!"POST".equals(exchange.getRequestMethod())) {
             exchange.sendResponseHeaders(405, -1);
@@ -163,8 +182,16 @@ final class ObserverHealthServer implements AutoCloseable {
             return;
         }
         UUID gameId = game.gameId;
-        sendJson(exchange, 200, gameId == null ? Map.of("tableId", game.tableId.toString())
-                : Map.of("tableId", game.tableId.toString(), "gameId", gameId.toString()));
+        var result = new JsonObject();
+        result.addProperty("tableId", game.tableId.toString());
+        if (gameId != null) {
+            result.addProperty("gameId", gameId.toString());
+        }
+        if (command.equals("/finish-game") && Boolean.getBoolean("xmage.observer.managed")
+                && game.snapshot() != null) {
+            result.add("state", game.snapshot().toJson(false));
+        }
+        sendJson(exchange, 200, result);
     }
 
     private synchronized ObserverGame dispatch(String command, JsonObject req) throws Exception {
@@ -207,7 +234,7 @@ final class ObserverHealthServer implements AutoCloseable {
         return game;
     }
 
-    private void sendJson(HttpExchange exchange, int status, Map<String, String> response) throws IOException {
+    private void sendJson(HttpExchange exchange, int status, Object response) throws IOException {
         byte[] bytes = gson.toJson(response).getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "application/json");
         exchange.sendResponseHeaders(status, bytes.length);
