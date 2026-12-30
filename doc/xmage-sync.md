@@ -64,7 +64,7 @@ Update the base in these instructions for the following import.
 ## Verification
 
 Use a separate Maven repository per worktree and Java 21.
-Run the server and the golden suite sequentially because they use the same local database.
+Run these commands sequentially. Maven replaces class files during compilation, and the server and the golden suite use the same local database.
 
 ```bash
 make build

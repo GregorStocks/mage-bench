@@ -18,6 +18,7 @@ make lint           # Python lint only
 
 - If you need live progress or a concrete failing sub-target, prefer `make check VERBOSE=1` over launching a second blind `make check`.
 - For large Java refactors, especially under `Mage.Client.Bridge/`, use a module-scoped Maven loop for fast feedback while iterating (e.g. `mvn -pl Mage.Client.Bridge -DskipTests compile`). Still finish with the full `make check` before finalizing.
+- In one worktree, finish `make check` before starting a live game or golden suite. Maven replaces classes under `target/classes` during compilation. An already running server can fail with `NoClassDefFoundError` while loading an inner class for the first time, even if the class is present when you inspect it later.
 
 ## Code Review
 
