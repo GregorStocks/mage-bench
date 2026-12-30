@@ -1,0 +1,16 @@
+{
+  "title": "Report the observer's actual startup duration",
+  "description": "Run make test-golden and inspect spectator.log. \
+MageFrame logs a startup time of roughly 1.8 billion seconds because only MageFrame.main sets startTime. \
+ObserverMain constructs ObserverMageFrame directly. \
+Initialize timing at the observer entry point and check that both clients report elapsed startup time.",
+  "status": "open",
+  "priority": 4,
+  "type": "task",
+  "labels": [
+    "spectator",
+    "golden",
+  ],
+  "created_at": "2026-12-29T16:11:59.559-08:00",
+  "updated_at": "2026-12-29T16:11:59.559-08:00",
+}

@@ -2,20 +2,13 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
 
 from tests import golden_helpers
 from tests.golden_helpers import BridgeLogOffsets, BridgeManager
-
-GAME_START_1 = "[08:00:00] INFO [TestPlayer] Game started: gameId=11111111-1111-1111-1111-111111111111, playerId=p1"
-GAME_START_2 = "[08:00:01] INFO [TestPlayer] Game started: gameId=22222222-2222-2222-2222-222222222222, playerId=p2"
-STALE_GAME_INIT = (
-    "[08:00:01] WARN [TestPlayer] Ignoring GAME_INIT for non-current game "
-    "22222222-2222-2222-2222-222222222222 "
-    "(currentGameId=11111111-1111-1111-1111-111111111111)"
-)
 
 
 def _make_manager(tmp_path: Path, label: str = "bridge") -> BridgeManager:
@@ -92,7 +85,7 @@ class TestBridgeLogRotation:
         monkeypatch.setattr(
             golden_helpers,
             "find_available_port",
-            lambda *_args, **_kwargs: _FakePortReservation(),
+            lambda *_args, **_kwargs: nullcontext(_FakePortReservation()),
         )
         monkeypatch.setattr(
             golden_helpers,
@@ -104,74 +97,61 @@ class TestBridgeLogRotation:
         monkeypatch.setattr(golden_helpers, "BridgeSession", _FakeBridgeSession)
         monkeypatch.setattr(golden_helpers.subprocess, "Popen", lambda *_args, **_kwargs: _FakePopen())
 
-        manager.start()
+        monkeypatch.setattr(golden_helpers, "register_observed_process", lambda *_: None)
+        monkeypatch.setattr(golden_helpers, "record_registered_rss_snapshot", lambda *_: None)
+        manager.start({"DISPLAY": ":41"})
 
         assert captured_props["xmage.bridge.bridgelog"] == str(
             tmp_path / "tmp" / "golden-bridge" / "bridge-events.jsonl"
         )
 
 
-class TestReconnectValidation:
-    def test_noop_without_restart(self, tmp_path: Path) -> None:
-        manager = _make_manager(tmp_path)
-        log_path = tmp_path / "bridge.log"
-        log_path.write_text(GAME_START_1 + "\n", encoding="utf-8")
-        manager._current_log_path = log_path
+def test_worker_reuses_session_but_separates_seats_and_failed_case_logs(tmp_path: Path) -> None:
+    manager = _make_manager(tmp_path)
+    manager.session = golden_helpers.BridgeSession("http://unused")
+    log_path = manager._prepare_live_log_path()
+    event_path = manager._prepare_live_log_path("bridge-events.jsonl")
+    log_path.write_text("startup\n")
+    event_path.write_text("")
 
-        manager.assert_clean_reconnect("golden")
+    def abort_first() -> None:
+        with manager.seat("first", "a") as first:
+            sessions.append(first)
+            log_path.write_text("startup\none\n")
+            event_path.write_text("event one\n")
+            raise RuntimeError("aborted")
 
-    def test_accepts_single_started_game_after_restart(self, tmp_path: Path) -> None:
-        manager = _make_manager(tmp_path)
-        log_path = tmp_path / "bridge.log"
-        log_path.write_text(GAME_START_1 + "\n", encoding="utf-8")
-        manager._current_log_path = log_path
-        manager._needs_reconnect_validation = True
+    sessions = []
+    with pytest.raises(RuntimeError, match="aborted"):
+        abort_first()
+    (first,) = sessions
+    with manager.seat("second", "b") as second:
+        assert second.session is first.session
+        assert first.login == second.login
+        assert first.player_name != second.player_name
+        log_path.write_text("startup\none\ntwo\n")
+        event_path.write_text("event one\nevent two\n")
+    assert log_path.with_name("a.bridge.log").read_text() == "one\n"
+    assert log_path.with_name("b.bridge.log").read_text() == "two\n"
+    assert event_path.with_name("b.bridge-events.jsonl").read_text() == "event two\n"
 
-        manager.assert_clean_reconnect("golden")
 
-        assert manager._needs_reconnect_validation is False
+def test_spectator_logs_are_sliced_even_when_case_aborts(tmp_path: Path) -> None:
+    log_path = tmp_path / "spectator.log"
+    log_path.write_text("startup\n")
+    observer = golden_helpers.SpectatorProcess(log_path, health_port=1234)
 
-    def test_raises_when_restart_inherits_multiple_games(self, tmp_path: Path) -> None:
-        manager = _make_manager(tmp_path)
-        log_path = tmp_path / "bridge.log"
-        log_path.write_text(
-            "\n".join([GAME_START_1, GAME_START_2]) + "\n",
-            encoding="utf-8",
-        )
-        manager._current_log_path = log_path
-        manager._needs_reconnect_validation = True
+    def abort_first() -> None:
+        with observer.case_log("one"):
+            log_path.write_text("startup\nfirst\n")
+            raise RuntimeError("abort")
 
-        with pytest.raises(RuntimeError, match="restarted into leaked game state") as excinfo:
-            manager.assert_clean_reconnect("multi_amount_combat/bridge_join")
-
-        msg = str(excinfo.value)
-        assert "11111111-1111-1111-1111-111111111111" in msg
-        assert "22222222-2222-2222-2222-222222222222" in msg
-
-    def test_raises_when_restart_receives_stale_callbacks(self, tmp_path: Path) -> None:
-        manager = _make_manager(tmp_path)
-        log_path = tmp_path / "bridge.log"
-        log_path.write_text(
-            "\n".join([GAME_START_1, STALE_GAME_INIT]) + "\n",
-            encoding="utf-8",
-        )
-        manager._current_log_path = log_path
-        manager._needs_reconnect_validation = True
-
-        with pytest.raises(RuntimeError, match="staleCallbacks="):
-            manager.assert_clean_reconnect("multi_amount_combat/bridge_join")
-
-    def test_ensure_healthy_marks_restart_for_validation(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        manager = _make_manager(tmp_path)
-        monkeypatch.setattr(manager, "is_healthy", lambda: False)
-        monkeypatch.setattr(manager, "stop", lambda: None)
-        monkeypatch.setattr(manager, "start", lambda: None)
-        monkeypatch.setattr(golden_helpers.time, "sleep", lambda _seconds: None)
-        golden_helpers.clear_timings()
-
-        manager.ensure_healthy()
-
-        assert manager._needs_reconnect_validation is True
+    with pytest.raises(RuntimeError, match="abort"):
+        abort_first()
+    with observer.case_log("two"):
+        log_path.write_text("startup\nfirst\nsecond\n")
+    assert (tmp_path / "one.spectator.log").read_text() == "first\n"
+    assert (tmp_path / "two.spectator.log").read_text() == "second\n"
 
 
 class TestPerTestSnapshots:
@@ -217,13 +197,14 @@ class TestPerTestSnapshots:
         assert event_snapshot == log_dir / "mana_drain_fact_or_fiction.bridge-events.jsonl"
         assert event_snapshot.read_text(encoding="utf-8") == '{"method":"NEW"}\n'
 
-    def test_write_test_log_snapshots_sanitizes_names_and_handles_missing_event_log(self, tmp_path: Path) -> None:
+    def test_write_test_log_snapshots_sanitizes_names_and_handles_empty_event_log(self, tmp_path: Path) -> None:
         manager = _make_manager(tmp_path)
         log_dir = tmp_path / "tmp" / "golden-bridge"
         log_dir.mkdir(parents=True)
         bridge_log = log_dir / "bridge.log"
         event_log = log_dir / "bridge-events.jsonl"
         bridge_log.write_text("current\n", encoding="utf-8")
+        event_log.write_bytes(b"")
         manager._current_log_path = bridge_log
         manager._current_event_log_path = event_log
 

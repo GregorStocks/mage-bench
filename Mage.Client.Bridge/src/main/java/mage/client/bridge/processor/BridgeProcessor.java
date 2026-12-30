@@ -32,7 +32,7 @@ public final class BridgeProcessor {
         this.afterMessageHook = Objects.requireNonNull(afterMessageHook);
     }
 
-    public void enqueueCallback(BridgeCallbackEvent event) {
+    public synchronized void enqueueCallback(BridgeCallbackEvent event) {
         if (closed) {
             logger.warn("[" + username + "] Dropping callback after processor shutdown: "
                 + event.method());
@@ -45,10 +45,7 @@ public final class BridgeProcessor {
         if (Thread.currentThread() == thread) {
             return command.execute();
         }
-        if (closed) {
-            throw new IllegalStateException("Bridge processor is shut down");
-        }
-        mailbox.offer(command);
+        enqueueCommand(command);
         return command.awaitResult();
     }
 
@@ -56,10 +53,7 @@ public final class BridgeProcessor {
         if (Thread.currentThread() == thread) {
             return command.execute();
         }
-        if (closed) {
-            throw new IllegalStateException("Bridge processor is shut down");
-        }
-        mailbox.offer(command);
+        enqueueCommand(command);
         return command.awaitResultPreservingInterrupt();
     }
 
@@ -67,7 +61,16 @@ public final class BridgeProcessor {
         return Thread.currentThread() == thread;
     }
 
-    public void shutdown(String reason) {
+    // A command accepted before shutdown must precede the shutdown marker.
+    // Never hold the lock while waiting for the processor to execute it.
+    private synchronized void enqueueCommand(BridgeCommand<?> command) {
+        if (closed) {
+            throw new IllegalStateException("Bridge processor is shut down");
+        }
+        mailbox.offer(command);
+    }
+
+    public synchronized void shutdown(String reason) {
         if (closed) {
             return;
         }

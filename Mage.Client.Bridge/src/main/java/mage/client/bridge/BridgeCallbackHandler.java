@@ -28,7 +28,6 @@ import mage.client.bridge.processor.BridgePublishedActionChoices;
 import mage.client.bridge.processor.BridgePublishedQueryBuilder;
 import mage.client.bridge.processor.BridgePublishedQueryState;
 import mage.client.bridge.processor.BridgeStartGameFlow;
-import mage.client.bridge.processor.BridgeStartGameFlowManager;
 import mage.client.bridge.processor.BridgeChooseActionFlowContextImpl;
 import mage.cards.decks.DeckCardLists;
 import mage.cards.repository.CardInfo;
@@ -50,6 +49,7 @@ import mage.view.GameView;
 import mage.view.ManaPoolView;
 import mage.view.PermanentView;
 import mage.view.PlayerView;
+import mage.players.PlayerType;
 import mage.players.PlayableObjectsList;
 import mage.players.PlayableObjectStats;
 import mage.util.MultiAmountMessage;
@@ -82,7 +82,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -97,14 +96,13 @@ public class BridgeCallbackHandler {
 
     private static final Logger logger = Logger.getLogger(BridgeCallbackHandler.class);
     private static final int SHUTDOWN_FLOW_DRAIN_MAX_PASSES = 8;
-    private static final long START_GAME_WAIT_MS = 60_000;
 
     private final BridgeMageClient client;
     private final BridgeProcessorServices processorServices;
     private final BridgeChooseActionFlowManager chooseActionFlowManager;
     private final BridgePassPriorityFlowManager passPriorityFlowManager;
     private final BridgeConcedeFlowManager concedeFlowManager;
-    private final BridgeStartGameFlowManager startGameFlowManager;
+    private final BridgeStartGameFlow startGame;
     private final BridgeCallbackIngress callbackIngress;
     private final BridgeMcpActionApi mcpActionApi;
     private final BridgeMcpQueryApi mcpQueryApi;
@@ -122,13 +120,6 @@ public class BridgeCallbackHandler {
     private volatile BridgePublishedDecklistSnapshot publishedDecklist = BridgePublishedDecklist.emptySnapshot();
     private volatile String errorLogPath = null; // Path to write errors to (set via system property)
     private volatile String bridgeLogPath = null; // Path to write bridge JSONL dump
-    // Join handler: provided by BridgeClient so JoinTableTool can trigger table joining
-    @FunctionalInterface
-    public interface JoinHandler {
-        UUID joinTable(String deckPath, UUID targetTableId) throws Exception;
-    }
-    private volatile JoinHandler joinHandler = null;
-
     // Track actionable callbacks (GAME_SELECT, GAME_ASK, etc.) separately from passive
     // ones (CHATMESSAGE, GAME_UPDATE). Used by zombie detection and progress logging.
     private static final EnumSet<ClientCallbackMethod> ACTIONABLE_CALLBACKS = EnumSet.of(
@@ -142,17 +133,22 @@ public class BridgeCallbackHandler {
         DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX");
 
     public BridgeCallbackHandler(BridgeMageClient client) {
+        this(client, client.getUsername(), null);
+    }
+
+    private BridgeCallbackHandler(BridgeMageClient client, String playerName, BridgeStartGameFlow startGame) {
         this.client = client;
+        this.startGame = startGame;
         this.processorServices = new BridgeProcessorServices(this::logError);
         var processorRef = new AtomicReference<BridgeProcessor>();
-        var startGameFlowManagerRef = new AtomicReference<BridgeStartGameFlowManager>();
         var publishedQueryStateRef = new AtomicReference<BridgePublishedQueryState>();
         var callbackProcessorService = new BridgeCallbackProcessorService(
+            playerName,
             client.getUsername(),
             logger,
             processorState,
             processorRef::get,
-            startGameFlowManagerRef::get,
+            startGame,
             ACTIONABLE_CALLBACKS::contains,
             () -> session,
             () -> bridgeLogPath != null,
@@ -177,7 +173,7 @@ public class BridgeCallbackHandler {
             callbackProcessorService
         );
         BridgePublishedQueryBuilder publishedQueryBuilder = new BridgePublishedQueryBuilder(
-            client.getUsername(),
+            playerName,
             processorServices,
             () -> publishedDecklist.creatureTypes(),
             state -> processorState.cursorState().updateGameStateSnapshotId(
@@ -204,14 +200,14 @@ public class BridgeCallbackHandler {
             () -> publishedQueryState.projectActionChoices("pending_action_changed")
         );
         this.mcpQueryApi = new BridgeMcpQueryApi(
-            client.getUsername(),
+            playerName,
             logger,
             publishedQueryState,
             () -> publishedDecklist.response(),
             this::awaitPublishedReadBarrier
         );
         this.decisionFlowService = new BridgeDecisionFlowService(
-            client.getUsername(),
+            playerName,
             logger,
             processorState,
             publishedQueryState,
@@ -247,13 +243,6 @@ public class BridgeCallbackHandler {
             client.getUsername(),
             KEEPALIVE_CONCEDE_WAIT_SECONDS
         );
-        this.startGameFlowManager = new BridgeStartGameFlowManager(
-            processor,
-            logger,
-            client.getUsername(),
-            START_GAME_WAIT_MS
-        );
-        startGameFlowManagerRef.set(this.startGameFlowManager);
         this.actionCommandService = new BridgeActionCommandService(
             client.getUsername(),
             logger,
@@ -368,69 +357,54 @@ public class BridgeCallbackHandler {
         logger.info("[" + client.getUsername() + "] maxInteractionsPerTurn set to " + effectiveMax);
     }
 
-    public void setJoinHandler(JoinHandler handler) {
-        this.joinHandler = handler;
-    }
+    /** Install a handler bound to this seat before the observer can start the match. */
+    synchronized BridgeCallbackHandler createFreshForNextGame(UUID tableId, String playerName) {
+        if (!keepAliveAfterGameConfig || this != client.getCallbackHandler()) {
+            throw new IllegalStateException("join_table requires the current keepAlive handler");
+        }
+        processor.submit(BridgeCommand.of(() -> {
+            if (processorState.gameState().hasActiveGame() || (startGame != null && startGame.pending())) {
+                throw new IllegalStateException("Cannot join " + tableId + " while the previous table is active");
+            }
+            processorState.gameState().markSuperseded();
+            return null;
+        }));
+        shutdownProcessor("superseded by join_table");
 
-    /**
-     * Create a fresh handler for the next game, copying only persistent config fields.
-     * Installs the new handler on the client (so callbacks route to it) and returns it.
-     */
-    public BridgeCallbackHandler createFreshForNextGame() {
-        // Mark this handler as superseded so threads stuck in
-        // awaitPendingAction / passPriority / chooseAction bail out immediately
-        // instead of blocking for 120+ seconds on an abandoned handler.
-        markSupersededForReplacement();
-        shutdownProcessor("superseded by createFreshForNextGame");
-
-        BridgeCallbackHandler fresh = new BridgeCallbackHandler(client);
-        fresh.session = this.session;
-        fresh.keepAliveAfterGameConfig = this.keepAliveAfterGameConfig;
-        fresh.maxInteractionsPerTurnConfig = this.maxInteractionsPerTurnConfig;
+        BridgeCallbackHandler fresh = new BridgeCallbackHandler(client, playerName, new BridgeStartGameFlow(tableId));
+        fresh.session = session;
+        fresh.keepAliveAfterGameConfig = keepAliveAfterGameConfig;
+        fresh.maxInteractionsPerTurnConfig = maxInteractionsPerTurnConfig;
         fresh.applyPersistentProcessorConfig();
-        fresh.errorLogPath = this.errorLogPath;
-        fresh.bridgeLogPath = this.bridgeLogPath;
-        fresh.joinHandler = this.joinHandler;
+        fresh.errorLogPath = errorLogPath;
+        fresh.bridgeLogPath = bridgeLogPath;
         client.setCallbackHandler(fresh);
-        logger.info("[" + client.getUsername() + "] Created fresh handler for next game");
         return fresh;
     }
 
-    /**
-     * Join the next available game table with a new deck. Used by JoinTableTool.
-     * Creates a fresh handler (discarding all old game state), loads the deck,
-     * joins a table, and waits for game start.
-     */
-    public void joinNextTable(String deckPath, UUID targetTableId) throws Exception {
-        JoinHandler jh = this.joinHandler;
-        assert jh != null : "joinHandler not set — keepAlive mode requires a JoinHandler";
-        BridgeCallbackHandler fresh = createFreshForNextGame();
+    public void joinNextTable(String deckPath, UUID tableId, String playerName) {
+        if (playerName == null || playerName.isBlank()) {
+            throw new IllegalArgumentException("join_table requires a player name");
+        }
         DeckCardLists deck = BridgeClient.loadDeck(deckPath);
-        fresh.setDeckList(deck);
-        BridgeStartGameFlow flow = fresh.startPendingStartGameFlow(targetTableId);
+        BridgeCallbackHandler fresh = createFreshForNextGame(tableId, playerName);
         try {
-            UUID tableId = jh.joinTable(deckPath, targetTableId);
-            assert tableId != null : "Failed to join any table within timeout";
-            fresh.recordJoinedStartGameTable(flow, tableId);
-            logger.info("[" + client.getUsername() + "] Joined table " + tableId + ", waiting for game start...");
-            boolean started = flow.awaitResult();
-            assert started : "Game did not start within 60s after joining table";
-            logger.info("[" + client.getUsername() + "] Game started after join_table");
-        } catch (InterruptedException e) {
-            fresh.cancelPendingStartGameFlow(flow);
-            Thread.currentThread().interrupt();
-            throw e;
-        } catch (ExecutionException e) {
-            fresh.cancelPendingStartGameFlow(flow);
-            Throwable cause = e.getCause();
-            if (cause instanceof RuntimeException runtimeException) {
-                throw runtimeException;
+            fresh.setDeckList(deck);
+            if (!session.joinTable(session.getMainRoomId(), tableId, playerName, PlayerType.HUMAN, 1, deck, "")) {
+                throw new IllegalStateException("Server rejected seat " + playerName + " at table " + tableId);
             }
-            throw new IllegalStateException("join_table start-game flow failed", cause);
-        } catch (Exception | AssertionError e) {
-            fresh.cancelPendingStartGameFlow(flow);
+            logger.info("[" + client.getUsername() + "] Joined table " + tableId + " as " + playerName);
+        } catch (RuntimeException e) {
+            fresh.startGame.fail(e);
             throw e;
         }
+    }
+
+    public UUID awaitGameStart(UUID tableId) {
+        if (startGame == null) {
+            throw new IllegalStateException("No table joined");
+        }
+        return startGame.awaitResult(tableId);
     }
 
     public void reset() {
@@ -455,16 +429,6 @@ public class BridgeCallbackHandler {
             public Void execute() {
                 processorState.gameState().setKeepAliveAfterGame(keepAliveAfterGameConfig);
                 processorState.interactionState().setMaxInteractionsPerTurn(maxInteractionsPerTurnConfig);
-                return null;
-            }
-        });
-    }
-
-    private void markSupersededForReplacement() {
-        processor.submit(new BridgeCommand<Void>() {
-            @Override
-            public Void execute() {
-                processorState.gameState().markSuperseded();
                 return null;
             }
         });
@@ -495,38 +459,14 @@ public class BridgeCallbackHandler {
     }
 
     void shutdownProcessor(String reason) {
-        startGameFlowManager.shutdown();
+        if (startGame != null) {
+            startGame.cancel();
+        }
         advancePendingFlowsBeforeShutdown();
         chooseActionFlowManager.shutdown();
         passPriorityFlowManager.shutdown();
         concedeFlowManager.shutdown();
         processor.shutdown(reason);
-    }
-
-    private BridgeStartGameFlow startPendingStartGameFlow(UUID expectedTableId) {
-        return processor.submit(BridgeCommand.of(() -> startGameFlowManager.startPendingFlow(expectedTableId)));
-    }
-
-    private void recordJoinedStartGameTable(BridgeStartGameFlow flow, UUID tableId) {
-        try {
-            processor.submit(BridgeCommand.of(() -> {
-                startGameFlowManager.recordJoinedTable(flow, tableId);
-                return null;
-            }));
-        } catch (IllegalStateException ignored) {
-            startGameFlowManager.cancelFlow(flow);
-        }
-    }
-
-    private void cancelPendingStartGameFlow(BridgeStartGameFlow flow) {
-        try {
-            processor.submit(BridgeCommand.of(() -> {
-                startGameFlowManager.cancelFlow(flow);
-                return null;
-            }));
-        } catch (IllegalStateException ignored) {
-            startGameFlowManager.cancelFlow(flow);
-        }
     }
 
     public boolean isActionPending() {
@@ -647,6 +587,11 @@ public class BridgeCallbackHandler {
      * and unable to join the next table — causing a bridge_join timeout flake.
      */
     public boolean concede() {
+        // Cancel a reserved seat on the same queue that accepts START_GAME.
+        // If START_GAME won the race, concede the actual game and wait for its end.
+        if (startGame != null && processor.submit(BridgeCommand.of(startGame::cancel))) {
+            return true;
+        }
         return mcpActionApi.concede();
     }
 

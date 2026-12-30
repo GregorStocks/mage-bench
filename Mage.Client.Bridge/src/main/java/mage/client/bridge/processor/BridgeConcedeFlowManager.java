@@ -133,11 +133,10 @@ public final class BridgeConcedeFlowManager {
             cancelScheduledTimeoutIfCurrent(flow);
             return;
         }
-        logger.warn(
-            "[" + username + "] Concede sent but GAME_OVER not received within "
-                + (keepAliveConcedeWaitMs / 1000) + "s"
-        );
-        finishFlow(flow, true);
+        failFlow(flow, new IllegalStateException(
+            "[" + username + "] Concede sent but GAME_OVER not received for " + flow.gameId()
+                + " within " + (keepAliveConcedeWaitMs / 1000) + "s"
+        ));
     }
 
     private void failFlow(BridgeConcedeFlow flow, RuntimeException e) {

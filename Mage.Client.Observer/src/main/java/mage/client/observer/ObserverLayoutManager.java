@@ -18,14 +18,14 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
+import java.util.HashMap;
 import java.util.UUID;
 
 final class ObserverLayoutManager {
 
     private static final Logger logger = Logger.getLogger(ObserverLayoutManager.class);
 
-    private final Set<String> scheduledDismissals = new HashSet<>();
+    private final Map<String, Timer> scheduledDismissals = new HashMap<>();
     private boolean handContainerHidden = false;
 
     void stripChatHoverEffects(ChatPanelBasic chatPanel) {
@@ -190,6 +190,11 @@ final class ObserverLayoutManager {
         Plugins.instance.changeGUISize();
     }
 
+    void cancelPopupDismissals() {
+        scheduledDismissals.values().forEach(Timer::stop);
+        scheduledDismissals.clear();
+    }
+
     void schedulePopupDismissal(ObserverGamePanel panel) {
         scheduleDismissalForMap(panel, "revealed");
         scheduleDismissalForMap(panel, "lookedAt");
@@ -280,10 +285,9 @@ final class ObserverLayoutManager {
 
             for (Map.Entry<String, ? extends MageDialog> entry : map.entrySet()) {
                 String key = fieldName + ":" + entry.getKey();
-                if (scheduledDismissals.contains(key)) {
+                if (scheduledDismissals.containsKey(key)) {
                     continue;
                 }
-                scheduledDismissals.add(key);
 
                 MageDialog dialog = entry.getValue();
                 String dialogKey = entry.getKey();
@@ -300,6 +304,7 @@ final class ObserverLayoutManager {
                     scheduledDismissals.remove(key);
                 });
                 dismissTimer.setRepeats(false);
+                scheduledDismissals.put(key, dismissTimer);
                 dismissTimer.start();
 
                 logger.info("Scheduled 15s auto-dismiss for " + fieldName + " dialog: " + entry.getKey());

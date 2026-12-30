@@ -35,9 +35,10 @@ from tests.golden_helpers import (
     read_health_port_file,
     record_registered_rss_snapshot,
     register_observed_process,
+    stop_client,
     timed_phase,
     unregister_observed_process,
-    wrap_with_xvfb,
+    worker_client_env,
 )
 from tests.golden_test_identities import (
     GoldenTestIdentity,
@@ -284,59 +285,58 @@ def golden_identity(request: pytest.FixtureRequest) -> GoldenTestIdentity:
     return identity
 
 
-@pytest.fixture
-def bridge_session(xmage_server, project_root, golden_identity: GoldenTestIdentity):
-    """Fresh bridge JVM for one golden test, sharing only the XMage server."""
+@pytest.fixture(scope="session")
+def _worker_client_env(worker_id):
+    with worker_client_env(worker_id) as env:
+        yield env
+
+
+def _worker_bridge(xmage_server, project_root: Path, worker_id: str, env: dict[str, str], role: str):
     server, port = xmage_server
-
-    mgr = BridgeManager(
-        server,
-        port,
-        project_root,
-        username=golden_identity.player_a_name,
-        label=golden_identity.bridge_label,
-    )
-    with timed_phase(golden_identity.case_id, "bridge_jvm_startup"):
-        mgr.start()
-
-    yield mgr
-
-    mgr.stop()
+    manager = BridgeManager(server, port, project_root, username=f"{role[:4]}_{worker_id}", label=f"{worker_id}-{role}")
+    try:
+        manager.start(env)
+        yield manager
+    finally:
+        manager.stop()
 
 
-@pytest.fixture
-def opponent_session(xmage_server, project_root, golden_identity: GoldenTestIdentity):
-    """Fresh opponent bridge JVM for one golden test, sharing only the XMage server."""
-    server, port = xmage_server
+@pytest.fixture(scope="session")
+def _worker_player(xmage_server, project_root, worker_id, _worker_client_env):
+    yield from _worker_bridge(xmage_server, project_root, worker_id, _worker_client_env, "bridge")
 
-    mgr = BridgeManager(
-        server,
-        port,
-        project_root,
-        username=golden_identity.player_b_name,
-        label=golden_identity.opponent_label,
-    )
-    with timed_phase(golden_identity.case_id, "opponent_jvm_startup"):
-        mgr.start()
 
-    yield mgr
-
-    mgr.stop()
+@pytest.fixture(scope="session")
+def _worker_opponent(xmage_server, project_root, worker_id, _worker_client_env):
+    yield from _worker_bridge(xmage_server, project_root, worker_id, _worker_client_env, "opponent")
 
 
 @pytest.fixture
-def spectator_process(xmage_server, project_root, golden_identity: GoldenTestIdentity):
-    """Fresh observer spectator JVM for one golden test, sharing only the XMage server."""
-    server, port = xmage_server
+def bridge_session(_worker_player: BridgeManager, golden_identity: GoldenTestIdentity):
+    with _worker_player.seat(golden_identity.player_a_name, golden_identity.bridge_label) as seat:
+        yield seat
 
-    tmp_dir = project_root / "tmp" / f"golden-{golden_identity.spectator_label}"
+
+@pytest.fixture
+def opponent_session(_worker_opponent: BridgeManager, golden_identity: GoldenTestIdentity):
+    with _worker_opponent.seat(golden_identity.player_b_name, golden_identity.opponent_label) as seat:
+        yield seat
+
+
+@pytest.fixture(scope="session")
+def _worker_spectator(xmage_server, project_root, worker_id, _worker_client_env):
+    """One observer connection per pytest worker, including the serial worker."""
+    server, port = xmage_server
+    label = f"{worker_id}-spectator"
+    username = f"spec_{worker_id}"
+    tmp_dir = project_root / "tmp" / f"golden-{label}"
     tmp_dir.mkdir(parents=True, exist_ok=True)
 
     # Health port file: Java will bind with retry and write the actual port here
     health_port_file = tmp_dir / "health_port"
     health_port_file.unlink(missing_ok=True)
 
-    with timed_phase(golden_identity.case_id, "spectator_classpath"):
+    with timed_phase("session", "spectator_classpath"):
         cp = compute_module_classpath(project_root, "Mage.Client.Observer")
     spectator_cmd = _build_java_cmd(
         cp,
@@ -350,21 +350,18 @@ def spectator_process(xmage_server, project_root, golden_identity: GoldenTestIde
             "xmage.observer.healthPortFile": str(health_port_file),
             "xmage.aiPuppeteer.server": server,
             "xmage.aiPuppeteer.port": str(port),
-            "xmage.aiPuppeteer.user": golden_identity.spectator_name,
+            "xmage.aiPuppeteer.user": username,
             "xmage.aiPuppeteer.password": "",
         },
         max_heap="512m",
     )
-    spectator_cmd = wrap_with_xvfb(spectator_cmd)
 
     spectator_log = tmp_dir / "spectator.log"
-    spectator_log_fh = open(spectator_log, "w")
-
-    env = os.environ.copy()
+    env = _worker_client_env.copy()
     env.update(
         {
             "XMAGE_AI_PUPPETEER": "1",
-            "XMAGE_AI_PUPPETEER_USER": golden_identity.spectator_name,
+            "XMAGE_AI_PUPPETEER_USER": username,
             "XMAGE_AI_PUPPETEER_PASSWORD": "",
             "XMAGE_AI_PUPPETEER_SERVER": server,
             "XMAGE_AI_PUPPETEER_PORT": str(port),
@@ -374,44 +371,34 @@ def spectator_process(xmage_server, project_root, golden_identity: GoldenTestIde
         }
     )
 
-    proc = subprocess.Popen(
-        spectator_cmd,
-        cwd=project_root / "Mage.Client.Observer",
-        stdin=subprocess.PIPE,
-        stdout=spectator_log_fh,
-        stderr=subprocess.STDOUT,
-        env=env,
-        preexec_fn=jvm_oom_preexec_fn(),
-    )
-
-    with timed_phase(golden_identity.case_id, "spectator_jvm_startup"):
-        print(f"Spectator JVM started (pid={proc.pid}), waiting for health port file...")
-        health_port = read_health_port_file(health_port_file, timeout=120)
-        print(f"Observer health server bound to port {health_port}")
-        spectator = SpectatorProcess(
-            proc,
-            spectator_log,
-            health_port=health_port,
-            label=golden_identity.spectator_label,
+    with open(spectator_log, "w") as log_fh:
+        proc = subprocess.Popen(
+            spectator_cmd,
+            cwd=project_root / "Mage.Client.Observer",
+            stdin=subprocess.PIPE,
+            stdout=log_fh,
+            stderr=subprocess.STDOUT,
+            env=env,
+            preexec_fn=jvm_oom_preexec_fn(),
         )
-        _wait_for_commands(health_port, timeout=120)
-        _wait_for_health(health_port, timeout=120)
-        print("Spectator keepAlive ready")
-        register_observed_process(golden_identity.spectator_label, proc.pid)
-        record_registered_rss_snapshot(
-            f"{golden_identity.case_id}_spectator_ready",
-            [golden_identity.spectator_label],
-        )
+        try:
+            with timed_phase("session", "spectator_jvm_startup"):
+                print(f"Spectator JVM started (pid={proc.pid}), waiting for health port file...")
+                health_port = read_health_port_file(health_port_file, timeout=120)
+                _wait_for_commands(health_port, timeout=120)
+                _wait_for_health(health_port, timeout=120)
+                register_observed_process(label, proc.pid)
+                record_registered_rss_snapshot(f"{label}_ready", [label])
+            yield SpectatorProcess(spectator_log, health_port=health_port)
+        finally:
+            unregister_observed_process(label)
+            stop_client(proc, timeout=10)
 
-    yield spectator
 
-    unregister_observed_process(golden_identity.spectator_label)
-    spectator.close()
-    try:
-        proc.wait(timeout=10)
-    except subprocess.TimeoutExpired:
-        kill_tree(proc.pid)
-    spectator_log_fh.close()
+@pytest.fixture
+def spectator_process(_worker_spectator: SpectatorProcess, golden_identity: GoldenTestIdentity):
+    with _worker_spectator.case_log(golden_identity.spectator_label):
+        yield _worker_spectator
 
 
 # ---------------------------------------------------------------------------

@@ -29,6 +29,8 @@ If you run targeted Ruff fixes or formatting on "changed files only", remember t
 
 ## Test Considerations
 
+- When stress-testing golden cases in a different order, preserve their original `@golden_test` IDs. Those IDs determine player names, which affect `snapshot_id`. Use `PYTEST_ADDOPTS=-rP make test-golden` to see phase timings and RSS for passing xdist workers.
+
 - If your code changes prompt rendering, bridge responses, MCP tool output, replay behavior, or exported game data, proactively search existing goldens for the affected prompt fragment or behavior and regenerate every impacted golden before moving on.
 - If you move a canonical file or schema path, search `conftest.py` and shared test fixtures for hardcoded repo paths before relying on the full test suite.
 - If you move Python package roots, also search tests for hardcoded monkeypatch/import targets like `patch("old.module.symbol")`; they do not show up in import grep but will fail at runtime once the old module disappears.

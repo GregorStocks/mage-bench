@@ -1,8 +1,8 @@
 """Identity helpers for real golden integration tests.
 
 Each golden test declares a stable case id once via ``@golden_test(...)``.
-From that, we derive unique XMage usernames and process labels so multiple
-golden tests can run against the same server without session-name conflicts.
+This determines in-game player names and log labels independently of the
+worker logins. The observer owns a distinct table and log directory per case.
 """
 
 from __future__ import annotations
@@ -32,7 +32,6 @@ class GoldenTestIdentity:
     slug: str
     player_a_name: str
     player_b_name: str
-    spectator_name: str
     bridge_label: str
     opponent_label: str
     spectator_label: str
@@ -49,7 +48,6 @@ class GoldenTestIdentity:
             slug=slug,
             player_a_name=f"testp_{role_hash}",
             player_b_name=f"oppo_{role_hash}",
-            spectator_name=f"spec_{role_hash}",
             bridge_label=f"{slug}-bridge",
             opponent_label=f"{slug}-opponent",
             spectator_label=f"{slug}-spectator",
@@ -61,17 +59,9 @@ class GoldenTestIdentity:
             "case_id": self.case_id,
             "player_a_name": self.player_a_name,
             "player_b_name": self.player_b_name,
-            "spectator_name": self.spectator_name,
             "bridge_label": self.bridge_label,
             "opponent_label": self.opponent_label,
             "spectator_label": self.spectator_label,
-        }
-
-    def canonical_name_map(self) -> dict[str, str]:
-        """Map runtime usernames back to stable golden-comparison names."""
-        return {
-            self.player_a_name: "TestPlayer",
-            self.player_b_name: "Opponent",
         }
 
 

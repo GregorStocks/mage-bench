@@ -52,7 +52,7 @@ public class CallbackClientImpl implements CallbackClient {
     public CallbackClientImpl(MageFrame frame) {
         this.frame = frame;
         this.lastMessages = new HashMap<>();
-        this.firstGameData = new HashMap<>();
+        this.firstGameData = new ConcurrentHashMap<>();
         this.pendingGameViews = new ConcurrentHashMap<>();
         Arrays.stream(ClientCallbackType.values()).forEach(t -> this.lastMessages.put(t, 0));
     }
@@ -270,6 +270,10 @@ public class CallbackClientImpl implements CallbackClient {
                     }
 
                     case GAME_OVER: {
+                        // A long-lived observer can see many games on one connection.
+                        // Both reconnect buffers are populated on the callback thread.
+                        firstGameData.remove(callback.getObjectId());
+                        pendingGameViews.remove(callback.getObjectId());
                         GameClientMessage message = (GameClientMessage) callback.getData();
                         GamePanel panel = MageFrame.getGame(callback.getObjectId());
                         if (panel != null) {

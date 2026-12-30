@@ -9,7 +9,7 @@ import java.util.UUID;
 public interface BridgeCallbackDispatcherContext {
     void recordPushedBridgeEvents(List<BridgeLogEntry> events);
 
-    String nonCurrentGameCallbackIgnoreReason(UUID callbackGameId, ClientCallbackMethod method);
+    String nonCurrentGameCallbackIgnoreReason(BridgeCallbackEvent event);
 
     void logCallbackReceived(UUID callbackGameId, ClientCallbackMethod method, String ignoreReason);
 

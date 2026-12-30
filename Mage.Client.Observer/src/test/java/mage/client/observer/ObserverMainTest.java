@@ -5,7 +5,6 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.net.InetSocketAddress;
-import java.net.HttpURLConnection;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.file.Files;
@@ -98,26 +97,4 @@ public class ObserverMainTest {
         }
     }
 
-    @Test
-    public void healthServerWaitForCommandsUsesSeparateReadinessLatch() throws Exception {
-        healthServer = ObserverMain.startHealthServer(0);
-
-        HttpURLConnection timeoutConn = openGet("/wait-for-commands?timeout=1");
-        assertEquals(408, timeoutConn.getResponseCode());
-        assertTrue(readBody(timeoutConn).contains("\"status\":\"timeout\""));
-
-        healthServer.signalKeepAliveReady();
-
-        HttpURLConnection readyConn = openGet("/wait-for-commands?timeout=1");
-        assertEquals(200, readyConn.getResponseCode());
-        assertTrue(readBody(readyConn).contains("\"status\":\"ready\""));
-    }
-
-    private HttpURLConnection openGet(String path) throws Exception {
-        return ObserverHttpTestSupport.openGet(healthServer.getPort(), path);
-    }
-
-    private static String readBody(HttpURLConnection conn) throws Exception {
-        return ObserverHttpTestSupport.readBody(conn);
-    }
 }

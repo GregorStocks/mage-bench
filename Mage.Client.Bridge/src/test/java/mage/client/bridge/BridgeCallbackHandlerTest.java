@@ -32,6 +32,7 @@ import mage.client.bridge.tools.GetOracleTextTool;
 import mage.constants.CardType;
 import mage.game.BridgeLogEntry;
 import mage.constants.PhaseStep;
+import mage.constants.PlayerAction;
 import mage.constants.SubType;
 import mage.constants.SuperType;
 import mage.interfaces.callback.ClientCallback;
@@ -45,6 +46,8 @@ import mage.util.SubTypes;
 import mage.view.AbilityPickerView;
 import mage.view.CardView;
 import mage.view.CardsView;
+import mage.view.ChatMessage;
+import mage.view.UserRequestMessage;
 import mage.view.GameClientMessage;
 import mage.view.GameView;
 import mage.view.ManaPoolView;
@@ -3461,247 +3464,197 @@ class BridgeCallbackHandlerTest {
         }
     }
 
-    @Test
-    void joinNextTableWaitsForStartGameOnProcessorFlow() throws Exception {
-        BridgeMageClient client = new BridgeMageClient("TestPlayer");
-        BridgeCallbackHandler handler = client.getCallbackHandler();
-        handler.setKeepAliveAfterGame(true);
+    private static ClientCallback startGameCallback(UUID tableId, UUID gameId) {
+        return new ClientCallback(ClientCallbackMethod.START_GAME, gameId,
+            new TableClientMessage().withTable(tableId, null).withPlayer(UUID.randomUUID()), false);
+    }
 
-        UUID gameId = UUID.randomUUID();
-        UUID tableId = UUID.randomUUID();
-        UUID playerId = UUID.randomUUID();
-        AtomicReference<String> joinGameThreadName = new AtomicReference<>();
-
+    private static BridgeMageClient workerClient(InvocationHandler session) {
+        BridgeMageClient client = new BridgeMageClient("worker");
+        client.getCallbackHandler().setKeepAliveAfterGame(true);
         client.setSession((Session) Proxy.newProxyInstance(
-            Session.class.getClassLoader(),
-            new Class<?>[]{Session.class},
-            (proxy, method, args) -> {
-                switch (method.getName()) {
-                    case "joinGame" -> {
-                        joinGameThreadName.set(Thread.currentThread().getName());
-                        assertThat(args[0]).isEqualTo(gameId);
-                        return true;
-                    }
-                    case "getGameChatId" -> {
-                        return Optional.empty();
-                    }
-                    default -> {
-                        return defaultReturnValue(method.getReturnType());
-                    }
-                }
-            }
+            Session.class.getClassLoader(), new Class<?>[]{Session.class}, session
         ));
-
-        handler.setJoinHandler((deckPath, requestedTableId) -> {
-            assertThat(requestedTableId).isEqualTo(tableId);
-            Thread callbackThread = new Thread(() -> {
-                try {
-                    Thread.sleep(50);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    return;
-                }
-                client.getCallbackHandler().handleCallback(new ClientCallback(
-                    ClientCallbackMethod.START_GAME,
-                    gameId,
-                    new TableClientMessage().withTable(tableId, null).withPlayer(playerId),
-                    false
-                ));
-            }, "join-table-start-game-test");
-            callbackThread.setDaemon(true);
-            callbackThread.start();
-            return tableId;
-        });
-
-        try {
-            handler.joinNextTable(joinTableDeckPath(), tableId);
-
-            BridgeCallbackHandler fresh = client.getCallbackHandler();
-            fresh.awaitProcessorIdle();
-            assertThat(fresh).isNotSameAs(handler);
-            assertThat(joinGameThreadName.get()).startsWith("bridge-processor-TestPlayer");
-            assertThat(getField(fresh, "currentGameId")).isEqualTo(gameId);
-            assertThat(getField(fresh, "currentPlayerId")).isEqualTo(playerId);
-        } finally {
-            client.stop();
-        }
+        return client;
     }
 
     @Test
-    void joinNextTableIgnoresWrongStartGameTableWhileWaiting() throws Exception {
-        BridgeMageClient client = new BridgeMageClient("TestPlayer");
-        BridgeCallbackHandler handler = client.getCallbackHandler();
-        handler.setKeepAliveAfterGame(true);
-
-        UUID wrongGameId = UUID.randomUUID();
-        UUID rightGameId = UUID.randomUUID();
-        UUID wrongTableId = UUID.randomUUID();
-        UUID rightTableId = UUID.randomUUID();
-        UUID playerId = UUID.randomUUID();
-        AtomicInteger joinGameCalls = new AtomicInteger();
-
-        client.setSession((Session) Proxy.newProxyInstance(
-            Session.class.getClassLoader(),
-            new Class<?>[]{Session.class},
-            (proxy, method, args) -> {
-                switch (method.getName()) {
-                    case "joinGame" -> {
-                        joinGameCalls.incrementAndGet();
-                        assertThat(args[0]).isEqualTo(rightGameId);
-                        return true;
-                    }
-                    case "getGameChatId" -> {
-                        return Optional.empty();
-                    }
-                    default -> {
-                        return defaultReturnValue(method.getReturnType());
-                    }
+    void joinPublishesTheNewSeatBeforeTheServerCanCallBack() throws Exception {
+        UUID table = UUID.randomUUID();
+        UUID game = UUID.randomUUID();
+        CountDownLatch joining = new CountDownLatch(1);
+        CountDownLatch returnJoin = new CountDownLatch(1);
+        BridgeMageClient client = workerClient((proxy, method, args) -> {
+            switch (method.getName()) {
+                case "joinTable" -> {
+                    joining.countDown();
+                    assertThat(returnJoin.await(5, TimeUnit.SECONDS)).isTrue();
+                    return true;
                 }
+                case "joinGame" -> { return true; }
+                case "getGameChatId" -> { return Optional.empty(); }
+                default -> { return defaultReturnValue(method.getReturnType()); }
             }
-        ));
-
-        handler.setJoinHandler((deckPath, requestedTableId) -> {
-            assertThat(requestedTableId).isEqualTo(rightTableId);
-            Thread callbackThread = new Thread(() -> {
-                client.getCallbackHandler().handleCallback(new ClientCallback(
-                    ClientCallbackMethod.START_GAME,
-                    wrongGameId,
-                    new TableClientMessage().withTable(wrongTableId, null).withPlayer(playerId),
-                    false
-                ));
-                client.getCallbackHandler().handleCallback(new ClientCallback(
-                    ClientCallbackMethod.START_GAME,
-                    rightGameId,
-                    new TableClientMessage().withTable(rightTableId, null).withPlayer(playerId),
-                    false
-                ));
-            }, "join-table-wrong-table-test");
-            callbackThread.setDaemon(true);
-            callbackThread.start();
-            return rightTableId;
         });
-
-        try {
-            handler.joinNextTable(joinTableDeckPath(), rightTableId);
-
-            BridgeCallbackHandler fresh = client.getCallbackHandler();
-            fresh.awaitProcessorIdle();
-            assertThat(joinGameCalls.get()).isEqualTo(1);
-            assertThat(getField(fresh, "currentGameId")).isEqualTo(rightGameId);
-            assertThat(getField(fresh, "currentPlayerId")).isEqualTo(playerId);
-        } finally {
-            client.stop();
-        }
-    }
-
-    @Test
-    void joinNextTableReturnsWhenProcessorStopsBeforeStartGame() throws Exception {
-        BridgeMageClient client = new BridgeMageClient("TestPlayer");
-        BridgeCallbackHandler handler = client.getCallbackHandler();
-        handler.setKeepAliveAfterGame(true);
-
-        UUID tableId = UUID.randomUUID();
-        CountDownLatch joinReturned = new CountDownLatch(1);
-
-        client.setSession((Session) Proxy.newProxyInstance(
-            Session.class.getClassLoader(),
-            new Class<?>[]{Session.class},
-            (proxy, method, args) -> {
-                if ("getGameChatId".equals(method.getName())) {
-                    return Optional.empty();
-                }
-                return defaultReturnValue(method.getReturnType());
-            }
-        ));
-
-        handler.setJoinHandler((deckPath, requestedTableId) -> {
-            assertThat(requestedTableId).isEqualTo(tableId);
-            joinReturned.countDown();
-            return tableId;
-        });
-
-        ExecutorService executor = Executors.newSingleThreadExecutor();
-        try {
-            Future<?> future = executor.submit(() -> {
-                try {
-                    handler.joinNextTable(joinTableDeckPath(), tableId);
-                } catch (Exception e) {
-                    throw new RuntimeException(e);
-                }
-            });
-
-            assertThat(joinReturned.await(1, TimeUnit.SECONDS)).isTrue();
-            BridgeCallbackHandler fresh = client.getCallbackHandler();
-            fresh.awaitProcessorIdle();
-            client.stop();
-
-            assertThatThrownBy(() -> future.get(1, TimeUnit.SECONDS))
-                .isInstanceOf(ExecutionException.class)
-                .hasCauseInstanceOf(AssertionError.class)
-                .hasMessageContaining("Game did not start within 60s after joining table");
-        } finally {
-            executor.shutdownNow();
-            executor.awaitTermination(1, TimeUnit.SECONDS);
-        }
-    }
-
-    @Test
-    void queuedStartGameFlowFailsAfterShutdownInsteadOfCreatingOrphanedWaiter() throws Exception {
-        BridgeMageClient client = new BridgeMageClient("TestPlayer");
-        BridgeCallbackHandler handler = client.getCallbackHandler();
-        BridgeCallbackHandler fresh = handler.createFreshForNextGame();
-        BridgeProcessor processor = (BridgeProcessor) getDirectField(fresh, "processor");
-        UUID tableId = UUID.randomUUID();
-
-        CountDownLatch blockerEntered = new CountDownLatch(1);
-        CountDownLatch releaseBlocker = new CountDownLatch(1);
-        ExecutorService executor = Executors.newFixedThreadPool(3);
-        try {
-            Future<?> blockerFuture = executor.submit(() -> processor.submit(new BridgeCommand<Void>() {
-                @Override
-                public Void execute() {
-                    blockerEntered.countDown();
-                    try {
-                        assertThat(releaseBlocker.await(1, TimeUnit.SECONDS)).isTrue();
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        throw new IllegalStateException("Interrupted while blocking processor", e);
-                    }
-                    return null;
-                }
-            }));
-
-            assertThat(blockerEntered.await(1, TimeUnit.SECONDS)).isTrue();
-
-            Future<?> shutdownFuture = executor.submit(() -> {
-                fresh.shutdownProcessor("test shutdown");
-                return null;
-            });
-            Thread.sleep(50);
-            assertThat(shutdownFuture.isDone()).isFalse();
-
-            Future<?> startFuture = executor.submit(() -> invokeStartPendingStartGameFlow(fresh, tableId));
-
-            releaseBlocker.countDown();
-
-            ExecutionException failure = null;
+        BridgeCallbackHandler previous = client.getCallbackHandler();
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            Future<?> join = executor.submit(() -> previous.joinNextTable(joinTableDeckPath(), table, "Alice"));
             try {
-                startFuture.get(1, TimeUnit.SECONDS);
-            } catch (ExecutionException e) {
-                failure = e;
+                assertThat(joining.await(5, TimeUnit.SECONDS)).isTrue();
+                BridgeCallbackHandler current = client.getCallbackHandler();
+                assertThat(current).isNotSameAs(previous);
+                client.onCallback(startGameCallback(table, game));
+                client.awaitCallbackListenerIdle();
+                current.awaitProcessorIdle();
+                assertThat(hasActiveGame(current, game)).isTrue();
+                assertThatThrownBy(() -> previous.createFreshForNextGame(UUID.randomUUID(), "stale"))
+                    .hasMessageContaining("current keepAlive handler");
+            } finally {
+                returnJoin.countDown();
             }
-            assertThat(failure).isNotNull();
-            assertThat(failure).hasCauseInstanceOf(IllegalStateException.class);
-            assertThat(failure.getCause().getMessage()).isIn(
-                "START_GAME flow manager is shut down",
-                "Bridge processor is shut down"
-            );
-
-            blockerFuture.get(1, TimeUnit.SECONDS);
-            shutdownFuture.get(1, TimeUnit.SECONDS);
+            join.get(5, TimeUnit.SECONDS);
+            assertThat(client.getCallbackHandler().awaitGameStart(table)).isEqualTo(game);
         } finally {
-            executor.shutdownNow();
-            executor.awaitTermination(1, TimeUnit.SECONDS);
+            client.stop();
+        }
+    }
+
+    @Test
+    void consecutiveJoinsIsolateStartGameChatRequestsAndGameOver() throws Exception {
+        UUID firstTable = UUID.randomUUID();
+        UUID firstGame = UUID.randomUUID();
+        UUID firstChat = UUID.randomUUID();
+        UUID secondTable = UUID.randomUUID();
+        UUID secondGame = UUID.randomUUID();
+        UUID secondChat = UUID.randomUUID();
+        List<String> seats = new ArrayList<>();
+        List<UUID> games = new ArrayList<>();
+        List<UUID> grants = new ArrayList<>();
+        AtomicReference<String> joinThread = new AtomicReference<>();
+        BridgeMageClient client = workerClient((proxy, method, args) -> {
+            switch (method.getName()) {
+                case "joinTable" -> {
+                    seats.add((String) args[2]);
+                    return true;
+                }
+                case "joinGame" -> {
+                    games.add((UUID) args[0]);
+                    joinThread.set(Thread.currentThread().getName());
+                    return true;
+                }
+                case "getGameChatId" -> {
+                    return Optional.of(firstGame.equals(args[0]) ? firstChat : secondChat);
+                }
+                case "sendPlayerAction" -> grants.add((UUID) args[1]);
+            }
+            return defaultReturnValue(method.getReturnType());
+        });
+        try {
+            BridgeCallbackHandler initial = client.getCallbackHandler();
+            initial.joinNextTable(joinTableDeckPath(), firstTable, "Alice");
+            BridgeCallbackHandler first = client.getCallbackHandler();
+            assertThatThrownBy(() -> first.joinNextTable(joinTableDeckPath(), secondTable, "Bob"))
+                .hasMessageContaining("previous table is active");
+            client.onCallback(startGameCallback(firstTable, firstGame));
+            assertThat(first.awaitGameStart(firstTable)).isEqualTo(firstGame);
+            assertThat(joinThread.get()).startsWith("bridge-processor-");
+            assertThatThrownBy(() -> first.joinNextTable(joinTableDeckPath(), secondTable, "Bob"))
+                .hasMessageContaining("previous table is active");
+            client.onCallback(new ClientCallback(ClientCallbackMethod.GAME_OVER, firstGame,
+                new GameClientMessage(gameView(90), Map.of(), "first game ended"), false));
+            client.awaitCallbackListenerIdle();
+            first.awaitProcessorIdle();
+            assertThat(first.concede()).isTrue();
+
+            first.joinNextTable(joinTableDeckPath(), secondTable, "Bob");
+            BridgeCallbackHandler second = client.getCallbackHandler();
+            assertThat(second).isNotSameAs(first);
+            assertThatThrownBy(() -> second.awaitGameStart(firstTable)).hasMessageContaining("Joined");
+            client.onCallback(startGameCallback(firstTable, firstGame));
+            client.onCallback(startGameCallback(secondTable, secondGame));
+            assertThat(second.awaitGameStart(secondTable)).isEqualTo(secondGame);
+            client.onCallback(startGameCallback(secondTable, UUID.randomUUID()));
+            client.onCallback(new ClientCallback(ClientCallbackMethod.GAME_UPDATE, firstGame, gameView(100), false));
+            client.onCallback(new ClientCallback(ClientCallbackMethod.GAME_OVER, firstGame,
+                new GameClientMessage(gameView(101), Map.of(), "late end"), false));
+            client.onCallback(new ClientCallback(ClientCallbackMethod.END_GAME_INFO, firstGame, null, false));
+            for (UUID chat : List.of(firstChat, secondChat)) {
+                ChatMessage msg = new ChatMessage("other", chat.toString(), null, null, ChatMessage.MessageColor.BLUE,
+                    ChatMessage.MessageType.TALK, null);
+                client.onCallback(new ClientCallback(ClientCallbackMethod.CHATMESSAGE, chat, msg, false));
+            }
+            for (UUID game : List.of(firstGame, secondGame)) {
+                UserRequestMessage request = new UserRequestMessage("hand", "view hand");
+                request.setGameId(game);
+                request.setButton1("show", PlayerAction.ADD_PERMISSION_TO_SEE_HAND_CARDS);
+                client.onCallback(new ClientCallback(ClientCallbackMethod.USER_REQUEST_DIALOG, game, request, false));
+                UUID otherGame = game.equals(firstGame) ? secondGame : firstGame;
+                client.onCallback(new ClientCallback(ClientCallbackMethod.USER_REQUEST_DIALOG, otherGame, request, false));
+            }
+            client.onCallback(new ClientCallback(ClientCallbackMethod.GAME_INIT, secondGame, gameView(1), false));
+            client.awaitCallbackListenerIdle();
+            second.awaitProcessorIdle();
+
+            assertThat(seats).containsExactly("Alice", "Bob");
+            assertThat(games).containsExactly(firstGame, secondGame);
+            assertThat(grants).containsExactly(secondGame);
+            assertThat(hasActiveGame(second, secondGame)).isTrue();
+            assertThat(((GameView) getField(second, "lastGameView")).getGameSeq()).isEqualTo(1);
+            assertThat(second.getGameLogChunk(0, null).log)
+                .contains(secondChat.toString()).doesNotContain(firstChat.toString());
+        } finally {
+            client.stop();
+        }
+    }
+
+    @Test
+    void cancelledJoinRejectsDelayedStartAndReleasesNextSeat() throws Exception {
+        UUID table = UUID.randomUUID();
+        UUID next = UUID.randomUUID();
+        AtomicInteger joins = new AtomicInteger();
+        BridgeMageClient client = workerClient((proxy, method, args) -> {
+            if (method.getName().equals("joinGame")) {
+                joins.incrementAndGet();
+            }
+            return method.getName().equals("joinTable") || method.getName().equals("joinGame")
+                ? true : defaultReturnValue(method.getReturnType());
+        });
+        try {
+            client.getCallbackHandler().joinNextTable(joinTableDeckPath(), table, "first");
+            BridgeCallbackHandler cancelled = client.getCallbackHandler();
+            assertThat(cancelled.concede()).isTrue();
+            client.onCallback(startGameCallback(table, UUID.randomUUID()));
+            client.awaitCallbackListenerIdle();
+            cancelled.awaitProcessorIdle();
+            assertThatThrownBy(() -> cancelled.awaitGameStart(table)).hasMessageContaining("cancelled");
+            assertThat(joins.get()).isZero();
+            cancelled.joinNextTable(joinTableDeckPath(), next, "second");
+            BridgeCallbackHandler fresh = client.getCallbackHandler();
+            client.stop();
+            assertThatThrownBy(() -> fresh.awaitGameStart(next)).hasMessageContaining("cancelled");
+        } finally {
+            client.stop();
+        }
+    }
+
+    @Test
+    void rejectedSeatAndGameJoinAreReportedToCaller() throws Exception {
+        UUID table = UUID.randomUUID();
+        BridgeMageClient client = workerClient((proxy, method, args) -> {
+            if (method.getName().equals("joinTable")) {
+                return args[1].equals(table);
+            }
+            return defaultReturnValue(method.getReturnType());
+        });
+        try {
+            assertThatThrownBy(() -> client.getCallbackHandler().joinNextTable(
+                joinTableDeckPath(), UUID.randomUUID(), "first")).hasMessageContaining("Server rejected seat");
+            client.getCallbackHandler().joinNextTable(joinTableDeckPath(), table, "second");
+            client.onCallback(startGameCallback(table, UUID.randomUUID()));
+            assertThatThrownBy(() -> client.getCallbackHandler().awaitGameStart(table))
+                .hasMessageContaining("Failed to join game");
+        } finally {
+            client.stop();
         }
     }
 
@@ -3879,7 +3832,7 @@ class BridgeCallbackHandlerTest {
             oldGameState.setKeepAliveAfterGame(false);
             oldInteractionState.setMaxInteractionsPerTurn(99);
 
-            BridgeCallbackHandler fresh = handler.createFreshForNextGame();
+            BridgeCallbackHandler fresh = handler.createFreshForNextGame(UUID.randomUUID(), "seat");
             fresh.awaitProcessorIdle();
 
             BridgeGameState freshGameState = (BridgeGameState) getProcessorStateField(fresh, "gameState");
@@ -4222,7 +4175,7 @@ class BridgeCallbackHandlerTest {
     }
 
     @Test
-    void concedeFlowManagerReturnsTrueAfterKeepAliveTimeout() throws Exception {
+    void concedeFlowManagerFailsWithoutConfirmedGameEnd() throws Exception {
         UUID gameId = UUID.randomUUID();
         UUID playerId = UUID.randomUUID();
         AtomicReference<String> concedeThreadName = new AtomicReference<>();
@@ -4261,7 +4214,9 @@ class BridgeCallbackHandlerTest {
                 return manager.startPendingFlow();
             }));
 
-            assertThat(flow.awaitResult()).isTrue();
+            assertThatThrownBy(flow::awaitResult).isInstanceOf(ExecutionException.class)
+                .hasMessageContaining("GAME_OVER not received");
+            assertThat(gameState.isCurrentActiveGame(gameId)).isTrue();
             assertThat(concedeThreadName.get()).startsWith("bridge-processor-TestPlayer");
         } finally {
             manager.shutdown();
@@ -4852,22 +4807,6 @@ class BridgeCallbackHandlerTest {
             .toAbsolutePath()
             .normalize()
             .toString();
-    }
-
-    private static Object invokeStartPendingStartGameFlow(BridgeCallbackHandler handler, UUID expectedTableId) {
-        try {
-            Method method = BridgeCallbackHandler.class.getDeclaredMethod("startPendingStartGameFlow", UUID.class);
-            method.setAccessible(true);
-            return method.invoke(handler, expectedTableId);
-        } catch (ReflectiveOperationException e) {
-            Throwable cause = e instanceof java.lang.reflect.InvocationTargetException invocationTargetException
-                ? invocationTargetException.getCause()
-                : e;
-            if (cause instanceof RuntimeException runtimeException) {
-                throw runtimeException;
-            }
-            throw new IllegalStateException("Failed to invoke startPendingStartGameFlow", cause);
-        }
     }
 
     private static Object getField(Object target, String name) throws Exception {

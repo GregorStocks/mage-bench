@@ -226,9 +226,7 @@ public class ObserverMain {
                 }
                 LOGGER.info("Observer client started successfully");
 
-                // In keepAlive mode, start the stdin command loop.
-                // The loop reads game configs from stdin; actual "ready" signal
-                // is logged later when prepareAndShowServerLobby() completes.
+                // Bind table commands before signaling that the observer is ready.
                 if (Boolean.getBoolean("xmage.observer.keepAlive")) {
                     observerFrame.startKeepAliveLoop();
                 }
