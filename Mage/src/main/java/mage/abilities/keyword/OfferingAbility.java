@@ -84,16 +84,16 @@ public class OfferingAbility extends StaticAbility implements AlternateManaPayme
     }
 
     @Override
-    public void addSpecialAction(Ability source, Game game, ManaCost unpaid) {
+    public void addSpecialAction(Ability source, Game game) {
         // No special Action
     }
 
     @Override
-    public ManaOptions getManaOptions(Ability source, Game game, ManaCost unpaid) {
+    public ManaOptions getManaOptions(UUID playerId, Ability source, Game game, ManaCost unpaid) {
         ManaOptions additionalManaOptionsForThisAbility = new ManaOptions();
 
         // Creatures from the offerd type
-        game.getBattlefield().getActivePermanents(filter, source.getControllerId(), source, game)
+        game.getBattlefield().getActivePermanents(filter, playerId, source, game)
                 .stream()
                 .map(Card::getSpellAbility)
                 .filter(Objects::nonNull)

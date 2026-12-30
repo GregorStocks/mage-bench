@@ -2,13 +2,14 @@ package mage.abilities.effects.common.counter;
 
 import mage.abilities.Ability;
 import mage.abilities.dynamicvalue.DynamicValue;
-import mage.abilities.dynamicvalue.common.StaticValue;
 import mage.abilities.effects.OneShotEffect;
 import mage.cards.Card;
 import mage.constants.AbilityType;
 import mage.constants.Outcome;
 import mage.counters.Counter;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.util.CardUtil;
@@ -23,37 +24,26 @@ import java.util.UUID;
 public class AddCountersSourceEffect extends OneShotEffect {
 
     private Counter counter;
-    private boolean informPlayers;
     private DynamicValue amount;
     private boolean putOnCard;
 
     public AddCountersSourceEffect(Counter counter) {
-        this(counter, false);
-    }
-
-    public AddCountersSourceEffect(Counter counter, boolean informPlayers) {
-        this(counter, StaticValue.get(0), informPlayers);
+        this(counter, null);
     }
 
     public AddCountersSourceEffect(Counter counter, DynamicValue amount) {
-        this(counter, amount, true);
-    }
-
-    public AddCountersSourceEffect(Counter counter, DynamicValue amount, boolean informPlayers) {
-        this(counter, amount, informPlayers, false);
+        this(counter, amount, false);
     }
 
     /**
      * @param counter
-     * @param amount        this amount will be added to the counter instances
-     * @param informPlayers
-     * @param putOnCard     - counters have to be put on a card instead of a
-     *                      permanent
+     * @param amount    this amount will be added to the counter instances, null to use the counter's own count
+     * @param putOnCard - counters have to be put on a card instead of a
+     *                  permanent
      */
-    public AddCountersSourceEffect(Counter counter, DynamicValue amount, boolean informPlayers, boolean putOnCard) {
+    public AddCountersSourceEffect(Counter counter, DynamicValue amount, boolean putOnCard) {
         super(Outcome.Benefit);
         this.counter = counter.copy();
-        this.informPlayers = informPlayers;
         this.amount = amount;
         this.putOnCard = putOnCard;
         staticText = CardUtil.getAddRemoveCountersText(amount, counter, "{this}", true);
@@ -64,7 +54,6 @@ public class AddCountersSourceEffect extends OneShotEffect {
         if (effect.counter != null) {
             this.counter = effect.counter.copy();
         }
-        this.informPlayers = effect.informPlayers;
         this.amount = effect.amount;
         this.putOnCard = effect.putOnCard;
     }
@@ -87,19 +76,14 @@ public class AddCountersSourceEffect extends OneShotEffect {
             }
 
             Counter newCounter = counter.copy();
-            int countersToAdd = amount.calculate(game, source, this);
+            int countersToAdd = amount == null ? 0 : amount.calculate(game, source, this);
             if (countersToAdd > 0 && newCounter.getCount() == 1) {
                 countersToAdd--;
             }
             newCounter.add(countersToAdd);
-            List<UUID> appliedEffects = (ArrayList<UUID>) this.getValue("appliedEffects");
+            GameEvent event = (GameEvent) this.getValue("replaceEvent");
+            List<UUID> appliedEffects = event == null ? null : new ArrayList<>(event.getAppliedEffects());
             card.addCounters(newCounter, source.getControllerId(), source, game, appliedEffects);
-            if (informPlayers && !game.isSimulation()) {
-                Player player = game.getPlayer(source.getControllerId());
-                if (player != null) {
-                    game.informPlayers(player.getLogName() + " puts " + newCounter.getCount() + ' ' + newCounter.getName() + " counter on " + card.getLogName());
-                }
-            }
             return true;
         } else {
             Permanent permanent = game.getPermanent(source.getSourceId());
@@ -113,21 +97,18 @@ public class AddCountersSourceEffect extends OneShotEffect {
             if ((source.getStackMomentSourceZCC() == 0 // from static ability
                     || source.getStackMomentSourceZCC() == permanent.getZoneChangeCounter(game))) { // prevent to add counters to later source objects
                 Counter newCounter = counter.copy();
-                int countersToAdd = amount.calculate(game, source, this);
-                if (amount instanceof StaticValue || countersToAdd > 0) {
+                int countersToAdd = amount == null ? 0 : amount.calculate(game, source, this);
+                if (amount == null || countersToAdd > 0) {
                     if (countersToAdd > 0 && newCounter.getCount() == 1) {
                         countersToAdd--;
                     }
                     newCounter.add(countersToAdd);
-                    int before = permanent.getCounters(game).getCount(newCounter.getName());
-                    List<UUID> appliedEffects = (ArrayList<UUID>) this.getValue("appliedEffects");
-                    permanent.addCounters(newCounter, source.getControllerId(), source, game, appliedEffects); // if used from a replacement effect, the basic event determines if an effect was already applied to an event
-                    if (informPlayers && !game.isSimulation()) {
-                        int amountAdded = permanent.getCounters(game).getCount(newCounter.getName()) - before;
-                        Player player = game.getPlayer(source.getControllerId());
-                        if (player != null) {
-                            game.informPlayers(player.getLogName() + " puts " + amountAdded + ' ' + newCounter.getName() + " counter on " + permanent.getLogName());
-                        }
+                    GameEvent event = (GameEvent) this.getValue("replaceEvent");
+                    if (event instanceof EntersTheBattlefieldEvent && permanent.getId().equals(event.getTargetId())) {
+                        ((EntersTheBattlefieldEvent) event).addEnteringCounters(newCounter, source.getControllerId(), source);
+                    } else {
+                        List<UUID> appliedEffects = event == null ? null : new ArrayList<>(event.getAppliedEffects());
+                        permanent.addCounters(newCounter, source.getControllerId(), source, game, appliedEffects);
                     }
                 }
             }

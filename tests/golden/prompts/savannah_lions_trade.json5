@@ -371,8 +371,8 @@ Call get_action_choices to see your options, then choose_action to decide.",
   },
   {
     "content": {
-      "cursor": 23,
-      "event_count": 23,
+      "cursor": 25,
+      "event_count": 25,
       "history": "Turn 1:\n\
     - TestPlayer drew Savannah Lions\n\
     - TestPlayer drew Plains\n\
@@ -390,6 +390,7 @@ Call get_action_choices to see your options, then choose_action to decide.",
     - Opponent drew a card\n\
   Postcombat Main:\n\
     - TestPlayer played Plains\n\
+    - TestPlayer activated Plains's ability\n\
     - TestPlayer cast Savannah Lions\n\
 \n\
 Turn 2 (Opponent):\n\
@@ -397,6 +398,7 @@ Turn 2 (Opponent):\n\
     - Opponent drew a card\n\
   Precombat Main:\n\
     - Opponent played Plains\n\
+    - Opponent activated Plains's ability\n\
     - Opponent cast Savannah Lions\n\
 \n\
 Turn 3 (TestPlayer):\n\
@@ -455,7 +457,7 @@ Turn 3 (TestPlayer):\n\
     "content": {
       "active_player": "TestPlayer",
       "available": true,
-      "game_seq": 66,
+      "game_seq": 76,
       "phase": "Postcombat Main",
       "players": [
         {
@@ -564,7 +566,7 @@ Turn 3 (TestPlayer):\n\
         }
       ],
       "priority_player": "TestPlayer",
-      "snapshot_id": 188590599080,
+      "snapshot_id": 466462243477,
       "stack": [],
       "step": "Postcombat Main",
       "turn": 2,

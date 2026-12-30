@@ -15,109 +15,153 @@
       "type": "phase_change",
     },
     {
+      "message": "TestPlayer draws seven cards",
+      "seq": 5,
+    },
+    {
+      "message": "Opponent draws seven cards",
+      "seq": 6,
+    },
+    {
+      "message": "TestPlayer keeps hand",
+      "seq": 8,
+    },
+    {
+      "message": "Opponent keeps hand",
+      "seq": 10,
+    },
+    {
       "message": "TestPlayer skips Draw step",
-      "seq": 7,
+      "seq": 11,
     },
     {
       "active_player": "TestPlayer",
       "phase": "BEGINNING",
-      "seq": 8,
+      "seq": 12,
       "step": "DRAW",
       "turn": 1,
       "type": "phase_change",
     },
     {
-      "message": "TestPlayer skip attack",
-      "seq": 11,
+      "message": "TestPlayer skips attack",
+      "seq": 15,
     },
     {
       "active_player": "TestPlayer",
       "phase": "COMBAT",
-      "seq": 12,
+      "seq": 16,
       "step": "DECLARE_ATTACKERS",
       "turn": 1,
       "type": "phase_change",
     },
     {
       "message": "TestPlayer puts Mountain from hand onto the Battlefield",
-      "seq": 16,
+      "seq": 20,
     },
     {
       "active_player": "TestPlayer",
       "phase": "POSTCOMBAT_MAIN",
-      "seq": 17,
+      "seq": 21,
       "step": "POSTCOMBAT_MAIN",
       "turn": 1,
       "type": "phase_change",
     },
     {
-      "message": "TestPlayer casts Lightning Bolt targeting Opponent from hand",
-      "seq": 24,
+      "message": "TestPlayer plays Mountain",
+      "seq": 22,
+    },
+    {
+      "message": "Opponent draws a card",
+      "seq": 25,
     },
     {
       "active_player": "Opponent",
-      "seq": 25,
+      "seq": 26,
       "turn": 2,
       "type": "turn_change",
     },
     {
       "active_player": "Opponent",
+      "phase": "BEGINNING",
+      "seq": 27,
+      "step": "DRAW",
+      "turn": 2,
+      "type": "phase_change",
+    },
+    {
+      "message": "TestPlayer casts Lightning Bolt targeting Opponent from hand",
+      "seq": 32,
+    },
+    {
+      "active_player": "Opponent",
       "phase": "PRECOMBAT_MAIN",
-      "seq": 26,
+      "seq": 33,
       "step": "PRECOMBAT_MAIN",
       "turn": 2,
       "type": "phase_change",
     },
     {
       "message": "Opponent loses 3 life from Lightning Bolt",
-      "seq": 29,
+      "seq": 36,
     },
     {
       "message": "TestPlayer puts Lightning Bolt from stack into their graveyard",
-      "seq": 30,
+      "seq": 37,
     },
     {
-      "message": "Opponent skip attack",
-      "seq": 33,
+      "message": "Opponent skips attack",
+      "seq": 40,
     },
     {
       "active_player": "Opponent",
       "phase": "COMBAT",
-      "seq": 34,
+      "seq": 41,
       "step": "DECLARE_ATTACKERS",
       "turn": 2,
       "type": "phase_change",
     },
     {
       "message": "Opponent discards down to 7 hand cards",
-      "seq": 39,
+      "seq": 46,
     },
     {
       "active_player": "Opponent",
       "phase": "END",
-      "seq": 40,
+      "seq": 47,
       "step": "CLEANUP",
       "turn": 2,
       "type": "phase_change",
     },
     {
       "message": "Opponent discards Mountain",
-      "seq": 42,
+      "seq": 49,
     },
     {
-      "message": "TestPlayer wants to concede",
-      "seq": 44,
+      "message": "TestPlayer draws a card",
+      "seq": 50,
     },
     {
       "active_player": "TestPlayer",
-      "seq": 45,
+      "seq": 51,
       "turn": 3,
       "type": "turn_change",
     },
     {
       "active_player": "TestPlayer",
+      "phase": "BEGINNING",
+      "seq": 52,
+      "step": "DRAW",
+      "turn": 3,
+      "type": "phase_change",
+    },
+    {
+      "message": "TestPlayer wants to concede",
+      "seq": 54,
+    },
+    {
+      "active_player": "TestPlayer",
       "phase": "PRECOMBAT_MAIN",
-      "seq": 46,
+      "seq": 55,
       "step": "PRECOMBAT_MAIN",
       "turn": 3,
       "type": "phase_change",
@@ -161,7 +205,7 @@
   "decisions": [
     {
       "action_result": {},
-      "action_seq": 5,
+      "action_seq": 7,
       "action_type": "GAME_ASK",
       "choice_count": 0,
       "choices": [],
@@ -307,14 +351,14 @@
           }
         ],
         "context": "T1 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 9,
+        "game_seq": 13,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
         "response_type": "select",
         "success": true,
       },
-      "action_seq": 9,
+      "action_seq": 13,
       "action_type": "GAME_ASK",
       "choice_count": 0,
       "choices": [],
@@ -340,7 +384,7 @@
     },
     {
       "action_result": {},
-      "action_seq": 9,
+      "action_seq": 13,
       "action_type": "GAME_SELECT",
       "choice_count": 5,
       "choices": [
@@ -403,7 +447,7 @@
       "snapshot_index": 2,
       "step": "PRECOMBAT_MAIN",
       "subsequent_actions": [
-        "TestPlayer skip attack",
+        "TestPlayer skips attack",
       ],
       "turn": 1,
     },
@@ -522,7 +566,7 @@
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 18,
+        "game_seq": 23,
         "land_drops_used": 1,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
@@ -530,7 +574,7 @@
         "success": true,
         "untapped_lands": 1,
       },
-      "action_seq": 18,
+      "action_seq": 23,
       "action_type": "GAME_SELECT",
       "choice_count": 5,
       "choices": [
@@ -600,7 +644,7 @@
     },
     {
       "action_result": {},
-      "action_seq": 18,
+      "action_seq": 23,
       "action_type": "GAME_SELECT",
       "choice_count": 3,
       "choices": [
@@ -651,7 +695,9 @@
       "response_type": "select",
       "snapshot_index": 7,
       "step": "POSTCOMBAT_MAIN",
-      "subsequent_actions": [],
+      "subsequent_actions": [
+        "Opponent draws a card",
+      ],
       "turn": 1,
     },
     {
@@ -750,7 +796,7 @@
           }
         ],
         "context": "T1 Precombat Main/Precombat Main (Opponent)",
-        "game_seq": 22,
+        "game_seq": 30,
         "message": "Select any target",
         "required": false,
         "respond_with": "choice=pN, or choice=no to cancel",
@@ -764,7 +810,7 @@
         "success": true,
         "untapped_lands": 1,
       },
-      "action_seq": 22,
+      "action_seq": 30,
       "action_type": "GAME_SELECT",
       "choice_count": 2,
       "choices": [
@@ -889,7 +935,7 @@
         ],
         "board_cursor": 10,
         "context": "T1 Precombat Main/Precombat Main (Opponent)",
-        "game_seq": 27,
+        "game_seq": 34,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=yes (confirm) or choice=no (pass)",
         "response_type": "boolean",
@@ -907,7 +953,7 @@
         ],
         "success": true,
       },
-      "action_seq": 27,
+      "action_seq": 34,
       "action_type": "GAME_TARGET",
       "choice_count": 2,
       "choices": [
@@ -953,7 +999,7 @@
     },
     {
       "action_result": {},
-      "action_seq": 27,
+      "action_seq": 34,
       "action_type": "GAME_SELECT",
       "choice_count": 0,
       "choices": [],
@@ -979,7 +1025,7 @@
     },
     {
       "action_result": {},
-      "action_seq": 32,
+      "action_seq": 39,
       "action_type": "GAME_SELECT",
       "choice_count": 0,
       "choices": [],
@@ -998,15 +1044,16 @@
       "snapshot_index": 16,
       "step": "PRECOMBAT_MAIN",
       "subsequent_actions": [
-        "Opponent skip attack",
+        "Opponent skips attack",
         "Opponent discards down to 7 hand cards",
         "Opponent discards Mountain",
+        "TestPlayer draws a card",
       ],
       "turn": 2,
     },
     {
       "action_result": {},
-      "action_seq": 43,
+      "action_seq": 53,
       "action_type": "GAME_SELECT",
       "choice_count": 6,
       "choices": [
@@ -1086,10 +1133,10 @@
   "deck_type": "Constructed - Legacy",
   "game_over": {
     "message": "Opponent",
-    "seq": 47,
+    "seq": 56,
   },
   "game_type": "Two Player Duel",
-  "harness_epoch": 60,
+  "harness_epoch": 61,
   "id": "stack_resolved",
   "llm_events": [
     {
@@ -1128,7 +1175,7 @@
       "args": {
         "choice": "0",
       },
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -1214,7 +1261,7 @@
         ],
         "board_cursor": 2,
         "context": "T1 ()",
-        "game_seq": 5,
+        "game_seq": 7,
         "message": "Mulligan down to 6 cards?",
         "respond_with": "choice=yes or choice=no",
         "response_type": "boolean",
@@ -1279,7 +1326,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 4,
@@ -1295,7 +1342,7 @@
       "args": {
         "board_cursor": 2,
       },
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -1303,7 +1350,7 @@
         "board_cursor": 2,
         "board_unchanged": true,
         "context": "T1 ()",
-        "game_seq": 5,
+        "game_seq": 7,
         "message": "Mulligan down to 6 cards?",
         "respond_with": "choice=yes or choice=no",
         "response_type": "boolean",
@@ -1368,7 +1415,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 6,
@@ -1386,7 +1433,7 @@
       "args": {
         "choice": "no",
       },
-      "game_seq": 9,
+      "game_seq": 13,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -1512,7 +1559,7 @@
           }
         ],
         "context": "T1 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 9,
+        "game_seq": 13,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
@@ -1525,7 +1572,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 9,
+      "game_seq": 13,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 8,
@@ -1541,7 +1588,7 @@
       "args": {
         "board_cursor": 3,
       },
-      "game_seq": 15,
+      "game_seq": 19,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -1666,7 +1713,7 @@
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 15,
+        "game_seq": 19,
         "has_playable_cards": true,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
@@ -1680,7 +1727,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 15,
+      "game_seq": 19,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 10,
@@ -1698,7 +1745,7 @@
       "args": {
         "choice": "p14",
       },
-      "game_seq": 18,
+      "game_seq": 23,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -1814,7 +1861,7 @@
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 18,
+        "game_seq": 23,
         "land_drops_used": 1,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
@@ -1828,7 +1875,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 18,
+      "game_seq": 23,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 12,
@@ -1844,7 +1891,7 @@
       "args": {
         "board_cursor": 6,
       },
-      "game_seq": 21,
+      "game_seq": 29,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -1949,7 +1996,7 @@
           }
         ],
         "context": "T1 Precombat Main/Precombat Main (Opponent)",
-        "game_seq": 21,
+        "game_seq": 29,
         "has_playable_cards": true,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
@@ -1963,7 +2010,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 21,
+      "game_seq": 29,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 14,
@@ -1981,7 +2028,7 @@
       "args": {
         "choice": "0",
       },
-      "game_seq": 22,
+      "game_seq": 30,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -2078,7 +2125,7 @@
           }
         ],
         "context": "T1 Precombat Main/Precombat Main (Opponent)",
-        "game_seq": 22,
+        "game_seq": 30,
         "message": "Select any target",
         "required": false,
         "respond_with": "choice=pN, or choice=no to cancel",
@@ -2098,7 +2145,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 22,
+      "game_seq": 30,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 16,
@@ -2116,7 +2163,7 @@
       "args": {
         "choice": "1",
       },
-      "game_seq": 27,
+      "game_seq": 34,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -2196,7 +2243,7 @@
         ],
         "board_cursor": 10,
         "context": "T1 Precombat Main/Precombat Main (Opponent)",
-        "game_seq": 27,
+        "game_seq": 34,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=yes (confirm) or choice=no (pass)",
         "response_type": "boolean",
@@ -2220,7 +2267,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 27,
+      "game_seq": 34,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 18,
@@ -2239,7 +2286,7 @@
         "board_cursor": 10,
         "until": "stack_resolved",
       },
-      "game_seq": 32,
+      "game_seq": 39,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -2327,7 +2374,7 @@
         ],
         "board_cursor": 11,
         "context": "T1 Precombat Main/Precombat Main (Opponent)",
-        "game_seq": 32,
+        "game_seq": 39,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=yes (confirm) or choice=no (pass)",
         "response_type": "boolean",
@@ -2339,7 +2386,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 32,
+      "game_seq": 39,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 20,
@@ -2358,7 +2405,7 @@
         "board_cursor": 11,
         "until": "stack_resolved",
       },
-      "game_seq": 43,
+      "game_seq": 53,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -2511,7 +2558,7 @@
           }
         ],
         "context": "T2 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 43,
+        "game_seq": 53,
         "has_playable_cards": true,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
@@ -2526,7 +2573,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 43,
+      "game_seq": 53,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 22,
@@ -2540,12 +2587,12 @@
     },
     {
       "args": {},
-      "game_seq": 43,
+      "game_seq": 53,
       "player": "TestPlayer",
       "result": {
         "active_player": "TestPlayer",
         "available": true,
-        "game_seq": 43,
+        "game_seq": 53,
         "phase": "Precombat Main",
         "players": [
           {
@@ -2652,7 +2699,7 @@
           }
         ],
         "priority_player": "TestPlayer",
-        "snapshot_id": 847410460514,
+        "snapshot_id": 116921122841,
         "stack": [],
         "step": "Precombat Main",
         "turn": 2,
@@ -2847,7 +2894,7 @@
         }
       ],
       "priority_player": null,
-      "seq": 5,
+      "seq": 7,
       "stack": [],
       "step": null,
       "turn": 1,
@@ -2976,7 +3023,7 @@
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 9,
+      "seq": 13,
       "stack": [],
       "step": "PRECOMBAT_MAIN",
       "turn": 1,
@@ -2984,264 +3031,6 @@
     {
       "active_player": "TestPlayer",
       "phase": "PRECOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Badlands",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Lightning Bolt",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Lightning Bolt",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Memnite",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Mountain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plateau",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Taiga",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
-      "seq": 10,
-      "stack": [],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 1,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "COMBAT",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Badlands",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Lightning Bolt",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Lightning Bolt",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Memnite",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Mountain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plateau",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Taiga",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 13,
-      "stack": [],
-      "step": "DECLARE_ATTACKERS",
-      "turn": 1,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "COMBAT",
       "players": [
         {
           "battlefield": [],
@@ -3365,6 +3154,264 @@
       "priority_player": "Opponent",
       "seq": 14,
       "stack": [],
+      "step": "PRECOMBAT_MAIN",
+      "turn": 1,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "COMBAT",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Badlands",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Lightning Bolt",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Lightning Bolt",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Memnite",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Mountain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plateau",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Taiga",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 17,
+      "stack": [],
+      "step": "DECLARE_ATTACKERS",
+      "turn": 1,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "COMBAT",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Badlands",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Lightning Bolt",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Lightning Bolt",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Memnite",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Mountain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plateau",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Taiga",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 18,
+      "stack": [],
       "step": "DECLARE_ATTACKERS",
       "turn": 1,
     },
@@ -3492,276 +3539,14 @@
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 15,
-      "stack": [],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 1,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p14",
-              "name": "Mountain",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Badlands",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Lightning Bolt",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Lightning Bolt",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Memnite",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plateau",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Taiga",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 18,
-      "stack": [],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 1,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p14",
-              "name": "Mountain",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Badlands",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Lightning Bolt",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Lightning Bolt",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Memnite",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plateau",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Taiga",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
       "seq": 19,
       "stack": [],
       "step": "POSTCOMBAT_MAIN",
       "turn": 1,
     },
     {
-      "active_player": "Opponent",
-      "phase": "PRECOMBAT_MAIN",
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
       "players": [
         {
           "battlefield": [],
@@ -3817,15 +3602,8 @@
                 "Opponent",
               ]
             },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
           ],
-          "library_size": 52,
+          "library_size": 53,
           "life": 20,
           "name": "Opponent",
         },
@@ -3853,413 +3631,6 @@
             {
               "id": "p11",
               "name": "Lightning Bolt",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Lightning Bolt",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Memnite",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plateau",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Taiga",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
-      "seq": 20,
-      "stack": [],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 2,
-    },
-    {
-      "active_player": "Opponent",
-      "phase": "PRECOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p14",
-              "name": "Mountain",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Badlands",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Lightning Bolt",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Lightning Bolt",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Memnite",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plateau",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Taiga",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 21,
-      "stack": [],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 2,
-    },
-    {
-      "active_player": "Opponent",
-      "phase": "PRECOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p14",
-              "name": "Mountain",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Badlands",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Lightning Bolt",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Memnite",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plateau",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Taiga",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 22,
-      "stack": [
-        {
-          "controller": "TestPlayer",
-          "id": "p24",
-          "mana_cost": "{R}",
-          "name": "Lightning Bolt",
-        }
-      ],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 2,
-    },
-    {
-      "active_player": "Opponent",
-      "phase": "PRECOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p14",
-              "name": "Mountain",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Badlands",
               "visible_to": [
                 "TestPlayer",
               ]
@@ -4300,26 +3671,13 @@
       ],
       "priority_player": "TestPlayer",
       "seq": 23,
-      "stack": [
-        {
-          "controller": "TestPlayer",
-          "id": "p24",
-          "mana_cost": "{R}",
-          "name": "Lightning Bolt",
-          "targets": [
-            {
-              "id": "p1",
-              "name": "Opponent",
-            }
-          ],
-        }
-      ],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 2,
+      "stack": [],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 1,
     },
     {
-      "active_player": "Opponent",
-      "phase": "PRECOMBAT_MAIN",
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
       "players": [
         {
           "battlefield": [],
@@ -4375,15 +3733,8 @@
                 "Opponent",
               ]
             },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
           ],
-          "library_size": 52,
+          "library_size": 53,
           "life": 20,
           "name": "Opponent",
         },
@@ -4394,7 +3745,7 @@
               "id": "p14",
               "name": "Mountain",
               "summoning_sick": true,
-              "tapped": true,
+              "tapped": false,
               "token": false,
             }
           ],
@@ -4404,6 +3755,13 @@
             {
               "id": "p10",
               "name": "Badlands",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Lightning Bolt",
               "visible_to": [
                 "TestPlayer",
               ]
@@ -4442,24 +3800,11 @@
           "name": "TestPlayer",
         }
       ],
-      "priority_player": "TestPlayer",
-      "seq": 27,
-      "stack": [
-        {
-          "controller": "TestPlayer",
-          "id": "p24",
-          "mana_cost": "{R}",
-          "name": "Lightning Bolt",
-          "targets": [
-            {
-              "id": "p1",
-              "name": "Opponent",
-            }
-          ],
-        }
-      ],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 2,
+      "priority_player": "Opponent",
+      "seq": 24,
+      "stack": [],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 1,
     },
     {
       "active_player": "Opponent",
@@ -4538,7 +3883,7 @@
               "id": "p14",
               "name": "Mountain",
               "summoning_sick": true,
-              "tapped": true,
+              "tapped": false,
               "token": false,
             }
           ],
@@ -4548,6 +3893,13 @@
             {
               "id": "p10",
               "name": "Badlands",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Lightning Bolt",
               "visible_to": [
                 "TestPlayer",
               ]
@@ -4588,6 +3940,413 @@
       ],
       "priority_player": "Opponent",
       "seq": 28,
+      "stack": [],
+      "step": "PRECOMBAT_MAIN",
+      "turn": 2,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "PRECOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p14",
+              "name": "Mountain",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Badlands",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Lightning Bolt",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Lightning Bolt",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Memnite",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plateau",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Taiga",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 29,
+      "stack": [],
+      "step": "PRECOMBAT_MAIN",
+      "turn": 2,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "PRECOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p14",
+              "name": "Mountain",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Badlands",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Lightning Bolt",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Memnite",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plateau",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Taiga",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 30,
+      "stack": [
+        {
+          "controller": "TestPlayer",
+          "id": "p24",
+          "mana_cost": "{R}",
+          "name": "Lightning Bolt",
+        }
+      ],
+      "step": "PRECOMBAT_MAIN",
+      "turn": 2,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "PRECOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p14",
+              "name": "Mountain",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Badlands",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Lightning Bolt",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Memnite",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plateau",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Taiga",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 31,
       "stack": [
         {
           "controller": "TestPlayer",
@@ -4672,7 +4431,7 @@
             },
           ],
           "library_size": 52,
-          "life": 17,
+          "life": 20,
           "name": "Opponent",
         },
         {
@@ -4687,12 +4446,7 @@
             }
           ],
           "exile": [],
-          "graveyard": [
-            {
-              "id": "p11",
-              "name": "Lightning Bolt",
-            }
-          ],
+          "graveyard": [],
           "hand": [
             {
               "id": "p10",
@@ -4735,9 +4489,22 @@
           "name": "TestPlayer",
         }
       ],
-      "priority_player": "Opponent",
-      "seq": 31,
-      "stack": [],
+      "priority_player": "TestPlayer",
+      "seq": 34,
+      "stack": [
+        {
+          "controller": "TestPlayer",
+          "id": "p24",
+          "mana_cost": "{R}",
+          "name": "Lightning Bolt",
+          "targets": [
+            {
+              "id": "p1",
+              "name": "Opponent",
+            }
+          ],
+        }
+      ],
       "step": "PRECOMBAT_MAIN",
       "turn": 2,
     },
@@ -4808,7 +4575,7 @@
             },
           ],
           "library_size": 52,
-          "life": 17,
+          "life": 20,
           "name": "Opponent",
         },
         {
@@ -4822,149 +4589,8 @@
               "token": false,
             }
           ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p11",
-              "name": "Lightning Bolt",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Badlands",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Lightning Bolt",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Memnite",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plateau",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Taiga",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 32,
-      "stack": [],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 2,
-    },
-    {
-      "active_player": "Opponent",
-      "phase": "COMBAT",
-      "players": [
-        {
-          "battlefield": [],
           "exile": [],
           "graveyard": [],
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 17,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p14",
-              "name": "Mountain",
-              "summoning_sick": true,
-              "tapped": true,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p11",
-              "name": "Lightning Bolt",
-            }
-          ],
           "hand": [
             {
               "id": "p10",
@@ -5009,6 +4635,427 @@
       ],
       "priority_player": "Opponent",
       "seq": 35,
+      "stack": [
+        {
+          "controller": "TestPlayer",
+          "id": "p24",
+          "mana_cost": "{R}",
+          "name": "Lightning Bolt",
+          "targets": [
+            {
+              "id": "p1",
+              "name": "Opponent",
+            }
+          ],
+        }
+      ],
+      "step": "PRECOMBAT_MAIN",
+      "turn": 2,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "PRECOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 17,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p14",
+              "name": "Mountain",
+              "summoning_sick": true,
+              "tapped": true,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p11",
+              "name": "Lightning Bolt",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Badlands",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Lightning Bolt",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Memnite",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plateau",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Taiga",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 38,
+      "stack": [],
+      "step": "PRECOMBAT_MAIN",
+      "turn": 2,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "PRECOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 17,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p14",
+              "name": "Mountain",
+              "summoning_sick": true,
+              "tapped": true,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p11",
+              "name": "Lightning Bolt",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Badlands",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Lightning Bolt",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Memnite",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plateau",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Taiga",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 39,
+      "stack": [],
+      "step": "PRECOMBAT_MAIN",
+      "turn": 2,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "COMBAT",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 17,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p14",
+              "name": "Mountain",
+              "summoning_sick": true,
+              "tapped": true,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p11",
+              "name": "Lightning Bolt",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Badlands",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Lightning Bolt",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Memnite",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plateau",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Taiga",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 42,
       "stack": [],
       "step": "DECLARE_ATTACKERS",
       "turn": 2,
@@ -5144,7 +5191,7 @@
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 36,
+      "seq": 43,
       "stack": [],
       "step": "DECLARE_ATTACKERS",
       "turn": 2,
@@ -5280,7 +5327,7 @@
         }
       ],
       "priority_player": "Opponent",
-      "seq": 37,
+      "seq": 44,
       "stack": [],
       "step": "POSTCOMBAT_MAIN",
       "turn": 2,
@@ -5416,7 +5463,7 @@
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 38,
+      "seq": 45,
       "stack": [],
       "step": "POSTCOMBAT_MAIN",
       "turn": 2,
@@ -5552,7 +5599,7 @@
         }
       ],
       "priority_player": "Opponent",
-      "seq": 41,
+      "seq": 48,
       "stack": [],
       "step": "CLEANUP",
       "turn": 2,
@@ -5645,7 +5692,7 @@
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 47,
+      "seq": 56,
       "stack": [],
       "step": "PRECOMBAT_MAIN",
       "turn": 3,

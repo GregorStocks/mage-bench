@@ -10,7 +10,6 @@ import mage.cards.*;
 import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.SuperType;
-import mage.constants.Zone;
 import mage.filter.FilterSpell;
 import mage.filter.StaticFilters;
 import mage.filter.predicate.ObjectSourcePlayer;
@@ -93,23 +92,17 @@ class ShellOfTheLastKappaEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
+        Player controller = game.getPlayer(source.getControllerId());
         Spell spell = game.getStack().getSpell(getTargetPointer().getFirst(game, source));
-        if (spell != null) {
-            Permanent sourcePermanent = game.getPermanent(source.getSourceId());
-            if (sourcePermanent == null) {
-                sourcePermanent = (Permanent) game.getLastKnownInformation(source.getSourceId(), Zone.BATTLEFIELD);
-            }
-            if (sourcePermanent != null) {
-                game.getStack().counter(spell.getId(), source, game);
-                Card card = spell.getCard();
-                if (card != null) {
-                    return card.moveToExile(CardUtil.getExileZoneId(game, source.getSourceId(),
-                            sourcePermanent.getZoneChangeCounter(game)),
-                            sourcePermanent.getName(), source, game);
-                }
-            }
+        Permanent sourcePermanent = game.getPermanentOrLKIBattlefield(source.getSourceId());
+        if (controller == null || spell == null || sourcePermanent == null) {
+            return false;
         }
-        return false;
+        return controller.moveCardsToExile(
+                spell, source, game, true,
+                CardUtil.getExileZoneId(game, source.getSourceId(), sourcePermanent.getZoneChangeCounter(game)),
+                sourcePermanent.getName()
+        );
     }
 }
 

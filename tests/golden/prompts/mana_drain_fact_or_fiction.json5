@@ -533,7 +533,7 @@ Call get_action_choices to see your options, then choose_action to decide.",
     "content": {
       "error": "Integer 'pile' (1 or 2) required for GAME_CHOOSE_PILE",
       "error_code": "missing_param",
-      "game_seq": 71,
+      "game_seq": 82,
       "retryable": true,
       "success": false,
     },
@@ -623,7 +623,7 @@ Call get_action_choices to see your options, then choose_action to decide.",
     "content": {
       "active_player": "TestPlayer",
       "available": true,
-      "game_seq": 80,
+      "game_seq": 91,
       "phase": "Postcombat Main",
       "players": [
         {
@@ -788,7 +788,7 @@ Call get_action_choices to see your options, then choose_action to decide.",
         }
       ],
       "priority_player": "TestPlayer",
-      "snapshot_id": 597385116241,
+      "snapshot_id": 443973200583,
       "stack": [],
       "step": "Postcombat Main",
       "turn": 2,

@@ -78,8 +78,8 @@ class AnimateDeadReplaceAbilityEffect extends ContinuousEffectImpl {
     private AnimateDeadReplaceAbilityEffect(final AnimateDeadReplaceAbilityEffect effect) {
         super(effect);
         this.becomesAura = effect.becomesAura;
-        this.newAbility = effect.newAbility;
-        this.newTarget = effect.newTarget;
+        this.newAbility = effect.newAbility == null ? null : effect.newAbility.copy();
+        this.newTarget = effect.newTarget == null ? null : effect.newTarget.copy();
     }
 
     @Override
@@ -124,7 +124,7 @@ class AnimateDeadReplaceAbilityEffect extends ContinuousEffectImpl {
                 }
                 permanent.addAbility(newAbility, source.getSourceId(), game);
                 permanent.getSpellAbility().getTargets().clear();
-                permanent.getSpellAbility().getTargets().add(newTarget);
+                permanent.getSpellAbility().getTargets().add(newTarget.copy());
         }
         return true;
     }
@@ -258,27 +258,22 @@ class AnimateDeadWatcher extends Watcher {
 
     @Override
     public void watch(GameEvent event, Game game) {
-        switch (event.getType()) {
-            case ZONE_CHANGE:
-                ZoneChangeEvent zEvent = (ZoneChangeEvent) event;
-                if (sourceId.equals(zEvent.getTargetId())) {
-                    // clear all data when source enchantment changes zones
-                    putBySource.clear();
-                    return;
-                }
-                if (zEvent.getToZone() != Zone.BATTLEFIELD) {
-                    return;
-                }
-                if (sourceId.equals(zEvent.getSourceId())) {
-                    putBySource.add(event.getTargetId());
-                } else {
-                    putBySource.remove(event.getTargetId());
-                }
-                return;
-            case BEGINNING_PHASE_PRE:
-                if (game.getTurnNum() == 1) {
-                    putBySource.clear();
-                }
+        if (event.getType() != GameEvent.EventType.ZONE_CHANGE) {
+            return;
+        }
+        ZoneChangeEvent zEvent = (ZoneChangeEvent) event;
+        if (sourceId.equals(zEvent.getTargetId())) {
+            // clear all data when source enchantment changes zones
+            putBySource.clear();
+            return;
+        }
+        if (zEvent.getToZone() != Zone.BATTLEFIELD) {
+            return;
+        }
+        if (sourceId.equals(zEvent.getSourceId())) {
+            putBySource.add(event.getTargetId());
+        } else {
+            putBySource.remove(event.getTargetId());
         }
     }
 

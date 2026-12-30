@@ -4,7 +4,7 @@ mage-bench evaluates LLMs by having them play Magic: The Gathering through a ful
 
 ## Game Engine
 
-Games run on a nearly-stock [XMage](https://github.com/magefree/mage) server. The only changes compared to upstream are around logging and error handling — not the actual game engine. The server tracks a monotonic `game_seq` counter (`GameImpl.nextGameSeq()`) that tags every game event with a unique sequence number, used downstream for deterministic event ordering. We aspire to contribute all game-engine bugfixes back to upstream.
+Games run on a vendored [XMage](https://github.com/magefree/mage) server. The [sync guide](xmage-sync.md) records the upstream revision and the local changes to callback delivery, spectator views and logging. The server tracks a monotonic `game_seq` counter (`GameImpl.nextGameSeq()`) that tags every game event with a unique sequence number, used downstream for deterministic event ordering. We aspire to contribute all game-engine bugfixes back to upstream.
 
 ## Bridge
 

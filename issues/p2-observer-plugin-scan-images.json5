@@ -1,0 +1,21 @@
+{
+  "title": "Keep observer plugin discovery out of the card image cache",
+  "description": "With the normal worktree_setup.py symlink from Mage.Client.Observer/plugins/images to a 92,338-file image cache, the bolt_on_stack golden spectator spent 61 seconds between Loading plugins and Done. \
+With an empty image directory on the same checkout, the first two spectator launches took 36 ms and 33 ms for plugin discovery. \
+A jcmd Thread.print sample showed the Swing event thread in FileClasspathLocation.getFileListing and ArrayList.contains below Plugins.loadPlugins. \
+The client passes the entire plugins directory to the plugin manager. \
+This affects every fresh spectator, including CPU games. \
+Limit discovery to plugin locations without traversing image storage. \
+Compare startup with a populated and empty cache, verify card and theme plugins still load, and check custom plugins and card art still work. \
+Measure separately from golden client reuse.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "spectator",
+    "performance",
+    "golden",
+  ],
+  "created_at": "2026-12-29T15:50:34.336-08:00",
+  "updated_at": "2026-12-29T15:55:50.137-08:00",
+}

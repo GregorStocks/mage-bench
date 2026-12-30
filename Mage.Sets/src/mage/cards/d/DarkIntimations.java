@@ -25,7 +25,9 @@ import mage.game.permanent.Permanent;
 import mage.game.stack.Spell;
 import mage.players.Player;
 import mage.target.targetpointer.FixedTarget;
+import mage.util.CardUtil;
 
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -128,15 +130,17 @@ class DarkIntimationsReplacementEffect extends ReplacementEffectImpl {
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         Permanent creature = ((EntersTheBattlefieldEvent) event).getTarget();
-        return creature != null
-                && event.getTargetId().equals(getTargetPointer().getFirst(game, source));
+        return creature != null && Objects.equals(
+                CardUtil.getMainCardId(game, event.getTargetId()),
+                CardUtil.getMainCardId(game, getTargetPointer().getFirst(game, source))
+        );
     }
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
         Permanent creature = ((EntersTheBattlefieldEvent) event).getTarget();
         if (creature != null) {
-            creature.addCounters(CounterType.LOYALTY.createInstance(), source.getControllerId(), source, game);
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.LOYALTY.createInstance(), source.getControllerId(), source);
         }
         return false;
     }

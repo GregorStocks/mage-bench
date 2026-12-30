@@ -11,6 +11,7 @@ from magebench.game.export_llm_events import read_llm_events
 from magebench.game.game_export_migrations import CURRENT_GAME_EXPORT_VERSION
 from magebench.game.game_export_types import BuiltGameExport, require_built_game_export
 from magebench.game.game_exports import write_raw_game_export
+from magebench.game.game_log import LOST_GAME_RE
 from magebench.game.season import SEASON_1_START_EPOCH
 
 _ROOT = Path(__file__).resolve().parents[3]
@@ -19,7 +20,6 @@ _TOURNAMENTS_DIR = _ROOT / "data" / "tournaments"
 
 FONT_TAG_RE = re.compile(r"<font[^>]*>|</font>")
 OBJECT_ID_RE = re.compile(r"\s*\[[0-9a-f]{3,}\]")
-LOST_GAME_RE = re.compile(r"^(.+?) has lost the game\.$")
 WON_GAME_RE = re.compile(r"^(.+?) has won the game$")
 TIMED_OUT_RE = re.compile(r"^(.+?) has run out of time, losing the match\.$")
 

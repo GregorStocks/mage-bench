@@ -15,8 +15,10 @@ import mage.game.events.EntersTheBattlefieldEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.game.stack.Spell;
+import mage.util.CardUtil;
 import mage.watchers.common.ManaPaidSourceWatcher;
 
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -84,14 +86,17 @@ class BorealOutriderEffect extends ReplacementEffectImpl {
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         Spell spell = (Spell) getValue("spellCast");
-        return spell != null && event.getTargetId().equals(spell.getCard().getId());
+        return spell != null && Objects.equals(
+                CardUtil.getMainCardId(game, event.getTargetId()),
+                CardUtil.getMainCardId(game, spell.getSourceId())
+        );
     }
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
         Permanent creature = ((EntersTheBattlefieldEvent) event).getTarget();
         if (creature != null) {
-            creature.addCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source, game, event.getAppliedEffects());
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source);
             discard();
         }
         return false;

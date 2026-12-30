@@ -10,6 +10,7 @@ import mage.abilities.keyword.FlyingAbility;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.CardsImpl;
 import mage.constants.*;
 import mage.counters.CounterType;
 import mage.filter.FilterPermanent;
@@ -21,7 +22,10 @@ import mage.game.events.EntersTheBattlefieldEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
+import mage.util.CardUtil;
 
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -78,13 +82,14 @@ class ValkyriesCallEffect extends OneShotEffect {
         if (player == null) {
             return false;
         }
-        Card card = game.getCard(getTargetPointer().getFirst(game, source));
-        if (card == null) {
+        Set<Card> cards = new CardsImpl(getTargetPointer().getTargets(game, source)).getCards(game);
+        if (cards.isEmpty()) {
             return false;
         }
-        game.addEffect(new ValkyriesCallCounterEffect(card, game), source);
-        game.addEffect(new ValkyriesCallContinuousEffect(card, game), source);
-        return player.moveCards(card, Zone.BATTLEFIELD, source, game);
+        for (Card card : cards) {
+            game.addEffect(new ValkyriesCallCounterEffect(card, game), source);
+        }
+        return player.moveCards(cards, Zone.BATTLEFIELD, source, game, false, false, true, null);
     }
 }
 
@@ -109,14 +114,20 @@ class ValkyriesCallCounterEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
-        return true;
+        Permanent creature = ((EntersTheBattlefieldEvent) event).getTarget();
+        return creature != null
+                && Objects.equals(
+                CardUtil.getMainCardId(game, creature.getId()),
+                CardUtil.getMainCardId(game, mor.getSourceId())
+        ) && mor.getZoneChangeCounter() == creature.getZoneChangeCounter(game);
     }
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
         Permanent creature = ((EntersTheBattlefieldEvent) event).getTarget();
-        if (creature != null && mor.refersTo(creature, game)) {
-            creature.addCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source, game, event.getAppliedEffects());
+        if (creature != null) {
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source);
+            game.addEffect(new ValkyriesCallContinuousEffect(creature, game), source);
             discard();
         }
         return false;

@@ -8,7 +8,7 @@ import mage.abilities.common.delayed.WhenTargetDiesDelayedTriggeredAbility;
 import mage.abilities.costs.common.ExileSourceCost;
 import mage.abilities.effects.ReplacementEffectImpl;
 import mage.abilities.effects.common.CreateDelayedTriggeredAbilityEffect;
-import mage.abilities.effects.common.ReturnFromGraveyardToBattlefieldTargetEffect;
+import mage.abilities.effects.common.ReturnToBattlefieldUnderOwnerControlTargetEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
@@ -17,6 +17,7 @@ import mage.filter.FilterPermanent;
 import mage.filter.predicate.Predicates;
 import mage.filter.predicate.mageobject.AnotherPredicate;
 import mage.game.Game;
+import mage.game.events.AddCountersEvent;
 import mage.game.events.GameEvent;
 import mage.target.TargetPermanent;
 
@@ -52,8 +53,7 @@ public final class MeliraTheLivingCure extends CardImpl {
         // Exile Melira, the Living Cure: Choose another target creature or artifact. When it's put into a graveyard this turn, return that card to the battlefield under its owner's control.
         Ability ability = new SimpleActivatedAbility(new CreateDelayedTriggeredAbilityEffect(
                 new WhenTargetDiesDelayedTriggeredAbility(
-                        new ReturnFromGraveyardToBattlefieldTargetEffect()
-                                .setText("return that card to the battlefield under its owner's control"),
+                        new ReturnToBattlefieldUnderOwnerControlTargetEffect(false, false),
                         SetTargetPointer.CARD
                 ).setTriggerPhrase("Choose another target creature or artifact. " +
                         "When it's put into a graveyard this turn, ")
@@ -86,7 +86,13 @@ class MeliraTheLivingCureReplacementEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        event.setAmount(1);
+        boolean first = true;
+        for (AddCountersEvent.CounterEntry entry : ((AddCountersEvent) event).getCounters()) {
+            if (CounterType.POISON.getName().equals(entry.getCounterName()) && entry.getCount() > 0) {
+                entry.setCount(first ? 1 : 0);
+                first = false;
+            }
+        }
         game.addEffect(new MeliraTheLivingCurePreventionEffect(), source);
         return false;
     }
@@ -99,8 +105,7 @@ class MeliraTheLivingCureReplacementEffect extends ReplacementEffectImpl {
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         return source.isControlledBy(event.getTargetId())
-                && CounterType.POISON.getName().equals(event.getData())
-                && event.getAmount() > 0;
+                && ((AddCountersEvent) event).hasCounters(CounterType.POISON);
     }
 
     @Override
@@ -121,7 +126,13 @@ class MeliraTheLivingCurePreventionEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        return true;
+        AddCountersEvent addEvent = (AddCountersEvent) event;
+        for (AddCountersEvent.CounterEntry entry : addEvent.getCounters()) {
+            if (CounterType.POISON.getName().equals(entry.getCounterName())) {
+                entry.setCount(0);
+            }
+        }
+        return !addEvent.hasCounters();
     }
 
     @Override
@@ -132,8 +143,7 @@ class MeliraTheLivingCurePreventionEffect extends ReplacementEffectImpl {
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         return source.isControlledBy(event.getTargetId())
-                && CounterType.POISON.getName().equals(event.getData())
-                && event.getAmount() > 0;
+                && ((AddCountersEvent) event).hasCounters(CounterType.POISON);
     }
 
     @Override

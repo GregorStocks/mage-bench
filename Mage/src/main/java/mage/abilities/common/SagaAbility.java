@@ -14,6 +14,8 @@ import mage.counters.CounterType;
 import mage.filter.FilterPermanent;
 import mage.filter.StaticFilters;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
+import mage.game.events.EntersTheBattlefieldEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.game.stack.StackAbility;
@@ -26,7 +28,7 @@ import java.util.Arrays;
 import java.util.function.Consumer;
 
 /**
- * @author LevelX2
+ * @author LevelX2, JayDi85
  */
 public class SagaAbility extends SimpleStaticAbility {
 
@@ -49,7 +51,7 @@ public class SagaAbility extends SimpleStaticAbility {
         this.readAhead = readAhead;
         this.setRuleVisible(true);
         this.setRuleAtTheTop(true);
-        Ability ability = new EntersBattlefieldAbility(new SagaLoreCountersEffect(maxChapter));
+        Ability ability = new EntersBattlefieldAbility(new SagaLoreCountersEffect());
         ability.setRuleVisible(false);
         card.addAbility(ability);
         if (readAhead) {
@@ -164,6 +166,22 @@ public class SagaAbility extends SimpleStaticAbility {
         return ability instanceof ChapterTriggeredAbility;
     }
 
+    public static boolean hasChapterAbilities(Permanent permanent, Game game) {
+        return permanent.getAbilities(game).stream()
+                .anyMatch(ChapterTriggeredAbility.class::isInstance);
+    }
+
+    public static int getMaxChapter(Permanent permanent, Game game) {
+        // 715.2d A Saga's final chapter number is the greatest value among chapter abilities it has.
+        // If a Saga somehow has no chapter abilities, its final chapter number is 0.
+        return permanent.getAbilities(game).stream()
+                .filter(ChapterTriggeredAbility.class::isInstance)
+                .map(ChapterTriggeredAbility.class::cast)
+                .mapToInt(ability -> ability.getChapterFrom().getNumber())
+                .max()
+                .orElse(0);
+    }
+
     public static boolean isFinalAbility(Ability ability, int maxChapter) {
         return ability instanceof ChapterTriggeredAbility
                 && ((ChapterTriggeredAbility) ability).getChapterFrom().getNumber() == maxChapter;
@@ -176,16 +194,12 @@ public class SagaAbility extends SimpleStaticAbility {
 
 class SagaLoreCountersEffect extends OneShotEffect {
 
-    private final SagaChapter maxChapter;
-
-    SagaLoreCountersEffect(SagaChapter maxChapter) {
+    SagaLoreCountersEffect() {
         super(Outcome.Benefit);
-        this.maxChapter = maxChapter;
     }
 
     private SagaLoreCountersEffect(final SagaLoreCountersEffect effect) {
         super(effect);
-        this.maxChapter = effect.maxChapter;
     }
 
     @Override
@@ -199,18 +213,29 @@ class SagaLoreCountersEffect extends OneShotEffect {
         if (permanent == null) {
             return false;
         }
+        GameEvent event = (GameEvent) this.getValue("replaceEvent");
         if (!permanent.hasAbility(ReadAheadAbility.getInstance(), game)
                 && !GainReadAheadAbility.checkForAbility(game, source)) {
+            if (event instanceof EntersTheBattlefieldEvent) {
+                return ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.LORE.createInstance(), source.getControllerId(), source);
+            }
             return permanent.addCounters(CounterType.LORE.createInstance(), source, game);
         }
         Player player = game.getPlayer(source.getControllerId());
         if (player == null) {
             return false;
         }
+        int maxChapter = SagaAbility.getMaxChapter(permanent, game);
+        if (maxChapter <= 0) {
+            return false;
+        }
         int counters = player.getAmount(
-                1, maxChapter.getNumber(),
+                1, maxChapter,
                 "Choose the number of lore counters to enter with", source, game
         );
+        if (event instanceof EntersTheBattlefieldEvent) {
+            return ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.LORE.createInstance(counters), source.getControllerId(), source);
+        }
         return permanent.addCounters(CounterType.LORE.createInstance(counters), source, game);
     }
 }
@@ -238,8 +263,8 @@ class ChapterTriggeredAbility extends TriggeredAbilityImpl {
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        if (!event.getTargetId().equals(getSourceId())
-                || !event.getData().equals(CounterType.LORE.getName())) {
+        int loreAdded = ((CountersAddedEvent) event).getAmount(CounterType.LORE);
+        if (!event.getTargetId().equals(getSourceId()) || loreAdded <= 0) {
             return false;
         }
         Permanent permanent = getSourcePermanentIfItStillExists(game);
@@ -252,7 +277,7 @@ class ChapterTriggeredAbility extends TriggeredAbilityImpl {
                 || GainReadAheadAbility.checkForAbility(game, this))) {
             return chapterFrom.getNumber() == loreCounters;
         }
-        return loreCounters - event.getAmount() < chapterFrom.getNumber()
+        return loreCounters - loreAdded < chapterFrom.getNumber()
                 && chapterFrom.getNumber() <= loreCounters;
     }
 

@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from magebench.game.game_export_types import Player
+from magebench.game.game_log import LOST_GAME_RE
 from magebench.leaderboard.common import load_game_file
-
-_LOST_GAME_RE = re.compile(r"^(.+?) has lost the game\.$")
 
 _ELO_START = 1600
 _ELO_K = 32
@@ -68,7 +66,7 @@ def extract_placements(game: Mapping[str, object], games_dir: Path | None = None
     eliminations = []
     for action in actions:
         message = action.message
-        match = _LOST_GAME_RE.match(message) if message else None
+        match = LOST_GAME_RE.match(message) if message else None
         if match:
             eliminations.append(match.group(1))
 

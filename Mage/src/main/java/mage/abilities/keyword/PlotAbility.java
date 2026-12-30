@@ -14,6 +14,7 @@ import mage.cards.*;
 import mage.constants.*;
 import mage.game.Game;
 import mage.game.events.GameEvent;
+import mage.game.stack.Spell;
 import mage.players.Player;
 import mage.util.CardUtil;
 
@@ -68,7 +69,7 @@ public class PlotAbility extends SpecialAction {
             // Note: if another effect changes zones where permitted, or if different card categories are permitted,
             //       it would be better to refactor this as an unique AsThoughEffect.
             //       As of now, only Fblthp, Lost on the Range changes permission of plot.
-            Player player = game.getPlayer(getControllerId());
+            Player player = game.getPlayer(playerId);
             if (player == null || !player.canPlotFromTopOfLibrary()) {
                 return ActivationStatus.getFalse();
             }
@@ -116,6 +117,10 @@ public class PlotAbility extends SpecialAction {
         }
         UUID exileId = PlotAbility.getPlotExileId(owner.getId(), game);
         String exileZoneName = "Plots of " + owner.getName();
+        if (card instanceof Spell && card.isCopy()) {
+            // copied spell ceases to exist when exiled and cannot become plotted
+            return owner.moveCardsToExile(card, source, game, true, exileId, exileZoneName);
+        }
         Card mainCard = card.getMainCard();
         Zone zone = game.getState().getZone(mainCard.getId());
         if (mainCard.moveToExile(exileId, exileZoneName, source, game)) {

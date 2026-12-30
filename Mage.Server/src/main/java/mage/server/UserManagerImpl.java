@@ -141,8 +141,10 @@ public class UserManagerImpl implements UserManager {
     @Override
     public boolean isAdmin(UUID userId) {
         return getUser(userId)
-                .filter(u -> u.getName().equals(User.ADMIN_NAME))
-                .isPresent();
+                .map(User::getSessionId)
+                .filter(sessionId -> !sessionId.isEmpty())
+                .map(sessionId -> managerFactory.sessionManager().isAdmin(sessionId))
+                .orElse(false);
     }
 
     @Override
@@ -258,6 +260,19 @@ public class UserManagerImpl implements UserManager {
             } finally {
                 w.unlock();
             }
+
+            // flush queued game messages to make sure it will be deliveried on bad or busy connection
+            // runs each 30 secs on production
+            // TODO: move to special scheduled thread with less timeout?
+            List<User> flushingUsers = new ArrayList<>();
+            final Lock fl = lock.readLock();
+            fl.lock();
+            try {
+                flushingUsers.addAll(users.values());
+            } finally {
+                fl.unlock();
+            }
+            flushingUsers.forEach(User::flushCallbacksQueue);
             logger.debug("End Check Expired");
         } catch (Exception ex) {
             handleException(ex);

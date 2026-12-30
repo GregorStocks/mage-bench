@@ -56,7 +56,7 @@ public class PutCountersTargetCost extends CostImpl {
 
     @Override
     public boolean pay(Ability ability, Game game, Ability source, UUID controllerId, boolean noMana, Cost costToPay) {
-        Player player = game.getPlayer(ability.getControllerId());
+        Player player = game.getPlayer(controllerId);
         if (player == null || !this.getTargets().choose(Outcome.Exile, controllerId, source.getSourceId(), source, game)) {
             return paid;
         }
@@ -66,7 +66,7 @@ public class PutCountersTargetCost extends CostImpl {
                 paid = false;
                 return paid;
             }
-            permanent.addCounters(counter, controllerId, ability, game);
+            permanent.addCounters(counter.copy(), controllerId, ability, game, false);
             paid = true;
         }
         return paid;

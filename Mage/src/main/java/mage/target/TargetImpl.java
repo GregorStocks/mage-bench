@@ -538,6 +538,14 @@ public abstract class TargetImpl implements Target {
     }
 
     @Override
+    public boolean hasChangedZones(UUID id, Game game) {
+        Card card = game.getCard(id);
+        return card != null
+                && zoneChangeCounters.containsKey(id)
+                && zoneChangeCounters.get(id) != card.getZoneChangeCounter(game);
+    }
+
+    @Override
     public boolean isLegal(Ability source, Game game) {
         //20101001 - 608.2b
         Set<UUID> illegalTargets = new HashSet<>();
@@ -551,9 +559,7 @@ public abstract class TargetImpl implements Target {
                     illegalTargets.add(targetId);
                     continue; // it's not legal so continue to have a look at other targeted objects
                 }
-                // check if the card moved to another zone
-                if (zoneChangeCounters.containsKey(targetId)
-                        && zoneChangeCounters.get(targetId) != card.getZoneChangeCounter(game)) {
+                if (hasChangedZones(targetId, game)) {
                     illegalTargets.add(targetId);
                     continue; // it's not legal so continue to have a look at other targeted objects
                 }
@@ -586,9 +592,9 @@ public abstract class TargetImpl implements Target {
     }
 
     @Override
-    public List<? extends TargetImpl> getTargetOptions(Ability source, Game game) {
+    public List<? extends TargetImpl> getTargetOptions(UUID abilityControllerId, Ability source, Game game) {
         List<TargetImpl> options = new ArrayList<>();
-        Set<UUID> possibleTargets = possibleTargets(source.getControllerId(), source, game);
+        Set<UUID> possibleTargets = possibleTargets(abilityControllerId, source, game);
 
         // optimizations for less memory/cpu consumptions
         int maxPossibleTargetsToSimulate = Math.min(TargetOptimization.AI_MAX_POSSIBLE_TARGETS_TO_CHOOSE, possibleTargets.size()); // see TargetAmount
@@ -706,6 +712,11 @@ public abstract class TargetImpl implements Target {
             return targets.keySet().iterator().next();
         }
         return null;
+    }
+
+    @Override
+    public final boolean canTarget(UUID id, Ability source, Game game) {
+        return canTarget(source == null ? null : source.getControllerId(), id, source, game);
     }
 
     @Override
@@ -889,18 +900,18 @@ public abstract class TargetImpl implements Target {
 
                 // Check if you control the target (or own the card)
                 boolean targetingOwnThing;
-                if (possibleChooseId == abilityControllerId) {
+                if (Objects.equals(possibleChooseId, abilityControllerId)) {
                     targetingOwnThing = true;
                 } else {
                     Permanent targetPermanent = game.getPermanent(possibleChooseId);
                     Card targetCard = game.getCard(possibleChooseId);
                     Spell targetSpell = game.getSpell(possibleChooseId);
                     if (targetPermanent != null) {
-                        targetingOwnThing = abilityControllerId == targetPermanent.getControllerId();
+                        targetingOwnThing = Objects.equals(abilityControllerId, targetPermanent.getControllerId());
                     } else if (targetCard != null) {
-                        targetingOwnThing = abilityControllerId == targetCard.getOwnerId();
+                        targetingOwnThing = Objects.equals(abilityControllerId, targetCard.getOwnerId());
                     } else if (targetSpell != null) {
-                        targetingOwnThing = abilityControllerId == targetSpell.getControllerId();
+                        targetingOwnThing = Objects.equals(abilityControllerId, targetSpell.getControllerId());
                     } else {
                         // No point further checking
                         continue;

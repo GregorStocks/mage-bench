@@ -29,6 +29,7 @@ import org.apache.log4j.Logger;
 
 import java.io.Serializable;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * @author BetaSteward_at_googlemail.com, JayDi85
@@ -38,6 +39,9 @@ public class GameView implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private static final Logger LOGGER = Logger.getLogger(GameView.class);
+
+    // test only: how many views were built, see GameViewTest
+    public static final AtomicLong CREATED_COUNT = new AtomicLong();
 
     private final int priorityTime;
     private final int bufferTime;
@@ -76,6 +80,8 @@ public class GameView implements Serializable {
     private int gameCycle;
 
     public GameView(GameState state, Game game, UUID createdForPlayerId, UUID watcherUserId) {
+        CREATED_COUNT.incrementAndGet();
+
         Player createdForPlayer = null;
         this.priorityTime = game.getPriorityTime();
         this.bufferTime = game.getBufferTime();
@@ -575,9 +581,8 @@ public class GameView implements Serializable {
     }
 
     /**
-     * Game copies share the live game's seq counter, so a view built from an older
-     * snapshot reads a seq newer than the state it shows. Server-side snapshot view
-     * builds use this to restamp the seq captured when the snapshot was published.
+     * A server-side snapshot view must report the sequence captured at publication,
+     * even if the live game has advanced while the view was being built.
      */
     public void setGameSeq(int gameSeq) {
         this.gameSeq = gameSeq;

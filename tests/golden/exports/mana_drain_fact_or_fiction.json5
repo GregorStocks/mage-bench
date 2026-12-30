@@ -15,180 +15,232 @@
       "type": "phase_change",
     },
     {
+      "message": "TestPlayer draws seven cards",
+      "seq": 5,
+    },
+    {
+      "message": "Opponent draws seven cards",
+      "seq": 6,
+    },
+    {
+      "message": "TestPlayer keeps hand",
+      "seq": 8,
+    },
+    {
+      "message": "Opponent keeps hand",
+      "seq": 10,
+    },
+    {
       "message": "TestPlayer skips Draw step",
-      "seq": 7,
+      "seq": 11,
     },
     {
       "active_player": "TestPlayer",
       "phase": "BEGINNING",
-      "seq": 8,
+      "seq": 12,
       "step": "DRAW",
       "turn": 1,
       "type": "phase_change",
     },
     {
-      "message": "TestPlayer skip attack",
-      "seq": 11,
+      "message": "TestPlayer skips attack",
+      "seq": 15,
     },
     {
       "active_player": "TestPlayer",
       "phase": "COMBAT",
-      "seq": 12,
+      "seq": 16,
       "step": "DECLARE_ATTACKERS",
       "turn": 1,
       "type": "phase_change",
     },
     {
       "message": "TestPlayer puts Island from hand onto the Battlefield",
-      "seq": 16,
+      "seq": 20,
     },
     {
       "active_player": "TestPlayer",
       "phase": "POSTCOMBAT_MAIN",
-      "seq": 17,
+      "seq": 21,
       "step": "POSTCOMBAT_MAIN",
       "turn": 1,
       "type": "phase_change",
     },
     {
-      "message": "Opponent casts Black Lotus from hand",
+      "message": "TestPlayer plays Island",
       "seq": 22,
     },
     {
+      "message": "Opponent draws a card",
+      "seq": 25,
+    },
+    {
       "active_player": "Opponent",
-      "seq": 23,
+      "seq": 26,
       "turn": 2,
       "type": "turn_change",
     },
     {
       "active_player": "Opponent",
+      "phase": "BEGINNING",
+      "seq": 27,
+      "step": "DRAW",
+      "turn": 2,
+      "type": "phase_change",
+    },
+    {
+      "message": "Opponent casts Black Lotus from hand",
+      "seq": 30,
+    },
+    {
+      "active_player": "Opponent",
       "phase": "PRECOMBAT_MAIN",
-      "seq": 24,
+      "seq": 31,
       "step": "PRECOMBAT_MAIN",
       "turn": 2,
       "type": "phase_change",
     },
     {
       "message": "Opponent puts Black Lotus from stack onto the Battlefield",
-      "seq": 27,
-    },
-    {
-      "message": "Opponent sacrificed Black Lotus (source: Black Lotus)",
-      "seq": 30,
-    },
-    {
-      "message": "Opponent casts Divination from hand",
-      "seq": 31,
-    },
-    {
-      "message": "Opponent puts Divination from stack into their graveyard",
       "seq": 34,
     },
     {
-      "message": "Opponent puts Plains from hand onto the Battlefield",
-      "seq": 36,
+      "message": "Opponent sacrificed Black Lotus (source: Black Lotus)",
+      "seq": 37,
     },
     {
-      "message": "Opponent skip attack",
-      "seq": 39,
+      "message": "Opponent casts Divination from hand",
+      "seq": 38,
+    },
+    {
+      "message": "Opponent draws two cards",
+      "seq": 41,
+    },
+    {
+      "message": "Opponent puts Divination from stack into their graveyard",
+      "seq": 42,
+    },
+    {
+      "message": "Opponent puts Plains from hand onto the Battlefield",
+      "seq": 44,
+    },
+    {
+      "message": "Opponent plays Plains",
+      "seq": 45,
+    },
+    {
+      "message": "Opponent skips attack",
+      "seq": 48,
     },
     {
       "active_player": "Opponent",
       "phase": "COMBAT",
-      "seq": 40,
+      "seq": 49,
       "step": "DECLARE_ATTACKERS",
       "turn": 2,
       "type": "phase_change",
     },
     {
-      "message": "TestPlayer casts Black Lotus from hand",
-      "seq": 47,
+      "message": "TestPlayer draws a card",
+      "seq": 54,
     },
     {
       "active_player": "TestPlayer",
-      "seq": 48,
+      "seq": 55,
       "turn": 3,
       "type": "turn_change",
     },
     {
       "active_player": "TestPlayer",
+      "phase": "BEGINNING",
+      "seq": 56,
+      "step": "DRAW",
+      "turn": 3,
+      "type": "phase_change",
+    },
+    {
+      "message": "TestPlayer casts Black Lotus from hand",
+      "seq": 59,
+    },
+    {
+      "active_player": "TestPlayer",
       "phase": "PRECOMBAT_MAIN",
-      "seq": 49,
+      "seq": 60,
       "step": "PRECOMBAT_MAIN",
       "turn": 3,
       "type": "phase_change",
     },
     {
       "message": "TestPlayer puts Black Lotus from stack onto the Battlefield",
-      "seq": 52,
+      "seq": 63,
     },
     {
-      "message": "TestPlayer skip attack",
-      "seq": 55,
+      "message": "TestPlayer skips attack",
+      "seq": 66,
     },
     {
       "active_player": "TestPlayer",
       "phase": "COMBAT",
-      "seq": 56,
+      "seq": 67,
       "step": "DECLARE_ATTACKERS",
       "turn": 3,
       "type": "phase_change",
     },
     {
       "message": "TestPlayer sacrificed Black Lotus (source: Black Lotus)",
-      "seq": 62,
+      "seq": 73,
     },
     {
       "active_player": "TestPlayer",
       "phase": "POSTCOMBAT_MAIN",
-      "seq": 63,
+      "seq": 74,
       "step": "POSTCOMBAT_MAIN",
       "turn": 3,
       "type": "phase_change",
     },
     {
       "message": "TestPlayer casts Fact or Fiction from hand",
-      "seq": 64,
-    },
-    {
-      "message": "TestPlayer reveals Djinn of Wishes, Mind Control, Serra Angel, Shivan Dragon, Island (source: Fact or Fiction)",
-      "seq": 67,
-    },
-    {
-      "message": "Pile 1, going to HAND: Djinn of Wishes, Island",
-      "seq": 72,
-    },
-    {
-      "message": "TestPlayer puts a card from library into their hand",
-      "seq": 73,
-    },
-    {
-      "message": "TestPlayer puts a card from library into their hand",
-      "seq": 74,
-    },
-    {
-      "message": "Pile 2, going to GRAVEYARD: Mind Control, Serra Angel, Shivan Dragon",
       "seq": 75,
     },
     {
-      "message": "TestPlayer puts Mind Control from library into their graveyard (source: Fact or Fiction)",
-      "seq": 76,
-    },
-    {
-      "message": "TestPlayer puts Serra Angel from library into their graveyard (source: Fact or Fiction)",
-      "seq": 77,
-    },
-    {
-      "message": "TestPlayer puts Shivan Dragon from library into their graveyard (source: Fact or Fiction)",
+      "message": "TestPlayer reveals Djinn of Wishes, Mind Control, Serra Angel, Shivan Dragon, Island (source: Fact or Fiction)",
       "seq": 78,
     },
     {
+      "message": "Pile 1, going to HAND: Djinn of Wishes, Island",
+      "seq": 83,
+    },
+    {
+      "message": "TestPlayer puts a card from library into their hand",
+      "seq": 84,
+    },
+    {
+      "message": "TestPlayer puts a card from library into their hand",
+      "seq": 85,
+    },
+    {
+      "message": "Pile 2, going to GRAVEYARD: Mind Control, Serra Angel, Shivan Dragon",
+      "seq": 86,
+    },
+    {
+      "message": "TestPlayer puts Mind Control from library into their graveyard (source: Fact or Fiction)",
+      "seq": 87,
+    },
+    {
+      "message": "TestPlayer puts Serra Angel from library into their graveyard (source: Fact or Fiction)",
+      "seq": 88,
+    },
+    {
+      "message": "TestPlayer puts Shivan Dragon from library into their graveyard (source: Fact or Fiction)",
+      "seq": 89,
+    },
+    {
       "message": "TestPlayer puts Fact or Fiction from stack into their graveyard",
-      "seq": 79,
+      "seq": 90,
     },
     {
       "message": "TestPlayer wants to concede",
-      "seq": 81,
+      "seq": 92,
     }
   ],
   "card_data": {
@@ -234,7 +286,7 @@
   "decisions": [
     {
       "action_result": {},
-      "action_seq": 5,
+      "action_seq": 7,
       "action_type": "GAME_ASK",
       "choice_count": 0,
       "choices": [],
@@ -376,14 +428,14 @@
           }
         ],
         "context": "T1 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 9,
+        "game_seq": 13,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
         "response_type": "select",
         "success": true,
       },
-      "action_seq": 9,
+      "action_seq": 13,
       "action_type": "GAME_ASK",
       "choice_count": 0,
       "choices": [],
@@ -409,7 +461,7 @@
     },
     {
       "action_result": {},
-      "action_seq": 9,
+      "action_seq": 13,
       "action_type": "GAME_SELECT",
       "choice_count": 5,
       "choices": [
@@ -470,7 +522,7 @@
       "snapshot_index": 2,
       "step": "PRECOMBAT_MAIN",
       "subsequent_actions": [
-        "TestPlayer skip attack",
+        "TestPlayer skips attack",
       ],
       "turn": 1,
     },
@@ -569,7 +621,7 @@
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 18,
+        "game_seq": 23,
         "land_drops_used": 1,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
@@ -577,7 +629,7 @@
         "success": true,
         "untapped_lands": 1,
       },
-      "action_seq": 18,
+      "action_seq": 23,
       "action_type": "GAME_SELECT",
       "choice_count": 5,
       "choices": [
@@ -645,7 +697,7 @@
     },
     {
       "action_result": {},
-      "action_seq": 18,
+      "action_seq": 23,
       "action_type": "GAME_SELECT",
       "choice_count": 1,
       "choices": [
@@ -679,11 +731,11 @@
       "snapshot_index": 7,
       "step": "POSTCOMBAT_MAIN",
       "subsequent_actions": [
+        "Opponent draws a card",
         "Opponent casts Black Lotus from hand",
         "Opponent puts Black Lotus from stack onto the Battlefield",
         "Opponent sacrificed Black Lotus (source: Black Lotus)",
         "Opponent casts Divination from hand",
-        "Opponent puts Divination from stack into their graveyard",
       ],
       "turn": 1,
     },
@@ -818,7 +870,7 @@
           }
         ],
         "context": "T2 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 46,
+        "game_seq": 58,
         "land_drops_used": 0,
         "message": "Choose spell or ability to play: Black Lotus",
         "respond_with": "choice=0, choice=1, etc. (not yes/no)",
@@ -826,7 +878,7 @@
         "success": true,
         "untapped_lands": 1,
       },
-      "action_seq": 46,
+      "action_seq": 58,
       "action_type": "GAME_SELECT",
       "choice_count": 4,
       "choices": [
@@ -888,7 +940,7 @@
     },
     {
       "action_result": {},
-      "action_seq": 46,
+      "action_seq": 58,
       "action_type": "GAME_CHOOSE_ABILITY",
       "choice_count": 1,
       "choices": [
@@ -1037,7 +1089,7 @@
         ],
         "board_cursor": 14,
         "context": "T2 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 50,
+        "game_seq": 61,
         "land_drops_used": 0,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=yes (confirm) or choice=no (pass)",
@@ -1051,7 +1103,7 @@
         "success": true,
         "untapped_lands": 1,
       },
-      "action_seq": 50,
+      "action_seq": 61,
       "action_type": "GAME_CHOOSE_ABILITY",
       "choice_count": 1,
       "choices": [
@@ -1086,7 +1138,7 @@
     },
     {
       "action_result": {},
-      "action_seq": 50,
+      "action_seq": 61,
       "action_type": "GAME_SELECT",
       "choice_count": 0,
       "choices": [],
@@ -1244,14 +1296,14 @@
           }
         ],
         "context": "T2 Combat/Declare Attackers (TestPlayer)",
-        "game_seq": 57,
+        "game_seq": 68,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
         "response_type": "select",
         "success": true,
         "untapped_lands": 1,
       },
-      "action_seq": 57,
+      "action_seq": 68,
       "action_type": "GAME_SELECT",
       "choice_count": 4,
       "choices": [
@@ -1313,7 +1365,7 @@
     },
     {
       "action_result": {},
-      "action_seq": 57,
+      "action_seq": 68,
       "action_type": "GAME_SELECT",
       "choice_count": 1,
       "choices": [
@@ -1462,7 +1514,7 @@
         ],
         "board_cursor": 20,
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 65,
+        "game_seq": 76,
         "land_drops_used": 0,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=yes (confirm) or choice=no (pass)",
@@ -1475,7 +1527,7 @@
         ],
         "success": true,
       },
-      "action_seq": 65,
+      "action_seq": 76,
       "action_type": "GAME_SELECT",
       "choice_count": 4,
       "choices": [
@@ -1537,7 +1589,7 @@
     },
     {
       "action_result": {},
-      "action_seq": 65,
+      "action_seq": 76,
       "action_type": "GAME_SELECT",
       "choice_count": 0,
       "choices": [],
@@ -1565,7 +1617,7 @@
     },
     {
       "action_result": {},
-      "action_seq": 71,
+      "action_seq": 82,
       "action_type": "GAME_CHOOSE_PILE",
       "choice_count": 0,
       "choices": [],
@@ -1593,11 +1645,11 @@
       "action_result": {
         "error": "Integer 'pile' (1 or 2) required for GAME_CHOOSE_PILE",
         "error_code": "missing_param",
-        "game_seq": 71,
+        "game_seq": 82,
         "retryable": true,
         "success": false,
       },
-      "action_seq": 71,
+      "action_seq": 82,
       "action_type": "GAME_CHOOSE_PILE",
       "choice_count": 0,
       "choices": [],
@@ -1821,14 +1873,14 @@
           }
         ],
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 80,
+        "game_seq": 91,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
         "response_type": "select",
         "success": true,
       },
-      "action_seq": 80,
+      "action_seq": 91,
       "action_type": "GAME_CHOOSE_PILE",
       "choice_count": 0,
       "choices": [],
@@ -1857,7 +1909,7 @@
     },
     {
       "action_result": {},
-      "action_seq": 80,
+      "action_seq": 91,
       "action_type": "GAME_SELECT",
       "choice_count": 4,
       "choices": [
@@ -1918,10 +1970,10 @@
   "deck_type": "Constructed - Legacy",
   "game_over": {
     "message": "Opponent",
-    "seq": 82,
+    "seq": 93,
   },
   "game_type": "Two Player Duel",
-  "harness_epoch": 60,
+  "harness_epoch": 61,
   "id": "mana_drain_fact_or_fiction",
   "llm_events": [
     {
@@ -1960,7 +2012,7 @@
       "args": {
         "choice": "0",
       },
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -2044,7 +2096,7 @@
         ],
         "board_cursor": 2,
         "context": "T1 ()",
-        "game_seq": 5,
+        "game_seq": 7,
         "message": "Mulligan down to 6 cards?",
         "respond_with": "choice=yes or choice=no",
         "response_type": "boolean",
@@ -2107,7 +2159,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 4,
@@ -2123,7 +2175,7 @@
       "args": {
         "board_cursor": 2,
       },
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -2131,7 +2183,7 @@
         "board_cursor": 2,
         "board_unchanged": true,
         "context": "T1 ()",
-        "game_seq": 5,
+        "game_seq": 7,
         "message": "Mulligan down to 6 cards?",
         "respond_with": "choice=yes or choice=no",
         "response_type": "boolean",
@@ -2194,7 +2246,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 6,
@@ -2212,7 +2264,7 @@
       "args": {
         "choice": "no",
       },
-      "game_seq": 9,
+      "game_seq": 13,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -2334,7 +2386,7 @@
           }
         ],
         "context": "T1 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 9,
+        "game_seq": 13,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
@@ -2347,7 +2399,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 9,
+      "game_seq": 13,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 8,
@@ -2363,7 +2415,7 @@
       "args": {
         "board_cursor": 3,
       },
-      "game_seq": 15,
+      "game_seq": 19,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -2484,7 +2536,7 @@
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 15,
+        "game_seq": 19,
         "has_playable_cards": true,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
@@ -2498,7 +2550,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 15,
+      "game_seq": 19,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 10,
@@ -2516,7 +2568,7 @@
       "args": {
         "choice": "p12",
       },
-      "game_seq": 18,
+      "game_seq": 23,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -2612,7 +2664,7 @@
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 18,
+        "game_seq": 23,
         "land_drops_used": 1,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
@@ -2626,7 +2678,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 18,
+      "game_seq": 23,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 12,
@@ -2642,7 +2694,7 @@
       "args": {
         "board_cursor": 6,
       },
-      "game_seq": 45,
+      "game_seq": 57,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -2794,7 +2846,7 @@
           }
         ],
         "context": "T2 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 45,
+        "game_seq": 57,
         "has_playable_cards": true,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
@@ -2809,7 +2861,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 45,
+      "game_seq": 57,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 14,
@@ -2827,7 +2879,7 @@
       "args": {
         "choice": "p10",
       },
-      "game_seq": 46,
+      "game_seq": 58,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -2959,7 +3011,7 @@
           }
         ],
         "context": "T2 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 46,
+        "game_seq": 58,
         "land_drops_used": 0,
         "message": "Choose spell or ability to play: Black Lotus",
         "respond_with": "choice=0, choice=1, etc. (not yes/no)",
@@ -2973,7 +3025,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 46,
+      "game_seq": 58,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 16,
@@ -2989,7 +3041,7 @@
       "args": {
         "board_cursor": 13,
       },
-      "game_seq": 46,
+      "game_seq": 58,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -3003,7 +3055,7 @@
           }
         ],
         "context": "T2 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 46,
+        "game_seq": 58,
         "land_drops_used": 0,
         "message": "Choose spell or ability to play: Black Lotus",
         "respond_with": "choice=0, choice=1, etc. (not yes/no)",
@@ -3017,7 +3069,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 46,
+      "game_seq": 58,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 18,
@@ -3035,7 +3087,7 @@
       "args": {
         "choice": "0",
       },
-      "game_seq": 50,
+      "game_seq": 61,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -3149,7 +3201,7 @@
         ],
         "board_cursor": 14,
         "context": "T2 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 50,
+        "game_seq": 61,
         "land_drops_used": 0,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=yes (confirm) or choice=no (pass)",
@@ -3169,7 +3221,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 50,
+      "game_seq": 61,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 20,
@@ -3185,7 +3237,7 @@
       "args": {
         "board_cursor": 14,
       },
-      "game_seq": 53,
+      "game_seq": 64,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -3337,7 +3389,7 @@
           }
         ],
         "context": "T2 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 53,
+        "game_seq": 64,
         "has_playable_cards": true,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
@@ -3352,7 +3404,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 53,
+      "game_seq": 64,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 22,
@@ -3370,7 +3422,7 @@
       "args": {
         "choice": "no",
       },
-      "game_seq": 57,
+      "game_seq": 68,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -3502,7 +3554,7 @@
           }
         ],
         "context": "T2 Combat/Declare Attackers (TestPlayer)",
-        "game_seq": 57,
+        "game_seq": 68,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
         "response_type": "select",
@@ -3515,7 +3567,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 57,
+      "game_seq": 68,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 24,
@@ -3531,7 +3583,7 @@
       "args": {
         "board_cursor": 16,
       },
-      "game_seq": 59,
+      "game_seq": 70,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -3683,7 +3735,7 @@
           }
         ],
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 59,
+        "game_seq": 70,
         "has_playable_cards": true,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
@@ -3698,7 +3750,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 59,
+      "game_seq": 70,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 26,
@@ -3716,7 +3768,7 @@
       "args": {
         "choice": "0",
       },
-      "game_seq": 65,
+      "game_seq": 76,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -3831,7 +3883,7 @@
         ],
         "board_cursor": 20,
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 65,
+        "game_seq": 76,
         "land_drops_used": 0,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=yes (confirm) or choice=no (pass)",
@@ -3850,7 +3902,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 65,
+      "game_seq": 76,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 28,
@@ -3869,7 +3921,7 @@
         "board_cursor": 20,
         "until": "my_turn",
       },
-      "game_seq": 71,
+      "game_seq": 82,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -3983,7 +4035,7 @@
         ],
         "board_cursor": 21,
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 71,
+        "game_seq": 82,
         "land_drops_used": 0,
         "message": "Choose a pile to put into hand.",
         "pile1": [
@@ -4052,7 +4104,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 71,
+      "game_seq": 82,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 30,
@@ -4071,7 +4123,7 @@
         "board_cursor": 21,
         "until": "precombat_main",
       },
-      "game_seq": 71,
+      "game_seq": 82,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -4079,7 +4131,7 @@
         "board_cursor": 21,
         "board_unchanged": true,
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 71,
+        "game_seq": 82,
         "land_drops_used": 0,
         "message": "Choose a pile to put into hand.",
         "pile1": [
@@ -4148,7 +4200,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 71,
+      "game_seq": 82,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 32,
@@ -4168,12 +4220,12 @@
         "choice": "0",
         "mana_plan": "COLORLESS",
       },
-      "game_seq": 71,
+      "game_seq": 82,
       "player": "TestPlayer",
       "result": {
         "error": "Integer 'pile' (1 or 2) required for GAME_CHOOSE_PILE",
         "error_code": "missing_param",
-        "game_seq": 71,
+        "game_seq": 82,
         "retryable": true,
         "success": false,
       },
@@ -4183,7 +4235,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 71,
+      "game_seq": 82,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 34,
@@ -4199,7 +4251,7 @@
       "args": {
         "board_cursor": 21,
       },
-      "game_seq": 71,
+      "game_seq": 82,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -4207,7 +4259,7 @@
         "board_cursor": 21,
         "board_unchanged": true,
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 71,
+        "game_seq": 82,
         "land_drops_used": 0,
         "message": "Choose a pile to put into hand.",
         "pile1": [
@@ -4276,7 +4328,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 71,
+      "game_seq": 82,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 36,
@@ -4294,7 +4346,7 @@
       "args": {
         "pile": 1,
       },
-      "game_seq": 80,
+      "game_seq": 91,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -4490,7 +4542,7 @@
           }
         ],
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 80,
+        "game_seq": 91,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
@@ -4503,7 +4555,7 @@
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 80,
+      "game_seq": 91,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 38,
@@ -4517,12 +4569,12 @@
     },
     {
       "args": {},
-      "game_seq": 80,
+      "game_seq": 91,
       "player": "TestPlayer",
       "result": {
         "active_player": "TestPlayer",
         "available": true,
-        "game_seq": 80,
+        "game_seq": 91,
         "phase": "Postcombat Main",
         "players": [
           {
@@ -4687,7 +4739,7 @@
           }
         ],
         "priority_player": "TestPlayer",
-        "snapshot_id": 597385116241,
+        "snapshot_id": 443973200583,
         "stack": [],
         "step": "Postcombat Main",
         "turn": 2,
@@ -4882,7 +4934,7 @@
         }
       ],
       "priority_player": null,
-      "seq": 5,
+      "seq": 7,
       "stack": [],
       "step": null,
       "turn": 1,
@@ -5011,7 +5063,7 @@
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 9,
+      "seq": 13,
       "stack": [],
       "step": "PRECOMBAT_MAIN",
       "turn": 1,
@@ -5019,264 +5071,6 @@
     {
       "active_player": "TestPlayer",
       "phase": "PRECOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Black Lotus",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Divination",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Fact or Fiction",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Mana Drain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
-      "seq": 10,
-      "stack": [],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 1,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "COMBAT",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Black Lotus",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Divination",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Fact or Fiction",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Mana Drain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 13,
-      "stack": [],
-      "step": "DECLARE_ATTACKERS",
-      "turn": 1,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "COMBAT",
       "players": [
         {
           "battlefield": [],
@@ -5400,6 +5194,264 @@
       "priority_player": "Opponent",
       "seq": 14,
       "stack": [],
+      "step": "PRECOMBAT_MAIN",
+      "turn": 1,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "COMBAT",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Black Lotus",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Divination",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Fact or Fiction",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Mana Drain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 17,
+      "stack": [],
+      "step": "DECLARE_ATTACKERS",
+      "turn": 1,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "COMBAT",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Black Lotus",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Divination",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Fact or Fiction",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Mana Drain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 18,
+      "stack": [],
       "step": "DECLARE_ATTACKERS",
       "turn": 1,
     },
@@ -5527,276 +5579,14 @@
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 15,
-      "stack": [],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 1,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Black Lotus",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Divination",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Island",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Fact or Fiction",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Mana Drain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 18,
-      "stack": [],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 1,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Black Lotus",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Divination",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Island",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Fact or Fiction",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Mana Drain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
       "seq": 19,
       "stack": [],
       "step": "POSTCOMBAT_MAIN",
       "turn": 1,
     },
     {
-      "active_player": "Opponent",
-      "phase": "PRECOMBAT_MAIN",
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
       "players": [
         {
           "battlefield": [],
@@ -5852,284 +5642,8 @@
                 "Opponent",
               ]
             },
-            {
-              "id": "p23",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Island",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Fact or Fiction",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Mana Drain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
           ],
           "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
-      "seq": 20,
-      "stack": [],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 2,
-    },
-    {
-      "active_player": "Opponent",
-      "phase": "PRECOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p4",
-              "name": "Divination",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Island",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Fact or Fiction",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Mana Drain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
-      "seq": 25,
-      "stack": [
-        {
-          "controller": "Opponent",
-          "id": "p24",
-          "mana_cost": "{0}",
-          "name": "Black Lotus",
-        }
-      ],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 2,
-    },
-    {
-      "active_player": "Opponent",
-      "phase": "PRECOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p4",
-              "name": "Divination",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
           "life": 20,
           "name": "Opponent",
         },
@@ -6196,28 +5710,80 @@
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 26,
-      "stack": [
-        {
-          "controller": "Opponent",
-          "id": "p24",
-          "mana_cost": "{0}",
-          "name": "Black Lotus",
-        }
-      ],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 2,
+      "seq": 23,
+      "stack": [],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 1,
     },
     {
-      "active_player": "Opponent",
-      "phase": "PRECOMBAT_MAIN",
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
       "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Black Lotus",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Divination",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "Opponent",
+        },
         {
           "battlefield": [
             {
               "face_down": false,
-              "id": "p3",
-              "name": "Black Lotus",
+              "id": "p12",
+              "name": "Island",
               "summoning_sick": true,
               "tapped": false,
               "token": false,
@@ -6226,6 +5792,76 @@
           "exile": [],
           "graveyard": [],
           "hand": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Fact or Fiction",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Mana Drain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 24,
+      "stack": [],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 1,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "PRECOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Black Lotus",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
             {
               "id": "p4",
               "name": "Divination",
@@ -6353,155 +5989,17 @@
       "phase": "PRECOMBAT_MAIN",
       "players": [
         {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p3",
-              "name": "Black Lotus",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p5",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Island",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Fact or Fiction",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Mana Drain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
-      "seq": 29,
-      "stack": [
-        {
-          "controller": "Opponent",
-          "id": "p25",
-          "mana_cost": "{2}{U}",
-          "name": "Divination",
-        }
-      ],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 2,
-    },
-    {
-      "active_player": "Opponent",
-      "phase": "PRECOMBAT_MAIN",
-      "players": [
-        {
           "battlefield": [],
           "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Black Lotus",
-            }
-          ],
+          "graveyard": [],
           "hand": [
+            {
+              "id": "p4",
+              "name": "Divination",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
             {
               "id": "p5",
               "name": "Plains",
@@ -6616,6 +6114,560 @@
       "stack": [
         {
           "controller": "Opponent",
+          "id": "p24",
+          "mana_cost": "{0}",
+          "name": "Black Lotus",
+        }
+      ],
+      "step": "PRECOMBAT_MAIN",
+      "turn": 2,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "PRECOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p4",
+              "name": "Divination",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Island",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Fact or Fiction",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Mana Drain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 33,
+      "stack": [
+        {
+          "controller": "Opponent",
+          "id": "p24",
+          "mana_cost": "{0}",
+          "name": "Black Lotus",
+        }
+      ],
+      "step": "PRECOMBAT_MAIN",
+      "turn": 2,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "PRECOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p3",
+              "name": "Black Lotus",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p4",
+              "name": "Divination",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Island",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Fact or Fiction",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Mana Drain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 35,
+      "stack": [],
+      "step": "PRECOMBAT_MAIN",
+      "turn": 2,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "PRECOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p3",
+              "name": "Black Lotus",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p5",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Island",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Fact or Fiction",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Mana Drain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 36,
+      "stack": [
+        {
+          "controller": "Opponent",
+          "id": "p25",
+          "mana_cost": "{2}{U}",
+          "name": "Divination",
+        }
+      ],
+      "step": "PRECOMBAT_MAIN",
+      "turn": 2,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "PRECOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Black Lotus",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p5",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Island",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Fact or Fiction",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Mana Drain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 39,
+      "stack": [
+        {
+          "controller": "Opponent",
           "id": "p25",
           "mana_cost": "{2}{U}",
           "name": "Divination",
@@ -6748,7 +6800,7 @@
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 33,
+      "seq": 40,
       "stack": [
         {
           "controller": "Opponent",
@@ -6785,751 +6837,6 @@
                 "Opponent",
               ]
             },
-            {
-              "id": "p6",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p26",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p27",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 50,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Island",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Fact or Fiction",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Mana Drain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
-      "seq": 35,
-      "stack": [],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 2,
-    },
-    {
-      "active_player": "Opponent",
-      "phase": "PRECOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p5",
-              "name": "Plains",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Black Lotus",
-            },
-            {
-              "id": "p4",
-              "name": "Divination",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p6",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p26",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p27",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 50,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Island",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Fact or Fiction",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Mana Drain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
-      "seq": 37,
-      "stack": [],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 2,
-    },
-    {
-      "active_player": "Opponent",
-      "phase": "PRECOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p5",
-              "name": "Plains",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Black Lotus",
-            },
-            {
-              "id": "p4",
-              "name": "Divination",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p6",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p26",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p27",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 50,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Island",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Fact or Fiction",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Mana Drain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 38,
-      "stack": [],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 2,
-    },
-    {
-      "active_player": "Opponent",
-      "phase": "COMBAT",
-      "players": [
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p5",
-              "name": "Plains",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Black Lotus",
-            },
-            {
-              "id": "p4",
-              "name": "Divination",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p6",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p26",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p27",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 50,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Island",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Fact or Fiction",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Mana Drain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
-      "seq": 41,
-      "stack": [],
-      "step": "DECLARE_ATTACKERS",
-      "turn": 2,
-    },
-    {
-      "active_player": "Opponent",
-      "phase": "COMBAT",
-      "players": [
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p5",
-              "name": "Plains",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Black Lotus",
-            },
-            {
-              "id": "p4",
-              "name": "Divination",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p6",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p26",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p27",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 50,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Island",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Fact or Fiction",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Mana Drain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 42,
-      "stack": [],
-      "step": "DECLARE_ATTACKERS",
-      "turn": 2,
-    },
-    {
-      "active_player": "Opponent",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p5",
-              "name": "Plains",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Black Lotus",
-            },
-            {
-              "id": "p4",
-              "name": "Divination",
-            }
-          ],
-          "hand": [
             {
               "id": "p6",
               "name": "Plains",
@@ -7649,6 +6956,751 @@
       "priority_player": "Opponent",
       "seq": 43,
       "stack": [],
+      "step": "PRECOMBAT_MAIN",
+      "turn": 2,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "PRECOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p5",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Black Lotus",
+            },
+            {
+              "id": "p4",
+              "name": "Divination",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p26",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p27",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 50,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Island",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Fact or Fiction",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Mana Drain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 46,
+      "stack": [],
+      "step": "PRECOMBAT_MAIN",
+      "turn": 2,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "PRECOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p5",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Black Lotus",
+            },
+            {
+              "id": "p4",
+              "name": "Divination",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p26",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p27",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 50,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Island",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Fact or Fiction",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Mana Drain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 47,
+      "stack": [],
+      "step": "PRECOMBAT_MAIN",
+      "turn": 2,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "COMBAT",
+      "players": [
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p5",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Black Lotus",
+            },
+            {
+              "id": "p4",
+              "name": "Divination",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p26",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p27",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 50,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Island",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Fact or Fiction",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Mana Drain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 50,
+      "stack": [],
+      "step": "DECLARE_ATTACKERS",
+      "turn": 2,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "COMBAT",
+      "players": [
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p5",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Black Lotus",
+            },
+            {
+              "id": "p4",
+              "name": "Divination",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p26",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p27",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 50,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Island",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Fact or Fiction",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Mana Drain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 51,
+      "stack": [],
+      "step": "DECLARE_ATTACKERS",
+      "turn": 2,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p5",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Black Lotus",
+            },
+            {
+              "id": "p4",
+              "name": "Divination",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p26",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p27",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 50,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Island",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Fact or Fiction",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Mana Drain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 52,
+      "stack": [],
       "step": "POSTCOMBAT_MAIN",
       "turn": 2,
     },
@@ -7796,7 +7848,7 @@
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 44,
+      "seq": 53,
       "stack": [],
       "step": "POSTCOMBAT_MAIN",
       "turn": 2,
@@ -7952,797 +8004,14 @@
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 45,
-      "stack": [],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 3,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "PRECOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p5",
-              "name": "Plains",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Black Lotus",
-            },
-            {
-              "id": "p4",
-              "name": "Divination",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p6",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p26",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p27",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 50,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Island",
-              "summoning_sick": false,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p28",
-              "name": "Air Elemental",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Fact or Fiction",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Mana Drain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 50,
-      "stack": [
-        {
-          "controller": "TestPlayer",
-          "id": "p29",
-          "mana_cost": "{0}",
-          "name": "Black Lotus",
-        }
-      ],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 3,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "PRECOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p5",
-              "name": "Plains",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Black Lotus",
-            },
-            {
-              "id": "p4",
-              "name": "Divination",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p6",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p26",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p27",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 50,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Island",
-              "summoning_sick": false,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p28",
-              "name": "Air Elemental",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Fact or Fiction",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Mana Drain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
-      "seq": 51,
-      "stack": [
-        {
-          "controller": "TestPlayer",
-          "id": "p29",
-          "mana_cost": "{0}",
-          "name": "Black Lotus",
-        }
-      ],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 3,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "PRECOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p5",
-              "name": "Plains",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Black Lotus",
-            },
-            {
-              "id": "p4",
-              "name": "Divination",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p6",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p26",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p27",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 50,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p10",
-              "name": "Black Lotus",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            },
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Island",
-              "summoning_sick": false,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p28",
-              "name": "Air Elemental",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Fact or Fiction",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Mana Drain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 53,
-      "stack": [],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 3,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "PRECOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p5",
-              "name": "Plains",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Black Lotus",
-            },
-            {
-              "id": "p4",
-              "name": "Divination",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p6",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p26",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p27",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 50,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p10",
-              "name": "Black Lotus",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            },
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Island",
-              "summoning_sick": false,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p28",
-              "name": "Air Elemental",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Fact or Fiction",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Mana Drain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
-      "seq": 54,
-      "stack": [],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 3,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "COMBAT",
-      "players": [
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p5",
-              "name": "Plains",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Black Lotus",
-            },
-            {
-              "id": "p4",
-              "name": "Divination",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p6",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p26",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p27",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 50,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p10",
-              "name": "Black Lotus",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            },
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Island",
-              "summoning_sick": false,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p28",
-              "name": "Air Elemental",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Fact or Fiction",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Mana Drain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
       "seq": 57,
       "stack": [],
-      "step": "DECLARE_ATTACKERS",
+      "step": "PRECOMBAT_MAIN",
       "turn": 3,
     },
     {
       "active_player": "TestPlayer",
-      "phase": "COMBAT",
+      "phase": "PRECOMBAT_MAIN",
       "players": [
         {
           "battlefield": [
@@ -8823,14 +8092,6 @@
         },
         {
           "battlefield": [
-            {
-              "face_down": false,
-              "id": "p10",
-              "name": "Black Lotus",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            },
             {
               "face_down": false,
               "id": "p12",
@@ -8853,470 +8114,6 @@
             {
               "id": "p11",
               "name": "Fact or Fiction",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Mana Drain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
-      "seq": 58,
-      "stack": [],
-      "step": "DECLARE_ATTACKERS",
-      "turn": 3,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p5",
-              "name": "Plains",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Black Lotus",
-            },
-            {
-              "id": "p4",
-              "name": "Divination",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p6",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p26",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p27",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 50,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p10",
-              "name": "Black Lotus",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            },
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Island",
-              "summoning_sick": false,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p28",
-              "name": "Air Elemental",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Fact or Fiction",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Mana Drain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 59,
-      "stack": [],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 3,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p5",
-              "name": "Plains",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Black Lotus",
-            },
-            {
-              "id": "p4",
-              "name": "Divination",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p6",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p26",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p27",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 50,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p10",
-              "name": "Black Lotus",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            },
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Island",
-              "summoning_sick": false,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p28",
-              "name": "Air Elemental",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Mana Drain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 60,
-      "stack": [
-        {
-          "controller": "TestPlayer",
-          "id": "p30",
-          "mana_cost": "{3}{U}",
-          "name": "Fact or Fiction",
-        }
-      ],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 3,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p5",
-              "name": "Plains",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Black Lotus",
-            },
-            {
-              "id": "p4",
-              "name": "Divination",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p6",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p26",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p27",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 50,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p10",
-              "name": "Black Lotus",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            },
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Island",
-              "summoning_sick": false,
-              "tapped": true,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p28",
-              "name": "Air Elemental",
               "visible_to": [
                 "TestPlayer",
               ]
@@ -9360,17 +8157,17 @@
       "stack": [
         {
           "controller": "TestPlayer",
-          "id": "p30",
-          "mana_cost": "{3}{U}",
-          "name": "Fact or Fiction",
+          "id": "p29",
+          "mana_cost": "{0}",
+          "name": "Black Lotus",
         }
       ],
-      "step": "POSTCOMBAT_MAIN",
+      "step": "PRECOMBAT_MAIN",
       "turn": 3,
     },
     {
       "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
+      "phase": "PRECOMBAT_MAIN",
       "players": [
         {
           "battlefield": [
@@ -9456,175 +8253,23 @@
               "id": "p12",
               "name": "Island",
               "summoning_sick": false,
-              "tapped": true,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p28",
-              "name": "Air Elemental",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Island",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Mana Drain",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 65,
-      "stack": [
-        {
-          "controller": "TestPlayer",
-          "id": "p30",
-          "mana_cost": "{3}{U}",
-          "name": "Fact or Fiction",
-        }
-      ],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 3,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p5",
-              "name": "Plains",
-              "summoning_sick": true,
               "tapped": false,
               "token": false,
             }
           ],
           "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Black Lotus",
-            },
-            {
-              "id": "p4",
-              "name": "Divination",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p6",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p26",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p27",
-              "name": "Plains",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 50,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p12",
-              "name": "Island",
-              "summoning_sick": false,
-              "tapped": true,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-            }
-          ],
+          "graveyard": [],
           "hand": [
             {
               "id": "p28",
               "name": "Air Elemental",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Fact or Fiction",
               "visible_to": [
                 "TestPlayer",
               ]
@@ -9664,15 +8309,800 @@
         }
       ],
       "priority_player": "Opponent",
-      "seq": 66,
+      "seq": 62,
       "stack": [
         {
           "controller": "TestPlayer",
-          "id": "p30",
-          "mana_cost": "{3}{U}",
-          "name": "Fact or Fiction",
+          "id": "p29",
+          "mana_cost": "{0}",
+          "name": "Black Lotus",
         }
       ],
+      "step": "PRECOMBAT_MAIN",
+      "turn": 3,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "PRECOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p5",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Black Lotus",
+            },
+            {
+              "id": "p4",
+              "name": "Divination",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p26",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p27",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 50,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p10",
+              "name": "Black Lotus",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Island",
+              "summoning_sick": false,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p28",
+              "name": "Air Elemental",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Fact or Fiction",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Mana Drain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 64,
+      "stack": [],
+      "step": "PRECOMBAT_MAIN",
+      "turn": 3,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "PRECOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p5",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Black Lotus",
+            },
+            {
+              "id": "p4",
+              "name": "Divination",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p26",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p27",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 50,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p10",
+              "name": "Black Lotus",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Island",
+              "summoning_sick": false,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p28",
+              "name": "Air Elemental",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Fact or Fiction",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Mana Drain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 65,
+      "stack": [],
+      "step": "PRECOMBAT_MAIN",
+      "turn": 3,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "COMBAT",
+      "players": [
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p5",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Black Lotus",
+            },
+            {
+              "id": "p4",
+              "name": "Divination",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p26",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p27",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 50,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p10",
+              "name": "Black Lotus",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Island",
+              "summoning_sick": false,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p28",
+              "name": "Air Elemental",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Fact or Fiction",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Mana Drain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 68,
+      "stack": [],
+      "step": "DECLARE_ATTACKERS",
+      "turn": 3,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "COMBAT",
+      "players": [
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p5",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Black Lotus",
+            },
+            {
+              "id": "p4",
+              "name": "Divination",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p26",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p27",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 50,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p10",
+              "name": "Black Lotus",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Island",
+              "summoning_sick": false,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p28",
+              "name": "Air Elemental",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Fact or Fiction",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Mana Drain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 69,
+      "stack": [],
+      "step": "DECLARE_ATTACKERS",
+      "turn": 3,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p5",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Black Lotus",
+            },
+            {
+              "id": "p4",
+              "name": "Divination",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p26",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p27",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 50,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p10",
+              "name": "Black Lotus",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Island",
+              "summoning_sick": false,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p28",
+              "name": "Air Elemental",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Fact or Fiction",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Mana Drain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 70,
+      "stack": [],
       "step": "POSTCOMBAT_MAIN",
       "turn": 3,
     },
@@ -9761,20 +9191,23 @@
           "battlefield": [
             {
               "face_down": false,
+              "id": "p10",
+              "name": "Black Lotus",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "face_down": false,
               "id": "p12",
               "name": "Island",
               "summoning_sick": false,
-              "tapped": true,
+              "tapped": false,
               "token": false,
             }
           ],
           "exile": [],
-          "graveyard": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-            }
-          ],
+          "graveyard": [],
           "hand": [
             {
               "id": "p28",
@@ -9915,6 +9348,625 @@
           "battlefield": [
             {
               "face_down": false,
+              "id": "p10",
+              "name": "Black Lotus",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Island",
+              "summoning_sick": false,
+              "tapped": true,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p28",
+              "name": "Air Elemental",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Mana Drain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 72,
+      "stack": [
+        {
+          "controller": "TestPlayer",
+          "id": "p30",
+          "mana_cost": "{3}{U}",
+          "name": "Fact or Fiction",
+        }
+      ],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 3,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p5",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Black Lotus",
+            },
+            {
+              "id": "p4",
+              "name": "Divination",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p26",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p27",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 50,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Island",
+              "summoning_sick": false,
+              "tapped": true,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p28",
+              "name": "Air Elemental",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Mana Drain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 76,
+      "stack": [
+        {
+          "controller": "TestPlayer",
+          "id": "p30",
+          "mana_cost": "{3}{U}",
+          "name": "Fact or Fiction",
+        }
+      ],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 3,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p5",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Black Lotus",
+            },
+            {
+              "id": "p4",
+              "name": "Divination",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p26",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p27",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 50,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Island",
+              "summoning_sick": false,
+              "tapped": true,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p28",
+              "name": "Air Elemental",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Mana Drain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 77,
+      "stack": [
+        {
+          "controller": "TestPlayer",
+          "id": "p30",
+          "mana_cost": "{3}{U}",
+          "name": "Fact or Fiction",
+        }
+      ],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 3,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p5",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Black Lotus",
+            },
+            {
+              "id": "p4",
+              "name": "Divination",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p26",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p27",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 50,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p12",
+              "name": "Island",
+              "summoning_sick": false,
+              "tapped": true,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p28",
+              "name": "Air Elemental",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Island",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Mana Drain",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 82,
+      "stack": [
+        {
+          "controller": "TestPlayer",
+          "id": "p30",
+          "mana_cost": "{3}{U}",
+          "name": "Fact or Fiction",
+        }
+      ],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 3,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p5",
+              "name": "Plains",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Black Lotus",
+            },
+            {
+              "id": "p4",
+              "name": "Divination",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p6",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p26",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p27",
+              "name": "Plains",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 50,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
               "id": "p12",
               "name": "Island",
               "summoning_sick": false,
@@ -9931,7 +9983,7 @@
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 82,
+      "seq": 93,
       "stack": [],
       "step": "POSTCOMBAT_MAIN",
       "turn": 3,

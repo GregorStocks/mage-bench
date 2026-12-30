@@ -9,6 +9,7 @@ import mage.abilities.*;
 import mage.abilities.common.*;
 import mage.abilities.condition.Condition;
 import mage.abilities.costs.Cost;
+import mage.abilities.costs.common.RemoveCounterCost;
 import mage.abilities.dynamicvalue.DynamicValue;
 import mage.abilities.dynamicvalue.common.ColorsOfManaSpentToCastCount;
 import mage.abilities.effects.Effect;
@@ -17,11 +18,7 @@ import mage.abilities.effects.common.FightTargetsEffect;
 import mage.abilities.effects.common.InfoEffect;
 import mage.abilities.effects.common.counter.ProliferateEffect;
 import mage.abilities.effects.keyword.ScryEffect;
-import mage.abilities.hint.common.CitysBlessingHint;
-import mage.abilities.hint.common.CurrentDungeonHint;
-import mage.abilities.hint.common.InitiativeHint;
-import mage.abilities.hint.common.MonarchHint;
-import mage.abilities.hint.common.PlayersLeftRightHint;
+import mage.abilities.hint.common.*;
 import mage.abilities.keyword.*;
 import mage.cards.*;
 import mage.cards.decks.CardNameUtil;
@@ -58,16 +55,15 @@ import mage.verify.mtgjson.MtgJsonService;
 import mage.verify.mtgjson.MtgJsonSet;
 import mage.verify.mtgjson.SpellBookCardsPage;
 import mage.watchers.Watcher;
-import net.java.truevfs.access.TFile;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.log4j.Logger;
 import org.junit.Assert;
 import org.junit.Ignore;
 import org.junit.Test;
 import org.mage.plugins.card.dl.sources.ScryfallImageSupportCards;
+import org.mage.plugins.card.dl.sources.ScryfallImageSupportTokens;
 import org.reflections.Reflections;
 
-import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.*;
 import java.nio.charset.StandardCharsets;
@@ -79,6 +75,7 @@ import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * @author JayDi85
@@ -125,6 +122,7 @@ public class VerifyCardDataTest {
     private static final String SKIP_LIST_DOUBLE_RARE = "DOUBLE_RARE";
     private static final String SKIP_LIST_UNSUPPORTED_SETS = "UNSUPPORTED_SETS";
     private static final String SKIP_LIST_SCRYFALL_DOWNLOAD_SETS = "SCRYFALL_DOWNLOAD_SETS";
+    private static final String SKIP_LIST_SCRYFALL_DOWNLOAD_TOKENS = "SCRYFALL_DOWNLOAD_TOKENS";
     private static final String SKIP_LIST_WRONG_CARD_NUMBERS = "WRONG_CARD_NUMBERS";
     private static final String SKIP_LIST_SAMPLE_DECKS = "SAMPLE_DECKS";
     private static final List<String> evergreenKeywords = Arrays.asList(
@@ -176,13 +174,13 @@ public class VerifyCardDataTest {
         skipListAddName(SKIP_LIST_TYPE, "UNH", "Old Fogey"); // uses summon word as a joke card
         skipListAddName(SKIP_LIST_TYPE, "UND", "Old Fogey");
         skipListAddName(SKIP_LIST_TYPE, "UST", "capital offense"); // uses "instant" instead "Instant" as a joke card
-
+        skipListAddName(SKIP_LIST_TYPE, "TRK", "Culber and Stamets, Star-Crossed"); // TODO: Remove once MTGJson resyncs (Oct 30, 2026)
         // subtype
         // skipListAddName(SKIP_LIST_SUBTYPE, set, cardName);
         skipListAddName(SKIP_LIST_SUBTYPE, "UGL", "Miss Demeanor"); // uses multiple types as a joke card: Lady, of, Proper, Etiquette
         skipListAddName(SKIP_LIST_SUBTYPE, "UGL", "Elvish Impersonators"); // subtype is "Elves" pun
         skipListAddName(SKIP_LIST_SUBTYPE, "UND", "Elvish Impersonators");
-        subtypesToIgnore.add("Book"); // temporary
+        skipListAddName(SKIP_LIST_SUBTYPE, "TRK", "Culber and Stamets, Star-Crossed"); // TODO: Remove once MTGJson resyncs (Oct 30, 2026)
 
         // number
         // skipListAddName(SKIP_LIST_NUMBER, set, cardName);
@@ -193,6 +191,7 @@ public class VerifyCardDataTest {
 
         // missing abilities
         // skipListAddName(SKIP_LIST_MISSING_ABILITIES, set, cardName);
+        skipListAddName(SKIP_LIST_MISSING_ABILITIES, "MH1", "Icehide Golem"); // reminder text only, no abilities
 
         // double rare cards
         // skipListAddName(SKIP_LIST_DOUBLE_RARE, set, cardName);
@@ -271,6 +270,12 @@ public class VerifyCardDataTest {
 
         // scryfall download sets (missing from scryfall website)
         skipListAddName(SKIP_LIST_SCRYFALL_DOWNLOAD_SETS, "SWS"); // Star Wars
+        skipListAddName(SKIP_LIST_SCRYFALL_DOWNLOAD_SETS, "ATC"); // Arena Tutorial Cards
+
+        // scryfall download tokens (never printed on scryfall)
+        skipListAddName(SKIP_LIST_SCRYFALL_DOWNLOAD_TOKENS, "SWS"); // Star Wars
+        skipListAddName(SKIP_LIST_SCRYFALL_DOWNLOAD_TOKENS, "DMU", "Emblem Karn"); // #12287, never printed
+        skipListAddName(SKIP_LIST_SCRYFALL_DOWNLOAD_TOKENS, "PH17", "Emblem Inzerva"); // never printed
 
         // sample decks checking - some decks can contains unimplemented cards, so ignore it
         // file name must be related to sample-decks folder
@@ -354,6 +359,7 @@ public class VerifyCardDataTest {
         }
         System.out.printf("verify cards done%n");
 
+        checkMeldSetsConsistency(allCards);
         checkWrongAbilitiesTextEnd();
 
         printMessages(outputMessages);
@@ -787,11 +793,10 @@ public class VerifyCardDataTest {
 
     @Test
     @Ignore
-    public void test_checkWrongFullArtAndRetro() {
+    public void test_checkWrongCardFrames() {
         Collection<String> errorsList = new ArrayList<>();
         Collection<ExpansionSet> xmageSets = Sets.getInstance().values();
 
-        // CHECK: wrong card numbers
         for (ExpansionSet set : xmageSets) {
             if (skipListHaveName(SKIP_LIST_WRONG_CARD_NUMBERS, set.getCode())) {
                 continue;
@@ -801,6 +806,18 @@ public class VerifyCardDataTest {
                 MtgJsonCard jsonCard = MtgJsonService.cardFromSet(set.getCode(), card.getName(), card.getCardNumber());
                 if (jsonCard == null) {
                     continue;
+                }
+
+                // CHECK: must use future frame setting
+                if ("future".equals(jsonCard.frameVersion) && !card.isFutureFrame()) {
+                    errorsList.add("Error: card must use future art setting: "
+                            + set.getCode() + " - " + set.getName() + " - " + card.getName() + " - " + card.getCardNumber());
+                }
+
+                // CHECK: must not use future frame setting
+                if (!"future".equals(jsonCard.frameVersion) && card.isFutureFrame()) {
+                    errorsList.add("Error: card must NOT use future art setting: "
+                            + set.getCode() + " - " + set.getName() + " - " + card.getName() + " - " + card.getCardNumber());
                 }
 
                 // CHECK: full art lands must use full art setting
@@ -842,7 +859,7 @@ public class VerifyCardDataTest {
 
         printMessages(errorsList);
         if (errorsList.size() > 0) {
-            Assert.fail("Found wrong cards data in sets, errors: " + errorsList.size());
+            Assert.fail("Found wrong card frames, errors: " + errorsList.size());
         }
     }
 
@@ -852,25 +869,8 @@ public class VerifyCardDataTest {
         Collection<String> errorsList = new ArrayList<>();
 
         Collection<ExpansionSet> xmageSets = Sets.getInstance().values();
-        Set<String> scryfallSets = ScryfallImageSupportCards.getSupportedSets();
 
-        // CHECK: missing sets in supported list
-        for (ExpansionSet set : xmageSets) {
-            if (skipListHaveName(SKIP_LIST_SCRYFALL_DOWNLOAD_SETS, set.getCode())) {
-                continue;
-            }
-
-            if (!scryfallSets.contains(set.getCode())) {
-                errorsList.add("Error: scryfall download missing setting: " + set.getCode() + " - " + set.getName());
-            }
-        }
-
-        // CHECK: unknown sets in supported list
-        for (String scryfallCode : scryfallSets) {
-            if (xmageSets.stream().noneMatch(e -> e.getCode().equals(scryfallCode))) {
-                errorsList.add("Error: scryfall download unknown setting: " + scryfallCode);
-            }
-        }
+        // supported sets, direct download keys, and token links are checked by test_checkScryfallDownloadSettings
 
         // card numbers
         // all cards with non-ascii numbers must be downloaded by direct links (api)
@@ -920,8 +920,7 @@ public class VerifyCardDataTest {
             }
         }
 
-        // CHECK: unknown direct download links
-        // TODO: add same for tokens
+        // CHECK: unknown direct download links (token links are checked by test_checkScryfallDownloadSettings)
         for (Map.Entry<String, String> direct : ScryfallImageSupportCards.getDirectDownloadLinks().entrySet()) {
             // skip custom sets
             String setCode = ScryfallImageSupportCards.extractSetCodeFromDirectKey(direct.getKey());
@@ -944,6 +943,70 @@ public class VerifyCardDataTest {
         printMessages(errorsList);
         if (errorsList.size() > 0) {
             Assert.fail("Found scryfall download errors: " + errorsList.size());
+        }
+    }
+
+    @Test
+    public void test_checkScryfallDownloadSettings() {
+        Collection<String> errorsList = new ArrayList<>();
+
+        Collection<ExpansionSet> xmageSets = Sets.getInstance().values();
+        Set<String> scryfallSets = ScryfallImageSupportCards.getSupportedSets();
+
+        // CHECK: missing card sets in supported list
+        for (ExpansionSet set : xmageSets) {
+            if (skipListHaveName(SKIP_LIST_SCRYFALL_DOWNLOAD_SETS, set.getCode())) {
+                continue;
+            }
+            if (!scryfallSets.contains(set.getCode())) {
+                errorsList.add("Error: scryfall download missing setting: " + set.getCode() + " - " + set.getName());
+            }
+        }
+
+        // CHECK: unknown card sets in supported list
+        for (String scryfallCode : scryfallSets) {
+            if (xmageSets.stream().noneMatch(e -> e.getCode().equals(scryfallCode))) {
+                errorsList.add("Error: scryfall download unknown setting: " + scryfallCode);
+            }
+        }
+
+        // CHECK: unknown direct card download links (must match a card in XMage sets)
+        Set<String> allSetCardKeys = new LinkedHashSet<>();
+        for (ExpansionSet set : xmageSets) {
+            for (ExpansionSet.SetCardInfo card : set.getSetCardInfo()) {
+                allSetCardKeys.add(set.getCode() + "/" + card.getName() + "/" + card.getCardNumber());
+                allSetCardKeys.add(set.getCode() + "/" + card.getName());
+            }
+        }
+        for (Map.Entry<String, String> direct : ScryfallImageSupportCards.getDirectDownloadLinks().entrySet()) {
+            if (!allSetCardKeys.contains(direct.getKey())) {
+                errorsList.add("Error: scryfall download found unknown direct download link: " + direct.getKey() + " - " + direct.getValue());
+            }
+        }
+
+        // CHECK: missing and orphaned token download links
+        Map<String, String> scryfallTokenLinks = ScryfallImageSupportTokens.getTokenLinks();
+        Set<String> dbTokenKeys = new LinkedHashSet<>();
+        for (TokenInfo token : TokenRepository.instance.getAll()) {
+            String key = token.getSetCode() + "/" + token.getName()
+                    + (token.getImageNumber() != 0 ? "/" + token.getImageNumber() : "");
+            dbTokenKeys.add(key);
+            if (skipListHaveName(SKIP_LIST_SCRYFALL_DOWNLOAD_TOKENS, token.getSetCode(), token.getName())) {
+                continue;
+            }
+            if (!scryfallTokenLinks.containsKey(key)) {
+                errorsList.add("Error: scryfall download missing token link: " + key);
+            }
+        }
+        for (Map.Entry<String, String> entry : scryfallTokenLinks.entrySet()) {
+            if (!dbTokenKeys.contains(entry.getKey())) {
+                errorsList.add("Error: scryfall download found orphaned token link: " + entry.getKey() + " - " + entry.getValue());
+            }
+        }
+
+        printMessages(errorsList);
+        if (!errorsList.isEmpty()) {
+            Assert.fail("Found scryfall download settings errors: " + errorsList.size());
         }
     }
 
@@ -1024,6 +1087,9 @@ public class VerifyCardDataTest {
         ignoreBoosterSets.add("Zendikar Rising Expeditions"); // box toppers
         ignoreBoosterSets.add("March of the Machine: The Aftermath"); // epilogue boosters aren't for draft
         ignoreBoosterSets.add("Mystery Booster"); // temporary
+        ignoreBoosterSets.add("Mystery Booster Commander Edition"); // temporary - not enough info to collate and draft yet
+        ignoreBoosterSets.add("The Zeta Set"); // Secret Lair adjacent, not draftable
+        ignoreBoosterSets.add("Reality Fracture"); // newly added set, pending MTGJson updates
     }
 
     @Test
@@ -1213,6 +1279,14 @@ public class VerifyCardDataTest {
                 if (jsonSet.code.equals("OM1")) {
                     // TODO: Determine how to model this set, if at all.
                     // Wizards released this in lieu of SPM due to licensing issues. Almost mechannically identical, but with unique card names/art.
+                    return;
+                }
+                if (jsonSet.code.equals("BCHR")) {
+                    // Skip for now, not a real draft set over Chronicles
+                    return;
+                }
+                if (jsonSet.code.equals("FBB") || jsonSet.code.equals("4BB")) {
+                    // non-english sets
                     return;
                 }
                 // how-to fix: it's miss promo sets with boosters, so just add/generate it in most use cases
@@ -1429,6 +1503,87 @@ public class VerifyCardDataTest {
     }
 
     @Test
+    public void test_checkTokensDatabase() {
+        Collection<String> errorsList = new ArrayList<>();
+
+        Set<String> allSetCodes = Sets.getInstance().values().stream()
+                .map(ExpansionSet::getCode)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        allSetCodes.add(TokenRepository.XMAGE_TOKENS_SET_CODE);
+
+        Set<String> seenKeys = new LinkedHashSet<>();
+        Map<String, Set<String>> namesByClass = new LinkedHashMap<>();
+        Map<String, List<Integer>> imageNumbersBySetAndName = new LinkedHashMap<>();
+
+        for (TokenInfo token : TokenRepository.instance.getAll()) {
+            String key = token.getSetCode() + "/" + token.getName()
+                    + (token.getImageNumber() != 0 ? "/" + token.getImageNumber() : "");
+
+            // CHECK: wrong set codes in tokens-database.txt
+            if (!allSetCodes.contains(token.getSetCode())) {
+                errorsList.add("Error: tokens-database.txt contains unknown set code: " + key);
+            }
+
+            // CHECK: duplicate keys in tokens-database.txt
+            if (!seenKeys.add(key)) {
+                errorsList.add("Error: tokens-database.txt contains duplicate key: " + key);
+            }
+
+            if (token.getTokenType().equals(TokenType.XMAGE)) {
+                // CHECK: xmage's tokens must be downloadable
+                if (token.getDownloadUrl().isEmpty()) {
+                    errorsList.add("Error: xmage token must have download url: " + token.getName() + " - " + token.getImageNumber());
+                }
+                continue;
+            }
+
+            // CHECK: referenced token/emblem/plane/dungeon class must exist
+            try {
+                Class.forName(token.getFullClassFileName());
+            } catch (ClassNotFoundException e) {
+                errorsList.add("Error: tokens-database.txt references missing class: " + key + " -> " + token.getFullClassFileName());
+            }
+
+            namesByClass.computeIfAbsent(token.getFullClassFileName(), k -> new LinkedHashSet<>())
+                    .add(token.getName());
+            imageNumbersBySetAndName.computeIfAbsent(token.getSetCode() + "/" + token.getName(), k -> new ArrayList<>())
+                    .add(token.getImageNumber());
+        }
+
+        // CHECK: token and class names must be same in all sets
+        for (Map.Entry<String, Set<String>> entry : namesByClass.entrySet()) {
+            if (entry.getValue().size() > 1) {
+                errorsList.add("Error: tokens-database.txt contains different names for same class: "
+                        + entry.getKey() + " - " + String.join(", ", entry.getValue()));
+            }
+        }
+
+        // CHECK: image numbering in tokens-database.txt (empty for single entry, 1..N for multiple)
+        for (Map.Entry<String, List<Integer>> entry : imageNumbersBySetAndName.entrySet()) {
+            List<Integer> nums = new ArrayList<>(entry.getValue());
+            Collections.sort(nums);
+            if (nums.size() == 1) {
+                if (nums.get(0) != 0) {
+                    errorsList.add("Error: tokens-database.txt single entry must omit image number: " + entry.getKey() + " -> " + nums);
+                }
+            } else {
+                List<Integer> expected = new ArrayList<>();
+                for (int i = 1; i <= nums.size(); i++) {
+                    expected.add(i);
+                }
+                if (!nums.equals(expected)) {
+                    errorsList.add("Error: tokens-database.txt multiple entries must be numbered 1.." + nums.size() + ": " + entry.getKey() + " -> " + nums);
+                }
+            }
+        }
+
+        printMessages(errorsList);
+        if (!errorsList.isEmpty()) {
+            Assert.fail("Found tokens database errors: " + errorsList.size());
+        }
+    }
+
+    @Test
     @Ignore  // TODO: enable test after massive token fixes
     public void test_checkMissingTokenData() {
 
@@ -1450,11 +1605,6 @@ public class VerifyCardDataTest {
                 privateTokens.add(tokenClass);
             }
         }
-        // xmage sets
-        Set<String> allSetCodes = Sets.getInstance().values().stream().map(ExpansionSet::getCode).collect(Collectors.toSet());
-        allSetCodes.add(TokenRepository.XMAGE_TOKENS_SET_CODE); // reminder tokens
-
-
         // tok file's data
         List<TokenInfo> tokFileTokens = TokenRepository.instance.getAll();
         LinkedHashMap<String, String> tokDataClassesIndex = new LinkedHashMap<>();
@@ -1572,13 +1722,7 @@ public class VerifyCardDataTest {
             }
         }
 
-        // CHECK: wrong set codes in tok-data
-        tokDataTokensBySetIndex.forEach((setCode, setTokens) -> {
-            if (!allSetCodes.contains(setCode)) {
-                errorsList.add("error, tokens-database.txt contains unknown set code: "
-                        + setCode + " - " + setTokens.stream().map(TokenInfo::getName).collect(Collectors.joining(", ")));
-            }
-        });
+        // unknown set codes, duplicate keys, missing classes, class-name consistency, and XMAGE tokens are checked by test_checkTokensDatabase
 
         // CHECK: find possible sets without tokens
         List<Card> cardsList = new ArrayList<>(CardScanner.getAllCards());
@@ -1656,39 +1800,6 @@ public class VerifyCardDataTest {
             }
         });
 
-        // CHECK: token and class names must be same in all sets
-        TokenRepository.instance.getAllByClassName().forEach((className, list) -> {
-            // ignore reminder tokens
-            Set<String> names = list.stream()
-                    .filter(token -> !token.getTokenType().equals(TokenType.XMAGE))
-                    .map(TokenInfo::getName)
-                    .collect(Collectors.toSet());
-            if (names.size() > 1) {
-                errorsList.add("error, tokens-database.txt contains different names for same class: "
-                        + className + " - " + String.join(", ", names));
-            }
-        });
-
-        Set<String> usedNames = new HashSet<>();
-        TokenRepository.instance.getByType(TokenType.XMAGE).forEach(token -> {
-            // CHECK: xmage's tokens must be unique
-            // how-to fix: edit TokenRepository->loadXmageTokens
-            String needName = String.format("%s.%d", token.getName(), token.getImageNumber());
-            if (usedNames.contains(needName)) {
-                errorsList.add("error, xmage token's name and image number must be unique: "
-                        + token.getName() + " - " + token.getImageNumber());
-            } else {
-                usedNames.add(needName);
-            }
-
-            // CHECK: xmage's tokens must be downloadable
-            // how-to fix: edit TokenRepository->loadXmageTokens
-            if (token.getDownloadUrl().isEmpty()) {
-                errorsList.add("error, xmage token's must have download url: "
-                        + token.getName() + " - " + token.getImageNumber());
-            }
-        });
-
         // TODO: all sets must have full tokens data in tok file (token in every set)
         // 1. Download scryfall tokens list: https://api.scryfall.com/cards/search?q=t:token
         // 2. Proccess each token with all prints: read "prints_search_uri" field from token data and go to link like
@@ -1737,6 +1848,11 @@ public class VerifyCardDataTest {
                 if (plane.getPlaneType() == null) {
                     errorsList.add("Error: plane must have plane type: " + className + " from " + planeClass.getName());
                 }
+
+                // 5. must have frame style (GUI can't render an object without it)
+                if (plane.getFrameStyle() == null) {
+                    errorsList.add("Error: plane must have frame style: " + className + " from " + planeClass.getName());
+                }
             } catch (Throwable e) {
                 errorsList.add("Error: can't create plane with default constructor: " + className + " from " + planeClass.getName());
             }
@@ -1778,6 +1894,11 @@ public class VerifyCardDataTest {
             Dungeon dungeon;
             try {
                 dungeon = (Dungeon) createNewObject(dungeonClass);
+
+                // 4. must have frame style (GUI can't render an object without it)
+                if (dungeon.getFrameStyle() == null) {
+                    errorsList.add("Error: dungeon must have frame style: " + className + " from " + dungeonClass.getName());
+                }
             } catch (Throwable e) {
                 errorsList.add("Error: can't create dungeon with default constructor: " + className + " from " + dungeonClass.getName());
             }
@@ -1834,6 +1955,11 @@ public class VerifyCardDataTest {
                 } catch (Throwable e) {
                     e.printStackTrace();
                     errorsList.add("Error: can't setup emblem's image data - make sure tokens-database.txt has it: " + className + " from " + emblemClass.getName());
+                }
+
+                // 5. must have frame style (GUI can't render an object without it)
+                if (emblem.getFrameStyle() == null) {
+                    errorsList.add("Error: emblem must have frame style: " + className + " from " + emblemClass.getName());
                 }
             } catch (Throwable e) {
                 e.printStackTrace();
@@ -1941,6 +2067,7 @@ public class VerifyCardDataTest {
             checkTypes(card, ref);
             checkColors(card, ref);
             checkRarityAndBasicLands(card, ref);
+            checkMeldCard(card, ref);
             checkMissingAbilities(card, ref);
             checkWrongSymbolsInRules(card);
             if (CHECK_FILTER_FIELDS) {
@@ -2286,11 +2413,23 @@ public class VerifyCardDataTest {
         return false;
     }
 
+    /**
+     * Effect fields can be declared by a superclass (the boost and ability-gain families keep theirs on a
+     * shared base), so getDeclaredFields alone would miss them.
+     */
+    static Stream<Field> declaredFieldsIncludingSuperclasses(Class<?> type) {
+        Stream<Field> fields = Stream.empty();
+        for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
+            fields = Stream.concat(fields, Arrays.stream(current.getDeclaredFields()));
+        }
+        return fields;
+    }
+
     boolean recursiveTargetEffectCheck(Effect effect, int depth) {
         if (depth < 0) {
             return false;
         }
-        return Arrays.stream(effect.getClass().getDeclaredFields())
+        return declaredFieldsIncludingSuperclasses(effect.getClass())
                 .anyMatch(f -> {
                     f.setAccessible(true);
                     try {
@@ -2383,6 +2522,116 @@ public class VerifyCardDataTest {
         return true;
     }
 
+    private static List<String> getRulesForReferenceFace(Card card) {
+        // Multipart spell options are verified separately. Compare only the
+        // main face here, regardless of how its combined rules are displayed.
+        return card instanceof CardWithSpellOption
+                ? ((CardWithSpellOption) card).getSharedRules(null)
+                : card.getRules();
+    }
+
+    private void checkMeldCard(Card card, MtgJsonCard ref) {
+        if ("meld".equals(ref.layout)) {
+
+            // check back side
+            if ("b".equals(ref.side)) {
+                if (!(card instanceof MeldCard)) {
+                    fail(card, "meld", "melded back card must extend MeldCard");
+                }
+                if (!card.isNightCard()) {
+                    fail(card, "meld", "melded back card must be nightCard = true");
+                }
+                return;
+            }
+
+            // check front side
+            if (card instanceof MeldCard) {
+                fail(card, "meld", "meld front half must not extend MeldCard");
+            }
+            if (card.getMeldsToClazz() == null) {
+                fail(card, "meld", "meld front half is missing meldsToClazz");
+                return;
+            }
+
+            // check settings
+            MeldCard meldToCard = card.getMeldsToCard();
+            if (meldToCard == null) {
+                fail(card, "meld", "meld front half failed to init meldsToCard for " + card.getMeldsToClazz().getSimpleName());
+                return;
+            }
+            if (!card.getMeldsToClazz().equals(meldToCard.getClass())) {
+                fail(card, "meld", "meldsToCard class mismatch: " + meldToCard.getClass().getSimpleName()
+                        + " != " + card.getMeldsToClazz().getSimpleName());
+            }
+            String fullName = ref.getNameAsASCII();
+            if (fullName != null && fullName.contains(" // ")) {
+                String expectedMeldedName = fullName.substring(fullName.indexOf(" // ") + 4);
+                if (!expectedMeldedName.equals(meldToCard.getName())) {
+                    fail(card, "meld", "wrong meldsToClazz: got " + meldToCard.getName()
+                            + ", expected " + expectedMeldedName);
+                }
+            }
+            return;
+        }
+
+        // check wrong usage
+        if (card instanceof MeldCard) {
+            fail(card, "meld", "non-meld card must not extend MeldCard");
+        }
+        if (card.getMeldsToClazz() != null) {
+            fail(card, "meld", "non-meld card must not set meldsToClazz: " + card.getMeldsToClazz().getSimpleName());
+        }
+    }
+
+    private void checkMeldSetsConsistency(List<Card> allCards) {
+        // make sure set contains all cards and parts
+        Map<String, List<Card>> meldCardsBySet = new LinkedHashMap<>();
+        for (Card card : allCards) {
+            if (card instanceof MeldCard || card.getMeldsToClazz() != null) {
+                meldCardsBySet.computeIfAbsent(card.getExpansionSetCode(), k -> new ArrayList<>()).add(card);
+            }
+        }
+
+        for (List<Card> setCards : meldCardsBySet.values()) {
+            for (Card card : setCards) {
+                if (card.getMeldsToClazz() != null) {
+                    boolean hasMeldedCardInSet = setCards.stream()
+                            .anyMatch(other -> other.getClass().equals(card.getMeldsToClazz()));
+                    if (!hasMeldedCardInSet) {
+                        fail(card, "meld", "meldsToClazz " + card.getMeldsToClazz().getSimpleName() + " is not registered in the same set");
+                    }
+
+                    List<Card> partners = setCards.stream()
+                            .filter(other -> other != card && card.meldsWith(other))
+                            .collect(Collectors.toList());
+                    if (partners.isEmpty()) {
+                        fail(card, "meld", "no meld partner found in the same set (check meldsWithClazz)");
+                    }
+                    for (Card partner : partners) {
+                        if (!partner.meldsWith(card)) {
+                            fail(card, "meld", "asymmetric meldsWithClazz with " + partner.getName());
+                        }
+                        if (!Objects.equals(partner.getMeldsToClazz(), card.getMeldsToClazz())) {
+                            fail(card, "meld", "meldsToClazz mismatch with partner " + partner.getName()
+                                    + ": " + card.getMeldsToClazz().getSimpleName()
+                                    + " != " + (partner.getMeldsToClazz() == null ? "null" : partner.getMeldsToClazz().getSimpleName()));
+                        }
+                    }
+                } else if (card instanceof MeldCard) {
+                    long frontHalfClasses = setCards.stream()
+                            .filter(other -> card.getClass().equals(other.getMeldsToClazz()))
+                            .map(Object::getClass)
+                            .distinct()
+                            .count();
+                    if (frontHalfClasses != 2) {
+                        fail(card, "meld", "expected 2 front-half card classes melding into " + card.getName()
+                                + " in the same set, found " + frontHalfClasses);
+                    }
+                }
+            }
+        }
+    }
+
     private void checkMissingAbilities(Card card, MtgJsonCard ref) {
         if (skipListHaveName(SKIP_LIST_MISSING_ABILITIES, card.getExpansionSetCode(), card.getName())) {
             return;
@@ -2394,7 +2643,7 @@ public class VerifyCardDataTest {
         }
 
         String refLowerText = ref.text.toLowerCase(Locale.ENGLISH);
-        String cardLowerText = String.join("\n", card.getRules()).toLowerCase(Locale.ENGLISH);
+        String cardLowerText = String.join("\n", getRulesForReferenceFace(card)).toLowerCase(Locale.ENGLISH);
 
         // special check: kicker ability must be in rules
         if (card.getAbilities().containsClass(MultikickerAbility.class) && card.getRules().stream().noneMatch(rule -> rule.contains("Multikicker"))) {
@@ -2442,6 +2691,19 @@ public class VerifyCardDataTest {
         // special check: legendary spells need to have legendary spell ability
         if (card.isLegendary() && !card.isPermanent() && !card.getAbilities().containsClass(LegendarySpellAbility.class)) {
             fail(card, "abilities", "legendary nonpermanent cards need to have LegendarySpellAbility");
+        }
+
+        // special check: spectacle copies the main spell ability, so it must be added after all spell ability effects, targets, and modes
+        for (Ability ability : card.getAbilities()) {
+            if (ability instanceof SpectacleAbility) {
+                SpellAbility mainSpell = card.getSpellAbility();
+                if (mainSpell == null
+                        || ability.getEffects().size() != mainSpell.getEffects().size()
+                        || ability.getTargets().size() != mainSpell.getTargets().size()
+                        || ability.getModes().size() != mainSpell.getModes().size()) {
+                    fail(card, "abilities", "SpectacleAbility must be added after all spell ability effects, targets, and modes");
+                }
+            }
         }
 
         // special check: some new creature's ETB must use When this creature enters instead When {this} enters
@@ -2578,9 +2840,6 @@ public class VerifyCardDataTest {
             String preparedRefText = refLowerText.replaceAll("\\([^)]+\\)", ""); // Remove reminder text
             int refTargetCount = (preparedRefText.length() - preparedRefText.replace("target", "").length());
             String preparedRuleText = cardLowerText.replaceAll("\\([^)]+\\)", "");
-            if (!ref.subtypes.contains("Adventure") && !ref.subtypes.contains("Omen")) {
-                preparedRuleText = preparedRuleText.replaceAll("^(adventure|omen).*", "");
-            }
             int cardTargetCount = (preparedRuleText.length() - preparedRuleText.replace("target", "").length());
             if (refTargetCount != cardTargetCount) {
                 fail(card, "abilities", "target count text discrepancy: " + (refTargetCount / 6) + " in reference but " + (cardTargetCount / 6) + " in card.");
@@ -2658,6 +2917,36 @@ public class VerifyCardDataTest {
                 fail(card, "abilities", "wrong target tags: miss tag in one of the targets, current list: " + tags);
             }
         });
+
+        // special check: remove counters cost max targets should be min 1, max equal to number of counters to remove
+        // https://github.com/magefree/mage/pull/16089
+        card.getAbilities().stream().forEach(ability -> {
+            ability.getCosts().stream().filter(RemoveCounterCost.class::isInstance).map(RemoveCounterCost.class::cast).forEach(cost -> {
+                cost.getTargets().stream().forEach(target -> {
+                    if (target.getMinNumberOfTargets() != 1) {
+                        fail(card, "abilities", "RemoveCounterCost min targets should be 1");
+                    }
+                    if (target.getMaxNumberOfTargets() != cost.getCountersToRemove()) {
+                        fail(card, "abilities", "RemoveCounterCost max targets should be equal to number of counters to remove");
+                    }
+                });
+            });
+        });
+
+        // special check: effects must not implement MageSingleton (reason: it's uses target pointer and other data modifications)
+        card.getAbilities().stream()
+                .flatMap(ability -> Stream.concat(Stream.of(ability), ability.getSubAbilities().stream()))
+                .flatMap(ability -> ability.getModes().values().stream())
+                .flatMap(mode -> mode.getEffects().stream())
+                .filter(MageSingleton.class::isInstance)
+                .forEach(effect -> fail(card, "abilities", "Effect must not implement MageSingleton: " + effect.getClass().getSimpleName()));
+
+        // special check: MageSingleton abilities must be StaticAbility to make sure no modifications between game states
+        card.getAbilities().stream()
+                .flatMap(ability -> Stream.concat(Stream.of(ability), ability.getSubAbilities().stream()))
+                .filter(MageSingleton.class::isInstance)
+                .filter(ability -> !(ability instanceof StaticAbility))
+                .forEach(ability -> fail(card, "abilities", "MageSingleton ability must extend StaticAbility: " + ability.getClass().getSimpleName()));
 
         // spells have only 1 ability
         if (card.isInstantOrSorcery()) {
@@ -3022,6 +3311,31 @@ public class VerifyCardDataTest {
         // planeswalker fix [-7]: xxx
         refText = refText.replaceAll("\\[([\\−\\+]?\\d*)\\]\\: ", "$1: ").replaceAll("\\[\\−X\\]\\: ", "-X: ");
 
+        // station fix
+        // mtgjson:
+        // - keeps the level in the first ability line and the P/T in the card's fields.
+        // - "STATION 12+\n0/8\nFlying"
+        // xmage:
+        // - shows each station level as a separate line, the P/T of a creature level as a line too
+        // - "12+ | Flying" with P/T 0/8 and "It's an artifact creature at 12+."
+        if (card.getAbilities().containsClass(StationAbility.class)) {
+            refText = refText.replaceAll("(?m)^(\\d+)\\+ \\| ", "STATION $1+\n");
+            Matcher creatureLevel = Pattern.compile("It's an artifact creature at (\\d+)\\+").matcher(refText);
+            if (creatureLevel.find() && ref.power != null && ref.toughness != null) {
+                String levelLine = "STATION " + creatureLevel.group(1) + "+\n";
+                refText = refText.replace(levelLine, levelLine + ref.power + "/" + ref.toughness + "\n");
+            } else if (ref.power != null && ref.toughness != null) {
+                // printed without reminder text: the P/T box belongs to the only station symbol
+                Matcher levels = Pattern.compile("(?m)^STATION \\d+\\+\n").matcher(refText);
+                if (levels.find()) {
+                    String levelLine = levels.group();
+                    if (!levels.find()) {
+                        refText = refText.replace(levelLine, levelLine + ref.power + "/" + ref.toughness + "\n");
+                    }
+                }
+            }
+        }
+
         // evergreen keyword fix
         for (String s : refText.replaceAll(" \\(.+?\\)", "").split("[\\$\\\n]")) {
             if (Arrays
@@ -3048,6 +3362,9 @@ public class VerifyCardDataTest {
 
         // remove unnecessary reminder text
         refText = refText.replaceAll("^\\(.+(can be paid with|ransforms from|represents).+\\)\n", "");
+
+        // vengeance fix: mtgjson keeps the reminder text of a vengeance spell as a separate line
+        refText = refText.replaceAll("^\\(Cast only from your graveyard\\. Then exile it\\.\\)\n", "");
 
         // mana ability fix
         // Current implementation makes one Activated Ability per kind of color.
@@ -3092,11 +3409,27 @@ public class VerifyCardDataTest {
                         refRules[i];
             }
         }
+        if (ref.subtypes.contains("Vengeance")) {
+            for (int i = 0; i < refRules.length; i++) {
+                refRules[i] = "Vengeance " +
+                        ref.types.get(0) + " - " +
+                        ref.faceName + ' ' +
+                        ref.manaCost + " - " +
+                        refRules[i];
+            }
+        }
+        if (card instanceof PrepareSpellCard) {
+            // prepare spells aren't a subtype in mtgjson, so detect by our own card class instead
+            for (int i = 0; i < refRules.length; i++) {
+                refRules[i] = ref.types.get(0) + " - " +
+                        ref.faceName + ' ' +
+                        ref.manaCost + " - " +
+                        refRules[i];
+            }
+        }
 
-        String[] cardRules = card
-                .getRules()
+        String[] cardRules = getRulesForReferenceFace(card)
                 .stream()
-                .filter(s -> !(card instanceof CardWithSpellOption) || !(s.startsWith("Adventure ") || s.startsWith("Omen ")))
                 .collect(Collectors.joining("\n"))
                 .replace("<br>", "\n")
                 .replace("<br/>", "\n")
@@ -3458,19 +3791,17 @@ public class VerifyCardDataTest {
 
     @Test
     public void test_checkCardRatingConsistency() {
-        // all cards with same name must have same rating (see RateCard.rateCard)
+        // all cards with same name in same set must have same rating (see RateCard.rateCard)
         // cards rating must be consistency (same) for card sorting
+        // warning, draft rating is a card place among the cards of one set, so diff sets can have diff ratings
         List<Card> cardsList = new ArrayList<>(CardScanner.getAllCards());
         Map<String, Integer> cardRates = new HashMap<>();
         for (Card card : cardsList) {
             int curRate = RateCard.rateCard(card, Collections.emptyList(), false);
-            int prevRate = cardRates.getOrDefault(card.getName(), 0);
-            if (prevRate == 0) {
-                cardRates.putIfAbsent(card.getName(), curRate);
-            } else {
-                if (curRate != prevRate) {
-                    Assert.fail("Card with same name have different ratings: " + card.getName());
-                }
+            String key = card.getExpansionSetCode() + " - " + card.getName();
+            Integer prevRate = cardRates.putIfAbsent(key, curRate);
+            if (prevRate != null && curRate != prevRate) {
+                Assert.fail("Card with same name in same set have different ratings: " + key);
             }
         }
     }
@@ -3659,6 +3990,37 @@ public class VerifyCardDataTest {
         );
     }
 
+    private static String normalizeCommanderBracketCardName(String rawName) {
+        String normalized = CardNameUtil.normalizeCardName(rawName).trim();
+        CardInfo cardInfo = CardRepository.instance.findCard(normalized, true);
+        return cardInfo != null ? cardInfo.getName() : normalized;
+    }
+
+    @Test
+    public void test_checkCommanderBracketsCardNameNormalize() {
+        CardScanner.scan();
+
+        // unicode names -> ASCII XMage names
+        Assert.assertEquals("Eomer, Marshal of Rohan", normalizeCommanderBracketCardName("\u00c9omer, Marshal of Rohan"));
+        Assert.assertEquals("Oath of Lim-Dul", normalizeCommanderBracketCardName("Oath of Lim-D\u00fbl"));
+        Assert.assertEquals("Gilraen, Dunedain Protector", normalizeCommanderBracketCardName("Gilraen, D\u00fanedain Protector"));
+        Assert.assertEquals("Haldir, Lorien Lieutenant", normalizeCommanderBracketCardName("Haldir, L\u00f3rien Lieutenant"));
+
+        // split and room cards keep full "A // B" name
+        Assert.assertEquals("Beck // Call", normalizeCommanderBracketCardName("Beck // Call"));
+        Assert.assertEquals("Mirror Room // Fractured Realm", normalizeCommanderBracketCardName("Mirror Room // Fractured Realm"));
+
+        // TDFC, MDFC, adventure, prepare, and flip cards resolve to XMage main card name
+        Assert.assertEquals("Growing Rites of Itlimoc", normalizeCommanderBracketCardName("Growing Rites of Itlimoc // Itlimoc, Cradle of the Sun"));
+        Assert.assertEquals("Glasspool Mimic", normalizeCommanderBracketCardName("Glasspool Mimic // Glasspool Shore"));
+        Assert.assertEquals("Virtue of Loyalty", normalizeCommanderBracketCardName("Virtue of Loyalty // Ardenvale Fealty"));
+        Assert.assertEquals("Emeritus of Abundance", normalizeCommanderBracketCardName("Emeritus of Abundance // Regrowth"));
+        Assert.assertEquals("Sasaya, Orochi Ascendant", normalizeCommanderBracketCardName("Sasaya, Orochi Ascendant // Sasaya's Essence"));
+
+        // unimplemented card fallback still normalizes unicode to ASCII
+        Assert.assertEquals("Unknown E Card", normalizeCommanderBracketCardName("Unknown \u00c9 Card"));
+    }
+
     /**
      * Helper test to download infinite combos data and prepare it to use in Commander Brackets score system
      * <p>
@@ -3667,12 +4029,25 @@ public class VerifyCardDataTest {
     @Ignore
     @Test
     public void downloadAndPrepareCommanderBracketsData() {
+        // workaround to run verify test from IDE or from maven's project root folder
+        Path destPath = Paths.get("Mage", "src", "main", "resources", "brackets", "infinite-combos.txt");
+        if (!Files.exists(destPath)) {
+            destPath = Paths.get("..", "Mage", "src", "main", "resources", "brackets", "infinite-combos.txt");
+        }
+        if (!Files.exists(destPath)) {
+            System.out.println("Can't find dest file " + destPath.toAbsolutePath().normalize());
+            return;
+        }
+
+        CardScanner.scan();
+
         // download data
         // load data by pages, max limit = 100, no needs to setup it, ~2000 combos or 20 pages
         String nextUrl = "https://backend.commanderspellbook.com/variants?format=json&group_by_combo=true&ordering=created&q=cards%3D2+result%3Ainfinite";
         SpellBookCardsPage page;
         int pageNumber = 0;
-        List<String> allCombos = new ArrayList<>();
+        Set<String> uniqueCombos = new HashSet<>();
+        Set<String> nonAsciiErrors = new LinkedHashSet<>();
         while (nextUrl != null && !nextUrl.isEmpty()) {
             pageNumber++;
             System.out.println("downloading page " + pageNumber);
@@ -3688,28 +4063,44 @@ public class VerifyCardDataTest {
                     return;
                 }
                 // Stella Lee, Wild Card - can generate infinite combo by itself, so allow 1 card
-                String card1 = combo.uses.get(0).card.name;
-                String card2 = combo.uses.size() == 1 ? card1 : combo.uses.get(1).card.name;
-                if (card1 != null && card2 != null) {
-                    allCombos.add(String.format("%s@%s", card1, card2));
+                String rawCard1 = combo.uses.get(0).card.name;
+                String rawCard2 = combo.uses.size() == 1 ? rawCard1 : combo.uses.get(1).card.name;
+                if (rawCard1 != null && rawCard2 != null) {
+                    String card1 = normalizeCommanderBracketCardName(rawCard1);
+                    String card2 = normalizeCommanderBracketCardName(rawCard2);
+                    if (!CharMatcher.ascii().matchesAllOf(card1)) {
+                        // how-to fix: add new unicode symbol in CardNameUtil.normalizeCardName
+                        nonAsciiErrors.add("Error: non-ascii combo card name: " + card1 + " (source: " + rawCard1 + ")");
+                    }
+                    if (!CharMatcher.ascii().matchesAllOf(card2)) {
+                        nonAsciiErrors.add("Error: non-ascii combo card name: " + card2 + " (source: " + rawCard2 + ")");
+                    }
+                    if (card1.compareTo(card2) > 0) {
+                        String tmp = card1;
+                        card1 = card2;
+                        card2 = tmp;
+                    }
+                    uniqueCombos.add(String.format("%s@%s", card1, card2));
                 }
             });
 
             nextUrl = page.next;
         }
 
-        // save results (run from Mage.Verify)
-        File destFile = new TFile("..\\Mage\\src\\main\\resources\\brackets\\infinite-combos.txt");
-        if (!destFile.exists()) {
-            System.out.println("Can't find dest file " + destFile);
-            return;
+        if (!nonAsciiErrors.isEmpty()) {
+            printMessages(nonAsciiErrors);
+            Assert.fail("Commander brackets: found " + nonAsciiErrors.size() + " non-ascii card names, update CardNameUtil.normalizeCardName");
         }
+
+        // sort pairs and list alphabetically with deduplication for stable diffs across updates
+        List<String> allCombos = new ArrayList<>(uniqueCombos);
+        Collections.sort(allCombos);
 
         List<String> infiniteCombosRes;
         try {
-            infiniteCombosRes = Files.readAllLines(destFile.toPath(), StandardCharsets.UTF_8);
+            infiniteCombosRes = Files.readAllLines(destPath, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            System.out.println("Can't read file " + destFile + " " + e);
+            System.out.println("Can't read file " + destPath.toAbsolutePath().normalize() + " " + e);
             return;
         }
 
@@ -3722,12 +4113,12 @@ public class VerifyCardDataTest {
         infiniteCombosRes.add(String.format("# Source: %s", "https://commanderspellbook.com"));
         infiniteCombosRes.add(String.format("# Updated: %s", LocalDate.now().format(DateTimeFormatter.ISO_DATE)));
         infiniteCombosRes.add(String.format("# Found: %d", allCombos.size()));
-        infiniteCombosRes.addAll(allCombos); // do not sort, all new combos will be added to the end due spell book default order
+        infiniteCombosRes.addAll(allCombos);
 
         try {
-            Files.write(destFile.toPath(), infiniteCombosRes, StandardCharsets.UTF_8);
+            Files.write(destPath, (String.join("\n", infiniteCombosRes) + "\n").getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            System.out.println("Can't write file " + destFile + " " + e);
+            System.out.println("Can't write file " + destPath.toAbsolutePath().normalize() + " " + e);
             return;
         }
 

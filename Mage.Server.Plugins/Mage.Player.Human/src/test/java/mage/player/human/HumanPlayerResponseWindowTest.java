@@ -18,6 +18,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 class HumanPlayerResponseWindowTest {
 
     @Test
+    void openingNextPromptClearsOldAnswersButPreservesPendingConcession() {
+        PlayerResponse response = new PlayerResponse();
+        response.setBoolean(false);
+        response.setAsyncWantConcede();
+        assertThat(response.hasAnswer()).isTrue();
+
+        response.resetAnswers();
+
+        assertThat(response.hasAnswer()).isFalse();
+        assertThat(response.getAsyncWantConcede()).isTrue();
+        response.resetAsyncWantConcede();
+        assertThat(response.hasAsyncCommand()).isFalse();
+    }
+
+    @Test
     void acceptsResponseThatArrivesBeforeWaitForResponseStarts() throws Exception {
         TestHumanPlayer player = new TestHumanPlayer();
         setIntField(player, "RESPONSE_WAITING_TIME_SECS", 0);

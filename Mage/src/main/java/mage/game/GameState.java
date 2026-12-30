@@ -22,7 +22,6 @@ import mage.game.events.*;
 import mage.game.permanent.Battlefield;
 import mage.game.permanent.Permanent;
 import mage.game.permanent.PermanentCard;
-import mage.game.permanent.PermanentToken;
 import mage.game.stack.SpellStack;
 import mage.game.stack.StackObject;
 import mage.game.turn.Phase;
@@ -46,7 +45,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * @author BetaSteward_at_googlemail.com
+ * @author BetaSteward_at_googlemail.com, JayDi85
  * <p>
  * since at any time the game state may be copied and restored you cannot rely
  * on any object maintaining it's instance it then becomes necessary to only
@@ -109,10 +108,15 @@ public class GameState implements Serializable, Copyable<GameState> {
     private int permanentOrderNumber;
     private final Map<UUID, FilterCreaturePermanent> usePowerInsteadOfToughnessForDamageLethalityFilters = new HashMap<>();
     private Set<MageObjectReference> commandersToStay = new HashSet<>(); // commanders that do not go back to command zone
+    // 605.3c Once a player begins to activate a mana ability, that ability can't be activated again until it has resolved.
+    private Set<String> activatingManaAbilities = new HashSet<>();
     private boolean manaBurn = false;
     private boolean hasDayNight = false;
     private boolean isDaytime = true;
     private boolean reverseTurnOrder = false;
+
+    // 800.4i: read-only Game snapshots captured immediately before each player left the game
+    private Map<UUID, Game> leftPlayersGames = new HashMap<>();
 
     private int applyEffectsCounter; // Upcounting number of each applyEffects execution
 
@@ -141,7 +145,7 @@ public class GameState implements Serializable, Copyable<GameState> {
         this.playerList = state.playerList.copy();
         this.choosingPlayerId = state.choosingPlayerId;
         this.revealed = state.revealed.copy();
-        this.lookedAt.putAll(state.lookedAt);
+        state.lookedAt.forEach((uuid, looked) -> this.lookedAt.put(uuid, looked.copy()));
         this.companion = state.companion.copy();
         this.gameOver = state.gameOver;
         this.paused = state.paused;
@@ -185,9 +189,12 @@ public class GameState implements Serializable, Copyable<GameState> {
         state.usePowerInsteadOfToughnessForDamageLethalityFilters.forEach((uuid, filter)
                 -> this.usePowerInsteadOfToughnessForDamageLethalityFilters.put(uuid, filter.copy()));
         this.commandersToStay.addAll(state.commandersToStay);
+        this.activatingManaAbilities.addAll(state.activatingManaAbilities);
         this.hasDayNight = state.hasDayNight;
         this.isDaytime = state.isDaytime;
         this.reverseTurnOrder = state.reverseTurnOrder;
+        // read-only snapshots of already-left players: shallow copy references to avoid AI/rollback overhead
+        this.leftPlayersGames.putAll(state.leftPlayersGames);
     }
 
     public void clearOnGameRestart() {
@@ -227,23 +234,32 @@ public class GameState implements Serializable, Copyable<GameState> {
         simultaneousEvents.clear();
         copiedCards.clear();
         usePowerInsteadOfToughnessForDamageLethalityFilters.clear();
+        activatingManaAbilities.clear();
+        leftPlayersGames.clear();
         permanentOrderNumber = 0;
     }
 
     public void restoreForRollBack(GameState state) {
-        restore(state);
+        restore(state, false);
         this.turn = state.turn;
     }
 
-    public void restore(GameState state) {
+    /**
+     * @param keepStack keep this state's stack instead of the restored one, see Game.restoreStateKeepingStack
+     */
+    public void restore(GameState state, boolean keepStack) {
         // no needs in copy here cause GameState already copied on save and it will be used only one time here
         this.activePlayerId = state.activePlayerId;
         this.playerList.setCurrent(state.activePlayerId);
+        this.lookedAt.clear();
+        this.lookedAt.putAll(state.lookedAt);
         this.playerByOrderId = state.playerByOrderId;
         this.priorityPlayerId = state.priorityPlayerId;
         this.monarchId = state.monarchId;
         this.initiativeId = state.initiativeId;
-        this.stack = state.stack;
+        if (!keepStack) {
+            this.stack = state.stack;
+        }
         this.command = state.command;
         this.isPlaneChase = state.isPlaneChase;
         this.seenPlanes = state.seenPlanes;
@@ -279,9 +295,27 @@ public class GameState implements Serializable, Copyable<GameState> {
         state.usePowerInsteadOfToughnessForDamageLethalityFilters.forEach((uuid, filter)
                 -> this.usePowerInsteadOfToughnessForDamageLethalityFilters.put(uuid, filter.copy()));
         this.commandersToStay = state.commandersToStay;
+        this.activatingManaAbilities = state.activatingManaAbilities;
         this.hasDayNight = state.hasDayNight;
         this.isDaytime = state.isDaytime;
         this.reverseTurnOrder = state.reverseTurnOrder;
+        this.leftPlayersGames = state.leftPlayersGames;
+    }
+
+    public boolean hasLeftPlayerGame(UUID playerId) {
+        return leftPlayersGames.containsKey(playerId);
+    }
+
+    public Game getLeftPlayerGame(UUID playerId) {
+        return leftPlayersGames.get(playerId);
+    }
+
+    public void setLeftPlayerGame(UUID playerId, Game snapshot) {
+        leftPlayersGames.put(playerId, snapshot);
+    }
+
+    public void clearLeftPlayersGames() {
+        leftPlayersGames.clear();
     }
 
     @Override
@@ -701,10 +735,16 @@ public class GameState implements Serializable, Copyable<GameState> {
         delayed.removeStartOfNewTurn(game);
     }
 
+    /**
+     * Registers the effect as-is, without copying or initializing it. You probably want {@link Game#addEffect}.
+     */
     public void addEffect(ContinuousEffect effect, Ability source) {
         addEffect(effect, null, source);
     }
 
+    /**
+     * Registers the effect as-is, without copying or initializing it. You probably want {@link Game#addEffect}.
+     */
     public void addEffect(ContinuousEffect effect, UUID sourceId, Ability source) {
         if (sourceId == null) {
             effects.addEffect(effect, source);
@@ -1054,93 +1094,11 @@ public class GameState implements Serializable, Copyable<GameState> {
     }
 
     public List<GameEvent> createEventGroups(List<GameEvent> events, Game game) {
-
-        class ZoneChangeData {
-
-            private final Zone fromZone;
-            private final Zone toZone;
-            private final UUID sourceId;
-            private final UUID playerId;
-            Ability source;
-
-            public ZoneChangeData(Ability source, UUID sourceId, UUID playerId, Zone fromZone, Zone toZone) {
-                this.sourceId = sourceId;
-                this.playerId = playerId;
-                this.fromZone = fromZone;
-                this.toZone = toZone;
-                this.source = source;
-            }
-
-            @Override
-            public int hashCode() {
-                return (this.fromZone.ordinal() + 1) * 1
-                        + (this.toZone.ordinal() + 1) * 10
-                        + (this.sourceId != null ? this.sourceId.hashCode() : 0)
-                        + (this.source != null ? this.source.hashCode() : 0);
-            }
-
-            @Override
-            public boolean equals(Object obj) {
-                if (obj instanceof ZoneChangeData) {
-                    ZoneChangeData data = (ZoneChangeData) obj;
-                    return this.fromZone == data.fromZone
-                            && this.toZone == data.toZone
-                            && Objects.equals(this.sourceId, data.sourceId)
-                            && Objects.equals(this.source, data.source);
-                }
-                return false;
-            }
-        }
-
-        Map<ZoneChangeData, List<GameEvent>> eventsByKey = new HashMap<>();
         List<GameEvent> groupEvents = new LinkedList<>();
         ZoneChangeBatchEvent batchEvent = new ZoneChangeBatchEvent();
         for (GameEvent event : events) {
             if (event instanceof ZoneChangeEvent) {
-                ZoneChangeEvent castEvent = (ZoneChangeEvent) event;
-                batchEvent.addEvent(castEvent);
-                ZoneChangeData key = new ZoneChangeData(
-                        castEvent.getSource(),
-                        castEvent.getSourceId(),
-                        castEvent.getPlayerId(),
-                        castEvent.getFromZone(),
-                        castEvent.getToZone());
-                if (eventsByKey.containsKey(key)) {
-                    eventsByKey.get(key).add(event);
-                } else {
-                    List<GameEvent> list = new LinkedList<>();
-                    list.add(event);
-                    eventsByKey.put(key, list);
-                }
-            }
-        }
-        for (Map.Entry<ZoneChangeData, List<GameEvent>> entry : eventsByKey.entrySet()) {
-            Set<Card> movedCards = new LinkedHashSet<>();
-            Set<PermanentToken> movedTokens = new LinkedHashSet<>();
-            for (Iterator<GameEvent> it = entry.getValue().iterator(); it.hasNext(); ) {
-                GameEvent event = it.next();
-                ZoneChangeEvent castEvent = (ZoneChangeEvent) event;
-                UUID targetId = castEvent.getTargetId();
-                Card card = ZonesHandler.getTargetCard(game, targetId);
-                if (card instanceof PermanentToken) {
-                    movedTokens.add((PermanentToken) card);
-                } else if (game.getObject(targetId) instanceof PermanentToken) {
-                    movedTokens.add((PermanentToken) game.getObject(targetId));
-                } else if (card != null) {
-                    movedCards.add(card);
-                }
-            }
-            ZoneChangeData eventData = entry.getKey();
-            if (!movedCards.isEmpty() || !movedTokens.isEmpty()) {
-                ZoneChangeGroupEvent event = new ZoneChangeGroupEvent(
-                        movedCards,
-                        movedTokens,
-                        eventData.sourceId,
-                        eventData.source,
-                        eventData.playerId,
-                        eventData.fromZone,
-                        eventData.toZone);
-                groupEvents.add(event);
+                batchEvent.addEvent((ZoneChangeEvent) event);
             }
         }
         if (!batchEvent.getEvents().isEmpty()) {
@@ -1157,11 +1115,24 @@ public class GameState implements Serializable, Copyable<GameState> {
     private void addCard(Card card, Zone zone) {
         setZone(card.getId(), zone);
 
-        // Actually put the card in the exile zone if it's exiled;
-        // see https://github.com/magefree/mage/issues/14005 for why this is necessary.
-        // This is only called from addCard(card) which uses Zone.OUTSIDE, and in the copy spell code.
-        if (zone != null && zone.match(Zone.EXILED)) {
+        // Multipart copies register every part in state, but zone collections contain only the main card.
+        // See https://github.com/magefree/mage/issues/14005 for why exiled copies must be added here.
+        if (zone != null && zone.match(Zone.EXILED)
+                && card.getId().equals(card.getMainCard().getId())) {
             getExile().add(card);
+        }
+
+        // add card specific abilities to game
+        for (Ability ability : card.getInitAbilities()) {
+            addAbility(ability, null, card);
+        }
+    }
+
+    private void addCardToExile(Card card, String exileZoneName) {
+        setZone(card.getId(), Zone.EXILED);
+
+        if (card.getId().equals(card.getMainCard().getId())) {
+            getExile().createZone(card.getId(), exileZoneName).add(card);
         }
 
         // add card specific abilities to game
@@ -1604,6 +1575,33 @@ public class GameState implements Serializable, Copyable<GameState> {
      * @return
      */
     public Card copyCard(Card mainCardToCopy, UUID newController, Game game) {
+        Zone sourceZone = game.getState().getZone(mainCardToCopy.getId());
+        if (sourceZone == Zone.BATTLEFIELD) {
+            throw new UnsupportedOperationException("Cards cannot be copied while on the Battlefield");
+        }
+        return copyCard(mainCardToCopy, newController, game, sourceZone);
+    }
+
+    /**
+     * Registers a standalone copy built from one part of a multipart card.
+     * The supplied copy already contains the characteristics that become normal.
+     */
+    public Card addCardPartCopyToExileZone(Card owningCard, Card partToCopy, Card copiedCard, UUID newController) {
+        if (!copiedCard.getId().equals(copiedCard.getMainCard().getId())) {
+            throw new IllegalArgumentException("The promoted copy must be a standalone card");
+        }
+        prepareCardForCopy(partToCopy, copiedCard, newController);
+        copiedCards.put(copiedCard.getId(), copiedCard);
+        addCardToExile(copiedCard, "Prepared by " + owningCard.getIdName());
+        this.setValue(COPIED_CARD_KEY + copiedCard.getId(), copiedCard.copy());
+        return copiedCard;
+    }
+
+    public Card copyCard(Card mainCardToCopy, UUID newController, Game game, Zone copyToZone) {
+        if (copyToZone == Zone.BATTLEFIELD) {
+            throw new UnsupportedOperationException("Cards cannot be copied to the Battlefield");
+        }
+
         // runtime check
         if (!mainCardToCopy.getId().equals(mainCardToCopy.getMainCard().getId())) {
             // copyCard allows for main card only, if you catch it then check your targeting code
@@ -1660,17 +1658,21 @@ public class GameState implements Serializable, Copyable<GameState> {
         // main part prepare (must be called after other parts cause it change ids for all)
         prepareCardForCopy(mainCardToCopy, copiedCard, newController);
 
-        // 707.12. An effect that instructs a player to cast a copy of an object (and not just copy a spell) follows the rules for casting spells, except that the copy is created in the same zone the object is in and then cast while another spell or ability is resolving.
-        Zone copyToZone = game.getState().getZone(mainCardToCopy.getId());
-        if (copyToZone == Zone.BATTLEFIELD) {
-            throw new UnsupportedOperationException("Cards cannot be copied while on the Battlefield");
-        }
-
+        // 707.12.
+        // An effect that instructs a player to cast a copy of an object (and not just copy a spell) 
+        // follows the rules for casting spells, except that the copy is created in the same zone the object 
+        // is in and then cast while another spell or ability is resolving.
+        //
         // add all parts to the game
         copiedParts.forEach(card -> {
             copiedCards.put(card.getId(), card);
             addCard(card, copyToZone);
         });
+
+        // double-faced cards put parts to different zone, so make decide and check it by itself by checkGoodZones
+        if (copiedCard instanceof DoubleFacedCard && copyToZone != null && copyToZone != Zone.STACK) {
+            copiedCard.setZone(copyToZone, game);
+        }
 
         // copied cards removes from game after battlefield/stack leaves, so remember it here as workaround to fix freeze, see https://github.com/magefree/mage/issues/5437
         // TODO: remove that workaround after LKI will be rewritten to support cross-steps/turns data transition and support copied cards
@@ -1754,5 +1756,28 @@ public class GameState implements Serializable, Copyable<GameState> {
 
     public boolean getReverseTurnOrder() {
         return this.reverseTurnOrder;
+    }
+
+    private String getActivatingManaAbilityKey(Ability ability) {
+        // Use sourceId + ZCC + originalId because granted abilities (e.g. Marvin, Murderous Mimic)
+        // get a new id on each applyEffects() while keeping the same originalId on the permanent.
+        return ability.getSourceId() + ":" + getZoneChangeCounter(ability.getSourceId()) + ":" + ability.getOriginalId();
+    }
+
+    public String startActivatingManaAbility(Ability ability) {
+        String key = getActivatingManaAbilityKey(ability);
+        activatingManaAbilities.add(key);
+        return key;
+    }
+
+    public void finishActivatingManaAbility(String key) {
+        activatingManaAbilities.remove(key);
+    }
+
+    public boolean isActivatingManaAbility(Ability ability) {
+        if (activatingManaAbilities.isEmpty()) {
+            return false;
+        }
+        return activatingManaAbilities.contains(getActivatingManaAbilityKey(ability));
     }
 }

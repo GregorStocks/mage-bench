@@ -16,6 +16,7 @@ import mage.filter.FilterMana;
 import mage.game.Game;
 import mage.game.GameState;
 import mage.game.Ownerable;
+import mage.game.events.EntersTheBattlefieldEvent;
 import mage.game.permanent.Permanent;
 import mage.util.ManaUtil;
 import mage.watchers.common.CommanderPlaysCountWatcher;
@@ -49,10 +50,10 @@ public interface Card extends MageObject, Ownerable {
     List<String> getRules(Game game);  // gets card rules + in game modifications
 
     /**
-     * Find ETB counters and apply it to permanent.
-     * Warning, it's one time action, use it before a put to battlefield only.
+     * Find ETB counters and apply them to permanent.
+     * Warning, it's one time action, use it during entersBattlefield only.
      */
-    void applyEnterWithCounters(Permanent permanent, Ability source, Game game);
+    void applyEnterWithCounters(Permanent permanent, Ability source, Game game, EntersTheBattlefieldEvent event);
 
     void setFaceDown(boolean value, Game game);
 
@@ -66,6 +67,10 @@ public interface Card extends MageObject, Ownerable {
     boolean isFlipCard();
 
     String getFlipCardName();
+
+    default List<CardType> getFlipCardTypes() {
+        return getCardType();
+    }
 
     boolean isTransformable();
 
@@ -172,6 +177,8 @@ public interface Card extends MageObject, Ownerable {
 
     boolean addCounters(Counter counter, UUID playerAddingCounters, Ability source, Game game, List<UUID> appliedEffects, boolean isEffect, int maxCounters);
 
+    boolean addCounters(Counters counters, UUID playerAddingCounters, Ability source, Game game);
+
     /**
      * Remove {@param amount} counters of the specified kind.
      */
@@ -250,7 +257,9 @@ public interface Card extends MageObject, Ownerable {
      */
     FilterMana getColorIdentity();
 
-    List<UUID> getAttachments();
+    List<UUID> getAttachments(Game game);
+
+    List<UUID> getAttachments(GameState state);
 
     void setPT(int power, int toughness);
 

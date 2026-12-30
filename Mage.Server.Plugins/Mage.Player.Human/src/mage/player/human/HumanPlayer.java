@@ -34,6 +34,7 @@ import mage.game.permanent.Permanent;
 import mage.game.stack.Spell;
 import mage.game.tournament.Tournament;
 import mage.players.Player;
+import mage.players.PlayerCastSourceIdWithAlternativeList;
 import mage.players.PlayerImpl;
 import mage.players.PlayerList;
 import mage.players.net.UserData;
@@ -322,7 +323,7 @@ public class HumanPlayer extends PlayerImpl {
         // bridge reply cannot sit in waitResponseOpen() and get stranded until a
         // later prompt reuses the same response object.
         synchronized (response) {
-            response.clear();
+            response.resetAnswers();
             response.setActiveAction(game, DebugUtil.getMethodNameWithSource(1, "method"));
             responseOpenedForAnswer = true;
         }
@@ -356,20 +357,16 @@ public class HumanPlayer extends PlayerImpl {
             game.resumeTimer(getTurnControlledBy());
 
             loop = false;
-            synchronized (response) { // TODO: synchronized response smells bad here, possible deadlocks? Need research
+            synchronized (response) {
                 if (!firstWait) {
-                    response.clear();
+                    response.resetAnswers();
                     response.setActiveAction(game, activeAction);
                     responseOpenedForAnswer = true;
                 }
                 try {
-                    // The callback may already have been answered before we got
-                    // here; in that case preserve the response instead of
-                    // clearing it and waiting again.
-                    if (!response.hasSyncResponse()
-                            && !response.getAsyncWantConcede()
-                            && !response.getAsyncWantCheat()) {
-                        response.wait(); // start waiting a response.notifyAll command from CALL thread (client answer)
+                    // A fast reply may already have arrived between sending the prompt and waiting.
+                    if (!response.hasAnswer() && !response.hasAsyncCommand()) {
+                        response.wait();
                     }
                 } catch (InterruptedException ignore) {
                 } finally {
@@ -379,23 +376,42 @@ public class HumanPlayer extends PlayerImpl {
             }
             firstWait = false;
 
+            // dump every raw response (before any game logic approved, not other api calls)
+            // TODO: add callback id and game cycle to response object for better tracing?
+            if (DebugUtil.NETWORK_SHOW_CLIENT_CALLBACK_RESPONSES) {
+                logger.info(response.toString());
+            }
+
+            // async commands can be lost on two parallel answers of the same player
+            // like boolean (answer) + concede in 1 ms, but it's ok and can be reproduceable only by test lab
+            // so don't fix a race condition here to keep simple code
+
             // async command: concede by any player
             // game recived immediately response on OTHER player concede -- need to process end game and continue to wait
-            // TODO: is it possible to break choose dialog of current player (check it in multiplayer)?
+            // can come as single mark or with active user response
             if (response.getAsyncWantConcede()) {
+                // run concede of any player
+                // it's safe to reset all concede marks cause conceding players store in game's data
+                resetAllWantConcedeCommands(game);
                 ((GameImpl) game).checkConcede();
                 if (game.hasEnded()) {
                     return;
                 }
                 // wait another answer
-                if (canRespond()) {
+                if (response.hasAnswer()) {
+                    // already has own response, no need to wait next
+                } else if (canRespond()) {
+                    // no other answers, so wait current player response
                     loop = true;
                 }
             }
 
             // async command: cheat by current player
+            // see details in above's getAsyncWantConcede
             if (response.getAsyncWantCheat()) {
-                // run cheats
+                // run cheats of any player
+                // it's safe to reset all cheat marks cause only one cheat at the same time allow
+                resetAllWantCheatCommands(game);
                 SystemUtil.executeCheatCommands(game, null, this);
                 // force to game update for new possible data
                 game.fireUpdatePlayersEvent();
@@ -404,15 +420,37 @@ public class HumanPlayer extends PlayerImpl {
                     return;
                 }
                 // wait another answer
-                if (canRespond()) {
+                if (response.hasAnswer()) {
+                    // already has own response, no need to wait next
+                } else if (canRespond()) {
+                    // no other answers, so wait current player response
                     loop = true;
                 }
             }
         }
 
+        // TODO: macro recording outdated, delete it
         if (recordingMacro && !macroTriggeredSelectionFlag) {
             actionQueueSaved.add(new PlayerResponse(response));
         }
+    }
+
+    private void resetAllWantConcedeCommands(Game game) {
+        // clear async marks from all players
+        game.getPlayers().values().stream()
+            .map(player -> player.getRealPlayer())
+            .filter(HumanPlayer.class::isInstance)
+            .map(HumanPlayer.class::cast)
+            .forEach(player -> player.response.resetAsyncWantConcede());
+    }
+
+    private void resetAllWantCheatCommands(Game game) {
+        // clear async marks from all players
+        game.getPlayers().values().stream()
+            .map(player -> player.getRealPlayer())
+            .filter(HumanPlayer.class::isInstance)
+            .map(HumanPlayer.class::cast)
+            .forEach(player -> player.response.resetAsyncWantCheat());
     }
 
     private boolean canCallFeedback(Game game) {
@@ -2455,7 +2493,8 @@ public class HumanPlayer extends PlayerImpl {
         }
 
         // hide on alternative cost activated
-        if (!getCastSourceIdWithAlternateMana().getOrDefault(ability.getSourceId(), Collections.emptySet()).contains(MageIdentifier.Default)
+        PlayerCastSourceIdWithAlternativeList alternateList = getCastSourceIdWithAlternateCosts().get(ability.getSourceId());
+        if ((alternateList == null || !alternateList.containsKey(MageIdentifier.Default))
                 && ability.getManaCostsToPay().manaValue() > 0) {
             return true;
         }

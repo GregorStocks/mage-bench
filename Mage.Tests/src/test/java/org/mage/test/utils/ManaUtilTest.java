@@ -1,25 +1,30 @@
 package org.mage.test.utils;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.UUID;
+import mage.Mana;
 import mage.abilities.Ability;
+import mage.abilities.costs.mana.ColoredManaCost;
+import mage.abilities.costs.mana.GenericManaCost;
 import mage.abilities.costs.mana.ManaCost;
+import mage.abilities.costs.mana.ManaCosts;
 import mage.abilities.costs.mana.ManaCostsImpl;
-import mage.abilities.mana.BasicManaAbility;
-import mage.abilities.mana.BlackManaAbility;
-import mage.abilities.mana.ActivatedManaAbilityImpl;
-import mage.abilities.mana.RedManaAbility;
-import mage.abilities.mana.WhiteManaAbility;
+import mage.abilities.mana.*;
 import mage.cards.Card;
 import mage.cards.repository.CardRepository;
+import mage.choices.Choice;
+import mage.choices.ChoiceColor;
+import mage.choices.ChoiceImpl;
+import mage.constants.ColoredManaSymbol;
+import mage.filter.FilterMana;
 import mage.util.ManaUtil;
 import org.junit.Assert;
 import org.junit.Test;
 import org.mage.test.serverside.base.CardTestPlayerBase;
 
+import java.util.*;
+import java.util.stream.Collectors;
+
 /**
- * @author noxx
+ * @author noxx, JayDi85
  */
 public class ManaUtilTest extends CardTestPlayerBase {
 
@@ -90,6 +95,104 @@ public class ManaUtilTest extends CardTestPlayerBase {
         Assert.assertEquals("{2}",                  ManaUtil.condenseManaCostString("{2}"));
         Assert.assertEquals("",                     ManaUtil.condenseManaCostString("{}"));
         Assert.assertEquals("{5}{C}{R}{R}{R}{U}",   ManaUtil.condenseManaCostString("{R}{C}{R}{2}{R}{3}{U}"));
+    }
+
+    @Test
+    public void testUnpaidParts() {
+        ManaCosts<ManaCost> cost = parse("{W}{W/U}{2/W}{C/W}{W/P}{C}{S}{1}");
+        Assert.assertEquals("{W} {W/U} {2/W} {C/W} {W/P} {C} {S} {1}", texts(ManaUtil.getUnpaidParts(cost)));
+
+        cost = parse("{W}{2/W}{3}");
+        cost.get(0).setPayment(Mana.WhiteMana(1));
+        cost.get(1).setPayment(Mana.ColorlessMana(1));
+        cost.get(2).setPayment(Mana.ColorlessMana(3));
+        Assert.assertEquals("{2/W}", texts(ManaUtil.getUnpaidParts(cost))); // paid parts are left out, partly paid ones kept
+
+        cost = parse("{W}{U}");
+        ManaUtil.getUnpaidParts(cost).get(0).setPayment(Mana.WhiteMana(1));
+        Assert.assertEquals("{U}", cost.getUnpaid().getText()); // the parts are the cost's own
+
+        // a single symbol, such as the unpaid part ManaCostImpl.pay hands to playMana
+        GenericManaCost symbol = new GenericManaCost(2);
+        Assert.assertEquals("{2}", texts(ManaUtil.getUnpaidParts(symbol)));
+        symbol.setPayment(Mana.ColorlessMana(2));
+        Assert.assertEquals("", texts(ManaUtil.getUnpaidParts(symbol)));
+    }
+
+    @Test
+    public void testUnpaidGeneric() {
+        Assert.assertEquals(3, ManaUtil.getUnpaidGeneric(parse("{3}{W}")));
+        Assert.assertEquals(5, ManaUtil.getUnpaidGeneric(parse("{2/W}{2/W}{1}"))); // an unpaid {2/W} counts as {2}
+        Assert.assertEquals(0, ManaUtil.getUnpaidGeneric(parse("{W/U}{C/W}{W/P}"))); // hybrid and phyrexian symbols are colored
+        Assert.assertEquals(0, ManaUtil.getUnpaidGeneric(parse("{C}")));
+        Assert.assertEquals(0, ManaUtil.getUnpaidGeneric(parse("{S}"))); // {S} isn't generic (107.4h), though SnowManaCost.getMana() is
+
+        ManaCosts<ManaCost> partlyPaid = parse("{3}{2/W}{2/W}");
+        partlyPaid.get(0).setPayment(Mana.ColorlessMana(1));
+        partlyPaid.get(1).setPayment(Mana.ColorlessMana(1));
+        partlyPaid.get(2).setPayment(Mana.WhiteMana(1));
+        Assert.assertEquals(2, ManaUtil.getUnpaidGenericOfPart(partlyPaid.get(0)));
+        Assert.assertEquals(1, ManaUtil.getUnpaidGenericOfPart(partlyPaid.get(1)));
+        Assert.assertEquals(0, ManaUtil.getUnpaidGenericOfPart(parse("{W/U}").get(0)));
+        Assert.assertEquals(3, ManaUtil.getUnpaidGeneric(partlyPaid)); // nothing left of the {2/W} paid with {W}
+    }
+
+    @Test
+    public void testGenericOnly() {
+        ManaCosts<ManaCost> cost = parse("{3}{2/W}{2/W}{W}{W/U}{C}{S}");
+        cost.get(2).setPayment(Mana.ColorlessMana(1));
+        Assert.assertTrue(ManaUtil.isGenericOnly(cost.get(0)));
+        Assert.assertFalse(ManaUtil.isGenericOnly(cost.get(1))); // can still be paid with {W}
+        Assert.assertTrue(ManaUtil.isGenericOnly(cost.get(2))); // a partly paid {2/W} can only be finished as generic
+        for (ManaCost part : cost.subList(3, cost.size())) {
+            Assert.assertFalse(part.getText(), ManaUtil.isGenericOnly(part));
+        }
+    }
+
+    @Test
+    public void testUnpaidGenericParts() {
+        Assert.assertEquals("{2} {2/W}", texts(ManaUtil.getUnpaidGenericParts(parse("{2/W}{W}{2}{C}{S}{W/U}")))); // an untouched {2/W} goes last
+
+        ManaCosts<ManaCost> cost = parse("{2/W}{2/W}{1}");
+        cost.get(1).setPayment(Mana.ColorlessMana(1));
+        cost.get(2).setPayment(Mana.ColorlessMana(1));
+        List<ManaCost> parts = ManaUtil.getUnpaidGenericParts(cost);
+        Assert.assertEquals(2, parts.size()); // the paid {1} is left out
+        Assert.assertSame(cost.get(1), parts.get(0)); // the partly paid {2/W} is generic only, so it comes first
+        Assert.assertSame(cost.get(0), parts.get(1));
+    }
+
+    @Test
+    public void testPayGeneric() {
+        ManaCosts<ManaCost> cost = parse("{3}{W}");
+        ManaUtil.payGeneric(cost, 2, null);
+        Assert.assertEquals("{1}{W}", cost.getUnpaid().getText());
+        ManaUtil.payGeneric(cost, 1, null);
+        Assert.assertEquals("{W}", cost.getUnpaid().getText());
+        Assert.assertEquals(0, cost.getUsedManaToPay().count()); // no mana spent
+
+        // generic-only parts are paid first, so an untouched {2/W} can still be paid with {W}
+        cost = parse("{2/W}{2}");
+        ManaUtil.payGeneric(cost, 2, null);
+        Assert.assertEquals("{2/W}", cost.getUnpaid().getText());
+        cost.get(0).setPayment(Mana.WhiteMana(1));
+        Assert.assertTrue(cost.isPaid());
+
+        cost = parse("{2/W}{2}");
+        ManaUtil.payGeneric(cost, 3, null);
+        Assert.assertEquals(1, ManaUtil.getUnpaidGeneric(cost));
+        Assert.assertTrue(ManaUtil.isGenericOnly(cost.get(0)));
+
+        cost = parse("{2/W}{2/W}");
+        ManaUtil.payGeneric(cost, 3, null);
+        Assert.assertEquals(1, ManaUtil.getUnpaidParts(cost).size());
+        Assert.assertEquals(1, ManaUtil.getUnpaidGeneric(cost));
+
+        cost = parse("{2}{1}");
+        Mana spent = Mana.RedMana(1);
+        spent.add(Mana.GreenMana(1));
+        ManaUtil.payGeneric(cost, 2, spent);
+        Assert.assertEquals(spent, cost.getUsedManaToPay());
     }
 
     /**
@@ -163,4 +266,164 @@ public class ManaUtilTest extends CardTestPlayerBase {
         return useableAbilities;
     }
 
+    private static ManaCosts<ManaCost> parse(String text) {
+        return new ManaCostsImpl<>(text);
+    }
+
+    private static String texts(List<ManaCost> parts) {
+        return parts.stream().map(ManaCost::getText).collect(Collectors.joining(" "));
+    }
+
+    @Test
+    public void testAutoPay_FilteredGeneric() {
+        FilterMana filterBlack = new FilterMana();
+        filterBlack.setBlack(true);
+        ManaCosts<ManaCost> blackOnlyX = new ManaCostsImpl<>();
+        blackOnlyX.add(new GenericManaCost(2, filterBlack));
+
+        Card wateryGrave = CardRepository.instance.findCard("Watery Grave").createCard();
+        Map<UUID, ActivatedManaAbilityImpl> abilities = ManaUtil.tryToAutoPay(
+                blackOnlyX, (LinkedHashMap<UUID, ActivatedManaAbilityImpl>) getManaAbilities(wateryGrave)
+        );
+        Assert.assertEquals(1, abilities.size());
+        Assert.assertTrue(
+                "Watery Grave should auto-choose BlackManaAbility for black-only generic cost",
+                abilities.values().iterator().next() instanceof BlackManaAbility
+        );
+
+        Card stompingGround = CardRepository.instance.findCard("Stomping Ground").createCard();
+        Map<UUID, ActivatedManaAbilityImpl> offColorAbilities = ManaUtil.tryToAutoPay(
+                blackOnlyX, (LinkedHashMap<UUID, ActivatedManaAbilityImpl>) getManaAbilities(stompingGround)
+        );
+        Assert.assertEquals(
+                "Stomping Ground should not auto-choose when only black-only generic cost remains",
+                2, offColorAbilities.size()
+        );
+
+        ManaCosts<ManaCost> unrestrictedAndBlackOnlyX = new ManaCostsImpl<>("{1}");
+        unrestrictedAndBlackOnlyX.add(new GenericManaCost(2, filterBlack));
+        Map<UUID, ActivatedManaAbilityImpl> offColorWithUnrestricted = ManaUtil.tryToAutoPay(
+                unrestrictedAndBlackOnlyX, (LinkedHashMap<UUID, ActivatedManaAbilityImpl>) getManaAbilities(stompingGround)
+        );
+        Assert.assertEquals(
+                "Stomping Ground can auto-choose when unrestricted {1} remains alongside black-only generic cost",
+                1, offColorWithUnrestricted.size()
+        );
+
+        FilterMana filterBlackOrRed = new FilterMana();
+        filterBlackOrRed.setBlack(true);
+        filterBlackOrRed.setRed(true);
+        ManaCosts<ManaCost> blackOrRedX = new ManaCostsImpl<>();
+        blackOrRedX.add(new GenericManaCost(2, filterBlackOrRed));
+
+        Card bloodCrypt = CardRepository.instance.findCard("Blood Crypt").createCard();
+        Map<UUID, ActivatedManaAbilityImpl> brAbilities = ManaUtil.tryToAutoPay(
+                blackOrRedX, (LinkedHashMap<UUID, ActivatedManaAbilityImpl>) getManaAbilities(bloodCrypt)
+        );
+        Assert.assertEquals("Blood Crypt auto-chooses one valid ability for B/R generic cost", 1, brAbilities.size());
+
+        ManaCosts<ManaCost> blackAndBlackOrRedX = new ManaCostsImpl<>("{B}");
+        blackAndBlackOrRedX.add(new GenericManaCost(2, filterBlackOrRed));
+        Map<UUID, ActivatedManaAbilityImpl> bBrAbilities = ManaUtil.tryToAutoPay(
+                blackAndBlackOrRedX, (LinkedHashMap<UUID, ActivatedManaAbilityImpl>) getManaAbilities(bloodCrypt)
+        );
+        Assert.assertEquals(1, bBrAbilities.size());
+        Assert.assertTrue(
+                "Blood Crypt should auto-choose BlackManaAbility for {B} + B/R generic cost",
+                bBrAbilities.values().iterator().next() instanceof BlackManaAbility
+        );
+
+        Map<UUID, ActivatedManaAbilityImpl> wgAbilities = ManaUtil.tryToAutoPay(
+                blackOrRedX, (LinkedHashMap<UUID, ActivatedManaAbilityImpl>) getManaAbilities(wateryGrave)
+        );
+        Assert.assertEquals(1, wgAbilities.size());
+        Assert.assertTrue(
+                "Watery Grave should auto-choose BlackManaAbility for B/R generic cost",
+                wgAbilities.values().iterator().next() instanceof BlackManaAbility
+        );
+    }
+
+    @Test
+    public void testAutoSelectManaColor_FilteredGeneric() {
+        FilterMana filterBlack = new FilterMana();
+        filterBlack.setBlack(true);
+        ManaCosts<ManaCost> blackOnlyX = new ManaCostsImpl<>();
+        blackOnlyX.add(new GenericManaCost(2, filterBlack));
+
+        Choice allColors = new ChoiceColor(true);
+        Assert.assertTrue(ManaUtil.tryToAutoSelectAManaColor(allColors, blackOnlyX));
+        Assert.assertEquals("Black", allColors.getChoice());
+
+        Choice redOrGreen = new ChoiceImpl(true);
+        redOrGreen.setChoices(new LinkedHashSet<>(Arrays.asList("Red", "Green")));
+        Assert.assertFalse(ManaUtil.tryToAutoSelectAManaColor(redOrGreen, blackOnlyX));
+
+        FilterMana filterBlackOrRed = new FilterMana();
+        filterBlackOrRed.setBlack(true);
+        filterBlackOrRed.setRed(true);
+        ManaCosts<ManaCost> blackOrRedX = new ManaCostsImpl<>();
+        blackOrRedX.add(new GenericManaCost(2, filterBlackOrRed));
+
+        Choice allColorsBR = new ChoiceColor(true);
+        Assert.assertFalse(ManaUtil.tryToAutoSelectAManaColor(allColorsBR, blackOrRedX));
+
+        Choice blueOrBlack = new ChoiceImpl(true);
+        blueOrBlack.setChoices(new LinkedHashSet<>(Arrays.asList("Blue", "Black")));
+        Assert.assertTrue(ManaUtil.tryToAutoSelectAManaColor(blueOrBlack, blackOrRedX));
+        Assert.assertEquals("Black", blueOrBlack.getChoice());
+    }
+
+    @Test
+    public void testColorFilter_SupportAndValidation() {
+        FilterMana filterBlack = new FilterMana();
+        filterBlack.setBlack(true);
+
+        GenericManaCost filtered = new GenericManaCost(2, filterBlack);
+        Assert.assertTrue(filtered.hasColorFilter());
+        Assert.assertEquals("{B}{B}", filtered.getText());
+
+        ManaCost colored = new ColoredManaCost(ColoredManaSymbol.B);
+        Assert.assertFalse(colored.hasColorFilter());
+        Assert.assertNull(colored.getColorFilter());
+        try {
+            colored.setColorFilter(filterBlack);
+            Assert.fail("ColoredManaCost.setColorFilter must fail");
+        } catch (UnsupportedOperationException e) {
+            Assert.assertTrue(e.getMessage().contains("Wrong code usage"));
+        }
+
+        ManaCosts<ManaCost> costs = new ManaCostsImpl<>("{1}{B}");
+        Assert.assertFalse(costs.hasColorFilter());
+        costs.add(filtered);
+        Assert.assertTrue(costs.hasColorFilter());
+        try {
+            costs.setColorFilter(filterBlack);
+            Assert.fail("ManaCostsImpl.setColorFilter must fail");
+        } catch (UnsupportedOperationException e) {
+            Assert.assertTrue(e.getMessage().contains("Wrong code usage"));
+        }
+
+        FilterMana unsupportedTwoColor = new FilterMana();
+        unsupportedTwoColor.setWhite(true);
+        unsupportedTwoColor.setBlack(true);
+        try {
+            new GenericManaCost(2, unsupportedTwoColor);
+            Assert.fail("Unsupported 2-color filter must fail");
+        } catch (IllegalArgumentException e) {
+            Assert.assertTrue(e.getMessage().contains("Wrong code usage"));
+            Assert.assertTrue(e.getMessage().contains("107.4"));
+        }
+
+        FilterMana unsupportedThreeColor = new FilterMana();
+        unsupportedThreeColor.setBlack(true);
+        unsupportedThreeColor.setRed(true);
+        unsupportedThreeColor.setGreen(true);
+        try {
+            new GenericManaCost(2, unsupportedThreeColor);
+            Assert.fail("Unsupported 3-color filter must fail");
+        } catch (IllegalArgumentException e) {
+            Assert.assertTrue(e.getMessage().contains("Wrong code usage"));
+            Assert.assertTrue(e.getMessage().contains("107.4"));
+        }
+    }
 }

@@ -15,228 +15,300 @@
       "type": "phase_change",
     },
     {
+      "message": "TestPlayer draws seven cards",
+      "seq": 5,
+    },
+    {
+      "message": "Opponent draws seven cards",
+      "seq": 6,
+    },
+    {
+      "message": "TestPlayer keeps hand",
+      "seq": 8,
+    },
+    {
+      "message": "Opponent keeps hand",
+      "seq": 10,
+    },
+    {
       "message": "TestPlayer skips Draw step",
-      "seq": 7,
+      "seq": 11,
     },
     {
       "active_player": "TestPlayer",
       "phase": "BEGINNING",
-      "seq": 8,
+      "seq": 12,
       "step": "DRAW",
       "turn": 1,
       "type": "phase_change",
     },
     {
-      "message": "TestPlayer skip attack",
-      "seq": 11,
+      "message": "TestPlayer skips attack",
+      "seq": 15,
     },
     {
       "active_player": "TestPlayer",
       "phase": "COMBAT",
-      "seq": 12,
+      "seq": 16,
       "step": "DECLARE_ATTACKERS",
       "turn": 1,
       "type": "phase_change",
     },
     {
-      "message": "TestPlayer puts Dark Depths from hand onto the Battlefield",
-      "seq": 16,
+      "message": "TestPlayer puts 10 ice counters on Dark Depths as it enters the battlefield, remaining 10",
+      "seq": 20,
     },
     {
       "active_player": "TestPlayer",
       "phase": "POSTCOMBAT_MAIN",
-      "seq": 17,
+      "seq": 21,
       "step": "POSTCOMBAT_MAIN",
       "turn": 1,
       "type": "phase_change",
     },
     {
-      "message": "Opponent skip attack",
+      "message": "TestPlayer puts Dark Depths from hand onto the Battlefield",
       "seq": 22,
     },
     {
-      "active_player": "Opponent",
+      "message": "TestPlayer plays Dark Depths",
       "seq": 23,
+    },
+    {
+      "message": "Opponent draws a card",
+      "seq": 26,
+    },
+    {
+      "active_player": "Opponent",
+      "seq": 27,
       "turn": 2,
       "type": "turn_change",
     },
     {
       "active_player": "Opponent",
+      "phase": "BEGINNING",
+      "seq": 28,
+      "step": "DRAW",
+      "turn": 2,
+      "type": "phase_change",
+    },
+    {
+      "message": "Opponent skips attack",
+      "seq": 31,
+    },
+    {
+      "active_player": "Opponent",
       "phase": "COMBAT",
-      "seq": 24,
+      "seq": 32,
       "step": "DECLARE_ATTACKERS",
       "turn": 2,
       "type": "phase_change",
     },
     {
       "message": "Opponent discards down to 7 hand cards",
-      "seq": 29,
+      "seq": 37,
     },
     {
       "active_player": "Opponent",
       "phase": "END",
-      "seq": 30,
+      "seq": 38,
       "step": "CLEANUP",
       "turn": 2,
       "type": "phase_change",
     },
     {
       "message": "Opponent discards Mountain",
-      "seq": 32,
+      "seq": 40,
     },
     {
-      "message": "TestPlayer puts Thespian's Stage from hand onto the Battlefield",
-      "seq": 34,
+      "message": "TestPlayer draws a card",
+      "seq": 41,
     },
     {
       "active_player": "TestPlayer",
-      "seq": 35,
+      "seq": 42,
       "turn": 3,
       "type": "turn_change",
     },
     {
       "active_player": "TestPlayer",
+      "phase": "BEGINNING",
+      "seq": 43,
+      "step": "DRAW",
+      "turn": 3,
+      "type": "phase_change",
+    },
+    {
+      "message": "TestPlayer puts Thespian's Stage from hand onto the Battlefield",
+      "seq": 45,
+    },
+    {
+      "active_player": "TestPlayer",
       "phase": "PRECOMBAT_MAIN",
-      "seq": 36,
+      "seq": 46,
       "step": "PRECOMBAT_MAIN",
       "turn": 3,
       "type": "phase_change",
     },
     {
-      "message": "TestPlayer skip attack",
-      "seq": 39,
+      "message": "TestPlayer plays Thespian's Stage",
+      "seq": 47,
+    },
+    {
+      "message": "TestPlayer skips attack",
+      "seq": 50,
     },
     {
       "active_player": "TestPlayer",
       "phase": "COMBAT",
-      "seq": 40,
+      "seq": 51,
       "step": "DECLARE_ATTACKERS",
       "turn": 3,
       "type": "phase_change",
     },
     {
       "message": "TestPlayer casts Black Lotus from hand",
-      "seq": 45,
+      "seq": 56,
     },
     {
       "active_player": "TestPlayer",
       "phase": "POSTCOMBAT_MAIN",
-      "seq": 46,
+      "seq": 57,
       "step": "POSTCOMBAT_MAIN",
       "turn": 3,
       "type": "phase_change",
     },
     {
       "message": "TestPlayer puts Black Lotus from stack onto the Battlefield",
-      "seq": 49,
-    },
-    {
-      "message": "TestPlayer sacrificed Black Lotus (source: Black Lotus)",
-      "seq": 54,
-    },
-    {
-      "message": "TestPlayer activates: Thespian's Stage becomes a copy of target land, except it has this ability. from Thespian's Stage targeting Dark Depths",
-      "seq": 55,
-    },
-    {
-      "message": "Dark Depths is put into graveyard from battlefield (SBA: legendary rule to keep only one)",
-      "seq": 59,
-    },
-    {
-      "message": "TestPlayer - Ability triggers: Dark Depths - When Dark Depths has no ice counters on it, sacrifice it. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible.",
       "seq": 60,
     },
     {
+      "message": "TestPlayer sacrificed Black Lotus (source: Black Lotus)",
+      "seq": 65,
+    },
+    {
+      "message": "TestPlayer activates: Thespian's Stage becomes a copy of target land, except it has this ability. from Thespian's Stage targeting Dark Depths",
+      "seq": 66,
+    },
+    {
+      "message": "Dark Depths is put into graveyard from battlefield (SBA: legendary rule to keep only one)",
+      "seq": 70,
+    },
+    {
+      "message": "TestPlayer - Ability triggers: Dark Depths - When Dark Depths has no ice counters on it, sacrifice it. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible.",
+      "seq": 71,
+    },
+    {
       "message": "TestPlayer sacrificed Dark Depths (source: Thespian's Stage)",
-      "seq": 63,
+      "seq": 74,
     },
     {
       "message": "TestPlayer creates a Marit Lage token",
-      "seq": 64,
+      "seq": 75,
     },
     {
-      "message": "Opponent skip attack",
-      "seq": 69,
+      "message": "Opponent draws a card",
+      "seq": 78,
     },
     {
       "active_player": "Opponent",
-      "seq": 70,
+      "seq": 79,
       "turn": 4,
       "type": "turn_change",
     },
     {
       "active_player": "Opponent",
+      "phase": "BEGINNING",
+      "seq": 80,
+      "step": "DRAW",
+      "turn": 4,
+      "type": "phase_change",
+    },
+    {
+      "message": "Opponent skips attack",
+      "seq": 83,
+    },
+    {
+      "active_player": "Opponent",
       "phase": "COMBAT",
-      "seq": 71,
+      "seq": 84,
       "step": "DECLARE_ATTACKERS",
       "turn": 4,
       "type": "phase_change",
     },
     {
       "message": "Opponent discards down to 7 hand cards",
-      "seq": 76,
+      "seq": 89,
     },
     {
       "active_player": "Opponent",
       "phase": "END",
-      "seq": 77,
+      "seq": 90,
       "step": "CLEANUP",
       "turn": 4,
       "type": "phase_change",
     },
     {
       "message": "Opponent discards Mountain",
-      "seq": 79,
+      "seq": 92,
     },
     {
-      "message": "TestPlayer attacks Opponent with 1 creature",
-      "seq": 84,
+      "message": "TestPlayer draws a card",
+      "seq": 93,
     },
     {
       "active_player": "TestPlayer",
-      "seq": 85,
+      "seq": 94,
       "turn": 5,
       "type": "turn_change",
     },
     {
       "active_player": "TestPlayer",
+      "phase": "BEGINNING",
+      "seq": 95,
+      "step": "DRAW",
+      "turn": 5,
+      "type": "phase_change",
+    },
+    {
+      "message": "TestPlayer attacks Opponent with 1 creature",
+      "seq": 100,
+    },
+    {
+      "active_player": "TestPlayer",
       "phase": "COMBAT",
-      "seq": 86,
+      "seq": 101,
       "step": "DECLARE_ATTACKERS",
       "turn": 5,
       "type": "phase_change",
     },
     {
       "message": "Attacker: Marit Lage (20/20) unblocked",
-      "seq": 89,
+      "seq": 104,
     },
     {
       "active_player": "TestPlayer",
       "phase": "COMBAT",
-      "seq": 90,
+      "seq": 105,
       "step": "DECLARE_BLOCKERS",
       "turn": 5,
       "type": "phase_change",
     },
     {
       "message": "Opponent loses 20 life at combat from Marit Lage",
-      "seq": 93,
+      "seq": 108,
     },
     {
       "active_player": "TestPlayer",
       "phase": "COMBAT",
-      "seq": 94,
+      "seq": 109,
       "step": "COMBAT_DAMAGE",
       "turn": 5,
       "type": "phase_change",
     },
     {
-      "message": "Opponent lost the game due life is 0 or less",
-      "seq": 95,
-    },
-    {
-      "message": "Opponent has lost the game.",
-      "seq": 96,
+      "message": "Opponent has lost the game",
+      "seq": 110,
     }
   ],
   "card_data": {
@@ -280,7 +352,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
   "decisions": [
     {
       "action_result": {},
-      "action_seq": 5,
+      "action_seq": 7,
       "action_type": "GAME_ASK",
       "choice_count": 0,
       "choices": [],
@@ -439,14 +511,14 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           }
         ],
         "context": "T1 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 9,
+        "game_seq": 13,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
         "response_type": "select",
         "success": true,
       },
-      "action_seq": 9,
+      "action_seq": 13,
       "action_type": "GAME_ASK",
       "choice_count": 0,
       "choices": [],
@@ -472,7 +544,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "action_result": {},
-      "action_seq": 9,
+      "action_seq": 13,
       "action_type": "GAME_SELECT",
       "choice_count": 7,
       "choices": [
@@ -547,7 +619,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "snapshot_index": 2,
       "step": "PRECOMBAT_MAIN",
       "subsequent_actions": [
-        "TestPlayer skip attack",
+        "TestPlayer skips attack",
       ],
       "turn": 1,
     },
@@ -652,7 +724,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 18,
+        "game_seq": 24,
         "land_drops_used": 1,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
@@ -660,7 +732,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         "success": true,
         "untapped_lands": 1,
       },
-      "action_seq": 18,
+      "action_seq": 24,
       "action_type": "GAME_SELECT",
       "choice_count": 7,
       "choices": [
@@ -742,7 +814,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "action_result": {},
-      "action_seq": 18,
+      "action_seq": 24,
       "action_type": "GAME_SELECT",
       "choice_count": 1,
       "choices": [
@@ -776,9 +848,11 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "snapshot_index": 7,
       "step": "POSTCOMBAT_MAIN",
       "subsequent_actions": [
-        "Opponent skip attack",
+        "Opponent draws a card",
+        "Opponent skips attack",
         "Opponent discards down to 7 hand cards",
         "Opponent discards Mountain",
+        "TestPlayer draws a card",
       ],
       "turn": 1,
     },
@@ -900,7 +974,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           }
         ],
         "context": "T2 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 37,
+        "game_seq": 48,
         "land_drops_used": 1,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
@@ -908,7 +982,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         "success": true,
         "untapped_lands": 2,
       },
-      "action_seq": 37,
+      "action_seq": 48,
       "action_type": "GAME_SELECT",
       "choice_count": 7,
       "choices": [
@@ -991,7 +1065,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "action_result": {},
-      "action_seq": 37,
+      "action_seq": 48,
       "action_type": "GAME_SELECT",
       "choice_count": 1,
       "choices": [
@@ -1025,7 +1099,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "snapshot_index": 17,
       "step": "PRECOMBAT_MAIN",
       "subsequent_actions": [
-        "TestPlayer skip attack",
+        "TestPlayer skips attack",
       ],
       "turn": 3,
     },
@@ -1144,7 +1218,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           }
         ],
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 44,
+        "game_seq": 55,
         "land_drops_used": 1,
         "message": "Choose spell or ability to play: Black Lotus",
         "respond_with": "choice=0, choice=1, etc. (not yes/no)",
@@ -1152,7 +1226,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         "success": true,
         "untapped_lands": 2,
       },
-      "action_seq": 44,
+      "action_seq": 55,
       "action_type": "GAME_SELECT",
       "choice_count": 1,
       "choices": [
@@ -1193,7 +1267,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "action_result": {},
-      "action_seq": 44,
+      "action_seq": 55,
       "action_type": "GAME_CHOOSE_ABILITY",
       "choice_count": 1,
       "choices": [
@@ -1326,7 +1400,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         ],
         "board_cursor": 15,
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 47,
+        "game_seq": 58,
         "land_drops_used": 1,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=yes (confirm) or choice=no (pass)",
@@ -1340,7 +1414,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         "success": true,
         "untapped_lands": 2,
       },
-      "action_seq": 47,
+      "action_seq": 58,
       "action_type": "GAME_CHOOSE_ABILITY",
       "choice_count": 1,
       "choices": [
@@ -1375,7 +1449,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "action_result": {},
-      "action_seq": 47,
+      "action_seq": 58,
       "action_type": "GAME_SELECT",
       "choice_count": 0,
       "choices": [],
@@ -1520,7 +1594,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           }
         ],
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 51,
+        "game_seq": 62,
         "land_drops_used": 1,
         "message": "Choose spell or ability to play: Thespian's Stage",
         "respond_with": "choice=0, choice=1, etc. (not yes/no)",
@@ -1528,7 +1602,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         "success": true,
         "untapped_lands": 2,
       },
-      "action_seq": 51,
+      "action_seq": 62,
       "action_type": "GAME_SELECT",
       "choice_count": 2,
       "choices": [
@@ -1577,7 +1651,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "action_result": {},
-      "action_seq": 51,
+      "action_seq": 62,
       "action_type": "GAME_CHOOSE_ABILITY",
       "choice_count": 2,
       "choices": [
@@ -1734,7 +1808,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           }
         ],
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 52,
+        "game_seq": 63,
         "land_drops_used": 1,
         "message": "Select a land",
         "required": false,
@@ -1751,7 +1825,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         "success": true,
         "untapped_lands": 2,
       },
-      "action_seq": 52,
+      "action_seq": 63,
       "action_type": "GAME_CHOOSE_ABILITY",
       "choice_count": 2,
       "choices": [
@@ -1790,7 +1864,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "action_result": {},
-      "action_seq": 52,
+      "action_seq": 63,
       "action_type": "GAME_TARGET",
       "choice_count": 2,
       "choices": [
@@ -1940,7 +2014,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         ],
         "board_cursor": 20,
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 56,
+        "game_seq": 67,
         "land_drops_used": 1,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=yes (confirm) or choice=no (pass)",
@@ -1962,7 +2036,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         "success": true,
         "untapped_lands": 1,
       },
-      "action_seq": 56,
+      "action_seq": 67,
       "action_type": "GAME_TARGET",
       "choice_count": 2,
       "choices": [
@@ -2005,7 +2079,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "action_result": {},
-      "action_seq": 56,
+      "action_seq": 67,
       "action_type": "GAME_SELECT",
       "choice_count": 0,
       "choices": [],
@@ -2143,7 +2217,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         ],
         "board_cursor": 22,
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 61,
+        "game_seq": 72,
         "land_drops_used": 1,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=yes (confirm) or choice=no (pass)",
@@ -2158,7 +2232,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         ],
         "success": true,
       },
-      "action_seq": 61,
+      "action_seq": 72,
       "action_type": "GAME_TARGET",
       "choice_count": 2,
       "choices": [
@@ -2202,7 +2276,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "action_result": {},
-      "action_seq": 61,
+      "action_seq": 72,
       "action_type": "GAME_SELECT",
       "choice_count": 0,
       "choices": [],
@@ -2226,15 +2300,15 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "subsequent_actions": [
         "TestPlayer sacrificed Dark Depths (source: Thespian's Stage)",
         "TestPlayer creates a Marit Lage token",
-        "Opponent skip attack",
+        "Opponent draws a card",
+        "Opponent skips attack",
         "Opponent discards down to 7 hand cards",
-        "Opponent discards Mountain",
       ],
       "turn": 3,
     },
     {
       "action_result": {},
-      "action_seq": 80,
+      "action_seq": 96,
       "action_type": "GAME_SELECT",
       "choice_count": 6,
       "choices": [
@@ -2454,13 +2528,13 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
             "id": "all",
           }
         ],
-        "game_seq": 87,
+        "game_seq": 102,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=yes (confirm) or choice=no (pass)",
         "response_type": "boolean",
         "success": true,
       },
-      "action_seq": 87,
+      "action_seq": 102,
       "action_type": "GAME_SELECT",
       "choice_count": 2,
       "choices": [
@@ -2504,7 +2578,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "action_result": {},
-      "action_seq": 87,
+      "action_seq": 102,
       "action_type": "GAME_SELECT",
       "choice_count": 0,
       "choices": [],
@@ -2526,8 +2600,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "subsequent_actions": [
         "Attacker: Marit Lage (20/20) unblocked",
         "Opponent loses 20 life at combat from Marit Lage",
-        "Opponent lost the game due life is 0 or less",
-        "Opponent has lost the game.",
+        "Opponent has lost the game",
       ],
       "turn": 5,
     }
@@ -2535,10 +2608,10 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
   "deck_type": "Constructed - Legacy",
   "game_over": {
     "message": "TestPlayer",
-    "seq": 97,
+    "seq": 111,
   },
   "game_type": "Two Player Duel",
-  "harness_epoch": 60,
+  "harness_epoch": 61,
   "id": "dark_depths_combo",
   "llm_events": [
     {
@@ -2577,7 +2650,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "choice": "0",
       },
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -2664,7 +2737,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         ],
         "board_cursor": 2,
         "context": "T1 ()",
-        "game_seq": 5,
+        "game_seq": 7,
         "message": "Mulligan down to 6 cards?",
         "respond_with": "choice=yes or choice=no",
         "response_type": "boolean",
@@ -2730,7 +2803,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 4,
@@ -2746,7 +2819,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "board_cursor": 2,
       },
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -2754,7 +2827,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         "board_cursor": 2,
         "board_unchanged": true,
         "context": "T1 ()",
-        "game_seq": 5,
+        "game_seq": 7,
         "message": "Mulligan down to 6 cards?",
         "respond_with": "choice=yes or choice=no",
         "response_type": "boolean",
@@ -2820,7 +2893,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 5,
+      "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 6,
@@ -2838,7 +2911,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "choice": "no",
       },
-      "game_seq": 9,
+      "game_seq": 13,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -2977,7 +3050,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           }
         ],
         "context": "T1 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 9,
+        "game_seq": 13,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
@@ -2990,7 +3063,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 9,
+      "game_seq": 13,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 8,
@@ -3006,7 +3079,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "board_cursor": 3,
       },
-      "game_seq": 15,
+      "game_seq": 19,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -3144,7 +3217,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 15,
+        "game_seq": 19,
         "has_playable_cards": true,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
@@ -3158,7 +3231,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 15,
+      "game_seq": 19,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 10,
@@ -3176,7 +3249,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "choice": "p11",
       },
-      "game_seq": 18,
+      "game_seq": 24,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -3278,7 +3351,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           }
         ],
         "context": "T1 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 18,
+        "game_seq": 24,
         "land_drops_used": 1,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
@@ -3292,7 +3365,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 18,
+      "game_seq": 24,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 12,
@@ -3308,7 +3381,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "board_cursor": 6,
       },
-      "game_seq": 33,
+      "game_seq": 44,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -3468,7 +3541,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           }
         ],
         "context": "T2 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 33,
+        "game_seq": 44,
         "has_playable_cards": true,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
@@ -3483,7 +3556,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 33,
+      "game_seq": 44,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 14,
@@ -3501,7 +3574,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "choice": "p16",
       },
-      "game_seq": 37,
+      "game_seq": 48,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -3620,7 +3693,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           }
         ],
         "context": "T2 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 37,
+        "game_seq": 48,
         "land_drops_used": 1,
         "message": "Play spells and abilities",
         "respond_with": "choice=pN to play, or choice=no to pass",
@@ -3634,7 +3707,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 37,
+      "game_seq": 48,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 16,
@@ -3650,7 +3723,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "board_cursor": 11,
       },
-      "game_seq": 43,
+      "game_seq": 54,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -3768,7 +3841,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           }
         ],
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 43,
+        "game_seq": 54,
         "has_playable_cards": true,
         "land_drops_used": 1,
         "message": "Play spells and abilities",
@@ -3783,7 +3856,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 43,
+      "game_seq": 54,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 18,
@@ -3801,7 +3874,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "choice": "p10",
       },
-      "game_seq": 44,
+      "game_seq": 55,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -3917,7 +3990,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           }
         ],
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 44,
+        "game_seq": 55,
         "land_drops_used": 1,
         "message": "Choose spell or ability to play: Black Lotus",
         "respond_with": "choice=0, choice=1, etc. (not yes/no)",
@@ -3931,7 +4004,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 44,
+      "game_seq": 55,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 20,
@@ -3947,7 +4020,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "board_cursor": 14,
       },
-      "game_seq": 44,
+      "game_seq": 55,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -3961,7 +4034,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           }
         ],
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 44,
+        "game_seq": 55,
         "land_drops_used": 1,
         "message": "Choose spell or ability to play: Black Lotus",
         "respond_with": "choice=0, choice=1, etc. (not yes/no)",
@@ -3975,7 +4048,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 44,
+      "game_seq": 55,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 22,
@@ -3993,7 +4066,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "choice": "0",
       },
-      "game_seq": 47,
+      "game_seq": 58,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -4094,7 +4167,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         ],
         "board_cursor": 15,
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 47,
+        "game_seq": 58,
         "land_drops_used": 1,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=yes (confirm) or choice=no (pass)",
@@ -4114,7 +4187,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 47,
+      "game_seq": 58,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 24,
@@ -4130,7 +4203,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "board_cursor": 15,
       },
-      "game_seq": 50,
+      "game_seq": 61,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -4258,7 +4331,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           },
         ],
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 50,
+        "game_seq": 61,
         "has_playable_cards": true,
         "land_drops_used": 1,
         "message": "Play spells and abilities",
@@ -4273,7 +4346,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 50,
+      "game_seq": 61,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 26,
@@ -4291,7 +4364,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "choice": "p16",
       },
-      "game_seq": 51,
+      "game_seq": 62,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -4410,7 +4483,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           }
         ],
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 51,
+        "game_seq": 62,
         "land_drops_used": 1,
         "message": "Choose spell or ability to play: Thespian's Stage",
         "respond_with": "choice=0, choice=1, etc. (not yes/no)",
@@ -4424,7 +4497,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 51,
+      "game_seq": 62,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 28,
@@ -4440,7 +4513,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "board_cursor": 17,
       },
-      "game_seq": 51,
+      "game_seq": 62,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -4458,7 +4531,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           }
         ],
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 51,
+        "game_seq": 62,
         "land_drops_used": 1,
         "message": "Choose spell or ability to play: Thespian's Stage",
         "respond_with": "choice=0, choice=1, etc. (not yes/no)",
@@ -4472,7 +4545,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 51,
+      "game_seq": 62,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 30,
@@ -4490,7 +4563,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "choice": "1",
       },
-      "game_seq": 52,
+      "game_seq": 63,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -4614,7 +4687,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           }
         ],
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 52,
+        "game_seq": 63,
         "land_drops_used": 1,
         "message": "Select a land",
         "required": false,
@@ -4637,7 +4710,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 52,
+      "game_seq": 63,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 32,
@@ -4653,7 +4726,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "board_cursor": 18,
       },
-      "game_seq": 52,
+      "game_seq": 63,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -4676,7 +4749,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           }
         ],
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 52,
+        "game_seq": 63,
         "land_drops_used": 1,
         "message": "Select a land",
         "required": false,
@@ -4699,7 +4772,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 52,
+      "game_seq": 63,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 34,
@@ -4717,7 +4790,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "choice": "p11",
       },
-      "game_seq": 56,
+      "game_seq": 67,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -4830,7 +4903,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         ],
         "board_cursor": 20,
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 56,
+        "game_seq": 67,
         "land_drops_used": 1,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=yes (confirm) or choice=no (pass)",
@@ -4858,7 +4931,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 56,
+      "game_seq": 67,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 36,
@@ -4874,7 +4947,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "board_cursor": 20,
       },
-      "game_seq": 58,
+      "game_seq": 69,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -5007,7 +5080,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           }
         ],
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 58,
+        "game_seq": 69,
         "land_drops_used": 1,
         "message": "Select a Dark Depths to keep (Legendary Rule)?",
         "required": true,
@@ -5022,7 +5095,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 58,
+      "game_seq": 69,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 38,
@@ -5040,7 +5113,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "choice": "1",
       },
-      "game_seq": 61,
+      "game_seq": 72,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -5154,7 +5227,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         ],
         "board_cursor": 22,
         "context": "T2 Postcombat Main/Postcombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 61,
+        "game_seq": 72,
         "land_drops_used": 1,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=yes (confirm) or choice=no (pass)",
@@ -5175,7 +5248,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 61,
+      "game_seq": 72,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 40,
@@ -5194,7 +5267,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         "board_cursor": 22,
         "until": "my_turn",
       },
-      "game_seq": 80,
+      "game_seq": 96,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -5370,7 +5443,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           }
         ],
         "context": "T3 Precombat Main/Precombat Main (TestPlayer) YOUR_MAIN",
-        "game_seq": 80,
+        "game_seq": 96,
         "has_playable_cards": true,
         "land_drops_used": 0,
         "message": "Play spells and abilities",
@@ -5384,7 +5457,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 80,
+      "game_seq": 96,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 42,
@@ -5403,7 +5476,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         "board_cursor": 27,
         "until": "declare_attackers",
       },
-      "game_seq": 82,
+      "game_seq": 98,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -5552,7 +5625,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         ],
         "combat_phase": "attackers",
         "context": "T3 Combat/Declare Attackers (TestPlayer)",
-        "game_seq": 82,
+        "game_seq": 98,
         "message": "Select attackers",
         "respond_with": "attackers=p1,p2,... or choice=yes (confirm) or choice=no (skip)",
         "response_type": "select",
@@ -5564,7 +5637,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 82,
+      "game_seq": 98,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 44,
@@ -5582,7 +5655,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "attackers": "all",
       },
-      "game_seq": 87,
+      "game_seq": 102,
       "player": "TestPlayer",
       "result": {
         "action_pending": true,
@@ -5734,7 +5807,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
             "id": "all",
           }
         ],
-        "game_seq": 87,
+        "game_seq": 102,
         "message": "Play instants and activated abilities",
         "respond_with": "choice=yes (confirm) or choice=no (pass)",
         "response_type": "boolean",
@@ -5746,7 +5819,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 87,
+      "game_seq": 102,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 46,
@@ -5760,7 +5833,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "args": {},
-      "game_seq": 87,
+      "game_seq": 102,
       "player": "TestPlayer",
       "result": {
         "active_player": "TestPlayer",
@@ -5779,7 +5852,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
             "defending": "Opponent",
           }
         ],
-        "game_seq": 87,
+        "game_seq": 102,
         "phase": "Combat",
         "players": [
           {
@@ -5907,7 +5980,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           }
         ],
         "priority_player": "TestPlayer",
-        "snapshot_id": 698816322071,
+        "snapshot_id": 626951363563,
         "stack": [],
         "step": "Declare Attackers",
         "turn": 3,
@@ -5918,7 +5991,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     },
     {
       "cost_usd": 0.0,
-      "game_seq": 87,
+      "game_seq": 102,
       "player": "TestPlayer",
       "reasoning": null,
       "seq": 48,
@@ -5934,12 +6007,12 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "board_cursor": 30,
       },
-      "game_seq": 91,
+      "game_seq": 106,
       "player": "TestPlayer",
       "result": {
         "action_pending": false,
         "game_over": true,
-        "game_seq": 91,
+        "game_seq": 106,
         "stop_reason": "game_over",
       },
       "seq": 49,
@@ -6139,7 +6212,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": null,
-      "seq": 5,
+      "seq": 7,
       "stack": [],
       "step": null,
       "turn": 1,
@@ -6268,7 +6341,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 9,
+      "seq": 13,
       "stack": [],
       "step": "PRECOMBAT_MAIN",
       "turn": 1,
@@ -6276,264 +6349,6 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     {
       "active_player": "TestPlayer",
       "phase": "PRECOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Dark Depths",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Thespian's Stage",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
-      "seq": 10,
-      "stack": [],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 1,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "COMBAT",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Dark Depths",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Thespian's Stage",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 13,
-      "stack": [],
-      "step": "DECLARE_ATTACKERS",
-      "turn": 1,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "COMBAT",
       "players": [
         {
           "battlefield": [],
@@ -6657,6 +6472,264 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "priority_player": "Opponent",
       "seq": 14,
       "stack": [],
+      "step": "PRECOMBAT_MAIN",
+      "turn": 1,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "COMBAT",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Dark Depths",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Thespian's Stage",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 17,
+      "stack": [],
+      "step": "DECLARE_ATTACKERS",
+      "turn": 1,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "COMBAT",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Dark Depths",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Thespian's Stage",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 18,
+      "stack": [],
       "step": "DECLARE_ATTACKERS",
       "turn": 1,
     },
@@ -6784,282 +6857,14 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 15,
-      "stack": [],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 1,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "counters": {
-                "ice": 10,
-              },
-              "face_down": false,
-              "id": "p11",
-              "name": "Dark Depths",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Thespian's Stage",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 18,
-      "stack": [],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 1,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "counters": {
-                "ice": 10,
-              },
-              "face_down": false,
-              "id": "p11",
-              "name": "Dark Depths",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Thespian's Stage",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
       "seq": 19,
       "stack": [],
       "step": "POSTCOMBAT_MAIN",
       "turn": 1,
     },
     {
-      "active_player": "Opponent",
-      "phase": "PRECOMBAT_MAIN",
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
       "players": [
         {
           "battlefield": [],
@@ -7113,158 +6918,10 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
               "name": "Mountain",
               "visible_to": [
                 "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "counters": {
-                "ice": 10,
-              },
-              "face_down": false,
-              "id": "p11",
-              "name": "Dark Depths",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Thespian's Stage",
-              "visible_to": [
-                "TestPlayer",
               ]
             },
           ],
           "library_size": 53,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
-      "seq": 20,
-      "stack": [],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 2,
-    },
-    {
-      "active_player": "Opponent",
-      "phase": "PRECOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
           "life": 20,
           "name": "Opponent",
         },
@@ -7334,14 +6991,14 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 21,
+      "seq": 24,
       "stack": [],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 2,
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 1,
     },
     {
-      "active_player": "Opponent",
-      "phase": "COMBAT",
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
       "players": [
         {
           "battlefield": [],
@@ -7397,15 +7054,8 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
                 "Opponent",
               ]
             },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
           ],
-          "library_size": 52,
+          "library_size": 53,
           "life": 20,
           "name": "Opponent",
         },
@@ -7477,6 +7127,429 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "priority_player": "Opponent",
       "seq": 25,
       "stack": [],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 1,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "PRECOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "counters": {
+                "ice": 10,
+              },
+              "face_down": false,
+              "id": "p11",
+              "name": "Dark Depths",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Thespian's Stage",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 29,
+      "stack": [],
+      "step": "PRECOMBAT_MAIN",
+      "turn": 2,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "PRECOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "counters": {
+                "ice": 10,
+              },
+              "face_down": false,
+              "id": "p11",
+              "name": "Dark Depths",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Thespian's Stage",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 30,
+      "stack": [],
+      "step": "PRECOMBAT_MAIN",
+      "turn": 2,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "COMBAT",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "counters": {
+                "ice": 10,
+              },
+              "face_down": false,
+              "id": "p11",
+              "name": "Dark Depths",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Thespian's Stage",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 53,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 33,
+      "stack": [],
       "step": "DECLARE_ATTACKERS",
       "turn": 2,
     },
@@ -7616,7 +7689,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 26,
+      "seq": 34,
       "stack": [],
       "step": "DECLARE_ATTACKERS",
       "turn": 2,
@@ -7757,7 +7830,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "Opponent",
-      "seq": 27,
+      "seq": 35,
       "stack": [],
       "step": "POSTCOMBAT_MAIN",
       "turn": 2,
@@ -7898,7 +7971,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 28,
+      "seq": 36,
       "stack": [],
       "step": "POSTCOMBAT_MAIN",
       "turn": 2,
@@ -8039,7 +8112,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "Opponent",
-      "seq": 31,
+      "seq": 39,
       "stack": [],
       "step": "CLEANUP",
       "turn": 2,
@@ -8185,7 +8258,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 33,
+      "seq": 44,
       "stack": [],
       "step": "PRECOMBAT_MAIN",
       "turn": 3,
@@ -8332,896 +8405,14 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 37,
-      "stack": [],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 3,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "PRECOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "counters": {
-                "ice": 10,
-              },
-              "face_down": false,
-              "id": "p11",
-              "name": "Dark Depths",
-              "summoning_sick": false,
-              "tapped": false,
-              "token": false,
-            },
-            {
-              "face_down": false,
-              "id": "p16",
-              "name": "Thespian's Stage",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p24",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
-      "seq": 38,
-      "stack": [],
-      "step": "PRECOMBAT_MAIN",
-      "turn": 3,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "COMBAT",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "counters": {
-                "ice": 10,
-              },
-              "face_down": false,
-              "id": "p11",
-              "name": "Dark Depths",
-              "summoning_sick": false,
-              "tapped": false,
-              "token": false,
-            },
-            {
-              "face_down": false,
-              "id": "p16",
-              "name": "Thespian's Stage",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p24",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 41,
-      "stack": [],
-      "step": "DECLARE_ATTACKERS",
-      "turn": 3,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "COMBAT",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "counters": {
-                "ice": 10,
-              },
-              "face_down": false,
-              "id": "p11",
-              "name": "Dark Depths",
-              "summoning_sick": false,
-              "tapped": false,
-              "token": false,
-            },
-            {
-              "face_down": false,
-              "id": "p16",
-              "name": "Thespian's Stage",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p24",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
-      "seq": 42,
-      "stack": [],
-      "step": "DECLARE_ATTACKERS",
-      "turn": 3,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "counters": {
-                "ice": 10,
-              },
-              "face_down": false,
-              "id": "p11",
-              "name": "Dark Depths",
-              "summoning_sick": false,
-              "tapped": false,
-              "token": false,
-            },
-            {
-              "face_down": false,
-              "id": "p16",
-              "name": "Thespian's Stage",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p24",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 43,
-      "stack": [],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 3,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "counters": {
-                "ice": 10,
-              },
-              "face_down": false,
-              "id": "p11",
-              "name": "Dark Depths",
-              "summoning_sick": false,
-              "tapped": false,
-              "token": false,
-            },
-            {
-              "face_down": false,
-              "id": "p16",
-              "name": "Thespian's Stage",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p12",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p24",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 47,
-      "stack": [
-        {
-          "controller": "TestPlayer",
-          "id": "p25",
-          "mana_cost": "{0}",
-          "name": "Black Lotus",
-        }
-      ],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 3,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "counters": {
-                "ice": 10,
-              },
-              "face_down": false,
-              "id": "p11",
-              "name": "Dark Depths",
-              "summoning_sick": false,
-              "tapped": false,
-              "token": false,
-            },
-            {
-              "face_down": false,
-              "id": "p16",
-              "name": "Thespian's Stage",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [],
-          "hand": [
-            {
-              "id": "p12",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p24",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
       "seq": 48,
-      "stack": [
-        {
-          "controller": "TestPlayer",
-          "id": "p25",
-          "mana_cost": "{0}",
-          "name": "Black Lotus",
-        }
-      ],
-      "step": "POSTCOMBAT_MAIN",
+      "stack": [],
+      "step": "PRECOMBAT_MAIN",
       "turn": 3,
     },
     {
       "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
+      "phase": "PRECOMBAT_MAIN",
       "players": [
         {
           "battlefield": [],
@@ -9290,14 +8481,6 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         {
           "battlefield": [
             {
-              "face_down": false,
-              "id": "p10",
-              "name": "Black Lotus",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            },
-            {
               "counters": {
                 "ice": 10,
               },
@@ -9320,6 +8503,13 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           "exile": [],
           "graveyard": [],
           "hand": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
             {
               "id": "p12",
               "name": "Plains",
@@ -9361,15 +8551,15 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           "name": "TestPlayer",
         }
       ],
-      "priority_player": "TestPlayer",
-      "seq": 50,
+      "priority_player": "Opponent",
+      "seq": 49,
       "stack": [],
-      "step": "POSTCOMBAT_MAIN",
+      "step": "PRECOMBAT_MAIN",
       "turn": 3,
     },
     {
       "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
+      "phase": "COMBAT",
       "players": [
         {
           "battlefield": [],
@@ -9438,14 +8628,6 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         {
           "battlefield": [
             {
-              "face_down": false,
-              "id": "p10",
-              "name": "Black Lotus",
-              "summoning_sick": true,
-              "tapped": false,
-              "token": false,
-            },
-            {
               "counters": {
                 "ice": 10,
               },
@@ -9468,6 +8650,13 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
           "exile": [],
           "graveyard": [],
           "hand": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
             {
               "id": "p12",
               "name": "Plains",
@@ -9511,6 +8700,890 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       ],
       "priority_player": "TestPlayer",
       "seq": 52,
+      "stack": [],
+      "step": "DECLARE_ATTACKERS",
+      "turn": 3,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "COMBAT",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "counters": {
+                "ice": 10,
+              },
+              "face_down": false,
+              "id": "p11",
+              "name": "Dark Depths",
+              "summoning_sick": false,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "face_down": false,
+              "id": "p16",
+              "name": "Thespian's Stage",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p24",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 53,
+      "stack": [],
+      "step": "DECLARE_ATTACKERS",
+      "turn": 3,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "counters": {
+                "ice": 10,
+              },
+              "face_down": false,
+              "id": "p11",
+              "name": "Dark Depths",
+              "summoning_sick": false,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "face_down": false,
+              "id": "p16",
+              "name": "Thespian's Stage",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p24",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 54,
+      "stack": [],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 3,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "counters": {
+                "ice": 10,
+              },
+              "face_down": false,
+              "id": "p11",
+              "name": "Dark Depths",
+              "summoning_sick": false,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "face_down": false,
+              "id": "p16",
+              "name": "Thespian's Stage",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p12",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p24",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 58,
+      "stack": [
+        {
+          "controller": "TestPlayer",
+          "id": "p25",
+          "mana_cost": "{0}",
+          "name": "Black Lotus",
+        }
+      ],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 3,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "counters": {
+                "ice": 10,
+              },
+              "face_down": false,
+              "id": "p11",
+              "name": "Dark Depths",
+              "summoning_sick": false,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "face_down": false,
+              "id": "p16",
+              "name": "Thespian's Stage",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p12",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p24",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 59,
+      "stack": [
+        {
+          "controller": "TestPlayer",
+          "id": "p25",
+          "mana_cost": "{0}",
+          "name": "Black Lotus",
+        }
+      ],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 3,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p10",
+              "name": "Black Lotus",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "counters": {
+                "ice": 10,
+              },
+              "face_down": false,
+              "id": "p11",
+              "name": "Dark Depths",
+              "summoning_sick": false,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "face_down": false,
+              "id": "p16",
+              "name": "Thespian's Stage",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p12",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p24",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 61,
+      "stack": [],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 3,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p10",
+              "name": "Black Lotus",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "counters": {
+                "ice": 10,
+              },
+              "face_down": false,
+              "id": "p11",
+              "name": "Dark Depths",
+              "summoning_sick": false,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "face_down": false,
+              "id": "p16",
+              "name": "Thespian's Stage",
+              "summoning_sick": true,
+              "tapped": false,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [],
+          "hand": [
+            {
+              "id": "p12",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p24",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 63,
       "stack": [
         {
           "controller": "TestPlayer",
@@ -9666,7 +9739,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 53,
+      "seq": 64,
       "stack": [
         {
           "controller": "TestPlayer",
@@ -9828,1116 +9901,1116 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 56,
-      "stack": [
-        {
-          "controller": "TestPlayer",
-          "id": "p27",
-          "mana_cost": "",
-          "name": "stack ability ({2}, {T}: {this} becomes a copy of target land, except it has this ability.)",
-          "source_card": "Thespian's Stage",
-          "targets": [
-            {
-              "id": "p11",
-              "name": "Dark Depths",
-            }
-          ],
-        }
-      ],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 3,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "counters": {
-                "ice": 10,
-              },
-              "face_down": false,
-              "id": "p11",
-              "name": "Dark Depths",
-              "summoning_sick": false,
-              "tapped": false,
-              "token": false,
-            },
-            {
-              "face_down": false,
-              "id": "p16",
-              "name": "Thespian's Stage",
-              "summoning_sick": true,
-              "tapped": true,
-              "token": false,
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p12",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p24",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "mana_pool": {
-            "W": 1,
-          },
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
-      "seq": 57,
-      "stack": [
-        {
-          "controller": "TestPlayer",
-          "id": "p27",
-          "mana_cost": "",
-          "name": "stack ability ({2}, {T}: {this} becomes a copy of target land, except it has this ability.)",
-          "source_card": "Thespian's Stage",
-          "targets": [
-            {
-              "id": "p11",
-              "name": "Dark Depths",
-            }
-          ],
-        }
-      ],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 3,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "counters": {
-                "ice": 10,
-              },
-              "face_down": false,
-              "id": "p11",
-              "name": "Dark Depths",
-              "summoning_sick": false,
-              "tapped": false,
-              "token": false,
-            },
-            {
-              "face_down": false,
-              "id": "p16",
-              "mana_cost": "",
-              "name": "Dark Depths",
-              "rules": [
-                "{this} enters with ten ice counters on it.",
-                "{3}: Remove an ice counter from {this}.",
-                "When {this} has no ice counters on it, sacrifice it. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible.",
-                "{2}, {T}: {this} becomes a copy of target land, except it has this ability.",
-              ],
-              "summoning_sick": true,
-              "tapped": true,
-              "token": false,
-              "type_line": "Legendary Snow Land",
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p12",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p24",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "mana_pool": {
-            "W": 1,
-          },
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 58,
-      "stack": [],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 3,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p16",
-              "mana_cost": "",
-              "name": "Dark Depths",
-              "rules": [
-                "{this} enters with ten ice counters on it.",
-                "{3}: Remove an ice counter from {this}.",
-                "When {this} has no ice counters on it, sacrifice it. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible.",
-                "{2}, {T}: {this} becomes a copy of target land, except it has this ability.",
-              ],
-              "summoning_sick": true,
-              "tapped": true,
-              "token": false,
-              "type_line": "Legendary Snow Land",
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-            },
-            {
-              "id": "p11",
-              "name": "Dark Depths",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p12",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p24",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "mana_pool": {
-            "W": 1,
-          },
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 61,
-      "stack": [
-        {
-          "controller": "TestPlayer",
-          "id": "p28",
-          "mana_cost": "",
-          "name": "stack ability (When {this} has no ice counters on it, sacrifice it. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible.)",
-          "source_card": "Thespian's Stage",
-        }
-      ],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 3,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p16",
-              "mana_cost": "",
-              "name": "Dark Depths",
-              "rules": [
-                "{this} enters with ten ice counters on it.",
-                "{3}: Remove an ice counter from {this}.",
-                "When {this} has no ice counters on it, sacrifice it. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible.",
-                "{2}, {T}: {this} becomes a copy of target land, except it has this ability.",
-              ],
-              "summoning_sick": true,
-              "tapped": true,
-              "token": false,
-              "type_line": "Legendary Snow Land",
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-            },
-            {
-              "id": "p11",
-              "name": "Dark Depths",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p12",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p24",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "mana_pool": {
-            "W": 1,
-          },
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
-      "seq": 62,
-      "stack": [
-        {
-          "controller": "TestPlayer",
-          "id": "p28",
-          "mana_cost": "",
-          "name": "stack ability (When {this} has no ice counters on it, sacrifice it. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible.)",
-          "source_card": "Thespian's Stage",
-        }
-      ],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 3,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p29",
-              "mana_cost": "",
-              "name": "Marit Lage",
-              "power": 20,
-              "rules": [
-                "Flying",
-                "Indestructible",
-              ],
-              "summoning_sick": true,
-              "tapped": false,
-              "token": true,
-              "toughness": 20,
-              "type_line": "Legendary Creature — Avatar",
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-            },
-            {
-              "id": "p11",
-              "name": "Dark Depths",
-            },
-            {
-              "id": "p16",
-              "name": "Thespian's Stage",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p12",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p24",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "mana_pool": {
-            "W": 1,
-          },
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "TestPlayer",
-      "seq": 65,
-      "stack": [],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 3,
-    },
-    {
-      "active_player": "TestPlayer",
-      "phase": "POSTCOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p29",
-              "mana_cost": "",
-              "name": "Marit Lage",
-              "power": 20,
-              "rules": [
-                "Flying",
-                "Indestructible",
-              ],
-              "summoning_sick": true,
-              "tapped": false,
-              "token": true,
-              "toughness": 20,
-              "type_line": "Legendary Creature — Avatar",
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-            },
-            {
-              "id": "p11",
-              "name": "Dark Depths",
-            },
-            {
-              "id": "p16",
-              "name": "Thespian's Stage",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p12",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p24",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "mana_pool": {
-            "W": 1,
-          },
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
-      "seq": 66,
-      "stack": [],
-      "step": "POSTCOMBAT_MAIN",
-      "turn": 3,
-    },
-    {
-      "active_player": "Opponent",
-      "phase": "PRECOMBAT_MAIN",
-      "players": [
-        {
-          "battlefield": [],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p3",
-              "name": "Mountain",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p4",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p23",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-            {
-              "id": "p30",
-              "name": "Mountain",
-              "visible_to": [
-                "Opponent",
-              ]
-            },
-          ],
-          "library_size": 51,
-          "life": 20,
-          "name": "Opponent",
-        },
-        {
-          "battlefield": [
-            {
-              "face_down": false,
-              "id": "p29",
-              "mana_cost": "",
-              "name": "Marit Lage",
-              "power": 20,
-              "rules": [
-                "Flying",
-                "Indestructible",
-              ],
-              "summoning_sick": true,
-              "tapped": false,
-              "token": true,
-              "toughness": 20,
-              "type_line": "Legendary Creature — Avatar",
-            }
-          ],
-          "exile": [],
-          "graveyard": [
-            {
-              "id": "p10",
-              "name": "Black Lotus",
-            },
-            {
-              "id": "p11",
-              "name": "Dark Depths",
-            },
-            {
-              "id": "p16",
-              "name": "Thespian's Stage",
-            }
-          ],
-          "hand": [
-            {
-              "id": "p12",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-            {
-              "id": "p24",
-              "name": "Plains",
-              "visible_to": [
-                "TestPlayer",
-              ]
-            },
-          ],
-          "library_size": 52,
-          "life": 20,
-          "name": "TestPlayer",
-        }
-      ],
-      "priority_player": "Opponent",
       "seq": 67,
+      "stack": [
+        {
+          "controller": "TestPlayer",
+          "id": "p27",
+          "mana_cost": "",
+          "name": "stack ability ({2}, {T}: {this} becomes a copy of target land, except it has this ability.)",
+          "source_card": "Thespian's Stage",
+          "targets": [
+            {
+              "id": "p11",
+              "name": "Dark Depths",
+            }
+          ],
+        }
+      ],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 3,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "counters": {
+                "ice": 10,
+              },
+              "face_down": false,
+              "id": "p11",
+              "name": "Dark Depths",
+              "summoning_sick": false,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "face_down": false,
+              "id": "p16",
+              "name": "Thespian's Stage",
+              "summoning_sick": true,
+              "tapped": true,
+              "token": false,
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p12",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p24",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "mana_pool": {
+            "W": 1,
+          },
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 68,
+      "stack": [
+        {
+          "controller": "TestPlayer",
+          "id": "p27",
+          "mana_cost": "",
+          "name": "stack ability ({2}, {T}: {this} becomes a copy of target land, except it has this ability.)",
+          "source_card": "Thespian's Stage",
+          "targets": [
+            {
+              "id": "p11",
+              "name": "Dark Depths",
+            }
+          ],
+        }
+      ],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 3,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "counters": {
+                "ice": 10,
+              },
+              "face_down": false,
+              "id": "p11",
+              "name": "Dark Depths",
+              "summoning_sick": false,
+              "tapped": false,
+              "token": false,
+            },
+            {
+              "face_down": false,
+              "id": "p16",
+              "mana_cost": "",
+              "name": "Dark Depths",
+              "rules": [
+                "{this} enters with ten ice counters on it.",
+                "{3}: Remove an ice counter from {this}.",
+                "When {this} has no ice counters on it, sacrifice it. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible.",
+                "{2}, {T}: {this} becomes a copy of target land, except it has this ability.",
+              ],
+              "summoning_sick": true,
+              "tapped": true,
+              "token": false,
+              "type_line": "Legendary Snow Land",
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p12",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p24",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "mana_pool": {
+            "W": 1,
+          },
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 69,
+      "stack": [],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 3,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p16",
+              "mana_cost": "",
+              "name": "Dark Depths",
+              "rules": [
+                "{this} enters with ten ice counters on it.",
+                "{3}: Remove an ice counter from {this}.",
+                "When {this} has no ice counters on it, sacrifice it. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible.",
+                "{2}, {T}: {this} becomes a copy of target land, except it has this ability.",
+              ],
+              "summoning_sick": true,
+              "tapped": true,
+              "token": false,
+              "type_line": "Legendary Snow Land",
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+            },
+            {
+              "id": "p11",
+              "name": "Dark Depths",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p12",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p24",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "mana_pool": {
+            "W": 1,
+          },
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 72,
+      "stack": [
+        {
+          "controller": "TestPlayer",
+          "id": "p28",
+          "mana_cost": "",
+          "name": "stack ability (When {this} has no ice counters on it, sacrifice it. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible.)",
+          "source_card": "Thespian's Stage",
+        }
+      ],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 3,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p16",
+              "mana_cost": "",
+              "name": "Dark Depths",
+              "rules": [
+                "{this} enters with ten ice counters on it.",
+                "{3}: Remove an ice counter from {this}.",
+                "When {this} has no ice counters on it, sacrifice it. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible.",
+                "{2}, {T}: {this} becomes a copy of target land, except it has this ability.",
+              ],
+              "summoning_sick": true,
+              "tapped": true,
+              "token": false,
+              "type_line": "Legendary Snow Land",
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+            },
+            {
+              "id": "p11",
+              "name": "Dark Depths",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p12",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p24",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "mana_pool": {
+            "W": 1,
+          },
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 73,
+      "stack": [
+        {
+          "controller": "TestPlayer",
+          "id": "p28",
+          "mana_cost": "",
+          "name": "stack ability (When {this} has no ice counters on it, sacrifice it. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible.)",
+          "source_card": "Thespian's Stage",
+        }
+      ],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 3,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p29",
+              "mana_cost": "",
+              "name": "Marit Lage",
+              "power": 20,
+              "rules": [
+                "Flying",
+                "Indestructible",
+              ],
+              "summoning_sick": true,
+              "tapped": false,
+              "token": true,
+              "toughness": 20,
+              "type_line": "Legendary Creature — Avatar",
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+            },
+            {
+              "id": "p11",
+              "name": "Dark Depths",
+            },
+            {
+              "id": "p16",
+              "name": "Thespian's Stage",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p12",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p24",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "mana_pool": {
+            "W": 1,
+          },
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "TestPlayer",
+      "seq": 76,
+      "stack": [],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 3,
+    },
+    {
+      "active_player": "TestPlayer",
+      "phase": "POSTCOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p29",
+              "mana_cost": "",
+              "name": "Marit Lage",
+              "power": 20,
+              "rules": [
+                "Flying",
+                "Indestructible",
+              ],
+              "summoning_sick": true,
+              "tapped": false,
+              "token": true,
+              "toughness": 20,
+              "type_line": "Legendary Creature — Avatar",
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+            },
+            {
+              "id": "p11",
+              "name": "Dark Depths",
+            },
+            {
+              "id": "p16",
+              "name": "Thespian's Stage",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p12",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p24",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "mana_pool": {
+            "W": 1,
+          },
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 77,
+      "stack": [],
+      "step": "POSTCOMBAT_MAIN",
+      "turn": 3,
+    },
+    {
+      "active_player": "Opponent",
+      "phase": "PRECOMBAT_MAIN",
+      "players": [
+        {
+          "battlefield": [],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p3",
+              "name": "Mountain",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p4",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p23",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+            {
+              "id": "p30",
+              "name": "Mountain",
+              "visible_to": [
+                "Opponent",
+              ]
+            },
+          ],
+          "library_size": 51,
+          "life": 20,
+          "name": "Opponent",
+        },
+        {
+          "battlefield": [
+            {
+              "face_down": false,
+              "id": "p29",
+              "mana_cost": "",
+              "name": "Marit Lage",
+              "power": 20,
+              "rules": [
+                "Flying",
+                "Indestructible",
+              ],
+              "summoning_sick": true,
+              "tapped": false,
+              "token": true,
+              "toughness": 20,
+              "type_line": "Legendary Creature — Avatar",
+            }
+          ],
+          "exile": [],
+          "graveyard": [
+            {
+              "id": "p10",
+              "name": "Black Lotus",
+            },
+            {
+              "id": "p11",
+              "name": "Dark Depths",
+            },
+            {
+              "id": "p16",
+              "name": "Thespian's Stage",
+            }
+          ],
+          "hand": [
+            {
+              "id": "p12",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+            {
+              "id": "p24",
+              "name": "Plains",
+              "visible_to": [
+                "TestPlayer",
+              ]
+            },
+          ],
+          "library_size": 52,
+          "life": 20,
+          "name": "TestPlayer",
+        }
+      ],
+      "priority_player": "Opponent",
+      "seq": 81,
       "stack": [],
       "step": "PRECOMBAT_MAIN",
       "turn": 4,
@@ -11094,7 +11167,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 68,
+      "seq": 82,
       "stack": [],
       "step": "PRECOMBAT_MAIN",
       "turn": 4,
@@ -11251,7 +11324,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "Opponent",
-      "seq": 72,
+      "seq": 85,
       "stack": [],
       "step": "DECLARE_ATTACKERS",
       "turn": 4,
@@ -11408,7 +11481,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 73,
+      "seq": 86,
       "stack": [],
       "step": "DECLARE_ATTACKERS",
       "turn": 4,
@@ -11565,7 +11638,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "Opponent",
-      "seq": 74,
+      "seq": 87,
       "stack": [],
       "step": "POSTCOMBAT_MAIN",
       "turn": 4,
@@ -11722,7 +11795,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 75,
+      "seq": 88,
       "stack": [],
       "step": "POSTCOMBAT_MAIN",
       "turn": 4,
@@ -11879,7 +11952,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "Opponent",
-      "seq": 78,
+      "seq": 91,
       "stack": [],
       "step": "CLEANUP",
       "turn": 4,
@@ -12040,7 +12113,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 80,
+      "seq": 96,
       "stack": [],
       "step": "PRECOMBAT_MAIN",
       "turn": 5,
@@ -12201,7 +12274,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "Opponent",
-      "seq": 81,
+      "seq": 97,
       "stack": [],
       "step": "PRECOMBAT_MAIN",
       "turn": 5,
@@ -12362,7 +12435,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 82,
+      "seq": 98,
       "stack": [],
       "step": "DECLARE_ATTACKERS",
       "turn": 5,
@@ -12537,7 +12610,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 83,
+      "seq": 99,
       "stack": [],
       "step": "DECLARE_ATTACKERS",
       "turn": 5,
@@ -12712,7 +12785,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "Opponent",
-      "seq": 88,
+      "seq": 103,
       "stack": [],
       "step": "DECLARE_ATTACKERS",
       "turn": 5,
@@ -12887,7 +12960,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 91,
+      "seq": 106,
       "stack": [],
       "step": "DECLARE_BLOCKERS",
       "turn": 5,
@@ -13062,7 +13135,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "Opponent",
-      "seq": 92,
+      "seq": 107,
       "stack": [],
       "step": "DECLARE_BLOCKERS",
       "turn": 5,
@@ -13178,7 +13251,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
         }
       ],
       "priority_player": "TestPlayer",
-      "seq": 97,
+      "seq": 111,
       "stack": [],
       "step": "COMBAT_DAMAGE",
       "turn": 5,

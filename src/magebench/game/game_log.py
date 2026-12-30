@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from types import TracebackType
 from zoneinfo import ZoneInfo
+
+
+# XMage 1.4.64 dropped the final period. Archived actions can use either spelling.
+LOST_GAME_RE = re.compile(r"^(.+?) has lost the game\.?$")
 
 
 class GameLogWriter:

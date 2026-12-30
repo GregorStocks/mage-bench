@@ -21,7 +21,9 @@ import mage.target.TargetCard;
 import mage.target.common.TargetCardInHand;
 import mage.target.common.TargetControlledCreaturePermanent;
 import mage.target.targetpointer.FixedTarget;
+import mage.util.CardUtil;
 
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -115,16 +117,19 @@ class TheFirstTyrannicWarReplacementEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
-        return event.getTargetId().equals(getTargetPointer().getFirst(game, source));
+        return Objects.equals(
+                CardUtil.getMainCardId(game, event.getTargetId()),
+                CardUtil.getMainCardId(game, getTargetPointer().getFirst(game, source))
+        );
     }
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
         Permanent creature = ((EntersTheBattlefieldEvent) event).getTarget();
         if (creature != null) {
-            creature.addCounters(CounterType.P1P1.createInstance(
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(
                     LandsYouControlCount.instance.calculate(game, source, this)
-            ), source.getControllerId(), source, game, event.getAppliedEffects());
+            ), source.getControllerId(), source);
             discard();
         }
         return false;

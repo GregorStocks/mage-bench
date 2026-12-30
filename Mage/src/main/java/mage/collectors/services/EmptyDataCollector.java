@@ -4,6 +4,7 @@ import mage.collectors.DataCollector;
 import mage.game.Game;
 import mage.game.Table;
 import mage.game.events.PlayerQueryEvent;
+import mage.game.stack.StackObject;
 import mage.players.Player;
 
 import java.util.UUID;
@@ -46,7 +47,7 @@ public abstract class EmptyDataCollector implements DataCollector {
     }
 
     @Override
-    public void onGameError(Game game, Exception e) {
+    public void onGameError(Game game, Throwable e) {
         // nothing
     }
 
@@ -62,6 +63,11 @@ public abstract class EmptyDataCollector implements DataCollector {
 
     @Override
     public void onPlayerResponse(Game game, UUID playerId, String responseType, Object data) {
+        // nothing
+    }
+
+    @Override
+    public void onGameEndResult(Game game) {
         // nothing
     }
 
@@ -101,7 +107,12 @@ public abstract class EmptyDataCollector implements DataCollector {
     }
 
     @Override
-    public void onTestsStackResolve(Game game) {
+    public void onTestsStackResolveStart(Game game, StackObject top) {
+        // nothing
+    }
+
+    @Override
+    public void onTestsStackResolveEnd(Game game, StackObject top, boolean applied) {
         // nothing
     }
 }

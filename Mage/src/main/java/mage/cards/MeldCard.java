@@ -9,11 +9,12 @@ import mage.game.events.ZoneChangeEvent;
 import mage.game.permanent.Permanent;
 import mage.util.CardUtil;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 /**
- * @author emerald000
+ * @author emerald000, JayDi85
  */
 public abstract class MeldCard extends CardImpl {
 
@@ -128,10 +129,10 @@ public abstract class MeldCard extends CardImpl {
             // can this really happen?
             boolean returnState = true;
             if (hasTopHalf(game)) {
-                returnState |= topHalfCard.addCounters(counter, playerAddingCounters, source, game, appliedEffects);
+                returnState |= topHalfCard.addCounters(counter, playerAddingCounters, source, game, appliedEffects == null ? null : new ArrayList<>(appliedEffects));
             }
             if (hasBottomHalf(game)) {
-                returnState |= bottomHalfCard.addCounters(counter, playerAddingCounters, source, game, appliedEffects);
+                returnState |= bottomHalfCard.addCounters(counter, playerAddingCounters, source, game, appliedEffects == null ? null : new ArrayList<>(appliedEffects));
             }
             return returnState;
         }
@@ -204,15 +205,28 @@ public abstract class MeldCard extends CardImpl {
             return;
         }
         super.updateZoneChangeCounter(game, event);
-        if (topLastZoneChangeCounter == topHalfCard.getZoneChangeCounter(game)
+
+        // meld support - sync halves (same as maybeRemoveFromSourceZone)
+        // WARNING, PermanentMeld holds a blueprint copy of MeldCard (from ZonesHandler.prepareBlueprintCardFromSpell),
+        // so additionally sync last-seen half ZCCs back to the live MeldCard
+        MeldCard liveMeld = game.getMeldCard(getId());
+        if (topHalfCard != null
+                && topLastZoneChangeCounter == topHalfCard.getZoneChangeCounter(game)
                 && halves.contains(topHalfCard.getId())) {
             topHalfCard.updateZoneChangeCounter(game, event);
             topLastZoneChangeCounter = topHalfCard.getZoneChangeCounter(game);
+            if (liveMeld != null && liveMeld != this) {
+                liveMeld.setTopLastZoneChangeCounter(topLastZoneChangeCounter);
+            }
         }
-        if (bottomLastZoneChangeCounter == bottomHalfCard.getZoneChangeCounter(game)
+        if (bottomHalfCard != null
+                && bottomLastZoneChangeCounter == bottomHalfCard.getZoneChangeCounter(game)
                 && halves.contains(bottomHalfCard.getId())) {
             bottomHalfCard.updateZoneChangeCounter(game, event);
             bottomLastZoneChangeCounter = bottomHalfCard.getZoneChangeCounter(game);
+            if (liveMeld != null && liveMeld != this) {
+                liveMeld.setBottomLastZoneChangeCounter(bottomLastZoneChangeCounter);
+            }
         }
     }
 

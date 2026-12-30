@@ -10,12 +10,10 @@ import mage.constants.Outcome;
 import mage.counters.Counter;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
 
 /**
  * @author Plopman
@@ -78,13 +76,11 @@ class SunburstEffect extends OneShotEffect {
                 } else {
                     counter = CounterType.CHARGE.createInstance(countersAmount);
                 }
-                List<UUID> appliedEffects = (ArrayList<UUID>) this.getValue("appliedEffects"); // the basic event is the EntersBattlefieldEvent, so use already applied replacement effects from that event
-                permanent.addCounters(counter, source.getControllerId(), source, game, appliedEffects);
-                if (!game.isSimulation()) {
-                    Player player = game.getPlayer(source.getControllerId());
-                    if (player != null) {
-                        game.informPlayers(player.getLogName() + " puts " + counter.getCount() + ' ' + counter.getName() + " counter on " + permanent.getName());
-                    }
+                GameEvent event = (GameEvent) this.getValue("replaceEvent");
+                if (event instanceof EntersTheBattlefieldEvent) {
+                    ((EntersTheBattlefieldEvent) event).addEnteringCounters(counter, source.getControllerId(), source);
+                } else {
+                    permanent.addCounters(counter, source.getControllerId(), source, game);
                 }
             }
         }

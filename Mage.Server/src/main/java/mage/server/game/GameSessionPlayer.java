@@ -1,6 +1,5 @@
 package mage.server.game;
 
-import mage.cards.Cards;
 import mage.choices.Choice;
 import mage.constants.ManaType;
 import mage.constants.PlayerAction;
@@ -19,7 +18,6 @@ import org.apache.log4j.Logger;
 
 import java.io.Serializable;
 import java.util.*;
-import java.util.Map.Entry;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -220,7 +218,7 @@ public class GameSessionPlayer extends GameSessionWatcher {
     public static GameView prepareGameView(Game game, UUID playerId, UUID userId) {
         // copy so view building never races with a thread mutating the game (callers must
         // ensure the game is not concurrently mutated; real games go through buildGameView)
-        return prepareGameViewFromCopy(game.copy(), playerId, userId);
+        return prepareGameViewFromCopy(copyForView(game), playerId, userId);
     }
 
     private static GameView prepareGameViewFromCopy(Game sourceGame, UUID playerId, UUID userId) {

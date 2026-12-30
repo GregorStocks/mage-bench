@@ -22,7 +22,9 @@ import mage.game.events.EntersTheBattlefieldEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.game.stack.Spell;
+import mage.util.CardUtil;
 
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -97,7 +99,10 @@ class RunadiBehemothCallerCounterEffect extends ReplacementEffectImpl {
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         Spell spell = game.getSpellOrLKIStack(getTargetPointer().getFirst(game, source));
-        return spell != null && event.getTargetId().equals(spell.getSourceId());
+        return spell != null && Objects.equals(
+                CardUtil.getMainCardId(game, event.getTargetId()),
+                CardUtil.getMainCardId(game, spell.getSourceId())
+        );
     }
 
     @Override
@@ -107,8 +112,7 @@ class RunadiBehemothCallerCounterEffect extends ReplacementEffectImpl {
             Spell spell = game.getSpellOrLKIStack(creature.getId());
             if (spell != null) {
                 int countersToAdd = spell.getManaValue() - 4;
-                creature.addCounters(CounterType.P1P1.createInstance(countersToAdd),
-                        source.getControllerId(), source, game, event.getAppliedEffects());
+                ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(countersToAdd), source.getControllerId(), source);
             }
         }
         return false;

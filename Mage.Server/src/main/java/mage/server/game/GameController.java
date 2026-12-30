@@ -9,7 +9,6 @@ import mage.collectors.DataCollectorServices;
 import mage.constants.ManaType;
 import mage.constants.PlayerAction;
 import mage.game.Game;
-import mage.game.GameOptions;
 import mage.game.GameState;
 import mage.game.Table;
 import mage.game.command.Plane;
@@ -28,7 +27,6 @@ import mage.server.managers.ManagerFactory;
 import mage.util.MultiAmountMessage;
 import mage.util.ThreadUtils;
 import mage.util.XmageThreadFactory;
-import mage.utils.StreamUtils;
 import mage.utils.timer.PriorityTimer;
 import mage.view.*;
 import mage.view.ChatMessage.MessageColor;
@@ -36,6 +34,9 @@ import mage.view.ChatMessage.MessageType;
 import org.apache.log4j.Logger;
 
 import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.*;
 import java.util.Map.Entry;
 import java.util.concurrent.*;
@@ -53,6 +54,7 @@ public class GameController implements GameCallback {
 
     private static final int GAME_TIMEOUTS_CHECK_JOINING_STATUS_EVERY_SECS = 10; // checks and inform players about joining status
     private static final int GAME_TIMEOUTS_CANCEL_PLAYER_GAME_JOINING_AFTER_INACTIVE_SECS = 2 * 60; // leave player from game if it don't join and inactive on server
+    static final String MSG_UNABLE_TO_WATCH_GAME = "Unable to watch this game.";
 
     private final ExecutorService gameExecutor;
     private static final Logger logger = Logger.getLogger(GameController.class);
@@ -83,13 +85,12 @@ public class GameController implements GameCallback {
     private final UUID choosingPlayerId;
     private Future<?> gameFuture;
     private boolean useResponseIdleTimeout = true; // control currently active player (if no response for 600 seconds then concede him)
-    private final GameOptions gameOptions;
 
     private UUID userRequestingRollback;
     private int turnsToRollback;
     private int requestsOpen;
 
-    public GameController(ManagerFactory managerFactory, Game game, ConcurrentMap<UUID, UUID> userPlayerMap, UUID tableId, UUID choosingPlayerId, GameOptions gameOptions) {
+    public GameController(ManagerFactory managerFactory, Game game, ConcurrentMap<UUID, UUID> userPlayerMap, UUID tableId, UUID choosingPlayerId) {
         this.managerFactory = managerFactory;
         this.gameExecutor = managerFactory.threadExecutor().getGameExecutor();
         this.responseIdleTimeoutExecutor = managerFactory.threadExecutor().getTimeoutIdleExecutor();
@@ -98,11 +99,10 @@ public class GameController implements GameCallback {
         this.chatId = managerFactory.chatManager().createGameChatSession(game);
         this.userRequestingRollback = null;
         this.game = game;
-        this.lastStableGame = new AtomicReference<>(GameSessionWatcher.GameSnapshot.of(game.copy()));
+        this.lastStableGame = new AtomicReference<>(GameSessionWatcher.GameSnapshot.capture(game));
         this.game.setSaveGame(managerFactory.configSettings().isSaveGameActivated());
         this.tableId = tableId;
         this.choosingPlayerId = choosingPlayerId;
-        this.gameOptions = gameOptions;
         this.useResponseIdleTimeout = game.getPlayers().values().stream().filter(Player::isHuman).count() > 1;
         init();
     }
@@ -349,11 +349,19 @@ public class GameController implements GameCallback {
             // republish the snapshot so the init views below (built off the game thread)
             // include the range workaround; safe here because the game thread that will
             // mutate the game is only submitted further down
-            lastStableGame.set(GameSessionWatcher.GameSnapshot.of(game.copy()));
+            lastStableGame.set(GameSessionWatcher.GameSnapshot.capture(game));
 
             // send first info to users
-            for (GameSessionPlayer gameSessionPlayer : getGameSessions()) {
-                gameSessionPlayer.init();
+            // order matters: GAME_INIT must be in a session queue BEFORE a game thread sends its
+            // first dialog (starting player choice), otherwise a client gets a dialog for a game it
+            // has not opened yet.
+            // so fill callbacks queue and send it
+            List<GameSessionPlayer> startSessions = getGameSessions();
+            for (GameSessionPlayer gameSessionPlayer : startSessions) {
+                gameSessionPlayer.init(false);
+            }
+            for (GameSessionPlayer gameSessionPlayer : startSessions) {
+                gameSessionPlayer.flushCallbacks();
             }
 
             // real game start
@@ -475,19 +483,25 @@ public class GameController implements GameCallback {
             // You can't watch a game if you already watch it
             return WatchResult.fail("user " + userId + " is already watching game " + game.getId());
         }
-        if (!isAllowedToWatch(userId)) {
-            // Dont want people on our ignore list to stalk us
-            managerFactory.userManager().getUser(userId).ifPresent(user -> {
-                user.showUserMessage("Not allowed", "You are banned from watching this game");
-                managerFactory.chatManager().broadcast(chatId, user.getName(), " tried to join, but is banned", MessageColor.BLUE, true, game, ChatMessage.MessageType.STATUS, null);
-            });
-            return WatchResult.fail("user " + userId + " is banned from watching game " + game.getId());
-        }
-        Optional<User> watchingUser = managerFactory.userManager().getUser(userId);
-        if (!watchingUser.isPresent()) {
+        Optional<User> watcherOpt = managerFactory.userManager().getUser(userId);
+        if (!watcherOpt.isPresent()) {
             return WatchResult.fail("user " + userId + " not found for game " + game.getId());
         }
-        User user = watchingUser.get();
+        User user = watcherOpt.get();
+        boolean isAdmin = managerFactory.userManager().isAdmin(userId);
+        if (!isAdmin && !isSpectatorsAllowedForGame()) {
+            logger.info("Watch game rejected (spectators disabled): user=" + user.getName()
+                    + " (userId=" + userId + "), gameId=" + game.getId() + ", tableId=" + tableId);
+            user.showUserMessage("Watch Game", MSG_UNABLE_TO_WATCH_GAME);
+            return WatchResult.fail(MSG_UNABLE_TO_WATCH_GAME);
+        }
+        if (!isAdmin && !isAllowedToWatch(userId)) {
+            // Do not reveal host ignore list to the rejected user or to game chat
+            logger.info("Watch game rejected (banned user): user=" + user.getName()
+                    + " (userId=" + userId + "), gameId=" + game.getId() + ", tableId=" + tableId);
+            user.showUserMessage("Watch Game", MSG_UNABLE_TO_WATCH_GAME);
+            return WatchResult.fail(MSG_UNABLE_TO_WATCH_GAME);
+        }
         GameSessionWatcher gameWatcher = new GameSessionWatcher(managerFactory.userManager(), userId, game, lastStableGame, false);
         logger.info(String.format(
                 "Watcher attach start: game=%s, watcherUserId=%s, watcherName=%s, watchersBefore=%d, turn=%s, step=%s, thread=%s",
@@ -806,11 +820,19 @@ public class GameController implements GameCallback {
     }
 
     public void endGame(final String message) throws MageException {
+        // real game end, all data ready here
+        DataCollectorServices.getInstance().onGameEndResult(game);
+
         // send end game message/dialog
         logger.info("endGame called for game " + game.getId() + " with " + getGameSessions().size() + " players and " + getGameSessionWatchers().size() + " watchers");
         for (final GameSessionPlayer gameSession : getGameSessions()) {
-            gameSession.gameOver(message);
             gameSession.removeGame();
+            try {
+                // it's send gameview so make sure it's safe to continue
+                gameSession.gameOver(message);
+            } catch (Throwable e) {
+                logger.error("Can't send game over to player, user " + gameSession.userId + ", game " + game.getId() + ": " + e, e);
+            }
         }
         for (final GameSessionWatcher gameWatcher : getGameSessionWatchers()) {
             gameWatcher.gameOver(message);
@@ -868,7 +890,7 @@ public class GameController implements GameCallback {
         // construction mutates its source. This runs before lookedAt/revealed are
         // cleared (GameImpl.fireUpdatePlayersEvent clears them after this callback),
         // so the snapshot matches the state the update below broadcasts to clients.
-        lastStableGame.set(GameSessionWatcher.GameSnapshot.of(game.copy()));
+        lastStableGame.set(GameSessionWatcher.GameSnapshot.capture(game));
         for (final GameSessionPlayer gameSession : getGameSessions()) {
             gameSession.update();
         }
@@ -882,7 +904,12 @@ public class GameController implements GameCallback {
         if (table != null) {
             if (table.getMatch() != null) {
                 for (final GameSessionPlayer gameSession : getGameSessions()) {
-                    gameSession.endGameInfo(table);
+                    try {
+                        // it's send part of gameview so make sure it's safe to continue
+                        gameSession.endGameInfo(table);
+                    } catch (Throwable e) {
+                        logger.error("Can't send end game info to player, user " + gameSession.userId + ", game " + game.getId() + ": " + e, e);
+                    }
                 }
                 // TODO: inform watchers about game end and who won
             }
@@ -986,47 +1013,31 @@ public class GameController implements GameCallback {
     }
 
     private void informOthers(UUID waitingPlayerId) {
+        // send game status to non-active players and watchers, can be async
         StringBuilder message = new StringBuilder();
         if (game.getStep() != null) {
             message.append(game.getTurnStepType().toString()).append(" - ");
         }
         message.append("Waiting for ").append(game.getPlayer(waitingPlayerId).getLogName());
+        String sendMessage = message.toString();
+
+        // Materialize each view once on the game thread before flushing callbacks.
+        List<GameSessionWatcher> destPlayers = new ArrayList<>();
         for (final Entry<UUID, GameSessionPlayer> entry : getGameSessionsMap().entrySet()) {
             if (!entry.getKey().equals(waitingPlayerId)) {
-                entry.getValue().inform(message.toString());
+                destPlayers.add(entry.getValue());
             }
         }
-        for (final GameSessionWatcher watcher : getGameSessionWatchers()) {
-            watcher.inform(message.toString());
-        }
-    }
-
-    private void informOthers(List<UUID> players) {
-        // first player is always original controller
-        Player controller = null;
-        if (players != null && !players.isEmpty()) {
-            controller = game.getPlayer(players.get(0));
-        }
-        if (controller == null || game.getStep() == null || game.getTurnStepType() == null) {
-            return;
-        }
-        final String message = new StringBuilder(game.getTurnStepType().toString()).append(" - Waiting for ").append(controller.getName()).toString();
-        for (final Entry<UUID, GameSessionPlayer> entry : getGameSessionsMap().entrySet()) {
-            boolean skip = players.stream().anyMatch(playerId -> entry.getKey().equals(playerId));
-            if (!skip) {
-                entry.getValue().inform(message);
-            }
-        }
-        for (final GameSessionWatcher watcher : getGameSessionWatchers()) {
-            watcher.inform(message);
-        }
+        destPlayers.addAll(getGameSessionWatchers());
+        destPlayers.forEach(destPlayer -> destPlayer.inform(sendMessage, false));
+        destPlayers.forEach(GameSessionWatcher::flushCallbacks);
     }
 
     private void informPersonal(UUID playerId, final String message) throws MageException {
         perform(playerId, playerId1 -> getGameSession(playerId1).informPersonal(message), false);
     }
 
-    private void error(String message, Exception ex, Game game) {
+    private void error(String message, Throwable ex, Game game) {
         StringBuilder sb = new StringBuilder();
         sb.append(message);
         sb.append("\n");
@@ -1070,28 +1081,45 @@ public class GameController implements GameCallback {
         try {
             endGame(result);
         } catch (MageException ex) {
+            // never called in production logs
             logger.fatal("Game Result error", ex);
         }
     }
 
-    public boolean saveGame() {
-        OutputStream file = null;
-        ObjectOutput output = null;
-        OutputStream buffer = null;
+    @Override
+    public void endGameWithError(Throwable error) {
         try {
-            file = new FileOutputStream("saved/" + game.getId().toString() + ".game");
-            buffer = new BufferedOutputStream(file);
-            output = new ObjectOutputStream(new GZIPOutputStream(buffer));
+            // must inform users about critical error and finish a game, a match decides by itself what's next
+
+            // send error
+            error("Game stopped due server error and can't be continued", error, game);
+
+            // finish game with a technical winner (never a draw) and all active dialogs
+            game.endWithTechnicalWinner("game thread error: " + error);
+
+            // send end game dialog and clean, same flow as a normal game end (match stats, next game or table close)
+            endGame(game.getWinner());
+        } catch (Throwable e) {
+            logger.fatal("Can't close a game after an error: " + game.getId(), e);
+        }
+    }
+
+    public boolean saveGame() {
+        return saveGame(game, Paths.get("saved", game.getId().toString() + ".game"));
+    }
+
+    static boolean saveGame(Game game, Path filePath) {
+        // close outer streams first so buffered data and the GZIP trailer are flushed before closing the file
+        try (OutputStream file = Files.newOutputStream(filePath);
+             OutputStream buffer = new BufferedOutputStream(file);
+             OutputStream gzip = new GZIPOutputStream(buffer);
+             ObjectOutput output = new ObjectOutputStream(gzip)) {
             output.writeObject(game);
             output.writeObject(game.getGameStates());
             logger.debug("Saved game:" + game.getId());
             return true;
         } catch (IOException ex) {
             logger.fatal("Cannot save game.", ex);
-        } finally {
-            StreamUtils.closeQuietly(file);
-            StreamUtils.closeQuietly(output);
-            StreamUtils.closeQuietly(buffer);
         }
         return false;
     }
@@ -1381,12 +1409,28 @@ public class GameController implements GameCallback {
         return sb.append(']').toString();
     }
 
+    private boolean isSpectatorsAllowedForGame() {
+        Table table = managerFactory.tableManager().getTable(tableId);
+        if (table == null) {
+            // The table may already have been removed by the time the watch request arrives.
+            return false;
+        }
+        if (table.isTournamentSubTable() && table.getTournament() != null) {
+            return table.getTournament().getOptions().isWatchingAllowed();
+        }
+        return table.getMatch() != null && table.getMatch().getOptions().isSpectatorsAllowed();
+    }
+
     public boolean isAllowedToWatch(UUID userId) {
         Optional<User> user = managerFactory.userManager().getUser(userId);
-        if (user.isPresent()) {
-            return !gameOptions.bannedUsers.contains(user.get().getName());
+        if (!user.isPresent()) {
+            return false;
         }
-        return false;
+        if (managerFactory.userManager().isAdmin(userId)) {
+            return true;
+        }
+        Table table = managerFactory.tableManager().getTable(tableId);
+        return table != null && !table.userIsBanned(user.get().getName());
     }
 
     public String getGameStateDebugMessage() {

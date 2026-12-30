@@ -27,6 +27,7 @@ import mage.game.stack.StackAbility;
 import mage.players.Player;
 import mage.target.targetpointer.FixedTarget;
 
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -124,7 +125,7 @@ class SpiderPunkRiotETBEffect extends ReplacementEffectImpl {
     public boolean applies(GameEvent event, Ability source, Game game) {
         Permanent creature = ((EntersTheBattlefieldEvent) event).getTarget();
         return creature != null
-                && creature.getId() != source.getSourceId()
+                && !Objects.equals(creature.getId(), source.getSourceId())
                 && creature.isControlledBy(source.getControllerId())
                 && SpiderPunk.filter.match(creature, source.getControllerId(), source, game)
                 && !(creature instanceof PermanentToken);
@@ -141,8 +142,7 @@ class SpiderPunkRiotETBEffect extends ReplacementEffectImpl {
                 outcome, "Have " + creature.getLogName() + " enter the battlefield with a +1/+1 counter on it or with haste?",
                 null, "+1/+1 counter", "Haste", source, game
         )) {
-            game.informPlayers(player.getLogName() + " choose to put a +1/+1 counter on " + creature.getName());
-            creature.addCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source, game, event.getAppliedEffects());
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source);
         } else {
             ContinuousEffect effect = new GainAbilityTargetEffect(HasteAbility.getInstance(), Duration.Custom);
             effect.setTargetPointer(new FixedTarget(creature.getId(), creature.getZoneChangeCounter(game) + 1));

@@ -19,10 +19,10 @@ import mage.constants.Duration;
 import mage.constants.Outcome;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.AddCountersEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.token.AetherbornToken;
 import mage.players.Player;
-import mage.util.CardUtil;
 
 /**
  *
@@ -65,7 +65,7 @@ class AetherRefineryEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        event.setAmountForCounters(CardUtil.overflowMultiply(event.getAmount(), 2), true);
+        ((AddCountersEvent) event).multiply(CounterType.ENERGY, null, 2);
         return false;
     }
 
@@ -76,10 +76,8 @@ class AetherRefineryEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
-        if (event.getData().equals(CounterType.ENERGY.getName()) && event.getAmount() > 0) {
-            return source.getControllerId() == event.getPlayerId();
-        }
-        return false;
+        return source.isControlledBy(event.getTargetId())
+                && ((AddCountersEvent) event).hasCounters(CounterType.ENERGY);
     }
 
     @Override

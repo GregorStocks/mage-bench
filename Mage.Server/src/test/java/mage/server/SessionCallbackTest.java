@@ -139,6 +139,26 @@ public class SessionCallbackTest {
     }
 
     @Test
+    void deferredGameInitPrecedesDirectUpdateAndShutdownDrainsFinalBatch() throws InterruptedException {
+        RecordingCallbackHandler handler = new RecordingCallbackHandler();
+        Session session = new Session(new StubManagerFactory().create(), "test-batch", handler);
+        try {
+            session.addCallback(new ClientCallback(ClientCallbackMethod.GAME_INIT, null));
+            session.fireCallback(newCallback());
+            awaitDelivered(handler, 2);
+            session.flushCallbacksQueue();
+            session.addCallback(new ClientCallback(ClientCallbackMethod.GAME_OVER, null));
+        } finally {
+            session.shutdown();
+        }
+        awaitDelivered(handler, 3);
+        assertThat(handler.delivered).extracting(ClientCallback::getMethod)
+                .containsExactly(ClientCallbackMethod.GAME_INIT, ClientCallbackMethod.GAME_UPDATE,
+                        ClientCallbackMethod.GAME_OVER);
+        assertThat(handler.delivered).extracting(ClientCallback::getMessageId).containsExactly(1, 2, 3);
+    }
+
+    @Test
     @DisplayName("a callback broadcast to several sessions is copied per session, not mutated shared")
     void broadcastCallbackIsCopiedPerSession() throws InterruptedException {
         RecordingCallbackHandler handlerA = new RecordingCallbackHandler();

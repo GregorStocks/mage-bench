@@ -5,6 +5,7 @@ import mage.MageObject;
 import mage.MageObjectImpl;
 import mage.Mana;
 import mage.abilities.*;
+import mage.abilities.common.AttachableToRestrictedAbility;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.effects.common.continuous.HasSubtypesSourceEffect;
@@ -49,8 +50,8 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
     protected SpellAbility spellAbility;
     protected boolean flipCard;
     protected String flipCardName;
+    protected List<CardType> flipCardTypes = new ArrayList<>();
     protected boolean morphCard;
-    protected List<UUID> attachments = new ArrayList<>();
     protected boolean extraDeckCard = false;
 
     protected CardImpl(UUID ownerId, CardSetInfo setInfo, CardType[] cardTypes, String costs) {
@@ -136,10 +137,9 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
         spellAbility = null; // will be set on first getSpellAbility call if card has one
         flipCard = card.flipCard;
         flipCardName = card.flipCardName;
+        this.flipCardTypes.addAll(card.flipCardTypes);
         morphCard = card.morphCard;
         extraDeckCard = card.extraDeckCard;
-
-        this.attachments.addAll(card.attachments);
     }
 
     @Override
@@ -371,7 +371,7 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
     @Override
     public SpellAbility getSpellAbility() {
         if (spellAbility == null) {
-            for (Ability ability : abilities.getActivatedAbilities(Zone.HAND)) {
+            for (Ability ability : abilities) {
                 if (ability instanceof SpellAbility
                         && ((SpellAbility) ability).getSpellAbilityType() != SpellAbilityType.BASE_ALTERNATE) {
                     return spellAbility = (SpellAbility) ability;
@@ -595,13 +595,17 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
     }
 
     @Override
-    public void applyEnterWithCounters(Permanent permanent, Ability source, Game game) {
-        Counters countersToAdd = game.getEnterWithCounters(permanent.getId());
+    public void applyEnterWithCounters(Permanent permanent, Ability source, Game game, EntersTheBattlefieldEvent event) {
+        // counters are always stored by the main card's id, even when a double-faced card
+        // enters as a side object with another id
+        UUID mainCardId = this.getMainCard().getId();
+        Counters countersToAdd = game.getEnterWithCounters(mainCardId);
         if (countersToAdd != null) {
+            UUID playerAddingCounters = source != null ? source.getControllerId() : permanent.getControllerId();
             for (Counter counter : countersToAdd.values()) {
-                permanent.addCounters(counter, source.getControllerId(), source, game);
+                event.addEnteringCounters(counter, playerAddingCounters, source);
             }
-            game.setEnterWithCounters(permanent.getId(), null);
+            game.setEnterWithCounters(mainCardId, null);
         }
     }
 
@@ -729,6 +733,11 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
     }
 
     @Override
+    public List<CardType> getFlipCardTypes() {
+        return !flipCardTypes.isEmpty() ? flipCardTypes : getCardType();
+    }
+
+    @Override
     public Counters getCounters(Game game) {
         return getCounters(game.getState());
     }
@@ -763,46 +772,107 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
         return addCounters(counter, playerAddingCounters, source, game, appliedEffects, isEffect, Integer.MAX_VALUE);
     }
 
+    @Override
     public boolean addCounters(Counter counter, UUID playerAddingCounters, Ability source, Game game, List<UUID> appliedEffects, boolean isEffect, int maxCounters) {
+        if (counter == null || counter.getCount() <= 0) {
+            return false;
+        }
+        AddCountersEvent addingAllEvent = new AddCountersEvent(objectId, getCountersAffectedPlayerId(playerAddingCounters), appliedEffects);
+        addingAllEvent.addCounters(counter, playerAddingCounters, source, isEffect);
+        return addCounters(addingAllEvent, game, maxCounters);
+    }
+
+    @Override
+    public boolean addCounters(Counters counters, UUID playerAddingCounters, Ability source, Game game) {
+        if (counters == null || counters.isEmpty()) {
+            return false;
+        }
+        AddCountersEvent addingAllEvent = new AddCountersEvent(objectId, getCountersAffectedPlayerId(playerAddingCounters), null);
+        for (Counter counter : counters.values()) {
+            addingAllEvent.addCounters(counter, playerAddingCounters, source, true);
+        }
+        return addCounters(addingAllEvent, game, Integer.MAX_VALUE);
+    }
+
+    protected void applyEnteringCounters(EntersTheBattlefieldEvent event, Game game) {
+        if (event == null || event.getEnteringCounters().isEmpty()) {
+            return;
+        }
+        AddCountersEvent addingAllEvent = new AddCountersEvent(objectId, getCountersAffectedPlayerId(event.getPlayerId()), event.getAppliedEffects());
+        for (EntersTheBattlefieldEvent.EnteringCounter entry : event.getEnteringCounters()) {
+            addingAllEvent.addCounters(entry.counter, entry.playerId, entry.source, true);
+        }
+        event.getEnteringCounters().clear();
+        addCounters(addingAllEvent, game, Integer.MAX_VALUE);
+    }
+
+    private UUID getCountersAffectedPlayerId(UUID fallbackPlayerId) {
+        if (this instanceof Permanent) {
+            return ((Permanent) this).getControllerId();
+        }
+        return this.ownerId != null ? this.ownerId : fallbackPlayerId;
+    }
+
+    private boolean addCounters(AddCountersEvent addingAllEvent, Game game, int maxCounters) {
+        if (addingAllEvent == null || !addingAllEvent.hasCounters()) {
+            return false;
+        }
+        boolean returnCode = true;
         if (this instanceof Permanent) {
             Permanent permanent = (Permanent) this;
-            if (!permanent.isPhasedIn() || !permanent.canHaveCounterAdded(counter, game, source)) {
+            if (!permanent.isPhasedIn()) {
+                return false;
+            }
+            for (AddCountersEvent.CounterEntry entry : addingAllEvent.getCounters()) {
+                if (entry.getCount() > 0 && !permanent.canHaveCounterAdded(entry.getCounter(), game, entry.getSource())) {
+                    entry.setCount(0);
+                    returnCode = false;
+                }
+            }
+            if (!addingAllEvent.hasCounters()) {
                 return false;
             }
         }
 
-        boolean returnCode = true;
-        GameEvent addingAllEvent = GameEvent.getEvent(GameEvent.EventType.ADD_COUNTERS, objectId, source, playerAddingCounters, counter.getName(), counter.getCount());
-        addingAllEvent.setAppliedEffects(appliedEffects);
-        addingAllEvent.setFlag(isEffect);
         if (!game.replaceEvent(addingAllEvent)) {
-            int amount;
-            if (maxCounters < Integer.MAX_VALUE) {
-                amount = Integer.min(addingAllEvent.getAmount(), maxCounters - this.getCounters(game).getCount(counter.getName()));
-            } else {
-                amount = addingAllEvent.getAmount();
-            }
-            boolean isEffectFlag = addingAllEvent.getFlag();
-            int finalAmount = amount;
-            for (int i = 0; i < amount; i++) {
-                Counter eventCounter = counter.copy();
-                eventCounter.remove(eventCounter.getCount() - 1);
-                GameEvent addingOneEvent = GameEvent.getEvent(GameEvent.EventType.ADD_COUNTER, objectId, source, playerAddingCounters, counter.getName(), 1);
-                addingOneEvent.setAppliedEffects(appliedEffects);
-                addingOneEvent.setFlag(isEffectFlag);
-                if (!game.replaceEvent(addingOneEvent)) {
-                    getCounters(game).addCounter(eventCounter);
-                    GameEvent addedOneEvent = GameEvent.getEvent(GameEvent.EventType.COUNTER_ADDED, objectId, source, playerAddingCounters, counter.getName(), 1);
-                    addedOneEvent.setFlag(addingOneEvent.getFlag());
-                    game.fireEvent(addedOneEvent);
+            CountersAddedEvent addedAllEvent = new CountersAddedEvent(objectId, addingAllEvent.getPlayerId());
+            for (AddCountersEvent.CounterEntry entry : addingAllEvent.getCounters()) {
+                if (entry.getCount() <= 0) {
+                    continue;
+                }
+                int amount;
+                if (maxCounters < Integer.MAX_VALUE) {
+                    amount = Math.max(0, Integer.min(entry.getCount(), maxCounters - this.getCounters(game).getCount(entry.getCounterName())));
                 } else {
-                    finalAmount--;
-                    returnCode = false; // restricted by ADD_COUNTER
+                    amount = entry.getCount();
+                }
+                boolean isEffectFlag = entry.isEffect();
+                int startAmount = getCounters(game).getCount(entry.getCounterName());
+                int addedAmount = amount;
+                for (int i = 0; i < amount; i++) {
+                    Counter eventCounter = entry.getCounter().copy();
+                    eventCounter.remove(eventCounter.getCount() - 1); // make 1 counter
+                    GameEvent addingOneEvent = GameEvent.getEvent(GameEvent.EventType.ADD_COUNTER, objectId, entry.getSource(), entry.getPlayerId(), entry.getCounterName(), 1);
+                    addingOneEvent.addAppliedEffects(addingAllEvent.getAppliedEffects());
+                    addingOneEvent.setFlag(isEffectFlag);
+                    if (!game.replaceEvent(addingOneEvent)) {
+                        getCounters(game).addCounter(eventCounter);
+                        GameEvent addedOneEvent = GameEvent.getEvent(GameEvent.EventType.COUNTER_ADDED, objectId, entry.getSource(), entry.getPlayerId(), entry.getCounterName(), 1);
+                        addedOneEvent.setFlag(addingOneEvent.getFlag());
+                        game.fireEvent(addedOneEvent);
+                    } else {
+                        addedAmount--;
+                        returnCode = false; // restricted by ADD_COUNTER
+                    }
+                }
+                if (addedAmount > 0) {
+                    CardUtil.informPlayersCountersChange(entry.getPlayerId(), entry.getCounterName(), startAmount, startAmount + addedAmount, this, game, entry.getSource());
+                    Counter addedCounter = entry.getCounter().copy();
+                    addedCounter.remove(addedCounter.getCount() - addedAmount);
+                    addedAllEvent.addCounters(addedCounter, entry.getPlayerId(), entry.getSource(), isEffectFlag);
                 }
             }
-            if (finalAmount > 0) {
-                GameEvent addedAllEvent = GameEvent.getEvent(GameEvent.EventType.COUNTERS_ADDED, objectId, source, playerAddingCounters, counter.getName(), amount);
-                addedAllEvent.setFlag(isEffectFlag);
+            if (addedAllEvent.hasCounters()) {
                 game.fireEvent(addedAllEvent);
             } else {
                 // TODO: must return true, cause it's not replaced here (rework Fangs of Kalonia and Spectacular Showdown)
@@ -834,7 +904,8 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
             return 0;
         }
 
-        int finalAmount = 0;
+        int startAmount = this.getCounters(game).getCount(counterName);
+        int removedAmount = 0;
         for (int i = 0; i < removeCountersEvent.getAmount(); i++) {
 
             GameEvent event = new RemoveCounterEvent(counterName, this, source, isDamage);
@@ -849,12 +920,13 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
             event = new CounterRemovedEvent(counterName, this, source, isDamage);
             game.fireEvent(event);
 
-            finalAmount++;
+            removedAmount++;
         }
 
-        GameEvent event = new CountersRemovedEvent(counterName, this, source, finalAmount, isDamage);
+        CardUtil.informPlayersCountersChange(null, counterName, startAmount, startAmount - removedAmount, this, game, source);
+        GameEvent event = new CountersRemovedEvent(counterName, this, source, removedAmount, isDamage);
         game.fireEvent(event);
-        return finalAmount;
+        return removedAmount;
     }
 
     @Override
@@ -910,8 +982,21 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
     }
 
     @Override
-    public List<UUID> getAttachments() {
-        return attachments;
+    public List<UUID> getAttachments(Game game) {
+        return getAttachments(game.getState());
+    }
+
+    @Override
+    public List<UUID> getAttachments(GameState state) {
+        return state.getCardState(this.objectId).getAttachments();
+    }
+
+    protected void addAttachmentId(UUID permanentId, Game game) {
+        game.getState().getCardState(this.objectId).addAttachment(permanentId);
+    }
+
+    protected void removeAttachmentId(UUID permanentId, Game game) {
+        game.getState().getCardState(this.objectId).removeAttachment(permanentId);
     }
 
     @Override
@@ -957,7 +1042,7 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
     @Override
     public boolean addAttachment(UUID permanentId, Ability source, Game game) {
         if (permanentId == null
-                || this.attachments.contains(permanentId)
+                || this.getAttachments(game).contains(permanentId)
                 || permanentId.equals(this.getId())) {
             return false;
         }
@@ -980,10 +1065,17 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
         if (this.cantBeAttachedBy(attachment, source, game, false)) {
             return false;
         }
+        // not in cantBeAttachedBy: callers pre-check that one to decide whether to move the card at all, and 301.5e still puts the Equipment onto the battlefield, just unattached
+        for (Ability ability : attachment.getAbilities(game)) {
+            if (ability instanceof AttachableToRestrictedAbility
+                    && !((AttachableToRestrictedAbility) ability).canEquip(this.getId(), game)) {
+                return false;
+            }
+        }
         if (game.replaceEvent(new AttachEvent(objectId, attachment, source))) {
             return false;
         }
-        this.attachments.add(permanentId);
+        this.addAttachmentId(permanentId, game);
         attachment.attachTo(objectId, source, game);
         game.fireEvent(new AttachedEvent(objectId, attachment, source));
         return true;
@@ -991,13 +1083,13 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
 
     @Override
     public boolean removeAttachment(UUID permanentId, Ability source, Game game) {
-        if (this.attachments.contains(permanentId)) {
+        if (this.getAttachments(game).contains(permanentId)) {
             Permanent attachment = game.getPermanent(permanentId);
             if (attachment != null) {
                 attachment.unattach(game);
             }
             if (!game.replaceEvent(new UnattachEvent(objectId, permanentId, attachment, source))) {
-                this.attachments.remove(permanentId);
+                this.removeAttachmentId(permanentId, game);
                 game.fireEvent(new UnattachedEvent(objectId, permanentId, attachment, source));
                 return true;
             }
