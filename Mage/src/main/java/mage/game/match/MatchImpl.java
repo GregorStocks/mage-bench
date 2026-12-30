@@ -135,7 +135,7 @@ public abstract class MatchImpl implements Match {
 
     @Override
     public boolean checkIfMatchEnds() {
-        if (getGame() != null && getGame().getFailureReason() != null) {
+        if (getGame() != null && (getGame().getFailureReason() != null || getGame().wasCancelled())) {
             if (endTime == null) {
                 endTime = new Date();
             }
@@ -235,7 +235,7 @@ public abstract class MatchImpl implements Match {
     @Override
     public void endGame() {
         Game game = getGame();
-        if (game.getFailureReason() != null) {
+        if (game.getFailureReason() != null || game.wasCancelled()) {
             // Close the match without assigning points or launching another game.
             checkIfMatchEnds();
             return;

@@ -11,6 +11,8 @@ import mage.player.human.HumanPlayer;
 import mage.util.ThreadUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -53,11 +55,14 @@ class FailedGameTest {
         }
         assertThat(prompted).isTrue();
         assertThat(game.hasEnded()).isTrue();
+        assertThat(game.wasCancelled()).isTrue();
+        assertThat(game.isADraw()).isFalse();
         assertThat(alice.hasWon() || bob.hasWon()).isFalse();
     }
 
-    @Test
-    void engineFailureDoesNotAwardTheSoleSurvivorAWin(@TempDir Path logDir) throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void interruptedGameDoesNotAwardTheSoleSurvivorAWin(boolean cancelled, @TempDir Path logDir) throws Exception {
         MatchOptions options = new MatchOptions("Benchmark", "Two Player Duel", false);
         options.setWinsNeeded(1);
         TwoPlayerMatch match = new TwoPlayerMatch(options);
@@ -74,19 +79,27 @@ class FailedGameTest {
         collector.onGameStart(game);
 
         bob.leave();
-        game.endWithError("critical test failure");
+        if (cancelled) {
+            game.requestCancellation();
+            game.checkIfGameIsOver();
+        } else {
+            game.endWithError("critical test failure");
+            game.requestCancellation(); // A late request cannot change the recorded outcome.
+        }
         collector.onGameEnd(game);
         match.endGame();
 
         assertThat(game.hasEnded()).isTrue();
         assertThat(game.isADraw()).isFalse();
-        assertThat(game.getWinner()).contains("failed");
+        assertThat(game.wasCancelled()).isEqualTo(cancelled);
+        assertThat(game.getWinner()).contains(cancelled ? "cancelled" : "failed");
         assertThat(alice.hasWon()).isFalse();
         assertThat(alice.hasLost()).isFalse();
         assertThat(match.hasEnded()).isTrue();
         assertThat(match.getDraws()).isZero();
         assertThat(match.getPlayers()).allSatisfy(player -> assertThat(player.getWins()).isZero());
         List<String> events = Files.readAllLines(logDir.resolve("server_game_events.jsonl"));
-        assertThat(events.getLast()).contains("\"type\":\"game_end\"", "\"winner\":null", "\"error\":\"critical test failure\"");
+        assertThat(events.getLast()).contains("\"type\":\"game_end\"", "\"winner\":null",
+                cancelled ? "\"cancelled\":true" : "\"error\":\"critical test failure\"");
     }
 }

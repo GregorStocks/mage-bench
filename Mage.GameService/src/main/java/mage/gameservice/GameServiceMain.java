@@ -33,6 +33,9 @@ public final class GameServiceMain {
              ControlApi api = new ControlApi(pool)) {
             api.start(root);
             CompletableFuture.anyOf(stop, api.shutdown, server.exit).get();
+            if (server.exit.isDone()) {
+                throw new IllegalStateException("XMage server exited before shutdown");
+            }
         } finally {
             closed.complete(null);
         }

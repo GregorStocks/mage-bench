@@ -53,7 +53,7 @@ final class LiveGame {
     private UUID tableId;
     private UUID xmageGameId;
     private volatile View view;
-    private boolean reusable = true;
+    private volatile boolean reusable = true;
 
     LiveGame(GameRequest request, Channel owner, List<? extends Channel> clients) {
         this.request = request;
@@ -82,6 +82,7 @@ final class LiveGame {
     }
 
     void fail(Throwable cause) {
+        reusable = false;
         stop.completeExceptionally(cause);
     }
 
@@ -221,6 +222,9 @@ final class LiveGame {
         JsonObject end = finalEvent(request.directory().resolve("server_game_events.jsonl"), "game_end");
         if (end.has("error")) {
             return snapshot("failed", List.of(), null, end.get("error").getAsString());
+        }
+        if (end.has("cancelled") && end.get("cancelled").getAsBoolean()) {
+            return snapshot("cancelled", List.of(), null, null);
         }
         finalEvent(request.directory().resolve("game_events.jsonl"), "game_over");
         var winner = end.get("winner");

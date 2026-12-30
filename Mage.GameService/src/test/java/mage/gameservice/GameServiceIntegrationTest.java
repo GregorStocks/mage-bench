@@ -41,7 +41,7 @@ class GameServiceIntegrationTest {
     @Test
     @Timeout(value = 6, unit = TimeUnit.MINUTES)
     void warmClientsRunIsolatedTablesAndShutDownWithActivePlayers() throws Exception {
-        start();
+        start(2);
         List<ProcessHandle> workers = service.children().toList();
         assertThat(workers).hasSize(7);
         assertThat(send("GET", url + "/games", null, null).get().statusCode()).isEqualTo(403);
@@ -94,10 +94,35 @@ class GameServiceIntegrationTest {
         }
     }
 
-    private void start() throws Exception {
+    @Test
+    @Timeout(value = 6, unit = TimeUnit.MINUTES)
+    void lostBridgeFailsItsGameOnceAndLeavesAnotherSlotUsable() throws Exception {
+        start(1);
+        var mixed = game("interrupted", "agent");
+        mixed.getAsJsonArray("players").get(1).getAsJsonObject().addProperty("type", "cpu");
+        var interrupted = view(control("POST", "/games", mixed, 201));
+        assertThat(interrupted.status()).as(interrupted.toString()).isEqualTo("running");
+        prompt(interrupted);
+
+        var seat = interrupted.seats().getFirst();
+        long pid = Long.parseLong(Files.readString(work.resolve("runtime/" + seat.login() + "/pid")).trim());
+        var child = service.children().filter(p -> p.pid() == pid).findFirst().orElseThrow();
+        assertThat(child.destroyForcibly()).isTrue();
+        var result = view(control("GET", path(interrupted) + "/await?timeout=90", null, 200));
+        assertThat(result.status()).as(result.toString()).isEqualTo("failed");
+        assertThat(result.winner()).isNull();
+        assertThat(result.error()).contains(Long.toString(pid));
+
+        cpuDuel("surviving");
+        control("POST", "/shutdown", null, 200);
+        assertThat(service.waitFor(40, TimeUnit.SECONDS)).isTrue();
+        assertThat(service.exitValue()).isZero();
+    }
+
+    private void start(int agentsPerTable) throws Exception {
         var builder = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-Dxmage.sets.allowed=9ED,M10,KLD", "-cp", System.getProperty("surefire.test.class.path"),
-                GameServiceMain.class.getName(), work.resolve("runtime").toString(), "2", "2");
+                GameServiceMain.class.getName(), work.resolve("runtime").toString(), "2", Integer.toString(agentsPerTable));
         builder.environment().remove("DISPLAY");
         builder.environment().remove("WAYLAND_DISPLAY");
         service = builder.directory(ROOT.toFile()).redirectErrorStream(true)
@@ -235,7 +260,9 @@ class GameServiceIntegrationTest {
     }
 
     private static void assertCancelledLog(LiveGame.View game) throws IOException {
-        assertThat(lastEvent(game, "server_game_events.jsonl", "game_end").get("winner").isJsonNull()).isTrue();
+        var end = lastEvent(game, "server_game_events.jsonl", "game_end");
+        assertThat(end.get("winner").isJsonNull()).isTrue();
+        assertThat(end.get("cancelled").getAsBoolean()).isTrue();
     }
 
     private static JsonObject lastEvent(LiveGame.View game, String file, String type) throws IOException {

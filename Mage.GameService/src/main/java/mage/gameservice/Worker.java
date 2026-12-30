@@ -34,6 +34,7 @@ final class Worker implements AutoCloseable, LiveGame.Channel {
     private static final HttpClient HTTP = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
     private final Process process;
     private final String token;
+    private boolean closed;
     final int port;
     final CompletableFuture<Process> exit;
 
@@ -57,7 +58,11 @@ final class Worker implements AutoCloseable, LiveGame.Channel {
             owner.call("/wait-for-commands?timeout=60", null, 65).get();
             return owner;
         } catch (Exception failure) {
-            owner.close();
+            try {
+                owner.close();
+            } catch (Exception cleanup) {
+                failure.addSuppressed(cleanup);
+            }
             throw failure;
         }
     }
@@ -136,6 +141,11 @@ final class Worker implements AutoCloseable, LiveGame.Channel {
 
     @Override
     public void close() throws Exception {
+        // Slot retirement reports the exit to its game. Pool shutdown runs
+        // after all games finish and must not report that same exit again.
+        if (closed) {
+            return;
+        }
         if (process.isAlive()) {
             try {
                 process.getOutputStream().close();
@@ -146,8 +156,10 @@ final class Worker implements AutoCloseable, LiveGame.Channel {
                 }
             }
         }
-        if (process.exitValue() != 0) {
-            throw new IOException("Worker " + process.pid() + " exited " + process.exitValue());
+        int status = process.exitValue();
+        closed = true;
+        if (status != 0) {
+            throw new IOException("Worker " + process.pid() + " exited " + status);
         }
     }
 }

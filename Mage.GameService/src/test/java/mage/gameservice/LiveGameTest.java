@@ -94,6 +94,31 @@ class LiveGameTest {
     }
 
     @Test
+    void expiredGameClosesItsTableAndIgnoresLateCompletion() throws Exception {
+        JsonObject input = request();
+        input.addProperty("timeoutSeconds", 1);
+        var end = new CompletableFuture<JsonObject>();
+        var closed = new CompletableFuture<Void>();
+        LiveGame game = new LiveGame(GameRequest.parse(input, 0), (path, body, timeout) -> switch (path) {
+            case "/create-table" -> reply("tableId");
+            case "/start-match" -> reply("gameId");
+            case "/wait-for-game-end" -> end;
+            case "/finish-game" -> {
+                closed.complete(null);
+                yield CompletableFuture.completedFuture(new JsonObject());
+            }
+            default -> throw new AssertionError(path);
+        }, List.of());
+        game.publish(game.run());
+        assertThat(closed).isDone();
+        end.complete(new JsonObject());
+        assertThat(game.view().status()).isEqualTo("failed");
+        assertThat(game.view().error()).contains("deadline exceeded");
+        assertThat(game.view().winner()).isNull();
+        assertThat(game.reusable()).isTrue();
+    }
+
+    @Test
     void uncertainCleanupRetiresTheSlotAndPreservesBothErrors() throws Exception {
         LiveGame game = new LiveGame(GameRequest.parse(request(), 0), (path, body, timeout) -> switch (path) {
             case "/create-table" -> reply("tableId");
@@ -110,7 +135,13 @@ class LiveGameTest {
     @Test
     void invalidSeatAndDeadlineAreRejectedBeforeAllocation() throws Exception {
         var body = request();
+        body.addProperty("winsNeeded", 2);
+        assertThatThrownBy(() -> GameRequest.parse(body, 1)).hasMessageContaining("single-game");
+        body.addProperty("winsNeeded", 1);
         var seat = body.getAsJsonArray("players").get(1).getAsJsonObject();
+        seat.addProperty("ai", "COMPUTER_DRAFT_BOT");
+        assertThatThrownBy(() -> GameRequest.parse(body, 1)).hasMessageContaining("Invalid AI");
+        seat.remove("ai");
         seat.addProperty("name", "ALPHA");
         assertThatThrownBy(() -> GameRequest.parse(body, 1)).hasMessageContaining("Duplicate player");
         seat.addProperty("name", "Bravo");

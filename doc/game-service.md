@@ -108,7 +108,7 @@ An unknown game returns HTTP 404.
 A game goes through `starting`, `running` and `closing`. The terminal statuses are as follows.
 
 - `completed` includes the server's `winner`, or null for a draw.
-- `cancelled` means the operator or shutdown interrupted the game. There is no winner.
+- `cancelled` means the operator or shutdown interrupted the game. XMage records `cancelled: true` and a null winner when a running game is cancelled.
 - `failed` includes `error` and no winner. Causes include a rejected join, engine failure, missed deadline and cleanup failure.
 
 Terminal records contain no player URLs. The service closes log writers and drains admitted calls before exposing the result.

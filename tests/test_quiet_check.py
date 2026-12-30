@@ -68,6 +68,8 @@ def test_make_check_runs_java_unit_tests_through_test_java() -> None:
     assert "Mage.Server" in modules
     for module in modules:
         assert f"{module}/" in TARGET_TRIGGERS["test-java"]
+    # The managed server tests exercise the real player and match plugins.
+    assert "Mage.Server.Plugins/" in TARGET_TRIGGERS["test-java"]
 
 
 def test_verify_decks_disables_build_cache_for_filtered_maven_run() -> None:

@@ -19,6 +19,10 @@ record GameRequest(Path directory, AiPuppeteerConfig match, String choosingPlaye
         var match = JSON.fromJson(body, AiPuppeteerConfig.class);
         require(match.getGameType() != null && !match.getGameType().isBlank(), "Missing gameType");
         require(match.getDeckType() != null && !match.getDeckType().isBlank(), "Missing deckType");
+        if (body.has("winsNeeded")) {
+            require(body.get("winsNeeded").isJsonPrimitive() && body.getAsJsonPrimitive("winsNeeded").isNumber()
+                    && "1".equals(body.get("winsNeeded").getAsString()), "Only single-game matches are supported");
+        }
         require(match.getPlayers() != null && match.getPlayers().size() >= 2, "At least two players required");
         var names = new HashSet<String>();
         for (var seat : match.getPlayers()) {
@@ -27,7 +31,9 @@ record GameRequest(Path directory, AiPuppeteerConfig match, String choosingPlaye
             if ("agent".equals(seat.type)) {
                 seat.type = "bridge";
             }
-            require(seat.getPlayerType().isAI() == seat.isBot(), "Invalid AI for " + seat.name);
+            var type = seat.getPlayerType();
+            require(type.isWorkablePlayer() && type.isAI() == seat.isBot() && (seat.ai == null || seat.isBot()),
+                    "Invalid AI for " + seat.name);
             require(seat.deck != null && Path.of(seat.deck).isAbsolute() && Files.isRegularFile(Path.of(seat.deck)),
                     "Expected an absolute deck file for " + seat.name);
         }

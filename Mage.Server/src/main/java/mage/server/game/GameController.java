@@ -115,6 +115,7 @@ public class GameController implements GameCallback {
         Future<?> worker;
         synchronized (this) {
             worker = gameFuture;
+            game.requestCancellation();
             if (worker == null) {
                 // Prevent a queued start. No worker will notify the users who
                 // already joined, and there is no result to record.
@@ -122,7 +123,6 @@ public class GameController implements GameCallback {
                 notifyGameOver("Table cancelled");
                 return;
             }
-            game.requestCancellation();
         }
         try {
             worker.get(20, TimeUnit.SECONDS);

@@ -68,6 +68,7 @@ def test_client_reuse_after_cancellation(
             end = json.loads(server_log.read_text().splitlines()[-1])
             assert end["type"] == "game_end"
             assert end["winner"] is None
+            assert end["cancelled"] is True
         for path, content in completed_logs.items():
             assert path.read_bytes() == content, f"Late write to {path} after cancellation"
         for name in ("game_events.jsonl", "server_game_events.jsonl"):

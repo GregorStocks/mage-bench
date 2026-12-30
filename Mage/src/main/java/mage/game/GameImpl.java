@@ -152,6 +152,7 @@ public abstract class GameImpl implements Game {
     protected UUID startingPlayerId;
     protected UUID winnerId;
     private String failureReason;
+    private boolean cancelled;
     // A live table's cancellation must not propagate to simulation or view copies.
     private transient volatile boolean cancellationRequested;
     protected boolean gameStopped = false;
@@ -282,6 +283,7 @@ public abstract class GameImpl implements Game {
         this.startingPlayerId = game.startingPlayerId;
         this.winnerId = game.winnerId;
         this.failureReason = game.failureReason;
+        this.cancelled = game.cancelled;
         this.gameStopped = game.gameStopped;
 
         this.range = game.range;
@@ -1068,13 +1070,16 @@ public abstract class GameImpl implements Game {
 
     @Override
     public boolean isADraw() {
-        return hasEnded() && failureReason == null && winnerId == null;
+        return hasEnded() && failureReason == null && !cancelled && winnerId == null;
     }
 
     @Override
     public String getWinner() {
         if (failureReason != null) {
             return "Game failed due to a critical engine error";
+        }
+        if (cancelled) {
+            return "Table cancelled";
         }
         if (winnerId == null) {
             return "Game is a draw";
@@ -1211,7 +1216,10 @@ public abstract class GameImpl implements Game {
         }
 
         // An interrupted game has no result to infer from the remaining players.
-        if (failureReason != null || cancellationRequested) {
+        if (cancellationRequested) {
+            end();
+        }
+        if (failureReason != null || cancelled) {
             return;
         }
         // END game
@@ -1699,11 +1707,17 @@ public abstract class GameImpl implements Game {
     }
 
     @Override
+    public boolean wasCancelled() {
+        return cancelled;
+    }
+
+    @Override
     public void end() {
         // it's real game end, do not use any game dialogs/rules/events here
         if (!state.isGameOver()) {
             logger.debug("END of gameId: " + this.getId());
             endTime = new Date();
+            cancelled = cancellationRequested && failureReason == null;
             state.endGame();
 
             // cancel all player dialogs/feedbacks
@@ -1711,8 +1725,8 @@ public abstract class GameImpl implements Game {
                 player.abort();
             }
 
-            if (failureReason != null) {
-                // Do not run further card logic on a failed game state.
+            if (failureReason != null || cancelled) {
+                // Do not run further card logic on an interrupted game state.
                 DataCollectorServices.getInstance().onGameEnd(this);
                 return;
             }
