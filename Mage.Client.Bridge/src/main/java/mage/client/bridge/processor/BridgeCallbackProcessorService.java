@@ -93,8 +93,9 @@ public final class BridgeCallbackProcessorService
             return "match_info";
         }
         if (state.keepAliveAfterGame()) {
-            if (method == ClientCallbackMethod.START_GAME) {
-                UUID tableId = ((TableClientMessage) event.data()).getCurrentTableId();
+            if (method == ClientCallbackMethod.START_GAME || method == ClientCallbackMethod.JOINED_TABLE) {
+                UUID tableId = method == ClientCallbackMethod.JOINED_TABLE
+                    ? callbackGameId : ((TableClientMessage) event.data()).getCurrentTableId();
                 return startGame != null && startGame.expects(tableId) ? null : "unexpected_table:" + tableId;
             }
             if (method == ClientCallbackMethod.CHATMESSAGE) {
@@ -113,6 +114,8 @@ public final class BridgeCallbackProcessorService
 
         boolean gameScoped = actionableCallback.test(method)
                 || method == ClientCallbackMethod.GAME_INIT
+                || method == ClientCallbackMethod.GAME_ERROR
+                || method == ClientCallbackMethod.GAME_INFORM_PERSONAL
                 || method == ClientCallbackMethod.GAME_OVER
                 || method == ClientCallbackMethod.GAME_UPDATE
                 || method == ClientCallbackMethod.GAME_UPDATE_AND_INFORM;
@@ -137,7 +140,11 @@ public final class BridgeCallbackProcessorService
     public void logCallbackReceived(UUID callbackGameId, ClientCallbackMethod method, String ignoreReason) {
         String summary = summarizeCallbackContext(callbackGameId, ignoreReason);
         logger.debug("[" + username + "] Callback received: " + method + " (" + summary + ")");
-        bridgeEventLogger.logBridgeEvent("CALLBACK_RECEIVED", callbackGameId, method.name() + " | " + summary);
+        // A warm client's per-game log belongs to the active seat. Keep late
+        // callback diagnostics on the process logger, outside the next game.
+        if (ignoreReason == null || !processorState.gameState().keepAliveAfterGame()) {
+            bridgeEventLogger.logBridgeEvent("CALLBACK_RECEIVED", callbackGameId, method.name() + " | " + summary);
+        }
     }
 
     @Override
@@ -168,11 +175,13 @@ public final class BridgeCallbackProcessorService
         } else {
             logger.warn("[" + username + "] " + warnMessage);
         }
-        bridgeEventLogger.logBridgeEvent(
-            "CALLBACK_IGNORED",
-            callbackGameId,
-            method.name() + " | " + summarizeCallbackContext(callbackGameId, ignoreReason)
-        );
+        if (!processorState.gameState().keepAliveAfterGame()) {
+            bridgeEventLogger.logBridgeEvent(
+                "CALLBACK_IGNORED",
+                callbackGameId,
+                method.name() + " | " + summarizeCallbackContext(callbackGameId, ignoreReason)
+            );
+        }
         return true;
     }
 
