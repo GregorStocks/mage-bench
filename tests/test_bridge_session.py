@@ -1,13 +1,12 @@
 """Unit tests for BridgeSession wrapper."""
 
 import json
-import subprocess
 import urllib.error
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-from tests.golden_helpers import BridgeSession, stop_client
+from tests.golden_helpers import BridgeSession
 
 
 def _mock_http_response(data: dict) -> MagicMock:
@@ -21,26 +20,6 @@ def _mock_http_response(data: dict) -> MagicMock:
 
 class TestBridgeSession:
     @patch("urllib.request.urlopen")
-    def test_initialize_sends_correct_rpc(self, mock_urlopen):
-        response = {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "result": {"protocolVersion": "2024-11-05"},
-        }
-        mock_urlopen.return_value = _mock_http_response(response)
-
-        bridge = BridgeSession("http://localhost:9999/mcp")
-        result = bridge.initialize()
-
-        assert result == {"protocolVersion": "2024-11-05"}
-        # Verify the request was sent correctly
-        call_args = mock_urlopen.call_args
-        req = call_args[0][0]
-        body = json.loads(req.data.decode("utf-8"))
-        assert body["method"] == "initialize"
-        assert body["id"] == 1
-
-    @patch("urllib.request.urlopen")
     def test_call_tool_returns_text(self, mock_urlopen):
         tool_result = {
             "content": [{"type": "text", "text": '{"game_seq":5}'}],
@@ -53,17 +32,6 @@ class TestBridgeSession:
         text = bridge.call_tool("get_game_state", {})
 
         assert text == '{"game_seq":5}'
-
-    @patch("urllib.request.urlopen")
-    def test_list_tools_returns_names(self, mock_urlopen):
-        tools_result = {"tools": [{"name": "pass_priority"}, {"name": "get_game_state"}]}
-        response = {"jsonrpc": "2.0", "id": 1, "result": tools_result}
-        mock_urlopen.return_value = _mock_http_response(response)
-
-        bridge = BridgeSession("http://localhost:9999/mcp")
-        names = bridge.list_tools()
-
-        assert names == ["pass_priority", "get_game_state"]
 
     @patch("urllib.request.urlopen")
     def test_list_tool_defs_returns_raw_metadata(self, mock_urlopen):
@@ -86,6 +54,7 @@ class TestBridgeSession:
         tool_defs = bridge.list_tool_defs()
 
         assert tool_defs == tools_result["tools"]
+        assert json.loads(mock_urlopen.call_args.args[0].data)["method"] == "tools/list"
 
     @patch("urllib.request.urlopen")
     def test_call_tool_uses_explicit_timeout(self, mock_urlopen):
@@ -117,7 +86,7 @@ class TestBridgeSession:
     @patch("urllib.request.urlopen")
     def test_sequential_ids_increment(self, mock_urlopen):
         responses = [
-            _mock_http_response({"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2024-11-05"}}),
+            _mock_http_response({"jsonrpc": "2.0", "id": 1, "result": {"tools": []}}),
             _mock_http_response(
                 {
                     "jsonrpc": "2.0",
@@ -129,7 +98,7 @@ class TestBridgeSession:
         mock_urlopen.side_effect = responses
 
         bridge = BridgeSession("http://localhost:9999/mcp")
-        bridge.initialize()
+        bridge.list_tool_defs()
         bridge.call_tool("pass_priority", {})
 
         # Verify sequential IDs in requests
@@ -148,27 +117,3 @@ class TestBridgeSession:
         bridge = BridgeSession("http://localhost:9999/mcp")
         with pytest.raises(RuntimeError, match="Connection refused"):
             bridge.call_tool("pass_priority", {})
-
-
-def test_teardown_closes_lifetime_pipe_and_reaps_client():
-    proc = MagicMock()
-    proc.wait.return_value = 0
-    stop_client(proc, timeout=5)
-    proc.stdin.close.assert_called_once()
-    proc.wait.assert_called_once_with(timeout=5)
-
-
-def test_client_crash_is_a_teardown_failure():
-    proc = MagicMock(pid=123)
-    proc.wait.return_value = 1
-    with pytest.raises(AssertionError, match="Client 123 exited with status 1"):
-        stop_client(proc, timeout=5)
-
-
-@patch("tests.golden_helpers.kill_tree")
-def test_hung_client_is_killed_and_timeout_is_reported(kill_tree):
-    proc = MagicMock(pid=456)
-    proc.wait.side_effect = subprocess.TimeoutExpired("java", 5)
-    with pytest.raises(subprocess.TimeoutExpired):
-        stop_client(proc, timeout=5)
-    kill_tree.assert_called_once_with(456)

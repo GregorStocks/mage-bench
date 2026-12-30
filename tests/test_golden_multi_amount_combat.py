@@ -3,20 +3,12 @@
 from tests.golden_helpers import (
     DECK_GRIZZLY_BEARS,
     DECK_TWO_LIONS,
-    run_golden_scenario,
 )
 from tests.golden_test_identities import golden_test
 
 
 @golden_test("multi_amount_combat")
-def test_multi_amount_combat(
-    xmage_server,
-    tmp_path,
-    project_root,
-    bridge_session,
-    opponent_session,
-    spectator_process,
-):
+def test_multi_amount_combat(play_golden):
     """Grizzly Bears (2/2) attacks into two Savannah Lions (2/1), triggering GAME_GET_MULTI_AMOUNT.
 
     Script:
@@ -29,12 +21,7 @@ def test_multi_amount_combat(
     - P1: Distribute 2 damage via GAME_GET_MULTI_AMOUNT -> amounts=[1,1].
     - All three creatures die (Bears takes 2+2=4 damage from Lions).
     """
-    server, port = xmage_server
-    run_golden_scenario(
-        server=server,
-        port=port,
-        project_root=project_root,
-        game_dir=tmp_path / "multi_amount_combat",
+    play_golden(
         deck_a=DECK_GRIZZLY_BEARS,
         deck_b=DECK_TWO_LIONS,
         script_a=[
@@ -105,8 +92,4 @@ def test_multi_amount_combat(
             # Stay alive until P1's script finishes.
             {"name": "pass_priority", "arguments": {}},
         ],
-        golden_name="multi_amount_combat",
-        bridge_a=bridge_session,
-        bridge_b=opponent_session,
-        spectator=spectator_process,
     )

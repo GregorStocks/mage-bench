@@ -159,11 +159,11 @@ def test_compile_project_default_args(tmp_path: Path):
     assert run_mock.call_args.kwargs["cwd"] == tmp_path
 
 
-def test_compile_project_can_disable_build_cache(tmp_path: Path):
+def test_compile_project_with_observer(tmp_path: Path):
     completed = MagicMock(returncode=0)
 
     with patch("magebench.orchestration.orchestrator.subprocess.run", return_value=completed) as run_mock:
-        assert compile_project(tmp_path, observer=True, populate_local_repo=True) is True
+        assert compile_project(tmp_path, observer=True) is True
 
     run_mock.assert_called_once()
     cmd = run_mock.call_args.args[0]
@@ -174,7 +174,6 @@ def test_compile_project_can_disable_build_cache(tmp_path: Path):
         "-pl",
         "Mage.Server,Mage.Client,Mage.Client.Bridge,Mage.Client.Observer",
         "-am",
-        "-Dmaven.build.cache.enabled=false",
         "install",
     ]
     assert run_mock.call_args.kwargs["cwd"] == tmp_path

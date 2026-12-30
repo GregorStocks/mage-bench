@@ -5,40 +5,30 @@ import gzip
 import json
 import os
 import re
-import subprocess
-import time
+import uuid
 from collections.abc import Generator, Iterator, Mapping
+from contextlib import ExitStack
+from functools import partial
 from pathlib import Path
 
 import fastjsonschema
 import pytest
 
 from magebench.common.json5_utils import loads_json5
-from magebench.common.port import find_available_port, wait_for_port
-from magebench.common.process_manager import jvm_oom_preexec_fn, kill_tree
-from magebench.orchestration.orchestrator import compile_project
-from magebench.orchestration.xml_config import modify_server_config
+from magebench.orchestration.game_service import GameService, start_game_service
 from tests.golden_fail_fast import GoldenFailureGate
 from tests.golden_helpers import (
     DECK_GOBLINS,
     DECK_RED_STOMPY,
-    MAIN_CLASS_OBSERVER,
-    MAIN_CLASS_SERVER,
-    BridgeManager,
-    SpectatorProcess,
-    _build_java_cmd,
-    _wait_for_commands,
-    _wait_for_health,
-    compute_module_classpath,
-    headless_java_env,
+    REPO_ROOT,
+    collect_worker_measurements,
+    get_all_timings,
+    get_rss_snapshots,
     print_rss_summary,
     print_timing_summary,
-    read_health_port_file,
-    record_registered_rss_snapshot,
-    register_observed_process,
-    stop_client,
+    record_rss_snapshot,
+    run_golden_scenario,
     timed_phase,
-    unregister_observed_process,
 )
 from tests.golden_test_identities import (
     GoldenTestIdentity,
@@ -48,7 +38,7 @@ from tests.golden_test_identities import (
 
 _SET_CODE_RE = re.compile(r"\[([A-Z0-9]+):")
 _GOLDEN_FAILURE_GATE_KEY: pytest.StashKey[GoldenFailureGate] = pytest.StashKey()
-_SERVER_INFO_FILENAME = "shared_server.json"
+_GAME_SERVICE: pytest.StashKey[GameService] = pytest.StashKey()
 
 # Tests must never depend on live Scryfall responses (token searches order by
 # release date, so a new printing would change golden exports). Point the
@@ -58,22 +48,6 @@ _SCRYFALL_FIXTURE = Path(__file__).parent / "golden" / "scryfall-cache.json"
 assert _SCRYFALL_FIXTURE.exists(), f"Missing scryfall fixture: {_SCRYFALL_FIXTURE}"
 os.environ["MAGEBENCH_SCRYFALL_CACHE"] = str(_SCRYFALL_FIXTURE)
 os.environ.setdefault("MAGEBENCH_SCRYFALL_OFFLINE", "1")
-
-
-@dataclasses.dataclass(frozen=True)
-class _SharedXmageServerInfo:
-    host: str
-    port: int
-    pid: int
-
-
-@dataclasses.dataclass
-class _OwnedXmageServer:
-    info: _SharedXmageServerInfo
-    log_fh: object
-
-
-_OWNED_XMAGE_SERVER: _OwnedXmageServer | None = None
 
 
 def extract_golden_set_codes(project_root: Path) -> str:
@@ -98,288 +72,51 @@ def project_root():
     return Path(__file__).resolve().parent.parent
 
 
-def _is_xdist_worker(config: pytest.Config) -> bool:
-    return hasattr(config, "workerinput")
-
-
-def _xdist_worker_count(config: pytest.Config) -> int:
-    numprocesses = getattr(config.option, "numprocesses", None)
-    if numprocesses in (None, 0):
-        return 0
-    if numprocesses == "auto":
-        return 1
-    return int(numprocesses)
-
-
-def _uses_shared_golden_server(config: pytest.Config) -> bool:
-    return _xdist_worker_count(config) > 0
-
-
-def _shared_server_info_path(project_root: Path) -> Path:
-    return project_root / "tmp" / "golden-server" / _SERVER_INFO_FILENAME
-
-
-def _read_shared_server_info(path: Path) -> _SharedXmageServerInfo:
-    data = json.loads(path.read_text())
-    return _SharedXmageServerInfo(
-        host=data["host"],
-        port=data["port"],
-        pid=data["pid"],
-    )
-
-
-def _wait_for_shared_server_info(path: Path, timeout: float = 300.0) -> _SharedXmageServerInfo:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        try:
-            return _read_shared_server_info(path)
-        except FileNotFoundError:
-            pass
-        time.sleep(0.1)
-    raise RuntimeError(f"Shared XMage server info {path} was not written within {timeout:.1f}s")
-
-
-def _start_xmage_server(project_root: Path) -> _OwnedXmageServer:
-    # Compile all needed modules once before any worker launches clients.
-    with timed_phase("session", "compilation"):
-        assert compile_project(project_root, observer=True, populate_local_repo=True), "Compilation failed"
-
-    port_res = find_available_port(17171)
-    port = port_res.port
-
-    tmp_dir = project_root / "tmp" / "golden-server"
-    tmp_dir.mkdir(parents=True, exist_ok=True)
-    config_path = tmp_dir / "server_config.xml"
-    modify_server_config(
-        source=project_root / "Mage.Server" / "config" / "config.xml",
-        destination=config_path,
-        port=port,
-    )
-
-    allowed_sets = extract_golden_set_codes(project_root)
-
-    with timed_phase("session", "server_classpath"):
-        server_cp = compute_module_classpath(project_root, "Mage.Server")
-    server_cmd = _build_java_cmd(
-        server_cp,
-        MAIN_CLASS_SERVER,
-        {
-            "xmage.sets.allowed": allowed_sets,
-            "xmage.config.path": str(config_path),
-        },
-        max_heap="512m",
-    )
-
-    env = headless_java_env()
-    env.update(
-        {
-            "XMAGE_AI_PUPPETEER": "1",
-            "XMAGE_AI_PUPPETEER_USER": "spectator",
-            "XMAGE_AI_PUPPETEER_PASSWORD": "",
-            "XMAGE_AI_PUPPETEER_SERVER": "localhost",
-            "XMAGE_AI_PUPPETEER_PORT": str(port),
-            "XMAGE_AI_PUPPETEER_DISABLE_WHATS_NEW": "1",
-        }
-    )
-
-    server_log = tmp_dir / "server.log"
-    server_log_fh = open(server_log, "w")
-    server_proc = subprocess.Popen(
-        server_cmd,
-        cwd=project_root / "Mage.Server",
-        env=env,
-        stdout=server_log_fh,
-        stderr=subprocess.STDOUT,
-        preexec_fn=jvm_oom_preexec_fn(),
-    )
-
-    try:
-        with timed_phase("session", "server_startup"):
-            assert wait_for_port("localhost", port, 90), f"XMage server failed to start within 90s — check {server_log}"
-    except Exception:
-        kill_tree(server_proc.pid)
-        server_log_fh.close()
-        raise
-    finally:
-        port_res.release()
-
-    info = _SharedXmageServerInfo(host="localhost", port=port, pid=server_proc.pid)
-    register_observed_process("server", server_proc.pid)
-    record_registered_rss_snapshot("server_ready", ["server"])
-    return _OwnedXmageServer(info=info, log_fh=server_log_fh)
-
-
-def _stop_xmage_server(server: _OwnedXmageServer) -> None:
-    unregister_observed_process("server")
-    kill_tree(server.info.pid)
-    server.log_fh.close()
-
-
-def _ensure_shared_xmage_server_started(project_root: Path) -> _SharedXmageServerInfo:
-    global _OWNED_XMAGE_SERVER
-    if _OWNED_XMAGE_SERVER is not None:
-        return _OWNED_XMAGE_SERVER.info
-
-    info_path = _shared_server_info_path(project_root)
-    info_path.parent.mkdir(parents=True, exist_ok=True)
-    info_path.unlink(missing_ok=True)
-    owned = _start_xmage_server(project_root)
-    info_path.write_text(json.dumps(dataclasses.asdict(owned.info), indent=2) + "\n")
-    _OWNED_XMAGE_SERVER = owned
-    return owned.info
-
-
-def _stop_shared_xmage_server(project_root: Path) -> None:
-    global _OWNED_XMAGE_SERVER
-    if _OWNED_XMAGE_SERVER is None:
+def pytest_sessionstart(session: pytest.Session) -> None:
+    """Start one pool on the controller before xdist creates any workers."""
+    config = session.config
+    if not os.environ.get("GOLDEN_INTEGRATION") or config.option.collectonly:
         return
-    info_path = _shared_server_info_path(project_root)
-    try:
-        _stop_xmage_server(_OWNED_XMAGE_SERVER)
-    finally:
-        _OWNED_XMAGE_SERVER = None
-        info_path.unlink(missing_ok=True)
+    if hasattr(config, "workerinput"):
+        config.stash[_GAME_SERVICE] = GameService(**config.workerinput["game_service"])
+        return
+
+    # xdist expands -n (including auto) into one transport per worker. Serial runs use one table.
+    tables = max(1, len(config.option.tx))
+    with ExitStack() as cleanup:
+        with timed_phase("session", "service_startup"):
+            service = cleanup.enter_context(
+                start_game_service(
+                    REPO_ROOT,
+                    tables=tables,
+                    agents_per_table=2,
+                    allowed_sets=extract_golden_set_codes(REPO_ROOT),
+                    run_dir=REPO_ROOT / "tmp" / f"golden-{uuid.uuid4().hex}",
+                )
+            )
+        record_rss_snapshot("service_ready", {"service": service.pid})
+        config.stash[_GAME_SERVICE] = service
+        config.add_cleanup(cleanup.pop_all().close)
+
+
+def pytest_configure_node(node) -> None:
+    if _GAME_SERVICE in node.config.stash:
+        node.workerinput["game_service"] = dataclasses.asdict(node.config.stash[_GAME_SERVICE])
 
 
 @pytest.fixture(scope="session")
-def xmage_server(project_root, request: pytest.FixtureRequest):
-    """Compile project and start XMage server for golden integration tests.
-
-    Yields (server_host, port).
-
-    Requires GOLDEN_INTEGRATION=1 environment variable. Skips otherwise,
-    so `make test` (which runs all tests) doesn't trigger a slow server
-    startup. Use `make test-golden` to run these tests explicitly.
-    """
+def game_service(pytestconfig: pytest.Config) -> GameService:
     if not os.environ.get("GOLDEN_INTEGRATION"):
         pytest.skip("Golden integration tests: run with 'make test-golden'")
-
-    config = request.config
-    if _is_xdist_worker(config):
-        info = _wait_for_shared_server_info(_shared_server_info_path(project_root))
-        register_observed_process("server", info.pid)
-        try:
-            yield info.host, info.port
-        finally:
-            unregister_observed_process("server")
-        return
-
-    if _uses_shared_golden_server(config):
-        info = _ensure_shared_xmage_server_started(project_root)
-        yield info.host, info.port
-        return
-
-    owned = _start_xmage_server(project_root)
-    try:
-        yield owned.info.host, owned.info.port
-    finally:
-        _stop_xmage_server(owned)
+    return pytestconfig.stash[_GAME_SERVICE]
 
 
 @pytest.fixture
-def golden_identity(request: pytest.FixtureRequest) -> GoldenTestIdentity:
-    """Per-test identity bundle for real golden integration tests."""
-    identity = get_golden_test_identity(getattr(request.node, "obj", None))
-    assert identity is not None, f"{request.node.nodeid} uses golden fixtures but is missing @golden_test(...)."
-    return identity
-
-
-@pytest.fixture(scope="session")
-def _worker_client_env():
-    return headless_java_env()
-
-
-def _worker_bridge(xmage_server, project_root: Path, worker_id: str, env: dict[str, str], role: str):
-    server, port = xmage_server
-    manager = BridgeManager(server, port, project_root, username=f"{role[:4]}_{worker_id}", label=f"{worker_id}-{role}")
-    try:
-        manager.start(env)
-        yield manager
-    finally:
-        manager.stop()
-
-
-@pytest.fixture(scope="session")
-def _worker_player(xmage_server, project_root, worker_id, _worker_client_env):
-    yield from _worker_bridge(xmage_server, project_root, worker_id, _worker_client_env, "bridge")
-
-
-@pytest.fixture(scope="session")
-def _worker_opponent(xmage_server, project_root, worker_id, _worker_client_env):
-    yield from _worker_bridge(xmage_server, project_root, worker_id, _worker_client_env, "opponent")
-
-
-@pytest.fixture
-def bridge_session(_worker_player: BridgeManager, golden_identity: GoldenTestIdentity):
-    with _worker_player.seat(golden_identity.player_a_name, golden_identity.bridge_label) as seat:
-        yield seat
-
-
-@pytest.fixture
-def opponent_session(_worker_opponent: BridgeManager, golden_identity: GoldenTestIdentity):
-    with _worker_opponent.seat(golden_identity.player_b_name, golden_identity.opponent_label) as seat:
-        yield seat
-
-
-@pytest.fixture(scope="session")
-def _worker_spectator(xmage_server, project_root, worker_id, _worker_client_env):
-    """One observer connection per pytest worker, including the serial worker."""
-    server, port = xmage_server
-    label = f"{worker_id}-spectator"
-    username = f"spec_{worker_id}"
-    tmp_dir = project_root / "tmp" / f"golden-{label}"
-    tmp_dir.mkdir(parents=True, exist_ok=True)
-
-    # The observer publishes its OS-assigned loopback port here.
-    health_port_file = tmp_dir / "health_port"
-    health_port_file.unlink(missing_ok=True)
-
-    with timed_phase("session", "spectator_classpath"):
-        cp = compute_module_classpath(project_root, "Mage.Client.Observer")
-    spectator_cmd = _build_java_cmd(
-        cp,
-        MAIN_CLASS_OBSERVER,
-        {
-            "xmage.observer.keepAlive": "true",
-            "xmage.observer.healthPortFile": str(health_port_file),
-            "xmage.aiPuppeteer.server": server,
-            "xmage.aiPuppeteer.port": str(port),
-            "xmage.aiPuppeteer.user": username,
-            "xmage.aiPuppeteer.password": "",
-        },
-        max_heap="512m",
-    )
-
-    spectator_log = tmp_dir / "spectator.log"
-    with open(spectator_log, "w") as log_fh:
-        proc = subprocess.Popen(
-            spectator_cmd,
-            # A headless observer must work without the desktop module's plugins or image cache.
-            cwd=tmp_dir,
-            stdin=subprocess.PIPE,
-            stdout=log_fh,
-            stderr=subprocess.STDOUT,
-            env=_worker_client_env,
-            preexec_fn=jvm_oom_preexec_fn(),
-        )
-        try:
-            with timed_phase("session", "spectator_jvm_startup"):
-                print(f"Spectator JVM started (pid={proc.pid}), waiting for health port file...")
-                health_port = read_health_port_file(health_port_file, timeout=120)
-                _wait_for_commands(health_port, timeout=120)
-                _wait_for_health(health_port, timeout=120)
-                register_observed_process(label, proc.pid)
-                record_registered_rss_snapshot(f"{label}_ready", [label])
-            yield SpectatorProcess(spectator_log, health_port=health_port)
-        finally:
-            unregister_observed_process(label)
-            stop_client(proc, timeout=10)
-
-
-@pytest.fixture
-def spectator_process(_worker_spectator: SpectatorProcess, golden_identity: GoldenTestIdentity):
-    with _worker_spectator.case_log(golden_identity.spectator_label):
-        yield _worker_spectator
+def play_golden(game_service: GameService, request: pytest.FixtureRequest, tmp_path: Path):
+    """Bind names and the output directory to this case, independent of the assigned table."""
+    identity = get_golden_test_identity(request.node.obj)
+    assert identity is not None, f"{request.node.nodeid} is missing @golden_test(...)"
+    return partial(run_golden_scenario, game_service, identity, game_dir=tmp_path / identity.case_id)
 
 
 # ---------------------------------------------------------------------------
@@ -458,28 +195,6 @@ def _golden_failure_gate(config: pytest.Config) -> GoldenFailureGate:
     return gate
 
 
-def pytest_configure(config: pytest.Config) -> None:
-    if not os.environ.get("GOLDEN_INTEGRATION"):
-        return
-    if _is_xdist_worker(config):
-        return
-    if not _uses_shared_golden_server(config):
-        return
-    project_root = Path(__file__).resolve().parent.parent
-    _ensure_shared_xmage_server_started(project_root)
-
-
-def pytest_unconfigure(config: pytest.Config) -> None:
-    if not os.environ.get("GOLDEN_INTEGRATION"):
-        return
-    if _is_xdist_worker(config):
-        return
-    if not _uses_shared_golden_server(config):
-        return
-    project_root = Path(__file__).resolve().parent.parent
-    _stop_shared_xmage_server(project_root)
-
-
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     _ = config
     golden_cases: list[tuple[str, GoldenTestIdentity | None]] = []
@@ -510,8 +225,19 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) ->
     return report
 
 
-def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
-    """Print aggregate golden test timing summary at session end."""
-    _ = session, exitstatus
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    """Report measurements once, including all xdist workers."""
+    config = session.config
+    if _GAME_SERVICE not in config.stash:
+        return
+    if hasattr(config, "workeroutput"):
+        config.workeroutput["golden_timings"] = [dataclasses.asdict(t) for t in get_all_timings()]
+        config.workeroutput["golden_rss"] = [dataclasses.asdict(s) for s in get_rss_snapshots()]
+        return
     print_timing_summary()
     print_rss_summary()
+
+
+def pytest_testnodedown(node, error) -> None:
+    if _GAME_SERVICE in node.config.stash and error is None:
+        collect_worker_measurements(node.workeroutput["golden_timings"], node.workeroutput["golden_rss"])

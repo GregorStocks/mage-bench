@@ -96,7 +96,9 @@ Touch the minimum set of files:
 
 Mark gameplay goldens with `@golden_test("<name>")` from
 `tests.golden_test_identities`. The decorator supplies the pytest marker,
-player names and per-case log labels. The case ID must be unique and stable.
+player names and per-case directory name. The case ID must be unique and stable.
+Request the `play_golden` fixture and call it with `deck_a`, `deck_b`, `script_a`
+and optionally `script_b`. Its result includes the prompt, game and log directory.
 Give helper unit tests a name outside the `test_golden_*.py` pattern.
 
 ## Regeneration And Validation
@@ -106,7 +108,8 @@ Use the make targets only. Direct `pytest -m golden` is blocked.
 To retain raw games for a before/after comparison, use a fresh directory
 under the system temporary directory for each run. Pytest clears its base
 directory and blunder evaluation checks that exports live under the system
-temporary directory. `-rP` includes timings and RSS for passing workers.
+temporary directory. The controller reports timings and sampled RSS across
+all workers. Add `-rP` for the RPC trace of each passing case.
 
 ```bash
 scratch=$(mktemp -d)
@@ -118,8 +121,9 @@ A change to logged actions can shift `game_seq` and `snapshot_id` even when the 
 Compare `server_game_events.jsonl` with the export to explain the shift.
 For a terminal `pass_priority`, compare its `game_seq` with the `game_over` entry in
 `game_events.jsonl`. The last decision can precede lethal damage by several events.
-You can query the final state and history through `bridge_session.session` after
-`run_golden_scenario` returns, before the worker joins its next table.
+The service revokes player URLs at game end. Compare the last actual
+`tool_call` in the pilot's `*_llm.jsonl` with `seat-0-final.json` in
+`result.game_dir` for the final player-visible state and history.
 For an epoch change, update the history and value in `src/magebench/game/harness_epoch.py` first.
 Then run `make regen-golden` without a filter so every export embeds the new epoch, and run `make leaderboard`.
 
@@ -141,7 +145,7 @@ After the targeted goldens are right, run:
 make test
 ```
 
-`make check` also covers golden tests in CI, but for Python changes in `src/magebench/` or `tests/`, at minimum run `make test` locally.
+Run `make test-golden` separately from `make check`. CI has a dedicated golden job.
 
 ## Failure Triage
 

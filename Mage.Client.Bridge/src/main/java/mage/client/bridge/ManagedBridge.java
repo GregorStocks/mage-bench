@@ -9,7 +9,9 @@ import mage.remote.WorkerControl;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Phaser;
@@ -64,7 +66,7 @@ final class ManagedBridge implements AutoCloseable {
                 result = switch (exchange.getRequestURI().getPath()) {
                     case "/join" -> join(table, body);
                     case "/ready" -> ready(table);
-                    case "/release" -> release(table);
+                    case "/release" -> release(table, Path.of(body.get("finalView").getAsString()));
                     default -> throw new IllegalArgumentException("Unknown bridge command");
                 };
             } catch (Exception failure) {
@@ -104,11 +106,18 @@ final class ManagedBridge implements AutoCloseable {
         return Map.of("gameId", game, "endpoint", "http://127.0.0.1:" + players.getAddress().getPort() + seat.path);
     }
 
-    private synchronized Map<String, ?> release(UUID table) throws Exception {
+    private synchronized Map<String, ?> release(UUID table, Path finalView) throws Exception {
         Seat seat = requireSeat(table);
         current = null;
         seat.drain();
         seat.handler.releaseSeat();
+        // The player URL is already revoked. Preserve exactly what that player saw,
+        // after GAME_OVER published its last view and before the next join replaces it.
+        if (seat.handler.gameEnded()) {
+            var snapshot = Map.of("state", seat.handler.getGameState(),
+                    "history", seat.handler.getGameHistory(null, null));
+            Files.writeString(finalView, JSON.toJson(snapshot) + "\n", StandardOpenOption.CREATE_NEW);
+        }
         return Map.of("released", true);
     }
 

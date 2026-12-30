@@ -19,15 +19,21 @@ def test_golden_test_attaches_identity() -> None:
     assert identity == GoldenTestIdentity.from_case_id("initial_decision")
 
 
-def test_identity_derives_distinct_seats_and_labels() -> None:
+def test_identity_derives_stable_distinct_seats() -> None:
     identity = GoldenTestIdentity.from_case_id("mana_drain_fact_or_fiction")
 
     assert identity.player_a_name != identity.player_b_name
-    assert identity.bridge_label != identity.opponent_label
-    assert identity.bridge_label != identity.spectator_label
+    assert identity.player_a_name == "testp_ad0d"
+    assert identity.player_b_name == "oppo_ad0d"
     assert len(identity.player_a_name) <= 14
     assert len(identity.player_b_name) <= 14
     assert identity.player_a_name.replace("_", "").isalnum()
+
+
+@pytest.mark.parametrize("case_id", ["", "../other", "/absolute", "two/directories"])
+def test_case_id_is_a_single_directory_name(case_id: str) -> None:
+    with pytest.raises(AssertionError, match="Invalid golden test case id"):
+        GoldenTestIdentity.from_case_id(case_id)
 
 
 def test_validate_golden_test_identities_rejects_missing_identity() -> None:

@@ -75,12 +75,16 @@ check:
 	@uv run python -m magebench.cli.checks.quiet_check $(if $(VERBOSE),-v)
 	@touch tmp/.check-passed
 
+# Favor fast startup for the golden build and its short-lived JVMs. Send small
+# loopback HTTP replies immediately instead of waiting for a delayed ACK.
+test-golden regen-golden: export JAVA_TOOL_OPTIONS += -XX:TieredStopAtLevel=1 -Dsun.net.httpserver.nodelay=true
+
 .PHONY: test-golden
-test-golden:
-	GOLDEN_INTEGRATION=1 uv run pytest -m golden -v tests/ $(if $(GOLDEN_N),-n $(GOLDEN_N) --dist=load,) $(if $(K),-k "$(K)")
+test-golden: build-game-service
+	GOLDEN_INTEGRATION=1 uv run pytest -m golden -v tests/ $(if $(GOLDEN_N),-n $(GOLDEN_N) --dist=load --max-worker-restart=0,) $(if $(K),-k "$(K)")
 
 .PHONY: regen-golden
-regen-golden:
+regen-golden: build-game-service
 	GOLDEN_INTEGRATION=1 UPDATE_GOLDEN=1 uv run pytest -m golden -v tests/ $(if $(K),-k "$(K)")
 	UPDATE_BLUNDER_GOLDEN=1 uv run pytest tests/test_blunder_golden_prompts.py -v
 
@@ -231,7 +235,7 @@ test-java:
 
 .PHONY: build-game-service
 build-game-service:
-	$(MVN_LOCKED) -q -pl Mage.GameService -am -DskipTests -T 1C package
+	$(MVN_LOCKED) -q -pl Mage.GameService -am -Dmaven.test.skip=true -T 1C package
 
 # Analyze a game for blunders using Opus 4.6 via OpenRouter
 # Usage: make blunders GAME=game_20260214_185313_g1

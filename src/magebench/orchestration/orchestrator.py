@@ -158,7 +158,6 @@ def compile_project(
     project_root: Path,
     *,
     observer: bool = False,
-    populate_local_repo: bool = False,
 ) -> bool:
     """Compile the project using Maven."""
     logger.info("Compiling project...")
@@ -173,10 +172,8 @@ def compile_project(
         "-pl",
         modules,
         "-am",
+        "install",
     ]
-    if populate_local_repo:
-        cmd.append("-Dmaven.build.cache.enabled=false")
-    cmd.append("install")
 
     result = subprocess.run(cmd, cwd=project_root, preexec_fn=jvm_oom_preexec_fn())
     return result.returncode == 0

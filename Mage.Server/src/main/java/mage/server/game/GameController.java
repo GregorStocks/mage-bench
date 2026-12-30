@@ -399,21 +399,11 @@ public class GameController implements GameCallback {
                 gameSessionPlayer.flushCallbacks();
             }
 
-            // real game start
+            // Release the controller lock as soon as the worker is submitted.
+            // The starting-player choice goes through target() -> perform(), which
+            // arms the idle timer when the prompt is ready, like every other query.
             GameWorker worker = new GameWorker(game, choosingPlayerId, this);
             gameFuture = gameExecutor.submit(worker);
-            if (!useResponseIdleTimeout) {
-                return;
-            }
-            try {
-                Thread.sleep(1000);
-            } catch (InterruptedException ignore) {
-            }
-
-            if (game.getState().getChoosingPlayerId() != null) {
-                // start timer to force player to choose starting player otherwise loosing by being idle
-                startResponseIdleTimeout(game.getState().getChoosingPlayerId());
-            }
         }
     }
 

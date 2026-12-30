@@ -3,20 +3,12 @@
 from tests.golden_helpers import (
     DECK_FILLER,
     DECK_MDFC_LAND_AND_SUSPEND,
-    run_golden_scenario,
 )
 from tests.golden_test_identities import golden_test
 
 
 @golden_test("mdfc_land_and_suspend")
-def test_mdfc_land_and_suspend(
-    xmage_server,
-    tmp_path,
-    project_root,
-    bridge_session,
-    opponent_session,
-    spectator_process,
-):
+def test_mdfc_land_and_suspend(play_golden):
     """Play Boggart Trawler as Boggart Bog (MDFC land mode) and suspend Crashing Footfalls,
     then play through until the last time counter is removed and it resolves into Rhino tokens.
 
@@ -28,12 +20,7 @@ def test_mdfc_land_and_suspend(
     then advance through 4 upkeeps removing time counters until the last one
     triggers auto-cast from exile, resolving into two 4/4 Rhino creature tokens.
     """
-    server, port = xmage_server
-    run_golden_scenario(
-        server=server,
-        port=port,
-        project_root=project_root,
-        game_dir=tmp_path / "mdfc_land_and_suspend",
+    play_golden(
         deck_a=DECK_MDFC_LAND_AND_SUSPEND,
         deck_b=DECK_FILLER,
         script_a=[
@@ -80,8 +67,4 @@ def test_mdfc_land_and_suspend(
             # Crashing Footfalls resolved (no longer in exile).
             {"name": "get_game_state", "arguments": {}},
         ],
-        golden_name="mdfc_land_and_suspend",
-        bridge_a=bridge_session,
-        bridge_b=opponent_session,
-        spectator=spectator_process,
     )

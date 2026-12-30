@@ -44,6 +44,13 @@ class GameServiceIntegrationTest {
         start(2);
         List<ProcessHandle> workers = service.children().toList();
         assertThat(workers).hasSize(7);
+        Path catalog = work.resolve("runtime/server/db/cards.h2.mv.db");
+        assertThat(work.resolve("runtime/server/cards.zip")).doesNotExist();
+        for (String client : List.of("owner_0", "seat_0_0", "seat_0_1")) {
+            Path copy = work.resolve("runtime/" + client + "/db/cards.h2.mv.db");
+            assertThat(copy).isNotEmptyFile();
+            assertThat(Files.isSameFile(catalog, copy)).isFalse();
+        }
         assertThat(send("GET", url + "/games", null, null).get().statusCode()).isEqualTo(403);
         cpuDuel("cpu1");
         cpuDuel("cpu2");
@@ -72,6 +79,7 @@ class GameServiceIntegrationTest {
         assertThat(failed.error()).contains("/join");
         assertThat(failed.winner()).isNull();
         assertThat(failed.seats()).isEmpty();
+        assertThat(work.resolve("broken/seat-0-final.json")).doesNotExist();
 
         var next = running(create("next").get());
         String nextUrl = next.seats().getFirst().endpoint();
@@ -89,6 +97,8 @@ class GameServiceIntegrationTest {
         assertThat(service.waitFor(40, TimeUnit.SECONDS)).isTrue();
         assertThat(service.exitValue()).isZero();
         assertThat(workers).noneMatch(ProcessHandle::isAlive);
+        assertThat(catalog).doesNotExist();
+        assertThat(work.resolve("runtime/seat_0_0/db/cards.h2.mv.db")).doesNotExist();
         for (var stopped : List.of(next, last)) {
             assertCancelledLog(stopped);
         }
@@ -239,6 +249,13 @@ class GameServiceIntegrationTest {
         assertThat(keep.get().statusCode()).isEqualTo(200);
         assertThat(tool(alpha, "concede", Map.of()).get().statusCode()).isEqualTo(410);
         assertThat(Files.readString(Path.of(game.gameDir(), "game_events.jsonl"))).contains("other table only");
+        int finalSeq = lastEvent(game, "game_events.jsonl", "game_over").get("game_seq").getAsInt();
+        for (int i = 0; i < game.seats().size(); i++) {
+            Path path = Path.of(game.gameDir(), "seat-" + i + "-final.json");
+            var snapshot = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+            assertThat(snapshot.getAsJsonObject("state").get("game_seq").getAsInt()).isEqualTo(finalSeq);
+            assertThat(snapshot.getAsJsonObject("history").get("history").getAsString()).isNotBlank();
+        }
     }
 
     private void checkHand(String endpoint, String name) throws Exception {

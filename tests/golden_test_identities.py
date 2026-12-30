@@ -1,8 +1,8 @@
 """Identity helpers for real golden integration tests.
 
 Each golden test declares a stable case id once via ``@golden_test(...)``.
-This determines in-game player names and log labels independently of the
-worker logins. The observer owns a distinct table and log directory per case.
+This determines in-game player names and the per-case log directory
+independently of the assigned service slot or pytest worker.
 """
 
 from __future__ import annotations
@@ -16,9 +16,6 @@ from typing import TypeVar
 import pytest
 
 _CASE_ATTR = "__golden_test_identity__"
-_SLUG_RE = re.compile(r"[^a-z0-9]+")
-_MAX_SLUG_LEN = 10
-_HASH_LEN = 6
 _ROLE_HASH_LEN = 4
 
 _F = TypeVar("_F")
@@ -29,28 +26,18 @@ class GoldenTestIdentity:
     """Per-test identity bundle for golden integration scenarios."""
 
     case_id: str
-    slug: str
     player_a_name: str
     player_b_name: str
-    bridge_label: str
-    opponent_label: str
-    spectator_label: str
 
     @classmethod
     def from_case_id(cls, case_id: str) -> GoldenTestIdentity:
-        normalized = _SLUG_RE.sub("-", case_id.strip().lower()).strip("-")
-        assert normalized, "golden test case id must contain at least one alphanumeric character"
-        digest = hashlib.blake2s(case_id.encode("utf-8"), digest_size=8).hexdigest()[:_HASH_LEN]
-        slug = f"{normalized[:_MAX_SLUG_LEN]}-{digest}"
-        role_hash = digest[:_ROLE_HASH_LEN]
+        # The case id is also a directory name under pytest's per-test root.
+        assert re.fullmatch(r"[a-z0-9][a-z0-9_-]*", case_id), f"Invalid golden test case id: {case_id!r}"
+        role_hash = hashlib.blake2s(case_id.encode("utf-8"), digest_size=8).hexdigest()[:_ROLE_HASH_LEN]
         return cls(
             case_id=case_id,
-            slug=slug,
             player_a_name=f"testp_{role_hash}",
             player_b_name=f"oppo_{role_hash}",
-            bridge_label=f"{slug}-bridge",
-            opponent_label=f"{slug}-opponent",
-            spectator_label=f"{slug}-spectator",
         )
 
     def identifiers(self) -> dict[str, str]:
@@ -59,9 +46,6 @@ class GoldenTestIdentity:
             "case_id": self.case_id,
             "player_a_name": self.player_a_name,
             "player_b_name": self.player_b_name,
-            "bridge_label": self.bridge_label,
-            "opponent_label": self.opponent_label,
-            "spectator_label": self.spectator_label,
         }
 
 

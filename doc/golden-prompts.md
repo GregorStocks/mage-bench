@@ -29,14 +29,14 @@ card text and decision context. The golden tests cover all three.
 
 Each golden test produces three kinds of golden files:
 
-### 1. Prompt (`golden/prompts/*.json`)
+### 1. Prompt (`golden/prompts/*.json5`)
 
 The complete `messages` array we'd pass to the LLM API — system prompt,
 user message, assistant tool calls, tool results. This is the **wire format**,
 the exact JSON that would go into the HTTP request body. Tool definitions
 are always the same across scenarios and aren't included.
 
-### 2. Export (`golden/exports/*.json`)
+### 2. Export (`golden/exports/*.json5`)
 
 The full game export JSON that would be written to `website/public/games/`.
 This covers the export pipeline: actions, snapshots, LLM events, LLM trace,
@@ -48,7 +48,7 @@ test's game log directory must produce a result that matches the golden file
 
 For tests with annotated blunder decisions, the system + user message that
 would be sent to the LLM for blunder evaluation. Each annotated decision
-gets its own `decision_<N>.json` file, plus an `oracle_cache.json` with
+gets its own `decision_<N>.json5` file, plus an `oracle_cache.json5` with
 the Scryfall card text used during prompt assembly.
 
 ## Architecture: why full integration?
@@ -85,7 +85,7 @@ A golden test has three inputs:
 
 1. **Deck file** (`tests/decks/*.dck`): A 60-card deck with
    deterministic draw order. The first 7 cards become the opening hand
-   (shuffle is disabled via `SKIP_INIT_SHUFFLING`). Cards 8+ are drawn
+   (shuffle is disabled via `skipInitShuffling`). Cards 8+ are drawn
    in order on subsequent turns. Format: `<count> [<SET>:<NUM>] <Card Name>`.
 
 2. **Replay script**: A Python list of MCP tool calls — the exact sequence
@@ -98,30 +98,26 @@ A golden test has three inputs:
 ### Execution flow
 
 ```text
-1. Compile once and start a single XMage server.
-2. Each pytest worker starts two bridge JVMs and one observer JVM.
-   The worker keeps these three logins until its last test.
+1. Build the game service. The pytest controller starts it once.
+2. The service starts XMage and warms one table slot per pytest worker.
 3. For each case
-   a. The observer creates a table with the case's log directory.
-   b. Each bridge installs a new callback handler and joins a named seat.
-   c. The observer starts the match after both seats have joined.
-   d. Both bridges report the same game ID for this table.
-   e. The observer watches that game and requests hand permissions.
-   f. Run the production pilot and the scripted or auto-passing opponent.
-   g. Capture the prompt, concede and await the observer's game-over event.
-   h. Release the table and drain both replay threads.
-   i. Compare the prompt, export and any annotated blunder prompts.
-4. Close the clients' stdin pipes, wait for exit and stop the server.
+   a. Request a game with the case's directory, seats and decks.
+   b. Wait for the service to confirm both player views and the observer.
+   c. Drive the production pilot and the opponent on their own MCP URLs.
+   d. Capture the prompt. Concede if the script stops at a decision.
+   e. Wait for the service to release the game and close its logs.
+   f. Compare the prompt, export and any annotated blunder prompts.
+4. Shut down the service and wait for its process to exit.
 ```
 
 ### Isolation and timing
 
-The default two workers use up to six client JVMs. Serial runs use up to three.
-The server and clients run with `java.awt.headless=true` and no display.
-The RSS snapshots include the server and client PIDs.
+The [game service](game-service.md) runs without a display or Xvfb.
+Each slot has one observer and two bridge processes. Including the service
+and XMage, a serial run uses five JVMs and the default two workers use eight.
+Workers share the pool. A worker can get a different slot on its next request.
 
-One XMage connection per worker owns the table and receives observer events.
-The CPU duel needs no bridge logins. Its owner seats both bots and asks
+The CPU duel needs no bridge seats. Its owner seats both bots and asks
 the server to wait until the owner has joined game chat and received hand
 permissions. This lets the observer capture turn one even if the bots could
 finish before the response to `/start-match` arrives. On a CPU table that
@@ -129,9 +125,9 @@ request waits for a live view because the initial watch precedes game start.
 If the owner never attaches, the server removes the table at the two-minute
 join deadline. A different spectator cannot start the game or extend the wait.
 
-The `@golden_test(...)` case ID determines player names and log labels.
+The `@golden_test(...)` case ID determines player names and the game directory.
 Keep that ID stable when varying test order. Game-state snapshot IDs depend on
-the names of the players. Chat also uses the worker login, so comparisons map
+the names of the players. Chat uses the assigned bridge login, so comparisons map
 both names to the corresponding player.
 
 Each table owns its watch and game-over signals, hand requests and event log.
@@ -143,24 +139,34 @@ can arrive out of order, so the bridge holds events after a gap until a
 delayed update or the full player-visible history in `GAME_OVER` fills it.
 This keeps the pilot's log cursor stable even when chat arrives in between.
 Terminal `pass_priority` calls return the final view's `game_seq`.
-Single-game pilots can read state and history until they close stdin.
+A managed bridge revokes its URL at game end and drains calls that it
+already admitted. It saves the final player-visible state and history in
+`seat-0-final.json` for the pilot and `seat-1-final.json` for the opponent.
+Every completed replay checks each seat's `START_GAME` and `GAME_OVER`
+against the assigned game ID and both final sequences against the observer.
 
-Late callbacks cannot satisfy the next table's waits. A failed scenario cancels
-reserved seats or concedes active games before waiting for the replay threads.
-If neither player can concede, the owner cancels the entire table. The
-server wakes pending choices and waits for the game thread to finish its log.
-Cleanup errors fail the test or appear as notes on its original exception.
+If a replay fails, the worker cancels the game before waiting for its replay
+threads. The service wakes pending choices, drains player calls and closes
+logs before returning a terminal status. A cleanup error fails the test or
+appears as a note on the original exception.
 
-Worker logs live under `tmp/golden-<worker>-{bridge,opponent,spectator}/`.
-The worker is `master` in serial runs and `gw0`, `gw1`, etc. under xdist.
-Each directory contains the live log and case-specific slices, including
-for failed scenarios. The bridges also record callback events in JSONL.
+The controller prints the path to `tmp/golden-<run>/`. Look in `service.log`
+for startup failures and `service/{server,owner_*,seat_*}/process.log` for
+worker diagnostics. The service credentials are private. Each case has a
+fresh directory under pytest's temporary root with `game_events.jsonl`,
+`server_game_events.jsonl`, `seat-0.jsonl`, `seat-1.jsonl` and the pilot's
+prompt and trace. Use a new temporary root to retain the logs for inspection.
 
-Use `make test-golden GOLDEN_N=` to see a serial timing and memory summary.
-Use `PYTEST_ADDOPTS=-rP make test-golden` to see captured timings for passing
-tests in parallel. Inspect the session startup phases separately from each
-case's join, watch and replay times. Each worker's RSS includes the same server,
-so count the server only once when comparing total memory.
+```bash
+scratch=$(mktemp -d)
+PYTEST_ADDOPTS="-rP --basetemp=$scratch/games" make test-golden
+```
+
+Run `make test-golden GOLDEN_N=` to compare serial execution with the default
+two workers. Both modes print one summary for startup, replay and release.
+Each RSS sample covers the entire service process tree. The reported peak
+is the largest sample taken at readiness or after a replay.
+Use `-rP` to see the underlying RPC logs for passing cases.
 
 ## Determinism: the priority serialization invariant
 
@@ -319,7 +325,8 @@ golden job. Both golden targets set `GOLDEN_INTEGRATION=1` automatically.
    the opening hand, pad to 60 with filler
 2. Write the replay script (predict card IDs, plan mana carefully)
 3. Create `tests/test_golden_<name>.py`, mark the case with
-   `@golden_test("<name>")` and call `run_golden_scenario`
+   `@golden_test("<name>")` and request the `play_golden` fixture. Call it with
+   `deck_a`, `deck_b`, `script_a` and optionally `script_b`.
 4. Run `make regen-golden` to generate golden files
 5. Review the generated files — verify the prompt, export, and any blunder
    prompts look correct
@@ -333,7 +340,7 @@ Golden tests should never be flaky. If one fails intermittently, it has a
 root cause. Common categories:
 
 **Race conditions:** `game_seq` drift (async `lastGameView` updates),
-`bridge_join` timeout (check the table ID and both `START_GAME` callbacks), empty `get_game_history`
+`game_start` timeout (check the table ID and both `START_GAME` callbacks), empty `get_game_history`
 (cache not populated before signal). Fix by reordering operations or using
 authoritative callbacks.
 
@@ -355,8 +362,9 @@ work around nondeterminism. Find and fix the root cause.
 
 | Path | Purpose |
 | ------ | --------- |
-| `tests/golden_helpers.py` | Core infrastructure: `BridgeSession`, `BridgeManager`, `SpectatorProcess`, `run_golden_scenario`, normalization, assertions |
-| `tests/conftest.py` | Session fixtures: XMage server, bridge JVMs, spectator |
+| `tests/golden_helpers.py` | Replay, pilot request capture, normalization and assertions |
+| `tests/conftest.py` | Suite startup and the `play_golden` fixture |
+| `src/magebench/orchestration/game_service.py` | Service launch, game requests, cancellation and shutdown |
 | `tests/test_golden_*.py` | Individual test files |
 | `tests/decks/*.dck` | Deterministic deck files |
 | `tests/golden/prompts/*.json5` | Golden prompt files |

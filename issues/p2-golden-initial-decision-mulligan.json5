@@ -1,0 +1,19 @@
+{
+  "title": "Reach the first post-mulligan decision in the initial golden",
+  "description": "Run make test-golden K=initial_decision and inspect the pilot trace. \
+At seq 7 the script sends answer=false to GAME_ASK. \
+The bridge requires choice=\"no\" and returns missing_param. \
+At seq 9 the pilot still sees the mulligan prompt instead of the first turn. \
+The same error is in the committed export at 6d1edfc633 before the service migration. \
+Use the supported tool argument and assert the decision reached before capturing the prompt. \
+Regenerate the affected goldens and verify the exported tool calls succeed.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "golden",
+    "bridge",
+  ],
+  "created_at": "2026-12-30T05:47:56.776-08:00",
+  "updated_at": "2026-12-30T05:47:56.776-08:00",
+}

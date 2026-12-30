@@ -3,20 +3,12 @@
 from tests.golden_helpers import (
     DECK_BLACK_LOTUS_DIVINATION,
     DECK_MANA_DRAIN_FOF,
-    run_golden_scenario,
 )
 from tests.golden_test_identities import golden_test
 
 
 @golden_test("mana_drain_fact_or_fiction")
-def test_mana_drain_into_fact_or_fiction(
-    xmage_server,
-    tmp_path,
-    project_root,
-    bridge_session,
-    opponent_session,
-    spectator_process,
-):
+def test_mana_drain_into_fact_or_fiction(play_golden):
     """Mana Drain counters a Black Lotus-powered Divination, then casts Fact or Fiction.
 
     Script:
@@ -27,12 +19,7 @@ def test_mana_drain_into_fact_or_fiction(
     - P2: split piles 3/2
     - P1: choose the 3-card pile
     """
-    server, port = xmage_server
-    run_golden_scenario(
-        server=server,
-        port=port,
-        project_root=project_root,
-        game_dir=tmp_path / "mana_drain_fact_or_fiction",
+    play_golden(
         deck_a=DECK_MANA_DRAIN_FOF,
         deck_b=DECK_BLACK_LOTUS_DIVINATION,
         script_a=[
@@ -94,8 +81,4 @@ def test_mana_drain_into_fact_or_fiction(
             # Stay alive until game ends.
             {"name": "pass_priority", "arguments": {}},
         ],
-        golden_name="mana_drain_fact_or_fiction",
-        bridge_a=bridge_session,
-        bridge_b=opponent_session,
-        spectator=spectator_process,
     )

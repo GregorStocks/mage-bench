@@ -3,20 +3,12 @@
 from tests.golden_helpers import (
     DECK_ANCIENT_STIRRINGS,
     DECK_FILLER,
-    run_golden_scenario,
 )
 from tests.golden_test_identities import golden_test
 
 
 @golden_test("ancient_stirrings_short_id")
-def test_ancient_stirrings_short_id_conflict(
-    xmage_server,
-    tmp_path,
-    project_root,
-    bridge_session,
-    opponent_session,
-    spectator_process,
-):
+def test_ancient_stirrings_short_id_conflict(play_golden, tmp_path):
     """Cast Ancient Stirrings, select a card from lookedAt zone, verify no ID conflicts.
 
     Reproduces bug where cards in lookedAt get local short IDs (findCardViewById
@@ -26,11 +18,8 @@ def test_ancient_stirrings_short_id_conflict(
     Script: choose starting player, keep hand, T1 play Forest + cast Ancient
     Stirrings, answer yes to reveal, select first colorless card, get_game_state.
     """
-    server, port = xmage_server
-    prompt = run_golden_scenario(
-        server=server,
-        port=port,
-        project_root=project_root,
+    result = play_golden(
+        # The export ID comes from the game directory and predates the more specific case ID.
         game_dir=tmp_path / "ancient_stirrings",
         deck_a=DECK_ANCIENT_STIRRINGS,
         deck_b=DECK_FILLER,
@@ -57,14 +46,10 @@ def test_ancient_stirrings_short_id_conflict(
             # Before fix: triggers "UUID already mapped to different short ID" error.
             {"name": "get_game_state", "arguments": {}},
         ],
-        golden_name="ancient_stirrings_short_id",
-        bridge_a=bridge_session,
-        bridge_b=opponent_session,
-        spectator=spectator_process,
     )
 
     # Assert no short ID conflict errors in any tool result.
-    for msg in prompt:
+    for msg in result.prompt:
         if msg.get("role") == "tool":
             content = msg.get("content", "")
             assert "UUID already mapped to different short ID" not in content, (

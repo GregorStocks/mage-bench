@@ -17,14 +17,11 @@ import dataclasses
 import itertools
 import json
 import os
-import re
-import subprocess
-import sys
 import time
 import urllib.error
 import urllib.request
 from collections import defaultdict
-from collections.abc import Callable, Generator, Iterable, Mapping
+from collections.abc import Generator, Mapping
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
@@ -42,12 +39,11 @@ from magebench.analysis.blunder.blunder_context import (
 from magebench.analysis.blunder.blunder_eval_common import decision_index
 from magebench.analysis.blunder.extract_decisions import extract_decisions
 from magebench.common.json5_utils import dumps_json5, loads_json5
-from magebench.common.port import find_available_port, wait_for_port
-from magebench.common.process_manager import jvm_oom_preexec_fn, kill_tree
 from magebench.game.export_game import build_export
 from magebench.game.game_export_types import Decision, json_default
 from magebench.game.game_log import GameLogWriter
 from magebench.game.harness_epoch import HARNESS_EPOCH
+from magebench.orchestration.game_service import Game, GameService
 from magebench.pilot.pilot import DEFAULT_MODEL, run_pilot_loop
 from magebench.pilot.pilot_bridge import mcp_tools_to_openai
 from magebench.pilot.prompts import load_prompts
@@ -56,6 +52,7 @@ from magebench.pilot.replay import (
     _run_meta_script_step,
     execute_replay_script,
 )
+from tests.golden_test_identities import GoldenTestIdentity
 
 # ---------------------------------------------------------------------------
 # Timing instrumentation
@@ -84,7 +81,6 @@ class RssSnapshot:
 
 
 _rss_snapshots: list[RssSnapshot] = []
-_observed_process_pids: dict[str, int] = {}
 
 
 @contextmanager
@@ -119,6 +115,12 @@ def clear_rss_snapshots() -> None:
     _rss_snapshots.clear()
 
 
+def collect_worker_measurements(timings: list[dict], snapshots: list[dict]) -> None:
+    """Include each worker's cases in the controller's service-wide summary."""
+    _all_timings.extend(PhaseTiming(**item) for item in timings)
+    _rss_snapshots.extend(RssSnapshot(**item) for item in snapshots)
+
+
 def _format_rss_bytes(num_bytes: int) -> str:
     return f"{num_bytes / (1024 * 1024):.1f} MiB"
 
@@ -137,16 +139,6 @@ def _process_tree_rss_bytes(pid: int) -> int:
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             continue
     return total
-
-
-def register_observed_process(label: str, pid: int) -> None:
-    """Register a process tree for later RSS snapshots."""
-    _observed_process_pids[label] = pid
-
-
-def unregister_observed_process(label: str) -> None:
-    """Stop tracking a previously registered process."""
-    _observed_process_pids.pop(label, None)
 
 
 def record_rss_snapshot(label: str, processes: Mapping[str, int]) -> None:
@@ -169,19 +161,6 @@ def record_rss_snapshot(label: str, processes: Mapping[str, int]) -> None:
         f"  [rss/{label}] total={_format_rss_bytes(total_rss_bytes)} [{breakdown}] pids={dict(processes)}",
         flush=True,
     )
-
-
-def record_registered_rss_snapshot(label: str, process_labels: Iterable[str] | None = None) -> None:
-    """Capture RSS for a subset of registered processes, preserving label order."""
-    if process_labels is None:
-        selected = dict(_observed_process_pids)
-    else:
-        selected = {
-            process_label: _observed_process_pids[process_label]
-            for process_label in process_labels
-            if process_label in _observed_process_pids
-        }
-    record_rss_snapshot(label, selected)
 
 
 def print_timing_summary() -> None:
@@ -250,7 +229,7 @@ def print_rss_summary() -> None:
     print("\n=== Golden Test RSS Summary ===\n", flush=True)
     peak_snapshot = max(_rss_snapshots, key=lambda snapshot: snapshot.total_rss_bytes)
     print(
-        f"Peak total RSS: {_format_rss_bytes(peak_snapshot.total_rss_bytes)} at {peak_snapshot.label}",
+        f"Peak sampled RSS: {_format_rss_bytes(peak_snapshot.total_rss_bytes)} at {peak_snapshot.label}",
         flush=True,
     )
     print("Snapshots:", flush=True)
@@ -273,11 +252,9 @@ GOLDEN_EXPORTS_DIR = TESTS_DIR / "golden" / "exports"
 GOLDEN_BLUNDER_DIR = TESTS_DIR / "golden" / "blunder_prompts"
 
 UPDATE_MODE = os.environ.get("UPDATE_GOLDEN", "").lower() in ("1", "true", "yes")
-SPECTATOR_READY_TIMEOUT_SECONDS = 240
 # Must stay above BridgeCallbackHandler.KEEPALIVE_CONCEDE_WAIT_SECONDS so
 # cleanup doesn't time out while Java is still waiting for GAME_OVER.
 CONCEDE_TIMEOUT_SECONDS = 20
-_KEEP_ALIVE_TOOLS = {"join_table", "await_game_start"}
 
 # Default decks for tests (relative to project root)
 DECK_RED_STOMPY = "Mage.Client/release/sample-decks/Legacy/Red-Stompy.dck"
@@ -299,161 +276,8 @@ DECK_GRIZZLY_BEARS = "tests/decks/grizzly_bears.dck"
 DECK_TWO_LIONS = "tests/decks/two_savannah_lions.dck"
 
 
-# Main classes for direct java -cp launches (from each module's pom.xml exec-maven-plugin config)
-MAIN_CLASS_OBSERVER = "mage.client.observer.ObserverMain"
-MAIN_CLASS_BRIDGE = "mage.client.bridge.BridgeClient"
-MAIN_CLASS_SERVER = "mage.server.Main"
-
-# ---------------------------------------------------------------------------
-# Classpath computation (cached per module within a pytest session)
-# ---------------------------------------------------------------------------
-
-_classpath_cache: dict[str, str] = {}
-_reactor_module_cache: dict[Path, dict[str, Path]] = {}
-
-
-def _find_reactor_modules(project_root: Path) -> dict[str, Path]:
-    """Map artifactId -> target/classes Path for all reactor modules.
-
-    Walks the Maven reactor structure by following ``<module>`` declarations
-    in pom.xml files.  Only includes modules that have a compiled
-    ``target/classes`` directory.  Results are cached per *project_root*.
-    """
-    if project_root in _reactor_module_cache:
-        return _reactor_module_cache[project_root]
-
-    modules: dict[str, Path] = {}
-
-    def _scan(parent_dir: Path) -> None:
-        pom = parent_dir / "pom.xml"
-        if not pom.exists():
-            return
-        content = pom.read_text()
-
-        # Extract this module's artifactId (first <artifactId> after </parent>).
-        parent_end = content.find("</parent>")
-        search_text = content[parent_end:] if parent_end >= 0 else content
-        m = re.search(r"<artifactId>([^<]+)</artifactId>", search_text)
-        if m:
-            classes_dir = parent_dir / "target" / "classes"
-            if classes_dir.is_dir():
-                modules[m.group(1)] = classes_dir
-
-        # Recurse into child modules.
-        for child in re.findall(r"<module>([^<]+)</module>", content):
-            _scan(parent_dir / child)
-
-    _scan(project_root)
-    _reactor_module_cache[project_root] = modules
-    return modules
-
-
-def _replace_reactor_jars(dep_classpath: str, project_root: Path) -> str:
-    """Replace ``~/.m2/repository`` JARs for reactor modules with ``target/classes``.
-
-    Scans each colon-separated classpath entry for JARs under
-    ``org/mage/<artifactId>/`` and swaps them for the module's compiled
-    classes directory when available.
-    """
-    reactor = _find_reactor_modules(project_root)
-    if not reactor:
-        return dep_classpath
-
-    entries = dep_classpath.split(":")
-    resolved: list[str] = []
-    for entry in entries:
-        replaced = False
-        for artifact_id, classes_dir in reactor.items():
-            # Match ~/.m2/repository/org/mage/<artifactId>/<version>/<file>.jar
-            if entry.endswith(".jar") and f"/org/mage/{artifact_id}/" in entry:
-                resolved.append(str(classes_dir))
-                replaced = True
-                break
-        if not replaced:
-            resolved.append(entry)
-    return ":".join(resolved)
-
-
-def compute_module_classpath(project_root: Path, module: str) -> str:
-    """Compute the Java classpath for a Maven module, cached per session.
-
-    Runs ``mvn dependency:build-classpath`` on first call per module, then
-    returns the cached result on subsequent calls. The classpath includes
-    the module's own ``target/classes`` directory prepended to the dependency
-    classpath.  Reactor module JARs from ``~/.m2/repository`` are replaced
-    with their ``target/classes`` directories to avoid stale-JAR issues.
-    """
-    if module in _classpath_cache:
-        return _classpath_cache[module]
-    module_dir = project_root / module
-    cp_file = module_dir / "target" / "classpath.txt"
-    result = subprocess.run(
-        ["mvn", "-q", "dependency:build-classpath", f"-Dmdep.outputFile={cp_file}"],
-        cwd=module_dir,
-        capture_output=True,
-        text=True,
-        preexec_fn=jvm_oom_preexec_fn(),
-    )
-    assert result.returncode == 0, f"Failed to compute classpath for {module}: {result.stderr}"
-    dep_classpath = cp_file.read_text().strip()
-    dep_classpath = _replace_reactor_jars(dep_classpath, project_root)
-    classpath = f"{module_dir / 'target' / 'classes'}:{dep_classpath}"
-    _classpath_cache[module] = classpath
-    return classpath
-
-
-def _build_java_cmd(
-    classpath: str,
-    main_class: str,
-    system_props: dict[str, str],
-    *,
-    max_heap: str | None = None,
-    max_metaspace: str | None = None,
-) -> list[str]:
-    """Build a ``java -cp`` command with JVM flags and system properties."""
-    jvm_flags = ["--add-opens=java.base/java.io=ALL-UNNAMED", "-Djava.awt.headless=true"]
-    if max_heap is not None:
-        jvm_flags.append(f"-Xmx{max_heap}")
-    if max_metaspace is not None:
-        jvm_flags.append(f"-XX:MaxMetaspaceSize={max_metaspace}")
-    if sys.platform == "darwin":
-        jvm_flags.append("-Dapple.awt.UIElement=true")
-    cmd = ["java", *jvm_flags]
-    for k, v in system_props.items():
-        cmd.append(f"-D{k}={v}")
-    cmd.extend(["-cp", classpath, main_class])
-    return cmd
-
-
-def headless_java_env() -> dict[str, str]:
-    """Run the same JVMs on a desktop and on a machine with no display server."""
-    return {key: value for key, value in os.environ.items() if key not in {"DISPLAY", "WAYLAND_DISPLAY"}}
-
-
-def stop_client(proc: subprocess.Popen, timeout: int) -> None:
-    """EOF terminates keepAlive clients. A crash or hung process fails teardown."""
-    assert proc.stdin is not None
-    proc.stdin.close()
-    try:
-        status = proc.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        kill_tree(proc.pid)
-        raise
-    assert status == 0, f"Client {proc.pid} exited with status {status}"
-
-
-# ---------------------------------------------------------------------------
-# Persistent process wrappers for session-scoped JVM reuse
-# ---------------------------------------------------------------------------
-
-
 class BridgeSession:
-    """Persistent MCP bridge JVM accessed via JSON-RPC over HTTP.
-
-    Sends JSON-RPC requests to the bridge's MCP HTTP server and receives
-    responses with natural HTTP timeouts. Avoids the MCP SDK's subprocess
-    management so we can keep the JVM alive across multiple golden tests.
-    """
+    """JSON-RPC client for one game-scoped player endpoint."""
 
     def __init__(self, url: str) -> None:
         self._url = url
@@ -489,17 +313,10 @@ class BridgeSession:
             raise RuntimeError(f"MCP error: {resp['error']}")
         return resp["result"]
 
-    def initialize(self) -> dict:
-        return self._rpc("initialize", {"protocolVersion": "2024-11-05", "capabilities": {}})
-
     def list_tool_defs(self) -> list[dict]:
         """Return raw MCP tool definitions."""
         result = self._rpc("tools/list", {})
         return result["tools"]
-
-    def list_tools(self) -> list[str]:
-        """Return names of available MCP tools."""
-        return [t["name"] for t in self.list_tool_defs()]
 
     def call_tool(self, name: str, arguments: dict | None = None, timeout: int | None = None) -> str:
         """Call an MCP tool and return the result text (matches execute_tool() return format)."""
@@ -511,256 +328,20 @@ class BridgeSession:
         return result["content"][0]["text"]
 
 
-@dataclasses.dataclass(frozen=True)
-class GoldenSeat:
-    """A case's in-game player and the worker connection occupying that seat."""
-
-    player_name: str
-    login: str
-    label: str
-    session: BridgeSession
-
-    def join(self, table_id: str, deck: Path) -> None:
-        response = self.session.call_tool(
-            "join_table",
-            {"deck_path": str(deck), "table_id": table_id, "player_name": self.player_name},
-        )
-        assert json.loads(response)["joined"], f"{self.label} did not join {table_id}"
-
-    def await_game_start(self, table_id: str) -> str:
-        response = self.session.call_tool("await_game_start", {"table_id": table_id})
-        return json.loads(response)["game_id"]
-
-    def concede(self) -> None:
-        response = self.session.call_tool("concede", timeout=CONCEDE_TIMEOUT_SECONDS)
-        if not json.loads(response)["success"]:
-            raise RuntimeError(f"{self.label} did not confirm game end or cancellation")
+def assert_seat_log(path: Path, game: Game) -> None:
+    """A warm client must write exactly this game's opening and closing callbacks."""
+    events = (json.loads(line) for line in path.read_text().splitlines())
+    lifecycle = [(e["method"], e["gameId"]) for e in events if e["method"] in ("START_GAME", "GAME_OVER")]
+    assert lifecycle == [("START_GAME", game.xmage_game_id), ("GAME_OVER", game.xmage_game_id)], path
 
 
-def _slice_log_bytes(path: Path, offset: int) -> bytes:
-    with path.open("rb") as stream:
-        assert offset <= path.stat().st_size, f"Live log truncated during a case: {path}"
-        stream.seek(offset)
-        return stream.read()
-
-
-@dataclasses.dataclass(frozen=True)
-class BridgeLogOffsets:
-    """Byte offsets into the current live bridge log files for one test."""
-
-    bridge_log_path: Path
-    bridge_log_offset: int
-    bridge_event_log_path: Path
-    bridge_event_log_offset: int
-
-
-class BridgeManager:
-    """Own one bridge JVM and its XMage login for the entire worker."""
-
-    def __init__(
-        self,
-        server: str,
-        port: int,
-        project_root: Path,
-        username: str = "TestPlayer",
-        label: str = "bridge",
-    ) -> None:
-        self._server = server
-        self._port = port
-        self._project_root = project_root
-        self._username = username
-        self._label = label
-        self.session: BridgeSession | None = None
-        self._proc: subprocess.Popen | None = None
-        self._log_fh: object | None = None
-        self._current_log_path: Path | None = None
-        self._current_event_log_path: Path | None = None
-
-    def _log_dir(self) -> Path:
-        return self._project_root / "tmp" / f"golden-{self._label}"
-
-    @contextmanager
-    def seat(self, player_name: str, case_label: str) -> Generator[GoldenSeat, None, None]:
-        assert self.session is not None, f"Bridge {self._label} has not started"
-        offsets = self.capture_log_offsets()
-        try:
-            yield GoldenSeat(player_name, self._username, case_label, self.session)
-        finally:
-            self.write_test_log_snapshots(case_label, offsets)
-
-    def _prepare_live_log_path(self, filename: str = "bridge.log") -> Path:
-        """Preserve logs from earlier runs in this worktree."""
-        log_dir = self._log_dir()
-        log_dir.mkdir(parents=True, exist_ok=True)
-        live_log = log_dir / filename
-        suffix = "".join(live_log.suffixes)
-        stem = live_log.name[: -len(suffix)] if suffix else live_log.name
-        if live_log.exists():
-            archive_index = 1
-            while True:
-                archived_log = log_dir / f"{stem}.{archive_index}{suffix}"
-                if not archived_log.exists():
-                    live_log.rename(archived_log)
-                    break
-                archive_index += 1
-        if filename == "bridge.log":
-            self._current_log_path = live_log
-        if filename == "bridge-events.jsonl":
-            self._current_event_log_path = live_log
-        return live_log
-
-    @staticmethod
-    def _sanitize_snapshot_stem(golden_name: str) -> str:
-        stem = re.sub(r"[^0-9A-Za-z_.-]+", "_", golden_name).strip("._")
-        assert stem, "golden_name must contain at least one filename-safe character"
-        return stem
-
-    def capture_log_offsets(self) -> BridgeLogOffsets:
-        """Capture the current end offsets so one test can snapshot only its own log slice."""
-        assert self._current_log_path is not None, "Bridge log path must be set before capturing offsets"
-        assert self._current_event_log_path is not None, "Bridge event log path must be set before capturing offsets"
-        return BridgeLogOffsets(
-            bridge_log_path=self._current_log_path,
-            bridge_log_offset=self._current_log_path.stat().st_size,
-            bridge_event_log_path=self._current_event_log_path,
-            bridge_event_log_offset=self._current_event_log_path.stat().st_size,
-        )
-
-    def write_test_log_snapshots(self, golden_name: str, offsets: BridgeLogOffsets) -> tuple[Path, Path]:
-        """Write per-test bridge log slices alongside the live session log files."""
-        snapshot_stem = self._sanitize_snapshot_stem(golden_name)
-        bridge_snapshot = self._prepare_live_log_path(f"{snapshot_stem}.bridge.log")
-        bridge_snapshot.write_bytes(_slice_log_bytes(offsets.bridge_log_path, offsets.bridge_log_offset))
-        event_snapshot = self._prepare_live_log_path(f"{snapshot_stem}.bridge-events.jsonl")
-        event_snapshot.write_bytes(_slice_log_bytes(offsets.bridge_event_log_path, offsets.bridge_event_log_offset))
-        return bridge_snapshot, event_snapshot
-
-    def start(self, env: Mapping[str, str]) -> None:
-        """Start the bridge JVM and initialize MCP session."""
-        tmp_dir = self._log_dir()
-        tmp_dir.mkdir(parents=True, exist_ok=True)
-
-        bridge_log = self._prepare_live_log_path()
-        bridge_event_log = self._prepare_live_log_path("bridge-events.jsonl")
-
-        bridge_event_log.write_bytes(b"")
-        with timed_phase("session", f"{self._label}_classpath"):
-            bridge_cp = compute_module_classpath(self._project_root, "Mage.Client.Bridge")
-        with timed_phase("session", f"{self._label}_jvm_startup"), find_available_port(19000) as reservation:
-            mcp_port = reservation.port
-            bridge_cmd = _build_java_cmd(
-                bridge_cp,
-                MAIN_CLASS_BRIDGE,
-                {
-                    "xmage.bridge.server": self._server,
-                    "xmage.bridge.port": str(self._port),
-                    "xmage.bridge.keepAlive": "true",
-                    "xmage.bridge.mcpPort": str(mcp_port),
-                    "xmage.bridge.username": self._username,
-                    "xmage.bridge.bridgelog": str(bridge_event_log),
-                },
-                max_heap="256m",
-            )
-            self._log_fh = open(bridge_log, "w")
-
-            self._proc = subprocess.Popen(
-                bridge_cmd,
-                cwd=self._project_root / "Mage.Client.Bridge",
-                env=env,
-                stdin=subprocess.PIPE,
-                stdout=self._log_fh,
-                stderr=subprocess.STDOUT,
-                preexec_fn=jvm_oom_preexec_fn(),
-            )
-
-            label = self._label.title()
-            print(
-                f"{label} JVM started (pid={self._proc.pid}), waiting for MCP on port {mcp_port}...",
-                flush=True,
-            )
-            assert wait_for_port("127.0.0.1", mcp_port, 120), (
-                f"Bridge MCP HTTP server did not start on port {mcp_port} within 120s"
-            )
-
-        self.session = BridgeSession(f"http://127.0.0.1:{mcp_port}/mcp")
-        self.session.initialize()
-        print(f"{self._label.title()} MCP initialized via HTTP", flush=True)
-        assert self._proc is not None, "Bridge process must exist after successful start"
-        register_observed_process(self._label, self._proc.pid)
-        record_registered_rss_snapshot(f"{self._label}_ready", [self._label])
-
-    def stop(self) -> None:
-        """Close the worker's bridge, including after a partial startup."""
-        unregister_observed_process(self._label)
-        self.session = None
-        try:
-            if self._proc is not None:
-                stop_client(self._proc, timeout=5)
-        finally:
-            self._proc = None
-            if self._log_fh is not None:
-                self._log_fh.close()
-                self._log_fh = None
-
-
-class SpectatorProcess:
-    """One observer connection. All control requests identify the case directory."""
-
-    def __init__(self, log_path: Path, *, health_port: int) -> None:
-        self.log_path = log_path
-        self.health_port = health_port
-        self._games: set[str] = set()
-
-    @contextmanager
-    def case_log(self, label: str) -> Generator[None, None, None]:
-        offset = self.log_path.stat().st_size
-        try:
-            yield
-        finally:
-            snapshot = self.log_path.with_name(f"{label}.spectator.log")
-            snapshot.write_bytes(_slice_log_bytes(self.log_path, offset))
-
-    def _command(self, command: str, game_dir: Path, timeout: int = 30, **params: object) -> dict:
-        body = json.dumps({"gameDir": str(game_dir), "timeout": timeout, **params}).encode()
-        request = urllib.request.Request(
-            f"http://127.0.0.1:{self.health_port}/{command}",
-            data=body,
-            headers={"Content-Type": "application/json"},
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=timeout + 5) as response:
-                result = json.loads(response.read())
-                if "tableId" in params and result["tableId"] != params["tableId"]:
-                    raise RuntimeError(f"{command} returned the wrong table: {result}")
-                return result
-        except urllib.error.HTTPError as exc:
-            raise RuntimeError(f"{command} failed for {game_dir} (HTTP {exc.code}): {exc.read().decode()}") from exc
-
-    def create_table(self, game_dir: Path, players_config: dict, choosing_player: str) -> str:
-        return self._command(
-            "create-table",
-            game_dir,
-            timeout=SPECTATOR_READY_TIMEOUT_SECONDS,
-            playersConfig=players_config,
-            choosingPlayer=choosing_player,
-            skipInitShuffling=True,
-            winsNeeded=1,
-        )["tableId"]
-
-    def start_match(self, game_dir: Path, table_id: str) -> None:
-        self._command("start-match", game_dir, tableId=table_id)
-
-    def watch(self, game_dir: Path, table_id: str, game_id: str) -> None:
-        if game_id in self._games:
-            raise RuntimeError(f"Reused game {game_id} for table {table_id} in {game_dir}")
-        self._games.add(game_id)
-        self._command("watch", game_dir, timeout=SPECTATOR_READY_TIMEOUT_SECONDS, tableId=table_id, gameId=game_id)
-
-    def wait_for_game_end(self, game_dir: Path, table_id: str) -> None:
-        self._command("wait-for-game-end", game_dir, tableId=table_id)
-
-    def finish_game(self, game_dir: Path, table_id: str) -> None:
-        self._command("finish-game", game_dir, tableId=table_id)
+def _assert_released_game(game_dir: Path, game: Game) -> None:
+    end = json.loads((game_dir / "game_events.jsonl").read_text().splitlines()[-1])
+    assert end["type"] == "game_over"
+    for i in range(len(game.seats)):
+        assert_seat_log(game_dir / f"seat-{i}.jsonl", game)
+        path = game_dir / f"seat-{i}-final.json"
+        assert json.loads(path.read_text())["state"]["game_seq"] == end["game_seq"], path
 
 
 def assert_observer_log(game_dir: Path) -> list[dict]:
@@ -841,7 +422,6 @@ def _build_openai_tools_for_pilot(bridge: BridgeSession) -> list[dict]:
             input_schema=tool.get("inputSchema"),
         )
         for tool in bridge.list_tool_defs()
-        if tool["name"] not in _KEEP_ALIVE_TOOLS
     ]
     return mcp_tools_to_openai(tool_defs)
 
@@ -1029,6 +609,13 @@ def _run_pilot_on_bridge(
         finally:
             game_log.emit("game_end", total_cost_usd=round(game_log.last_cumulative_cost_usd(), 6))
 
+    # The scripted client stops at a decision. Concede only in that case.
+    # Natural game end already revoked the player endpoint.
+    if capture.post_script_messages is not None:
+        response = bridge.call_tool("concede", timeout=CONCEDE_TIMEOUT_SECONDS)
+        if not json.loads(response)["success"]:
+            raise RuntimeError(f"{player_name} did not confirm game end")
+
     prompt = capture.last_messages
     assert prompt is not None, "Scripted pilot did not capture a prompt"
     prompt_path = game_dir / f"{player_name}_golden_prompt.json"
@@ -1079,130 +666,79 @@ def _run_opponent_autopass(bridge: BridgeSession) -> None:
 # ---------------------------------------------------------------------------
 
 
-def read_health_port_file(path: Path, timeout: float = 30.0) -> int:
-    """Poll for a health port file written by the Java observer and return the port.
-
-    The file is written atomically (rename) by the observer after successfully
-    binding the health HTTP server.
-    """
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        try:
-            text = path.read_text().strip()
-            if text:
-                return int(text)
-        except FileNotFoundError:
-            pass
-        time.sleep(0.1)
-    raise RuntimeError(f"Health port file {path} was not written within {timeout}s")
+@dataclasses.dataclass(frozen=True)
+class GoldenResult:
+    game: Game
+    game_dir: Path
+    prompt: list[dict]
 
 
-def _wait_for_health(port: int, timeout: int = 120) -> None:
-    """Wait for observer health endpoint to report lobby ready (long-poll)."""
-    url = f"http://127.0.0.1:{port}/health?timeout={timeout}"
-    req = urllib.request.Request(url)
-    with urllib.request.urlopen(req, timeout=timeout + 5) as resp:
-        data = json.loads(resp.read())
-        if data.get("status") != "ready":
-            raise RuntimeError(f"Observer health returned unexpected status: {data}")
-
-
-def _wait_for_commands(port: int, timeout: int = 120) -> None:
-    """Wait for observer startup to reach the keepAlive command-loop phase."""
-    url = f"http://127.0.0.1:{port}/wait-for-commands?timeout={timeout}"
-    req = urllib.request.Request(url)
-    with urllib.request.urlopen(req, timeout=timeout + 5) as resp:
-        data = json.loads(resp.read())
-        if data.get("status") != "ready":
-            raise RuntimeError(f"Observer wait-for-commands returned unexpected status: {data}")
+def golden_request(game_dir: Path, decks: Mapping[str, str], *, player_type: str) -> dict:
+    """The first player chooses who starts. Preserve seat and deck order."""
+    return {
+        "gameDir": str(game_dir),
+        "gameType": "Two Player Duel",
+        "deckType": "Constructed - Legacy",
+        "choosingPlayer": next(iter(decks)),
+        "skipInitShuffling": True,
+        "timeoutSeconds": 240,
+        "players": [{"type": player_type, "name": name, "deck": str(REPO_ROOT / deck)} for name, deck in decks.items()],
+    }
 
 
 def run_golden_scenario(
-    server: str,
-    port: int,
-    project_root: Path,
+    service: GameService,
+    identity: GoldenTestIdentity,
     game_dir: Path,
+    *,
     deck_a: str,
     deck_b: str,
     script_a: list[dict],
-    golden_name: str,
-    bridge_a: GoldenSeat,
-    bridge_b: GoldenSeat,
-    spectator: SpectatorProcess,
     script_b: list[dict] | None = None,
-    game_type: str = "Two Player Duel",
-    deck_type: str = "Constructed - Legacy",
-) -> list[dict]:
-    """Run a golden test scenario with a production pilot and replay opponent.
+) -> GoldenResult:
+    """Run the production pilot and a replay or auto-passing opponent on a fresh service game."""
+    golden_name = identity.case_id
+    player_a_name = identity.player_a_name
+    player_b_name = identity.player_b_name
+    request = golden_request(game_dir, {player_a_name: deck_a, player_b_name: deck_b}, player_type="agent")
 
-    Player A uses the real production pilot loop with a scripted fake LLM.
-    Player B uses ``script_b`` if provided, otherwise auto-passes every
-    priority window until the game ends.
-    Player A's prompt is captured and compared against golden files.
-
-    Automatically asserts golden prompt and export comparisons using
-    ``golden_name`` as the file identifier.
-
-    Returns the captured prompt messages array (what the LLM would see).
-    """
-    _ = server, port
-    game_dir.mkdir(parents=True)
-    player_a_name = bridge_a.player_name
-    player_b_name = bridge_b.player_name
-    # XMage chat uses the connection login while game views use the seat name.
-    canonical_name_map = {
-        player_a_name: "TestPlayer",
-        player_b_name: "Opponent",
-        bridge_a.login: "TestPlayer",
-        bridge_b.login: "Opponent",
-    }
-
-    _write_game_meta(game_dir, game_type, deck_type, player_a_name, deck_a, player_b_name, deck_b)
-    players_config = {
-        "players": [
-            {"type": "replay", "name": player_a_name, "deck": deck_a},
-            {"type": "replay", "name": player_b_name, "deck": deck_b},
-        ],
-        "gameType": game_type,
-        "deckType": deck_type,
-    }
-    with timed_phase(golden_name, "spectator_command"):
-        table_id = spectator.create_table(game_dir, players_config, player_a_name)
-
-    # On failure, abort the game before waiting for blocked replay workers to
-    # finish. No worker can outlive its table and issue a tool in the next case.
-    with ThreadPoolExecutor(max_workers=2) as pool, ExitStack() as cleanup, ExitStack() as pilot_seat:
-        _register_cleanup(cleanup, spectator.finish_game, game_dir, table_id)
-        with timed_phase(golden_name, "bridge_join"):
-            bridge_a.join(table_id, project_root / deck_a)
-            _register_cleanup(pilot_seat, bridge_a.concede)
-            bridge_b.join(table_id, project_root / deck_b)
-            _register_cleanup(cleanup, bridge_b.concede)
-            spectator.start_match(game_dir, table_id)
-            game_a = bridge_a.await_game_start(table_id)
-            game_b = bridge_b.await_game_start(table_id)
-            assert game_a == game_b, f"Bridges disagree on game for table {table_id}: {game_a}, {game_b}"
-
-        with timed_phase(golden_name, "spectator_watch"):
-            spectator.watch(game_dir, table_id, game_a)
-
+    # The service must cancel the table before the executor waits for a blocked player.
+    with ThreadPoolExecutor(max_workers=2) as pool, ExitStack() as scope:
+        with timed_phase(golden_name, "game_start"):
+            game = scope.enter_context(service.play(request))
+        seat_a, seat_b = game.seats
+        assert (seat_a.name, seat_b.name) == (player_a_name, player_b_name)
+        _write_game_meta(
+            game_dir, request["gameType"], request["deckType"], player_a_name, deck_a, player_b_name, deck_b
+        )
         with timed_phase(golden_name, "replay"):
-            pilot = pool.submit(_run_pilot_on_bridge, bridge_a.session, script_a, game_dir, player_a_name, deck_a)
+            pilot = pool.submit(
+                _run_pilot_on_bridge, BridgeSession(seat_a.endpoint), script_a, game_dir, player_a_name, deck_a
+            )
+            bridge_b = BridgeSession(seat_b.endpoint)
             if script_b is None:
-                opponent = pool.submit(_run_opponent_autopass, bridge_b.session)
+                opponent = pool.submit(_run_opponent_autopass, bridge_b)
             else:
-                opponent = pool.submit(_run_scripted_opponent, bridge_b.session, script_b)
+                opponent = pool.submit(_run_scripted_opponent, bridge_b, script_b)
             deadline = time.monotonic() + 180
             done, _ = wait([pilot, opponent], timeout=180, return_when=FIRST_COMPLETED)
             if opponent in done and pilot not in done:
                 opponent.result()
             prompt_a = pilot.result(timeout=deadline - time.monotonic())
-            pilot_seat.close()  # end the game so a blocked opponent can finish
             opponent.result(timeout=deadline - time.monotonic())
 
-        record_registered_rss_snapshot(f"{golden_name}_post_replay")
-        with timed_phase(golden_name, "game_end_signal"):
-            spectator.wait_for_game_end(game_dir, table_id)
+        with timed_phase(golden_name, "game_release"):
+            scope.close()
+            _assert_released_game(game_dir, game)
+        record_rss_snapshot(f"{golden_name}_post_replay", {"service": service.pid})
+
+    # Chat uses the XMage login while game views use the requested player name.
+    canonical_name_map = {
+        player_a_name: "TestPlayer",
+        player_b_name: "Opponent",
+        seat_a.login: "TestPlayer",
+        seat_b.login: "Opponent",
+    }
 
     with timed_phase(golden_name, "prompt_compare"):
         assert_golden_prompt(golden_name, prompt_a, name_map=canonical_name_map)
@@ -1226,21 +762,7 @@ def run_golden_scenario(
                 name_map=canonical_name_map,
             )
 
-    return prompt_a
-
-
-def _register_cleanup(stack: ExitStack, action: Callable[..., None], *args: object) -> None:
-    """Report cleanup errors without masking an exception from this scenario."""
-
-    def release(_exc_type, primary: BaseException | None, _traceback) -> None:
-        try:
-            action(*args)
-        except Exception as exc:
-            if primary is None:
-                raise
-            primary.add_note(f"{action.__name__} failed during cleanup: {exc}")
-
-    stack.push(release)
+    return GoldenResult(game, game_dir, prompt_a)
 
 
 def _write_game_meta(

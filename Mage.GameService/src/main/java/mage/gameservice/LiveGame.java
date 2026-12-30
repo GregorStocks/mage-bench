@@ -189,7 +189,9 @@ final class LiveGame {
         }
         var releases = new ArrayList<CompletableFuture<JsonObject>>();
         for (int i = 0; i < logins.size(); i++) {
-            releases.add(clients.get(i).call("/release", Map.of("tableId", tableId), CLEANUP_SECONDS));
+            Path finalView = request.directory().resolve("seat-" + i + "-final.json");
+            releases.add(clients.get(i).call("/release",
+                    Map.of("tableId", tableId, "finalView", finalView.toString()), CLEANUP_SECONDS));
         }
         for (var release : releases) {
             try {

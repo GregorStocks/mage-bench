@@ -3,32 +3,19 @@
 from tests.golden_helpers import (
     DECK_BOLT_AND_BURN,
     DECK_FILLER,
-    run_golden_scenario,
 )
 from tests.golden_test_identities import golden_test
 
 
 @golden_test("end_of_turn_yield")
-def test_end_of_turn_yield(
-    xmage_server,
-    tmp_path,
-    project_root,
-    bridge_session,
-    opponent_session,
-    spectator_process,
-):
+def test_end_of_turn_yield(play_golden):
     """pass_priority(until=end_of_turn) skips main phase with playable cards.
 
     Script: T1 play Mountain, then pass_priority(until="end_of_turn").
     Lightning Bolt and Memnite are playable but end_of_turn should skip
     past them, advancing to the END_TURN step before returning.
     """
-    server, port = xmage_server
-    run_golden_scenario(
-        server=server,
-        port=port,
-        project_root=project_root,
-        game_dir=tmp_path / "end_of_turn_yield",
+    play_golden(
         deck_a=DECK_BOLT_AND_BURN,
         deck_b=DECK_FILLER,
         script_a=[
@@ -50,8 +37,4 @@ def test_end_of_turn_yield(
             # Lightning Bolt still in hand (not auto-cast).
             {"name": "get_game_state", "arguments": {}},
         ],
-        golden_name="end_of_turn_yield",
-        bridge_a=bridge_session,
-        bridge_b=opponent_session,
-        spectator=spectator_process,
     )
