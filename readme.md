@@ -23,6 +23,8 @@ The headless benchmark needs no local images. To download artwork for the XMage 
 4. Download both **mana symbols** and **card images** separately. Pick a Scryfall source — "normal" is ~10 GB, "small" is ~1.5 GB.
 5. Close the client when done.
 
+Worktree setup links only `Mage.Client/plugins/images` to `~/.mage-bench/images`. If both directories contain an entry with the same name, setup stops before moving any artwork. Resolve the conflict and run `uv run python -m magebench.cli.worktree_setup` again.
+
 ### Run a benchmark
 
 Start with a free Jumpstart duel between two CPU players. No API key, display or Xvfb is required.

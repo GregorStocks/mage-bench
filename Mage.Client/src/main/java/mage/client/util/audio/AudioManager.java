@@ -166,9 +166,6 @@ public class AudioManager {
     }
 
     static boolean audioGroupEnabled(AudioGroup group) {
-        if (Boolean.getBoolean("xmage.observer.noWindow")) {
-            return false;
-        }
         String key = switch (group) {
             case GameSounds -> PreferencesDialog.KEY_SOUNDS_GAME_ON;
             case DraftSounds -> PreferencesDialog.KEY_SOUNDS_DRAFT_ON;

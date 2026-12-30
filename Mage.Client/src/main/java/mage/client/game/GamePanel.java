@@ -7,7 +7,6 @@ import mage.cards.MageCard;
 import mage.cards.action.ActionCallback;
 import mage.choices.Choice;
 import mage.client.MageFrame;
-import mage.client.MagePane;
 import mage.client.SessionHandler;
 import mage.client.cards.BigCard;
 import mage.client.chat.ChatPanelBasic;
@@ -66,7 +65,7 @@ import static mage.constants.PlayerAction.*;
  *
  * @author BetaSteward_at_googlemail.com, nantuko8, JayDi85
  */
-public class GamePanel extends javax.swing.JPanel {
+public final class GamePanel extends javax.swing.JPanel {
 
     private static final Logger logger = Logger.getLogger(GamePanel.class);
     private static final String YOUR_HAND = "Your hand";
@@ -111,7 +110,7 @@ public class GamePanel extends javax.swing.JPanel {
     private UUID parentTableId;
     private UUID gameId;
     private UUID playerId; // playerId of the player
-    MagePane gamePane;
+    GamePane gamePane;
     private ReplayTask replayTask;
     private final PickNumberDialog pickNumber;
     private final PickMultiNumberDialog pickMultiNumber;
@@ -831,7 +830,7 @@ public class GamePanel extends javax.swing.JPanel {
         DialogManager.getManager(gameId).setBounds(0, 0, rect.width, rect.height);
     }
 
-    public synchronized void showGame(UUID currentTableId, UUID parentTableId, UUID gameId, UUID playerId, MagePane gamePane) {
+    public synchronized void showGame(UUID currentTableId, UUID parentTableId, UUID gameId, UUID playerId, GamePane gamePane) {
         this.currentTableId = currentTableId;
         this.parentTableId = parentTableId;
         this.gameId = gameId;
@@ -875,7 +874,7 @@ public class GamePanel extends javax.swing.JPanel {
         }
     }
 
-    public synchronized void watchGame(UUID currentTableId, UUID parentTableId, UUID gameId, MagePane gamePane) {
+    public synchronized void watchGame(UUID currentTableId, UUID parentTableId, UUID gameId, GamePane gamePane) {
         this.currentTableId = currentTableId;
         this.parentTableId = parentTableId;
         this.gameId = gameId;
@@ -920,7 +919,6 @@ public class GamePanel extends javax.swing.JPanel {
                 return;
             }
             logger.error("Watch request failed for game " + requestedGameId + ": " + result.getFailReason());
-            onWatchGameFailed(requestedGameId, result.getFailReason());
             SwingUtilities.invokeLater(() -> {
                 if (requestedGameId.equals(this.gameId)) {
                     logger.error("Closing game panel for game " + requestedGameId + " after failed watch request");
@@ -930,13 +928,6 @@ public class GamePanel extends javax.swing.JPanel {
         }, "Watch-Game-" + requestedGameId);
         watcher.setDaemon(true);
         watcher.start();
-    }
-
-    /**
-     * Hook for subclasses to react when the async watch request fails
-     * (gameWatchStart failed and the panel is about to be removed).
-     */
-    protected void onWatchGameFailed(UUID requestedGameId, String failReason) {
     }
 
     public synchronized void replayGame(UUID gameId) {
@@ -1011,7 +1002,8 @@ public class GamePanel extends javax.swing.JPanel {
         }
         PlayerView player = game.getPlayers().get(playerSeat);
         PlayAreaPanel playAreaPanel = new PlayAreaPanel(player, bigCard, gameId, game.getPriorityTime(), this,
-                createPlayAreaPanelOptions(game, player, game.isPlayer(), row == 0));
+                new PlayAreaPanelOptions(game.isPlayer(), player.isHuman(), game.isPlayer(),
+                        game.isRollbackTurnsAllowed(), row == 0));
         players.put(player.getPlayerId(), playAreaPanel);
         playersWhoLeft.put(player.getPlayerId(), false);
         GridBagConstraints c = new GridBagConstraints();
@@ -1055,7 +1047,8 @@ public class GamePanel extends javax.swing.JPanel {
             }
             player = game.getPlayers().get(playerNum);
             PlayAreaPanel playerPanel = new PlayAreaPanel(player, bigCard, gameId, game.getPriorityTime(), this,
-                    createPlayAreaPanelOptions(game, player, false, row == 0));
+                    new PlayAreaPanelOptions(game.isPlayer(), player.isHuman(), false, game.isRollbackTurnsAllowed(),
+                            row == 0));
             players.put(player.getPlayerId(), playerPanel);
             playersWhoLeft.put(player.getPlayerId(), false);
             c = new GridBagConstraints();
@@ -1277,7 +1270,6 @@ public class GamePanel extends javax.swing.JPanel {
 
         displayStack(lastGameData.game, bigCard, feedbackPanel, gameId);
 
-        // auto-show exile views (can be overridden by subclasses)
         updateExileWindows(lastGameData.game);
 
         // update open or remove closed card hints windows
@@ -1528,11 +1520,7 @@ public class GamePanel extends javax.swing.JPanel {
         this.stackObjects.loadCards(game.getStack(), bigCard, gameId, true);
     }
 
-    /**
-     * Update exile windows to show current exile zones.
-     * Subclasses can override to display exile differently (e.g., inline in streaming mode).
-     */
-    protected void updateExileWindows(GameView game) {
+    private void updateExileWindows(GameView game) {
         for (ExileView exile : game.getExile()) {
             CardInfoWindowDialog exileWindow = exiles.getOrDefault(exile.getId(), null);
             if (exileWindow == null) {
@@ -3246,27 +3234,6 @@ public class GamePanel extends javax.swing.JPanel {
                 SessionHandler.sendPlayerAction(PlayerAction.UNHOLD_PRIORITY, gameId, null);
             }
         }
-    }
-
-    // Protected accessors for subclasses (e.g., ObserverGamePanel)
-
-    protected BigCard getBigCard() {
-        return bigCard;
-    }
-
-    protected UUID getGameId() {
-        return gameId;
-    }
-
-    protected Map<String, Card> getLoadedCards() {
-        return loadedCards;
-    }
-
-    /**
-     * Factory method to create PlayAreaPanelOptions. Subclasses can override to customize options.
-     */
-    protected PlayAreaPanelOptions createPlayAreaPanelOptions(GameView game, PlayerView player, boolean playerItself, boolean topRow) {
-        return new PlayAreaPanelOptions(game.isPlayer(), player.isHuman(), playerItself, game.isRollbackTurnsAllowed(), topRow);
     }
 
     private boolean holdingPriority;

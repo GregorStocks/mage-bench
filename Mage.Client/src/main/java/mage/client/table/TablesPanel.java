@@ -1866,10 +1866,6 @@ public class TablesPanel extends javax.swing.JPanel {
             if (choosingPlayerEnv != null && !choosingPlayerEnv.isEmpty()) {
                 options.setChoosingPlayerName(choosingPlayerEnv);
             }
-            String gameDir = System.getProperty("xmage.observer.gameDir");
-            if (gameDir != null) {
-                options.setGameLogDir(gameDir);
-            }
             table = SessionHandler.createTable(roomId, options);
 
             int deckIndex = 0;

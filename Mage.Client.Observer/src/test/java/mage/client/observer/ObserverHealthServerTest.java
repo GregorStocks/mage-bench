@@ -1,6 +1,7 @@
 package mage.client.observer;
 
 import com.google.gson.JsonObject;
+import mage.remote.WorkerControl;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -29,7 +30,7 @@ public class ObserverHealthServerTest implements ObserverHealthServer.Tables {
 
     @Before
     public void setUp() throws Exception {
-        server = new ObserverHealthServer();
+        server = new ObserverHealthServer(new WorkerControl(ObserverHttpTestSupport.TOKEN));
         server.start();
     }
 
@@ -67,22 +68,33 @@ public class ObserverHealthServerTest implements ObserverHealthServer.Tables {
     }
 
     @Test
-    public void commandsAndLobbyHaveSeparateReadinessSignals() throws Exception {
-        assertEquals(400, ObserverHttpTestSupport.openGet(server.getPort(), "/health").getResponseCode());
-        assertEquals(400, ObserverHttpTestSupport.openGet(server.getPort(), "/health?timeout=-1").getResponseCode());
-        assertEquals(400, ObserverHttpTestSupport.openGet(server.getPort(), "/health?timeout=2147483648").getResponseCode());
+    public void everyWorkerEndpointRequiresTheServiceCredential() throws Exception {
+        for (String path : new String[]{"/wait-for-commands?timeout=0", "/snapshot/" + tableId, "/create-table"}) {
+            HttpURLConnection missing = ObserverHttpTestSupport.openConnection(server.getPort(), path, 2000);
+            assertEquals(path, 403, missing.getResponseCode());
+            HttpURLConnection wrong = ObserverHttpTestSupport.openGet(server.getPort(), path);
+            wrong.setRequestProperty("Authorization", "Bearer wrong");
+            assertEquals(path, 403, wrong.getResponseCode());
+        }
+        HttpURLConnection snapshot = ObserverHttpTestSupport.openGet(server.getPort(), "/snapshot/" + tableId);
+        assertEquals(200, snapshot.getResponseCode());
+        assertEquals("{\"released\":true}", readBody(snapshot));
+    }
+
+    @Test
+    public void commandsBecomeReadyAfterConnection() throws Exception {
+        for (String suffix : new String[]{"", "?timeout=-1", "?timeout=2147483648"}) {
+            assertEquals(400, ObserverHttpTestSupport.openGet(server.getPort(), "/wait-for-commands" + suffix).getResponseCode());
+        }
         assertEquals(408, ObserverHttpTestSupport.openGet(server.getPort(), "/wait-for-commands?timeout=0").getResponseCode());
-        server.signalKeepAliveReady(this);
+        server.signalReady(this);
         command("create-table", 400, -1);
         assertEquals(200, ObserverHttpTestSupport.openGet(server.getPort(), "/wait-for-commands?timeout=1").getResponseCode());
-        assertEquals(408, ObserverHttpTestSupport.openGet(server.getPort(), "/health?timeout=0").getResponseCode());
-        server.signalLobbyReady();
-        assertEquals(200, ObserverHttpTestSupport.openGet(server.getPort(), "/health?timeout=0").getResponseCode());
     }
 
     @Test
     public void failedViewFailsTheCurrentWaitAndReleaseStillRuns() throws Exception {
-        server.signalKeepAliveReady(this);
+        server.signalReady(this);
         command("create-table", 200);
         command("start-match", 200);
         command("watch", 200);
@@ -94,7 +106,7 @@ public class ObserverHealthServerTest implements ObserverHealthServer.Tables {
 
     @Test
     public void lateCallbacksCannotSatisfyWatchOrEndForAnotherTable() throws Exception {
-        server.signalKeepAliveReady(this);
+        server.signalReady(this);
         command("create-table", 200);
         command("start-match", 200);
         command("watch", 200);
@@ -125,7 +137,7 @@ public class ObserverHealthServerTest implements ObserverHealthServer.Tables {
     @Test
     public void cancelReleasesBlockedWatchAndAllowsNewTable() throws Exception {
         signalWatch = false;
-        server.signalKeepAliveReady(this);
+        server.signalReady(this);
         command("create-table", 200);
         command("start-match", 200);
         try (var executor = Executors.newSingleThreadExecutor()) {
@@ -143,7 +155,7 @@ public class ObserverHealthServerTest implements ObserverHealthServer.Tables {
 
     @Test
     public void overlappingAndStaleCommandsDoNotReplaceOrReleaseTheOwner() throws Exception {
-        server.signalKeepAliveReady(this);
+        server.signalReady(this);
         command("create-table", 200);
         assertTrue(command("create-table", 500).contains("still owned"));
         UUID owner = tableId;
@@ -158,7 +170,7 @@ public class ObserverHealthServerTest implements ObserverHealthServer.Tables {
     @Test
     public void failedWatchReportsReason() throws Exception {
         failure = "gameWatchStart failed for game " + gameId;
-        server.signalKeepAliveReady(this);
+        server.signalReady(this);
         command("create-table", 200);
         command("start-match", 200);
         assertTrue(command("watch", 502).contains(failure));

@@ -40,8 +40,7 @@ final class HeadlessObserver implements MageClient {
         try (ExecutorService ignored = client.callbacks) {
             client.connect();
             try {
-                server.signalKeepAliveReady(new ObserverTables(client.session));
-                server.signalLobbyReady();
+                server.signalReady(new ObserverTables(client.session));
                 LOGGER.info(String.format(Locale.ROOT, "Client start up time: %.3f seconds",
                         (System.nanoTime() - startNanos) / 1e9));
                 Thread.ofPlatform().daemon().name("Observer-Stdin").start(client::readLifetimePipe);

@@ -46,7 +46,7 @@ final class ObserverGameEventLogger {
     private String lastSnapshotKey = "";
 
     void init(Path gameDirPath) {
-        if (closed || gameEventWriter != null || gameDirPath == null) {
+        if (closed || gameEventWriter != null) {
             return;
         }
         try {

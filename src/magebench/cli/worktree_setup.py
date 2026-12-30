@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Conductor workspace setup script.
 
-Creates shared directories and symlinks plugins/images for client modules.
+Links the XMage desktop client to the shared image directory.
 Sets up per-worktree Maven local repository to prevent cross-worktree
 artifact corruption.
 
 Usage:
-    worktree_setup.py
+    uv run python -m magebench.cli.worktree_setup
 """
 
 import hashlib
@@ -17,7 +17,6 @@ from pathlib import Path
 SCRIPT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 SHARED_IMAGES = Path.home() / ".mage-bench" / "images"
-CLIENT_MODULES = ["Mage.Client", "Mage.Client.Observer"]
 
 # Port range for per-worktree dev servers (4321 is Astro's default)
 PORT_RANGE_START = 4321
@@ -67,6 +66,26 @@ def _seed_m2_repo(m2_repo: Path) -> str | None:
     return label
 
 
+def _link_client_images() -> None:
+    """Share art with the desktop client without overwriting an existing collection."""
+    images = PROJECT_ROOT / "Mage.Client" / "plugins" / "images"
+    images.parent.mkdir(parents=True, exist_ok=True)
+    if images.is_symlink():
+        if images.resolve() == SHARED_IMAGES.resolve():
+            return
+        images.unlink()
+    elif images.is_dir():
+        items = list(images.iterdir())
+        for item in items:
+            dest = SHARED_IMAGES / item.name
+            if dest.exists() or dest.is_symlink():
+                raise FileExistsError(f"Cannot move {item} to {dest}: destination already exists")
+        for item in items:
+            shutil.move(item, SHARED_IMAGES / item.name)
+        images.rmdir()
+    images.symlink_to(SHARED_IMAGES, target_is_directory=True)
+
+
 def main() -> None:
     # Create scratch directory (avoids /tmp permission issues in Claude Code)
     (PROJECT_ROOT / "tmp").mkdir(exist_ok=True)
@@ -90,31 +109,7 @@ def main() -> None:
     if not maven_config.exists() or maven_config.read_text() != maven_config_content:
         maven_config.write_text(maven_config_content)
 
-    # Symlink plugins/images to shared location for each client module
-    for module in CLIENT_MODULES:
-        plugins_dir = PROJECT_ROOT / module / "plugins"
-        plugins_dir.mkdir(parents=True, exist_ok=True)
-        images_link = plugins_dir / "images"
-
-        if images_link.is_symlink() and images_link.resolve() == SHARED_IMAGES.resolve():
-            # Already a correct symlink, we're good
-            pass
-        elif images_link.is_symlink():
-            # Symlink pointing to wrong target, fix it
-            images_link.unlink()
-            images_link.symlink_to(SHARED_IMAGES)
-        elif images_link.is_dir():
-            # Existing directory - move contents to shared location, then symlink
-            print(f"Moving existing images from {module} to shared location...")
-            for item in images_link.iterdir():
-                dest = SHARED_IMAGES / item.name
-                if not dest.exists():
-                    shutil.move(str(item), str(dest))
-            shutil.rmtree(images_link)
-            images_link.symlink_to(SHARED_IMAGES)
-        else:
-            # No existing directory, just create symlink
-            images_link.symlink_to(SHARED_IMAGES)
+    _link_client_images()
 
     # Assign a stable, unique port for this worktree's dev server.
     # Each worktree gets a deterministic port derived from its directory name,
@@ -141,7 +136,7 @@ def main() -> None:
     if seed_source:
         print(f"    Seeded from {seed_source} (CoW reflink)")
     print("  Build cache: ~/.m2/build-cache")
-    print("  Images: ~/.mage-bench/images (symlinked from */plugins/images)")
+    print("  Images: ~/.mage-bench/images (symlinked from Mage.Client/plugins/images)")
 
 
 if __name__ == "__main__":
