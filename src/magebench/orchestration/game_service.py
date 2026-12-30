@@ -8,9 +8,11 @@ import subprocess
 import threading
 import time
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
+from http.client import HTTPConnection, HTTPException
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx2
 
@@ -22,10 +24,50 @@ _WATCH_PRINT_LOCK = threading.Lock()
 
 
 @dataclass(frozen=True)
+class SeatStatus:
+    phase: str
+    decision: int | None = None
+
+
+@dataclass(frozen=True)
 class Seat:
     name: str
     login: str
     endpoint: str = field(repr=False)
+
+    def status(self) -> SeatStatus:
+        """Probe only this seat. Never log or proxy its URL, or use a gameplay tool as a heartbeat."""
+        url = urlsplit(self.endpoint)
+        if url.scheme != "http" or url.hostname != "127.0.0.1" or url.port is None:
+            raise ValueError(f"Expected a local service endpoint for {self.name}")
+        try:
+            with closing(HTTPConnection(url.hostname, url.port, timeout=5)) as connection:
+                connection.request(
+                    "POST",
+                    url.path,
+                    body=b'{"jsonrpc":"2.0","method":"magebench/seatStatus","id":1}',
+                    headers={"Content-Type": "application/json"},
+                )
+                with connection.getresponse() as response:
+                    if response.status == 410:
+                        return SeatStatus("finished")
+                    if response.status != 200:
+                        raise RuntimeError(f"Seat status for {self.name} returned HTTP {response.status}")
+                    reply = json.load(response)
+        except HTTPException as error:
+            raise RuntimeError(f"Failed to read seat status for {self.name}") from error
+        if "error" in reply:
+            raise RuntimeError(f"Seat status failed for {self.name}: {reply['error']}")
+        status = reply["result"]
+        phase = status["phase"]
+        if phase == "deciding":
+            decision = status["decision"]
+            if type(decision) is not int or decision < 1:
+                raise ValueError(f"Invalid decision number for {self.name}")
+            return SeatStatus(phase, decision)
+        if phase not in ("initializing", "waiting", "finished"):
+            raise ValueError(f"Unknown seat phase for {self.name}: {phase!r}")
+        return SeatStatus(phase)
 
 
 @dataclass

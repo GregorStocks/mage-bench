@@ -17,6 +17,7 @@ If the diff changes prompt rendering, bridge responses, MCP tool output, replay 
 make check          # Full lint + typecheck + tests
 ```
 
+- Keep temporary Markdown fragments outside the worktree. `make lint-md` scans ignored `tmp/**/*.md` files too, so an extracted section can fail link checks for headings in the full document.
 - Match CI's Java 21 when validating. A newer host default (such as Java 27)
   can make PMD fail with `Unsupported class file major version`; set `JAVA_HOME`
   and prepend its `bin` directory to `PATH` for `make check`.

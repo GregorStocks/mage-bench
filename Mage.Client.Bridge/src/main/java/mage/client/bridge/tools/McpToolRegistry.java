@@ -14,6 +14,7 @@ import java.lang.reflect.Parameter;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,15 +30,29 @@ public class McpToolRegistry {
     private static final Gson PRETTY_GSON = new GsonBuilder()
             .setPrettyPrinting().disableHtmlEscaping().create();
 
-    private final List<ToolEntry> entries = new ArrayList<>();
     private final Map<String, ToolEntry> byName = new LinkedHashMap<>();
 
     public McpToolRegistry(Class<?>... toolClasses) {
         for (Class<?> cls : toolClasses) {
             ToolEntry entry = scan(cls);
-            entries.add(entry);
             byName.put(entry.annotation().name(), entry);
         }
+    }
+
+    public boolean supports(List<String> names) {
+        return names != null && !names.isEmpty() && byName.keySet().containsAll(names)
+                && new HashSet<>(names).size() == names.size();
+    }
+
+    /** Restrict discovery and dispatch together. Keep the canonical definition order. */
+    public McpToolRegistry restrictedTo(List<String> names) {
+        if (!supports(names)) {
+            throw new IllegalArgumentException("Expected distinct, known game tools");
+        }
+        var selected = new McpToolRegistry();
+        selected.byName.putAll(byName);
+        selected.byName.keySet().retainAll(names);
+        return selected;
     }
 
     // -- Helpers for building examples in tool classes --
@@ -81,7 +96,7 @@ public class McpToolRegistry {
     /** Build the full tool definition list (for tools/list and JSON export). */
     public List<Map<String, Object>> getDefinitions() {
         var defs = new ArrayList<Map<String, Object>>();
-        for (ToolEntry entry : entries) {
+        for (ToolEntry entry : byName.values()) {
             defs.add(buildDefinition(entry));
         }
         return defs;

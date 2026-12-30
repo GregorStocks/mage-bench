@@ -2,6 +2,7 @@ package mage.gameservice;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
+import mage.client.bridge.McpServer;
 import mage.client.util.AiPuppeteerConfig;
 import mage.constants.MatchBufferTime;
 import mage.constants.MatchTimeLimit;
@@ -28,12 +29,16 @@ record GameRequest(Path directory, AiPuppeteerConfig match, String choosingPlaye
         }
         require(match.getPlayers() != null && match.getPlayers().size() >= 2, "At least two players required");
         var names = new HashSet<String>();
-        for (var seat : match.getPlayers()) {
+        for (int i = 0; i < match.getPlayers().size(); i++) {
+            var seat = match.getPlayers().get(i);
             require(seat != null && seat.name != null && !seat.name.isBlank(), "Missing player name");
             require(!seat.name.contains("/") && !seat.name.contains("\\"), "Invalid player name " + seat.name);
             require(names.add(seat.name.toLowerCase(Locale.ROOT)), "Duplicate player " + seat.name);
             if ("agent".equals(seat.type)) {
                 seat.type = "bridge";
+            }
+            if (body.getAsJsonArray("players").get(i).getAsJsonObject().has("tools")) {
+                require(seat.isHeadless() && McpServer.validPlayerTools(seat.tools), "Invalid game tools for " + seat.name);
             }
             var type = seat.getPlayerType();
             require(type.isWorkablePlayer() && type.isAI() == seat.isBot() && (seat.ai == null || seat.isBot()),

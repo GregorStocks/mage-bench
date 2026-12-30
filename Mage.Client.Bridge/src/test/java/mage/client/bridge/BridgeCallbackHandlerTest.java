@@ -1030,7 +1030,21 @@ class BridgeCallbackHandlerTest {
             var result = pass.awaitResult();
             assertThat(result.player_dead).isTrue();
             assertThat(result.game_over).isNull();
+            assertThat(handler.seatStatus(true).get("phase")).isEqualTo("finished");
             assertThat(hasActiveGame(handler, gameId)).isTrue();
+        } finally {
+            client.stop();
+        }
+    }
+
+    @Test
+    void failedBridgeIsNotACompletedSeat() throws Exception {
+        var client = new BridgeMageClient("TestPlayer");
+        var handler = client.getCallbackHandler();
+        try {
+            addActiveGame(handler, UUID.randomUUID(), UUID.randomUUID());
+            setField(handler, "playerDead", true);
+            assertThatThrownBy(() -> handler.seatStatus(true)).hasMessageContaining("Bridge failed");
         } finally {
             client.stop();
         }

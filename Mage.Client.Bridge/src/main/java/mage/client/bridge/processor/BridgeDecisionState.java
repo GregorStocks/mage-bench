@@ -6,6 +6,7 @@ import java.util.Objects;
 
 public final class BridgeDecisionState {
     private PendingAction pendingAction = null;
+    private long decisionNumber;
     private BridgeChooseActionFlow pendingChooseActionFlow = null;
     private BridgePassPriorityFlow pendingPassPriorityFlow = null;
     private Runnable pendingActionChangedListener = () -> {};
@@ -15,8 +16,7 @@ public final class BridgeDecisionState {
     }
 
     public PendingAction replacePendingAction(PendingAction nextAction) {
-        PendingAction previousAction = pendingAction;
-        pendingAction = nextAction;
+        PendingAction previousAction = replacePendingActionWithoutNotify(nextAction);
         pendingActionChangedListener.run();
         return previousAction;
     }
@@ -24,7 +24,15 @@ public final class BridgeDecisionState {
     public PendingAction replacePendingActionWithoutNotify(PendingAction nextAction) {
         PendingAction previousAction = pendingAction;
         pendingAction = nextAction;
+        if (nextAction != null) {
+            decisionNumber++;
+        }
         return previousAction;
+    }
+
+    /** A new callback starts a new decision. Restoring one after an invalid choice does not. */
+    public long decisionNumber() {
+        return decisionNumber;
     }
 
     public void restorePendingAction(PendingAction action) {
@@ -89,6 +97,7 @@ public final class BridgeDecisionState {
     }
 
     public void reset() {
+        decisionNumber = 0;
         pendingAction = null;
         pendingActionChangedListener.run();
         pendingChooseActionFlow = null;

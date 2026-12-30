@@ -6,7 +6,7 @@ import json
 import subprocess
 import sys
 import threading
-from contextlib import nullcontext
+from contextlib import closing, nullcontext
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -16,7 +16,7 @@ import pytest
 from magebench.game.export_game import GameExportError
 from magebench.orchestration import batch_coordination, game_processes, orchestrator, post_game_analysis
 from magebench.orchestration.config import Config, PilotPlayer, ReplayPlayer, SleepwalkerPlayer
-from magebench.orchestration.game_service import GameService, Seat
+from magebench.orchestration.game_service import GameService, Seat, SeatStatus
 from magebench.pilot.bridge_transport import SEAT_ENDPOINT
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -106,6 +106,8 @@ def test_mixed_batch_cancels_failed_seat_and_waits_for_closed_logs(tmp_path, con
             cpu_finished.set()
         return httpx2.Response(200, json={"status": "completed", "winner": "Bravo"})
 
+    monkeypatch.setattr(Seat, "status", lambda _seat: SeatStatus("waiting"))
+
     def start_player(player, seat, _root, game_dir):
         assert player.name == seat.name == "Alpha"
         assert seat.endpoint == "private-seat"
@@ -121,9 +123,9 @@ Path("Alpha_llm_trace.jsonl").write_text('{"type":"final_response"}\\n')
 """
         if game_dir.name.endswith("_g1"):
             code = "raise SystemExit(9)"
-        proc = subprocess.Popen([sys.executable, "-c", code], cwd=game_dir)
+        proc = subprocess.Popen([sys.executable, "-c", code], cwd=game_dir, start_new_session=True)
         players.append(proc)
-        return proc
+        return closing(game_processes.RunningPlayer(seat, proc, decision_timeout=10))
 
     monkeypatch.setattr(httpx2, "request", http)
     monkeypatch.setattr(batch_coordination, "start_player", start_player)
@@ -268,8 +270,9 @@ def test_player_launcher_never_starts_a_bridge_or_exposes_url_in_argv(player, mo
     launch = Mock()
     monkeypatch.setattr(subprocess, "Popen", launch)
     seat = Seat("Alpha", "seat_1_0", "private-endpoint")
-    game_processes.start_player(player, seat, ROOT, tmp_path)
-    args = launch.call_args.args[0]
+    monkeypatch.setattr(game_processes.RunningPlayer, "close", Mock())
+    with game_processes.start_player(player, seat, ROOT, tmp_path):
+        args = launch.call_args.args[0]
     assert args[:3] == [sys.executable, "-m", f"magebench.pilot.{module}"]
     assert not {"private-endpoint", "--server", "--port", "--project-root"}.intersection(args)
     assert launch.call_args.kwargs["env"][SEAT_ENDPOINT] == seat.endpoint

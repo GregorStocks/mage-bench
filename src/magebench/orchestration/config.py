@@ -66,6 +66,31 @@ class ReplayPlayer:
 
 
 @dataclass
+class ExternalPlayer:
+    """A trusted, non-interactive CLI that drives a single agent seat."""
+
+    name: str
+    command: list[str]
+    objective: str
+    tools: list[str]
+    decision_timeout_seconds: int
+    deck: str | None = None
+    deck_name: str | None = None
+    deck_strategy: str | None = None
+
+    def __post_init__(self) -> None:
+        for label, values in (("command", self.command), ("tools", self.tools)):
+            if not isinstance(values, list) or not values or not all(isinstance(s, str) and s.strip() for s in values):
+                raise ValueError(f"External player {self.name} requires a nonempty {label} list of strings")
+        if len(set(self.tools)) != len(self.tools):
+            raise ValueError(f"External player {self.name} has duplicate tools")
+        if not isinstance(self.objective, str) or not self.objective.strip():
+            raise ValueError(f"External player {self.name} requires an objective")
+        if type(self.decision_timeout_seconds) is not int or self.decision_timeout_seconds <= 0:
+            raise ValueError(f"External player {self.name} requires a positive integer decisionTimeoutSeconds")
+
+
+@dataclass
 class CpuPlayer:
     """XMage built-in COMPUTER_MAD AI."""
 
@@ -76,7 +101,7 @@ class CpuPlayer:
 
 
 # Union type for all player types
-AgentPlayer = SleepwalkerPlayer | PilotPlayer | ReplayPlayer
+AgentPlayer = SleepwalkerPlayer | PilotPlayer | ReplayPlayer | ExternalPlayer
 Player = AgentPlayer | CpuPlayer
 
 # XMage server username constraints (from Mage.Server/config/config.xml)
@@ -515,6 +540,7 @@ class Config:
     sleepwalker_players: list[SleepwalkerPlayer] = field(default_factory=list)
     pilot_players: list[PilotPlayer] = field(default_factory=list)
     replay_players: list[ReplayPlayer] = field(default_factory=list)
+    external_players: list[ExternalPlayer] = field(default_factory=list)
     cpu_players: list[CpuPlayer] = field(default_factory=list)
 
     def load_config(
@@ -594,6 +620,17 @@ class Config:
                         f"Player type {player_type!r} has been removed. "
                         "Use 'sleepwalker' for an MCP auto-player or 'pilot' for an LLM player."
                     )
+                elif player_type == "external":
+                    self.external_players.append(
+                        ExternalPlayer(
+                            name=name,
+                            deck=deck,
+                            command=player["command"],
+                            objective=player["objective"],
+                            tools=player["tools"],
+                            decision_timeout_seconds=player["decisionTimeoutSeconds"],
+                        )
+                    )
                 elif player_type == "replay":
                     self.replay_players.append(ReplayPlayer(name=name, deck=deck, script=player.get("script")))
                 elif player_type == "cpu":
@@ -602,7 +639,7 @@ class Config:
                     raise AssertionError(f"Unknown player type {player_type!r}")
 
             # Validate: only pilot players can have deck="choice"
-            non_pilot = self.sleepwalker_players + self.replay_players + self.cpu_players
+            non_pilot = self.sleepwalker_players + self.replay_players + self.external_players + self.cpu_players
             non_pilot_choice = [p.name for p in non_pilot if p.deck == "choice"]
             assert not non_pilot_choice, (
                 f"deck='choice' requires a pilot player (has LLM), but found on non-pilot player(s): {non_pilot_choice}"
@@ -645,7 +682,7 @@ class Config:
 
     @property
     def agents(self) -> list[AgentPlayer]:
-        return [*self.pilot_players, *self.sleepwalker_players, *self.replay_players]
+        return [*self.pilot_players, *self.sleepwalker_players, *self.replay_players, *self.external_players]
 
     @property
     def players(self) -> list[tuple[Player, str]]:
@@ -653,6 +690,7 @@ class Config:
             *((p, "pilot") for p in self.pilot_players),
             *((p, "sleepwalker") for p in self.sleepwalker_players),
             *((p, "replay") for p in self.replay_players),
+            *((p, "external") for p in self.external_players),
             *((p, "cpu") for p in self.cpu_players),
         ]
 
@@ -665,7 +703,7 @@ class Config:
             raise ValueError("customStartLife must be a nonnegative integer (use 0 for the format's starting life)")
 
     def game_request(self, project_root: Path, game_dir: Path) -> dict:
-        """Only resolved decks and match rules cross the service boundary."""
+        """Send resolved decks, match rules and seat permissions to the service."""
         if not self.game_type or not self.deck_type:
             raise ValueError("gameType and deckType are required")
         self._validate_match_rules()
@@ -677,13 +715,18 @@ class Config:
                 raise ValueError(f"Replay player {player.name} needs a script")
             if not player.name or Path(player.name).name != player.name or "\\" in player.name:
                 raise ValueError(f"Invalid player name {player.name!r}")
-            seat: dict[str, str | int] = {
-                "type": kind,
+            seat: dict[str, str | int | list[str]] = {
+                "type": "agent" if kind == "external" else kind,
                 "name": player.name,
                 "deck": str((project_root / player.deck).resolve(strict=True)),
             }
             if isinstance(player, PilotPlayer) and player.max_interactions_per_turn is not None:
                 seat["maxInteractionsPerTurn"] = player.max_interactions_per_turn
+            if isinstance(player, (PilotPlayer, ExternalPlayer)) and player.tools is not None:
+                # The pilot prefetches a decision and refreshes the board during context compaction.
+                if isinstance(player, PilotPlayer) and not {"pass_priority", "get_game_state"}.issubset(player.tools):
+                    raise ValueError(f"Pilot {player.name} requires pass_priority and get_game_state")
+                seat["tools"] = player.tools
             players.append(seat)
         return {
             "gameDir": str(game_dir),

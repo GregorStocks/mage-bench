@@ -118,6 +118,7 @@ public class AiPuppeteerConfig {
         public String name;
         public String deck; // optional path to .dck file (relative to project root)
         public Integer maxInteractionsPerTurn; // per-game bridge loop limit
+        public List<String> tools; // optional restriction on this player's MCP tools
 
         /**
          * Returns true if this is a CPU/bot player (server-controlled AI).

@@ -58,6 +58,8 @@ Prompt and export goldens now keep literal MCP short IDs and literal stripped br
 
 For pending actions, compare the bridge's `content[0].text` with the pilot prompt and `structuredContent` with the logged result. A successful `choose_action` can already contain the next decision. When changing live rendering, check the shared `tests/fixtures/player_decisions.json` sequence and the real warm-seat mulligan in `test_golden_client_reuse.py`. The pilot prefetches its opening prompt, so the first visible decision requests fresh Oracle text via `_meta.reset_card_references`.
 
+When comparing a standalone client to a pilot, match the actual tool arguments in the pilot log. The pilot sends the last `board_cursor` on subsequent `pass_priority` and `get_action_choices` calls. Omitting it can change both the text and structured board on a repeated decision. See `tests/test_golden_seat_runtime.py` for a complete offline comparison.
+
 ## Script Design
 
 Use the standard mulligan preamble:

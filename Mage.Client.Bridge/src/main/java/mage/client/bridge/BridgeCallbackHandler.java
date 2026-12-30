@@ -429,6 +429,32 @@ public class BridgeCallbackHandler {
         return gameId;
     }
 
+    /** Observe the seat without executing a tool, consuming chat or advancing priority. */
+    Map<String, ?> seatStatus(boolean initialized) {
+        return processor.submit(BridgeCommand.of(() -> {
+            var game = processorState.gameState();
+            // Failed callback delivery and zombie detection also mark a player dead.
+            // Neither means that a competitor can exit successfully.
+            if (game.playerDead() && !game.gameOverObserved()) {
+                var view = game.lastGameView();
+                if (view == null || view.getMyPlayer() == null || !view.getMyPlayer().hasLost()) {
+                    throw new IllegalStateException("Bridge failed before seat completion");
+                }
+            }
+            if (game.gameOverObserved() || game.playerDead()) {
+                return Map.of("phase", "finished");
+            }
+            if (!initialized) {
+                return Map.of("phase", "initializing");
+            }
+            var state = processorState.decisionState();
+            if (state.hasPendingAction()) {
+                return Map.of("phase", "deciding", "decision", state.decisionNumber());
+            }
+            return Map.of("phase", "waiting");
+        }));
+    }
+
     boolean gameEnded() {
         return ended.isDone();
     }
