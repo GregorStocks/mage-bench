@@ -5,11 +5,13 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from magebench.cli.backfill_decisions import backfill_game
 from magebench.common.json5_utils import loads_json5
 from magebench.game.export_card_data import _collect_card_names, _trim_card
 from magebench.game.export_decisions import build_decisions
-from magebench.game.export_game import _compute_season
+from magebench.game.export_game import GameExportError, _compute_season, export_game, read_game_winner
 from magebench.game.game_export_types import (
     Action,
     Choice,
@@ -27,6 +29,19 @@ from magebench.game.harness_epoch import SEASON_1_START_EPOCH
 
 def _make_stub_export(game_id: str = "game_20260301_120000") -> dict:
     return {"version": 9, "id": game_id}
+
+
+def test_failed_game_cannot_be_scored_or_exported(tmp_path: Path) -> None:
+    events = [
+        {"type": "game_action", "message": "Bob has lost the game", "seq": 1},
+        {"type": "game_end", "winner": None, "error": "critical test failure", "seq": 2},
+    ]
+    (tmp_path / "server_game_events.jsonl").write_text("".join(json.dumps(event) + "\n" for event in events))
+    with pytest.raises(GameExportError, match="critical test failure"):
+        read_game_winner(tmp_path)
+    with pytest.raises(GameExportError, match="critical test failure"):
+        export_game(tmp_path, tmp_path / "games")
+    assert not (tmp_path / "games").exists()
 
 
 def test_compute_season_uses_harness_epoch_boundary() -> None:

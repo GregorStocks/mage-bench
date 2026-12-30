@@ -232,6 +232,19 @@ public class ServerGameEventLogCollector extends EmptyDataCollector {
         event.put("seq", seq);
         event.put("type", "game_end");
 
+        if (game.getFailureReason() != null) {
+            // A partially resolved game can already have eliminations or a single survivor.
+            event.put("winner", null);
+            event.put("error", game.getFailureReason());
+        } else {
+            addGameResult(game, seq, event);
+        }
+        gel.writeLine(toJson(event));
+        gel.close();
+        loggers.remove(game.getId());
+    }
+
+    private void addGameResult(Game game, int seq, Map<String, Object> event) {
         // Find winner and life totals in a single pass.
         // hasWon() is only set for explicit "win the game" effects.
         // Most games end via a player losing (life <= 0, decking, etc.),
@@ -262,10 +275,6 @@ public class ServerGameEventLogCollector extends EmptyDataCollector {
         if (finalState != null) {
             event.put("state", finalState);
         }
-
-        gel.writeLine(toJson(event));
-        gel.close();
-        loggers.remove(game.getId());
     }
 
     // --- Choices building per query type ---

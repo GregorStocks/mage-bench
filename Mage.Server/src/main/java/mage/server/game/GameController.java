@@ -1089,16 +1089,12 @@ public class GameController implements GameCallback {
     @Override
     public void endGameWithError(Throwable error) {
         try {
-            // must inform users about critical error and finish a game, a match decides by itself what's next
-
-            // send error
-            error("Game stopped due server error and can't be continued", error, game);
-
-            // finish game with a technical winner (never a draw) and all active dialogs
-            game.endWithTechnicalWinner("game thread error: " + error);
-
-            // send end game dialog and clean, same flow as a normal game end (match stats, next game or table close)
-            endGame(game.getWinner());
+            try {
+                error("Game stopped due server error and can't be continued", error, game);
+            } finally {
+                game.endWithError(error.toString());
+                endGame(game.getWinner());
+            }
         } catch (Throwable e) {
             logger.fatal("Can't close a game after an error: " + game.getId(), e);
         }

@@ -103,6 +103,17 @@ def _deck_display_name(player_meta: dict, deck_type: str) -> str | None:
     return _deck_name_from_path(player_meta.get("deck_path"))
 
 
+def _game_end_winner(event: dict, events_file: Path) -> str | None:
+    if "error" in event:
+        # Earlier eliminations must never turn a failed game into a scored result.
+        raise GameExportError(f"{events_file}: critical engine failure: {event['error']}")
+    winner = event.get("winner")
+    assert winner is None or isinstance(winner, str), (
+        f"{events_file}: game_end winner must be a string or null, got {winner!r}"
+    )
+    return winner
+
+
 def read_game_winner(game_dir: Path) -> str | None:
     """Read the winner from the game_end event in server_game_events.jsonl."""
     events_file = game_dir / "server_game_events.jsonl"
@@ -114,11 +125,7 @@ def read_game_winner(game_dir: Path) -> str | None:
         event = json.loads(line)
         assert isinstance(event, dict), f"{events_file}: expected JSON object per line"
         if event.get("type") == "game_end":
-            winner = event.get("winner")
-            assert winner is None or isinstance(winner, str), (
-                f"{events_file}: game_end winner must be a string or null, got {winner!r}"
-            )
-            return winner
+            return _game_end_winner(event, events_file)
     return None
 
 
@@ -176,11 +183,11 @@ def _read_server_events(
                 }
             )
         elif event_type == "game_end":
+            winner = _game_end_winner(event, server_events_path)
             game_over = {
                 "seq": event.get("seq", 0),
-                "message": event.get("winner") or "Game ended",
+                "message": winner or "Game ended",
             }
-            winner = event.get("winner")
             if "state" in event:
                 snap = dict(event["state"])
                 snap["seq"] = event["seq"]

@@ -56,6 +56,8 @@ Update the base in these instructions for the following import.
   Off-thread views use the last stable game snapshot, including the sequence captured at publication.
   Use `copyForView` for both snapshot and render copies. Ordinary simulation copies clear undo bookmarks.
   Register the game controller before publishing the DUELING table state.
+- Preserve the failed-game outcome on critical errors. Upstream can select a technical winner to advance tournaments.
+  The benchmark closes the match, logs a terminal error and rejects the failed game during export and tournament scoring.
 - Keep watch failures structured through `WatchResult`. Apply upstream spectator access rules without exposing ban details to players.
 - Open the human response window before prompting the client. Resetting answers must preserve asynchronous commands.
 - Check the game event collector, bridge event cursors, short IDs, deterministic test decks, oracle text and hidden information.

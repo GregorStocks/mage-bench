@@ -458,10 +458,11 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
 
     void end();
 
-    /**
-     * Critical error: a game can't continue, so end it with a technical winner and without game mechanics
-     */
-    void endWithTechnicalWinner(String reason);
+    /** End a failed game without declaring a winner or a draw. */
+    void endWithError(String reason);
+
+    /** The terminal engine error, or null for games without a critical failure. */
+    String getFailureReason();
 
     void cleanUp();
 

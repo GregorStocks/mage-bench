@@ -135,6 +135,12 @@ public abstract class MatchImpl implements Match {
 
     @Override
     public boolean checkIfMatchEnds() {
+        if (getGame() != null && getGame().getFailureReason() != null) {
+            if (endTime == null) {
+                endTime = new Date();
+            }
+            return true;
+        }
         int activePlayers = 0;
         MatchPlayer matchWinner = null;
         for (MatchPlayer matchPlayer : players) {
@@ -229,6 +235,11 @@ public abstract class MatchImpl implements Match {
     @Override
     public void endGame() {
         Game game = getGame();
+        if (game.getFailureReason() != null) {
+            // Close the match without assigning points or launching another game.
+            checkIfMatchEnds();
+            return;
+        }
         for (MatchPlayer matchPlayer : this.players) {
             Player player = game.getPlayer(matchPlayer.getPlayer().getId());
             if (player != null) {
