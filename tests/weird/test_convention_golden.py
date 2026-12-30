@@ -9,7 +9,6 @@ class TestGoldenFilesHaveMarker:
     # Infrastructure tests that test golden helpers/timing, not actual
     # golden integration tests. These don't need the XMage server.
     _INFRA_FILES: ClassVar[set[str]] = {
-        "test_golden_helpers_health.py",
         "test_golden_helpers_normalization.py",
         "test_golden_test_identities.py",
         "test_golden_timing.py",

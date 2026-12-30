@@ -2,20 +2,12 @@
 
 from tests.golden_helpers import (
     DECK_SAVANNAH_LIONS,
-    run_golden_scenario,
 )
 from tests.golden_test_identities import golden_test
 
 
 @golden_test("savannah_lions_trade")
-def test_savannah_lions_trade(
-    xmage_server,
-    tmp_path,
-    project_root,
-    bridge_session,
-    opponent_session,
-    spectator_process,
-):
+def test_savannah_lions_trade(play_golden):
     """Both players play Savannah Lions, P1 attacks T2, P2 blocks, both die.
 
     Script:
@@ -25,12 +17,7 @@ def test_savannah_lions_trade(
     - P2: Block with Savannah Lions -> both 2/1 creatures trade.
     - Capture state at postcombat main with both Lions in graveyards.
     """
-    server, port = xmage_server
-    run_golden_scenario(
-        server=server,
-        port=port,
-        project_root=project_root,
-        game_dir=tmp_path / "savannah_lions_trade",
+    play_golden(
         deck_a=DECK_SAVANNAH_LIONS,
         deck_b=DECK_SAVANNAH_LIONS,
         script_a=[
@@ -75,8 +62,4 @@ def test_savannah_lions_trade(
             # Stay alive until P1's script finishes.
             {"name": "pass_priority", "arguments": {}},
         ],
-        golden_name="savannah_lions_trade",
-        bridge_a=bridge_session,
-        bridge_b=opponent_session,
-        spectator=spectator_process,
     )

@@ -3,27 +3,14 @@
 from tests.golden_helpers import (
     DECK_CLONE_AND_MEMNITE,
     DECK_FILLER,
-    run_golden_scenario,
 )
 from tests.golden_test_identities import golden_test
 
 
 @golden_test("clone_copies_memnite")
-def test_clone_copies_memnite(
-    xmage_server,
-    tmp_path,
-    project_root,
-    bridge_session,
-    opponent_session,
-    spectator_process,
-):
+def test_clone_copies_memnite(play_golden):
     """Clone enters as a copy of Memnite without extra cleanup actions."""
-    server, port = xmage_server
-    run_golden_scenario(
-        server=server,
-        port=port,
-        project_root=project_root,
-        game_dir=tmp_path / "clone_copies_memnite",
+    play_golden(
         deck_a=DECK_CLONE_AND_MEMNITE,
         deck_b=DECK_FILLER,
         script_a=[
@@ -55,8 +42,4 @@ def test_clone_copies_memnite(
             {"name": "pass_priority", "arguments": {"until": "postcombat_main"}},
             {"name": "get_game_state", "arguments": {}},
         ],
-        golden_name="clone_copies_memnite",
-        bridge_a=bridge_session,
-        bridge_b=opponent_session,
-        spectator=spectator_process,
     )

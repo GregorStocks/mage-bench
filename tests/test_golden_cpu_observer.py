@@ -4,54 +4,37 @@ import json
 
 from magebench.game.export_game import build_export
 from magebench.game.harness_epoch import HARNESS_EPOCH
-from tests.golden_helpers import DECK_FILLER, DECK_TWO_LIONS, assert_observer_log
+from tests.golden_helpers import DECK_FILLER, DECK_TWO_LIONS, assert_observer_log, golden_request
 from tests.golden_test_identities import golden_test
 
 
 @golden_test("cpu_observer")
-def test_cpu_observer(project_root, tmp_path, spectator_process):
+def test_cpu_observer(game_service, tmp_path):
     game_dir = tmp_path / "cpu_duel"
-    game_dir.mkdir()
-    game_type = "Two Player Duel"
-    deck_type = "Constructed - Legacy"
     decks = {"Alpha": DECK_TWO_LIONS, "Bravo": DECK_FILLER}
+    request = golden_request(game_dir, decks, player_type="cpu")
     players = [{"type": "cpu", "name": name, "deck_path": deck} for name, deck in decks.items()]
     meta = {
         "harness_epoch": HARNESS_EPOCH,
         "season": 1,
-        "game_type": game_type,
-        "deck_type": deck_type,
+        "game_type": request["gameType"],
+        "deck_type": request["deckType"],
         "players": players,
     }
-    (game_dir / "game_meta.json").write_text(json.dumps(meta))
-    config = {
-        "gameType": game_type,
-        "deckType": deck_type,
-        "players": [{"type": "cpu", "name": name, "deck": str(project_root / deck)} for name, deck in decks.items()],
-    }
-
     # Cancel as soon as start returns, with no bridge to concede or drain the game.
     # Both files must be final before another table can use the same connection.
     cancelled = tmp_path / "cpu_cancel"
-    cancelled.mkdir()
-    table = spectator_process.create_table(cancelled, config, "Alpha")
-    try:
-        spectator_process.start_match(cancelled, table)
-    finally:
-        spectator_process.finish_game(cancelled, table)
+    game_service.cancel(game_service.create(golden_request(cancelled, decks, player_type="cpu")))
     server_log = cancelled / "server_game_events.jsonl"
     observer_log = cancelled / "game_events.jsonl"
     before = (server_log.read_bytes(), observer_log.read_bytes())
     assert json.loads(before[0].splitlines()[-1])["type"] == "game_end"
     assert any(json.loads(line)["type"] == "state_snapshot" for line in before[1].splitlines())
 
-    table = spectator_process.create_table(game_dir, config, "Alpha")
-    try:
-        # Both seats are server bots. No player bridge exists to supply a game ID.
-        spectator_process.start_match(game_dir, table)
-        spectator_process.wait_for_game_end(game_dir, table)
-    finally:
-        spectator_process.finish_game(game_dir, table)
+    with game_service.play(request) as game:
+        assert not game.seats
+        assert game.xmage_game_id
+        (game_dir / "game_meta.json").write_text(json.dumps(meta))
 
     assert (server_log.read_bytes(), observer_log.read_bytes()) == before
     events = assert_observer_log(game_dir)

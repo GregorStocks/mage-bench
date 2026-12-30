@@ -3,20 +3,12 @@
 from tests.golden_helpers import (
     DECK_BOLT_AND_BURN,
     DECK_FILLER,
-    run_golden_scenario,
 )
 from tests.golden_test_identities import golden_test
 
 
 @golden_test("stack_resolved")
-def test_stack_resolved(
-    xmage_server,
-    tmp_path,
-    project_root,
-    bridge_session,
-    opponent_session,
-    spectator_process,
-):
+def test_stack_resolved(play_golden):
     """Cast Lightning Bolt, then pass_priority(until="stack_resolved") to let it resolve.
 
     Script:
@@ -27,12 +19,7 @@ def test_stack_resolved(
       behaves like a normal one-pass priority advance
     - get_game_state to verify Opponent at 17 life
     """
-    server, port = xmage_server
-    run_golden_scenario(
-        server=server,
-        port=port,
-        project_root=project_root,
-        game_dir=tmp_path / "stack_resolved",
+    play_golden(
         deck_a=DECK_BOLT_AND_BURN,
         deck_b=DECK_FILLER,
         script_a=[
@@ -57,8 +44,4 @@ def test_stack_resolved(
             {"name": "pass_priority", "arguments": {"until": "stack_resolved"}},
             {"name": "get_game_state", "arguments": {}},
         ],
-        golden_name="stack_resolved",
-        bridge_a=bridge_session,
-        bridge_b=opponent_session,
-        spectator=spectator_process,
     )

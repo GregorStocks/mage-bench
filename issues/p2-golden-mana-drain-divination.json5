@@ -1,0 +1,19 @@
+{
+  "title": "Make the Mana Drain golden actually counter Divination",
+  "description": "Run make test-golden K=mana_drain and inspect game_events.jsonl and the pilot trace. \
+On 6d1edfc633 and with the game service, Divination resolves and the pilot never casts Mana Drain. \
+At game_seq 71 it has already cast Fact or Fiction. \
+The scripted mana_plan=COLORLESS arrives during GAME_CHOOSE_PILE and returns missing_param at pilot seq 33. \
+Check the earlier choice IDs and priority handoffs. \
+Assert Divination is countered, the mana is available during the next main phase and Fact or Fiction uses it. \
+Regenerate only the affected goldens.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "golden",
+    "bridge",
+  ],
+  "created_at": "2026-12-30T05:47:56.777-08:00",
+  "updated_at": "2026-12-30T05:47:56.777-08:00",
+}

@@ -1,0 +1,20 @@
+{
+  "title": "Reconcile Ancient Stirrings final library with the server game log",
+  "description": "Run make test-golden K=ancient_stirrings and compare the game_end state in server_game_events.jsonl with the last state_snapshot in game_events.jsonl. \
+At concession the server records testp_a350 with an empty library and graveyard (seq 34). \
+The observer sees four cards in the library and Ancient Stirrings in the graveyard (game_seq 40). \
+This reproduces on 6d1edfc633 and through the game service. \
+Check whether concession interrupts resolution after the pilot takes a card, and determine which state the export should use. \
+Add assert_observer_log to this case once both logs agree. \
+Preserve the sequence fields.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "golden",
+    "observer",
+    "export",
+  ],
+  "created_at": "2026-12-30T06:04:39.037-08:00",
+  "updated_at": "2026-12-30T06:04:39.037-08:00",
+}

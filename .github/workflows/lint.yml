@@ -89,7 +89,7 @@ jobs:
           cache: 'maven'
 
       # See the java job: never resolve locally-built jars from the pom-keyed
-      # dependency cache. The golden fixtures install their own fresh modules.
+      # dependency cache. Build the service and its runtime dependencies together.
       - name: Purge locally-built artifacts from Maven dependency cache
         run: rm -rf ~/.m2/repository/org/mage
 
@@ -102,12 +102,17 @@ jobs:
       - uses: astral-sh/setup-uv@v7
 
       - run: make test-golden
+        env:
+          TMPDIR: ${{ runner.temp }}
+          PYTEST_ADDOPTS: --basetemp=${{ runner.temp }}/golden-games
 
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: golden-test-logs
-          path: tmp/golden-*/
+          path: |
+            tmp/golden-*/**/*.log
+            ${{ runner.temp }}/golden-games/
           retention-days: 7
 
   website:

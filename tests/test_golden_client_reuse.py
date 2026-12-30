@@ -1,11 +1,12 @@
-"""Exercise cancellation and reuse against a live server on the same connections."""
+"""Cancel successive games on a live service and check the next seat's first view."""
 
-import dataclasses
 import json
+from urllib.parse import urlsplit
 
+import psutil
 import pytest
 
-from tests import golden_helpers as golden
+from tests.golden_helpers import DECK_BOLT_AND_BURN, DECK_FILLER, BridgeSession, assert_seat_log, golden_request
 from tests.golden_test_identities import golden_test
 
 
@@ -14,63 +15,53 @@ class CancelledGameError(Exception):
 
 
 @golden_test("client_reuse")
-def test_client_reuse_after_cancellation(
-    xmage_server, tmp_path, project_root, bridge_session, opponent_session, spectator_process, monkeypatch
-):
-    """Cancel a reservation, a table with unresponsive players, and two games by concession."""
-    server, port = xmage_server
+def test_client_reuse_after_cancellation(game_service, tmp_path):
+    """Release immediately, then interrupt three live games at the opening choice."""
+    service = psutil.Process(game_service.pid)
+    workers = set(service.children())
+    assert workers
+    ports = {}
+    endpoints = set()
+    previous_logs = {}
 
-    def cancel_before_start(*_args):
+    def interrupt(game, decks, player, case):
+        assert [seat.name for seat in game.seats] == list(decks)
+        for seat in game.seats:
+            # A worker need not get the same table twice. Each login must
+            # keep its process and listener but never reuse an endpoint.
+            port = urlsplit(seat.endpoint).port
+            assert ports.setdefault(seat.login, port) == port
+            assert seat.endpoint not in endpoints
+            endpoints.add(seat.endpoint)
+        if case != "ready":
+            result = BridgeSession(game.seats[0].endpoint).call_tool("pass_priority")
+            decision = json.loads(result)
+            assert decision["stop_reason"] == "non_priority_action"
+            assert decision["game_seq"] == 1
+            assert player in result
         raise CancelledGameError
 
-    def cancel_first_choice(bridge, _script, _game_dir, player_name, _deck):
-        result = bridge.call_tool("pass_priority")
-        decision = json.loads(result)
-        assert decision["stop_reason"] == "non_priority_action"
-        assert decision["game_seq"] == 1
-        assert player_name in result
-        raise CancelledGameError
+    for case in ("ready", "one", "two", "three"):
+        game_dir = tmp_path / case
+        player = f"Pilot_{case}"
+        decks = {player: DECK_BOLT_AND_BURN, f"Other_{case}": DECK_FILLER}
+        request = golden_request(game_dir, decks, player_type="agent")
+        with pytest.raises(CancelledGameError) as cancelled, game_service.play(request) as game:
+            interrupt(game, decks, player, case)
 
-    def run(case):
-        golden.run_golden_scenario(
-            server=server,
-            port=port,
-            project_root=project_root,
-            game_dir=tmp_path / case,
-            deck_a=golden.DECK_BOLT_AND_BURN,
-            deck_b=golden.DECK_FILLER,
-            script_a=[],
-            golden_name=case,
-            bridge_a=dataclasses.replace(bridge_session, player_name=f"{bridge_session.player_name}_{case}"),
-            bridge_b=dataclasses.replace(opponent_session, player_name=f"{opponent_session.player_name}_{case}"),
-            spectator=spectator_process,
-        )
-
-    with monkeypatch.context() as patch:
-        patch.setattr(spectator_process, "start_match", cancel_before_start)
-        with pytest.raises(CancelledGameError) as cancelled:
-            run("pre")
         assert not getattr(cancelled.value, "__notes__", ())
-
-    monkeypatch.setattr(golden, "_run_pilot_on_bridge", cancel_first_choice)
-    completed_logs = {}
-    for case in ("owner", "one", "two"):
-        with monkeypatch.context() as patch:
-            if case == "owner":
-                # Neither seat can concede. The table owner has to wake the blocked
-                # choice and finish the game without awarding either player a win.
-                patch.setattr(golden.GoldenSeat, "concede", lambda _seat: None)
-            with pytest.raises(CancelledGameError) as cancelled:
-                run(case)
-            assert not getattr(cancelled.value, "__notes__", ())
-        if case == "owner":
-            server_log = tmp_path / case / "server_game_events.jsonl"
-            end = json.loads(server_log.read_text().splitlines()[-1])
-            assert end["type"] == "game_end"
-            assert end["winner"] is None
-            assert end["cancelled"] is True
-        for path, content in completed_logs.items():
+        assert set(service.children()) == workers
+        end = json.loads((game_dir / "server_game_events.jsonl").read_text().splitlines()[-1])
+        assert end["type"] == "game_end"
+        assert end["winner"] is None
+        assert end["cancelled"] is True
+        for path, content in previous_logs.items():
             assert path.read_bytes() == content, f"Late write to {path} after cancellation"
+        for seat in ("seat-0", "seat-1"):
+            assert_seat_log(game_dir / f"{seat}.jsonl", game)
+            for suffix in (".jsonl", "-final.json"):
+                path = game_dir / f"{seat}{suffix}"
+                previous_logs[path] = path.read_bytes()
         for name in ("game_events.jsonl", "server_game_events.jsonl"):
-            path = tmp_path / case / name
-            completed_logs[path] = path.read_bytes()
+            path = game_dir / name
+            previous_logs[path] = path.read_bytes()

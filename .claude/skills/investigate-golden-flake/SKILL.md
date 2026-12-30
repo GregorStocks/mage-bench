@@ -57,8 +57,8 @@ Golden flakes fall into a few known categories. Match the diff against these pat
 ### Race conditions (timing-dependent)
 
 - **`game_seq` drift**: Same payload, different `game_seq` values. Caused by `lastGameView` being updated from asynchronous `gameUpdate` callbacks instead of the authoritative callback. Look at `updateLastGameView()` call sites in `BridgeCallbackHandler.java`.
-- **Empty `get_game_history`**: `cursor: N -> 0`, `event_count: N -> 0`, history becomes `"No game events recorded yet."`. Race between `handleGameOver()` cache population and Python's post-script `get_game_history` call.
-- **`bridge_join` timeout** — Find the observer's table ID in the worker's `spectator.log`. Check the two `join_table` replies, `start-match` and both `START_GAME` callbacks. Each worker keeps its three connections. Verify that the previous table was released and the new handlers expect the same table before the match starts.
+- **Empty `get_game_history`** — Compare the pilot trace, `seat-0-final.json` and the observer’s final `game_seq`. Check that `GAME_OVER` published the final view and filled history gaps before release. `END_GAME_INFO` may arrive first.
+- **Game startup timeout** — Read the failed operation in the service response. Match the table ID in `tmp/golden-<run>/service/owner_*/process.log` with both `seat_*/process.log` files. Check `START_GAME` in the case’s `seat-0.jsonl` and `seat-1.jsonl`. The service assigns slots independently of pytest workers.
 - **Missing or extra callbacks**: `pass_priority` or `choose_action` returns different results. The bridge auto-pass loop (`actionsPassed` counter, `firstPass` logic) saw a different number of server callbacks. This violates the priority serialization invariant — find where the bridge is seeing callbacks out of order or dropping/duplicating them.
 
 ### Nondeterministic ordering
@@ -76,26 +76,13 @@ Golden flakes fall into a few known categories. Match the diff against these pat
 
 Based on the classification, read the key files. Almost all golden flakes trace back to:
 
-- **`Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCallbackHandler.java`** — the central 5000+ line file. Key sections:
-  - `passPriority()` (~line 3019): The main priority-passing loop with auto-pass logic
-  - `handleGameOver()` (~line 5382): Game cleanup, bridge event caching, `activeGames` removal
-  - `pullBridgeEvents()` (~line 2709): Pulls events from server, falls back to cache
-  - `getGameHistory()` (~line 2737): Formats bridge events into human-readable history
-  - `handleGameUpdate()`: Asynchronous game state updates from the server
+- **`Mage.Client.Bridge/src/main/java/mage/client/bridge/`** — `BridgeCallbackHandler` publishes state and signals readiness. Inspect `processor/BridgePassPriorityFlow` for priority decisions and `processor/BridgeCallbackProcessorService` for callback routing and game end.
+- **`Mage.GameService/src/main/java/mage/gameservice/LiveGame.java`** — table creation, joins, player readiness, watch, cancellation and release.
+- **`tests/conftest.py`** — suite startup and the `play_golden` fixture.
+- **`tests/golden_helpers.py`** — `run_golden_scenario` runs both player threads, captures the pilot request and compares prompts, exports and blunder prompts. Short IDs and `game_seq` are significant.
+- **`src/magebench/pilot/replay.py`** — `execute_replay_script` drives a scripted opponent without the postscript.
 
-- **`tests/golden_helpers.py`** — test infrastructure:
-  - `run_golden_scenario()` (~line 611): Orchestrates the full test (spectator, bridges, replay, comparison)
-  - `_strip_volatile()` (~line 993): Removes timing-dependent fields from export data
-  - `_normalize_prompt_for_golden()` (~line 924): Normalizes prompt data (strips short IDs, sorts JSON)
-  - `assert_golden_export()` (~line 1022): Export comparison with normalization
-  - `assert_golden_prompt()` (~line 949): Prompt comparison
-
-- **`src/magebench/pilot/replay.py`** — replay script execution:
-  - `execute_replay_script()`: Runs the scripted tool calls, captures post-script `get_game_state` + `get_game_history`
-
-- **`tests/conftest.py`** — fixtures for XMage server, bridge sessions, spectator process
-
-Also read the **specific golden test file** (`tests/test_golden_<name>.py`) and its **golden files** (`tests/golden/prompts/<name>.json` and `tests/golden/exports/<name>.json`).
+Read the failing test and use its `@golden_test` case ID to find `tests/golden/prompts/<case_id>.json5` and `tests/golden/exports/<case_id>.json5`. The ID can differ from the test filename.
 
 ## Step 4: Trace the bug
 
@@ -103,12 +90,11 @@ Follow the execution path to understand what happened:
 
 1. **Read the diff carefully.** The `[N].content.field: expected -> actual` format tells you exactly which message in the prompt/export array changed and which field diverged.
 2. **Cross-reference with the RPC trace.** The `[RPC #N]` lines in the test stdout map to the message array indices. Find the RPC that produced the divergent result.
-3. **Identify the threading model.** Golden tests run two replay bridges + a spectator concurrently. Player A and Player B each run on their own thread, and the XMage server fires callbacks on a separate callback thread. Identify which threads are involved in the race.
-4. **Check ordering constraints.** Most races are about operations happening in the wrong order. Look for:
-   - `activeGames.remove()` vs cache population (handleGameOver)
-   - `actionLock.notifyAll()` vs state updates
-   - `client.stop()` vs pending RPCs
-   - `gameFinishedLatch.countDown()` vs next game setup
+3. **Identify the threads.** Each pytest worker runs two player threads. The table owner and each bridge have their own callback processing in separate JVMs.
+4. **Check ordering across the service and clients.**
+   - Both seats need the same game ID and their initial views before the observer watches.
+   - `GAME_OVER` must publish the final view and history before the bridge wakes a blocked player.
+   - `ManagedBridge.release` drains admitted calls before saving the final view. `GamePool` must release the slot before publishing the terminal result.
 
 ## Step 5: Fix the root cause
 
@@ -120,14 +106,12 @@ Follow the execution path to understand what happened:
 
 Common fix patterns:
 
-- **Reorder operations**: Move state population before the signal that makes it visible to other threads (e.g., populate cache before removing from activeGames).
+- **Publish state before signalling readiness.** Check what a waiting player can read as soon as it wakes up.
 - **Use the authoritative callback**: The XMage server sends specific callbacks (game-over, game-update) with authoritative state. Use that state instead of racing with asynchronous pushes.
-- **Wait for the first game view before replay.** The observer's `/watch` runs after both bridges report the same game ID. Readiness must follow initial hand-permission requests in `ObserverGamePanel.recordGameView()`. A successful table watch alone can still leave those dialogs pending during combat.
-- **Check which panel owns the callback.** Each table gets a new `ObserverGame` and panel. Match the table and game IDs against `ObserverHealthServer.gameForWatch()`. Install the panel's components before starting the watch so a synchronous `GAME_INIT` can reach it.
-- **Search for stray `Ending game...` lines after the next `keepAlive: created table`.** Check that `/finish-game` drains the Swing event queue and removes the old pane. `GamePanel.cleanUp()` must cancel delayed auto-close clicks from `FeedbackPanel.endWithTimeout()`.
-- **Trace a `/watch` timeout through the server.** If `server.log` lacks `Watcher attach start`, check `TableController.watchTable`, `GameManagerImpl.watchGame`, `GameController.watch` and `GameSessionWatcher.getGameView()`. A past race exposed a table as `DUELING` before the game controller was registered. A rejected `gameWatchStart` must fail the current watch immediately.
-- **Make suspected race windows deterministic with a temporary sleep probe**: Don't try to reproduce a millisecond race statistically. Insert a `Thread.sleep(2500)` inside the suspected window (clearly marked `XXX RACE PROBE, do not merge`), rebuild, and run one golden test. If the theory is right, the flake reproduces 100%. Then apply the fix, re-run **with the probe still in place** — a real fix passes even with the widened window. Remove the probe afterward. This converts a 1-in-500 flake into a two-run proof.
-- **Search spectator logs for `IllegalComponentStateException` during fast combat starts**: If the observer hits `component must be showing on the screen to determine its location` from `CombatManager.getParentPoint()` / `getLocationOnScreen()`, the observer can enter the modal error path and stop processing callbacks while the game is still in combat. This commonly shows up in very fast scenarios that reach attacks or blockers within a second of `keepAlive: auto-watching table ...`. The fix belongs in combat arrow rendering: only compute on-screen coordinates for components that are actually showing, rather than adding waits to the test.
+- **Wait for the first game view before replay.** The observer's `/watch` runs after both bridges report the same game ID. Readiness must follow initial hand-permission requests in `ObserverGame.recordView()`. A successful table watch alone can still leave those dialogs pending during combat.
+- **Match callbacks to their game.** Check the table and game IDs in the observer, both seats and the server log. A late callback must never appear in a later game’s files.
+- **Trace a `/watch` timeout through the server.** If `service/server/process.log` lacks `Watcher attach start`, check `TableController.watchTable`, `GameManagerImpl.watchGame`, `GameController.watch` and `GameSessionWatcher.getGameView()`. A past race exposed a table as `DUELING` before the game controller was registered. A rejected `gameWatchStart` must fail the current watch immediately.
+- **Force the callback order in a local probe.** To let `END_GAME_INFO` arrive first, delay only the enqueue of `GAME_OVER` in `BridgeMageClient.onCallback` with `CompletableFuture.delayedExecutor`. Capture the original handler before scheduling. Blocking the callback thread can delay both messages. Log both IDs and timestamps, verify the ordering, then remove the probe and rebuild before submitting.
 - **Fix the bridge's callback handling**: If the auto-pass loop sees different numbers of callbacks across runs, the bridge is violating the priority serialization invariant. Look for places where callbacks are dropped, duplicated, or processed out of order (e.g., `pendingAction` being overwritten, `actionLock` contention, `GAME_UPDATE` callbacks interfering with priority callbacks).
 - **Preserve the decision boundary across follow-up callbacks**: If a tool waits for a callback and then re-reads live bridge state later, it can lose the actual prompt the player should answer. Carry the exact observed decision forward, or explicitly skip transient auto-resolved callbacks, instead of assuming the next callback is the next decision.
 - **Do not reintroduce fixed post-action waits in `choose_action` as a hang workaround**: A bounded wait can make a replay hang disappear locally, but it also causes real prompt regressions when the next legitimate decision arrives just after the timeout. If the CI failure is a `concede` / `game_end_signal` timeout, investigate concede wakeup and end-game ordering first instead of changing `choose_action` blocking behavior.

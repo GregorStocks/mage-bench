@@ -2,27 +2,14 @@
 
 from tests.golden_helpers import (
     DECK_SAVANNAH_LIONS,
-    run_golden_scenario,
 )
 from tests.golden_test_identities import golden_test
 
 
 @golden_test("savannah_lions_blocker_ids")
-def test_savannah_lions_blocker_ids(
-    xmage_server,
-    tmp_path,
-    project_root,
-    bridge_session,
-    opponent_session,
-    spectator_process,
-):
+def test_savannah_lions_blocker_ids(play_golden):
     """Player A blocks a lone Savannah Lions after choosing to draw first."""
-    server, port = xmage_server
-    run_golden_scenario(
-        server=server,
-        port=port,
-        project_root=project_root,
-        game_dir=tmp_path / "savannah_lions_blocker_ids",
+    play_golden(
         deck_a=DECK_SAVANNAH_LIONS,
         deck_b=DECK_SAVANNAH_LIONS,
         script_a=[
@@ -59,8 +46,4 @@ def test_savannah_lions_blocker_ids(
             # Stay alive until Player A finishes.
             {"name": "pass_priority", "arguments": {}},
         ],
-        golden_name="savannah_lions_blocker_ids",
-        bridge_a=bridge_session,
-        bridge_b=opponent_session,
-        spectator=spectator_process,
     )

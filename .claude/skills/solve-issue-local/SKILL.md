@@ -32,7 +32,7 @@ If you run targeted Ruff fixes or formatting on "changed files only", remember t
 
 ## Test Considerations
 
-- Use `make test-golden` for stress runs too. For shuffled repeats, put temporary wrapper tests under `tests/` and select their module with `K=`. Give each repeat a distinct log label but preserve the original case's player names because they affect `snapshot_id`. Use `PYTEST_ADDOPTS=-rP` to see phase timings and RSS for passing xdist workers.
+- Use `make test-golden` for stress runs too. Shuffle with a temporary pytest plugin loaded through `PYTEST_ADDOPTS="-rP -p <module>"`. Give every xdist worker the same seed. Keep case IDs stable because player names affect `snapshot_id`. For repeated runs, give each run its own temporary base directory. RSS is for the entire service tree, so count it once across workers.
 
 - If your code changes prompt rendering, bridge responses, MCP tool output, replay behavior, or exported game data, proactively search existing goldens for the affected prompt fragment or behavior and regenerate every impacted golden before moving on.
 - If you move a canonical file or schema path, search `conftest.py` and shared test fixtures for hardcoded repo paths before relying on the full test suite.

@@ -204,8 +204,8 @@ async def test_404_raises_permanent_failure():
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("_no_prefetch")
-async def test_game_over_from_pass_priority_triggers_auto_pass():
-    """When pass_priority returns game_over, pilot should switch to auto-pass."""
+async def test_game_over_from_pass_priority_ends_without_another_rpc():
+    """When pass_priority returns game_over, the seat is already closed."""
     session = _make_session()
 
     # Mock pass_priority to return game_over
@@ -245,13 +245,14 @@ async def test_game_over_from_pass_priority_triggers_auto_pass():
             prices={},
             username="test-player",
         )
-        mock_auto_pass.assert_called_once()
+        mock_auto_pass.assert_not_awaited()
+        session.call_tool.assert_awaited_once()
 
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("_no_prefetch")
-async def test_game_over_from_get_action_choices_triggers_auto_pass():
-    """When get_action_choices returns game_over, pilot should switch to auto-pass."""
+async def test_game_over_from_get_action_choices_ends_without_another_rpc():
+    """When get_action_choices returns game_over, the seat is already closed."""
     session = _make_session()
 
     # Mock get_action_choices to return game_over
@@ -292,13 +293,14 @@ async def test_game_over_from_get_action_choices_triggers_auto_pass():
             prices={},
             username="test-player",
         )
-        mock_auto_pass.assert_called_once()
+        mock_auto_pass.assert_not_awaited()
+        session.call_tool.assert_awaited_once()
 
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("_no_prefetch")
-async def test_game_over_from_choose_action_triggers_auto_pass():
-    """When choose_action returns game_over, pilot should switch to auto-pass."""
+async def test_game_over_from_choose_action_ends_without_another_rpc():
+    """When choose_action returns game_over, the seat is already closed."""
     session = _make_session()
 
     # Mock choose_action to return error with game_over
@@ -342,7 +344,8 @@ async def test_game_over_from_choose_action_triggers_auto_pass():
             prices={},
             username="test-player",
         )
-        mock_auto_pass.assert_called_once()
+        mock_auto_pass.assert_not_awaited()
+        session.call_tool.assert_awaited_once()
 
 
 # --- mcp_tools_to_openai tests ---

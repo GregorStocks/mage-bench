@@ -3,32 +3,19 @@
 from tests.golden_helpers import (
     DECK_BOLT_AND_BURN,
     DECK_FILLER,
-    run_golden_scenario,
 )
 from tests.golden_test_identities import golden_test
 
 
 @golden_test("bolt_on_stack")
-def test_bolt_on_stack(
-    xmage_server,
-    tmp_path,
-    project_root,
-    bridge_session,
-    opponent_session,
-    spectator_process,
-):
+def test_bolt_on_stack(play_golden):
     """Two Lightning Bolts on the stack, one targeting Memnite, one targeting Opponent.
 
     Script: choose starting player, keep hand, T1 play Mountain + cast Memnite,
     T2 play Badlands, skip attack, then cast two Lightning Bolts chained via
     choose_action (no pass_priority between casts) so both remain on the stack.
     """
-    server, port = xmage_server
-    run_golden_scenario(
-        server=server,
-        port=port,
-        project_root=project_root,
-        game_dir=tmp_path / "bolt_on_stack",
+    play_golden(
         deck_a=DECK_BOLT_AND_BURN,
         deck_b=DECK_FILLER,
         script_a=[
@@ -69,8 +56,4 @@ def test_bolt_on_stack(
             {"name": "choose_action", "arguments": {"choice": "p13"}},
             {"name": "get_game_state", "arguments": {}},
         ],
-        golden_name="bolt_on_stack",
-        bridge_a=bridge_session,
-        bridge_b=opponent_session,
-        spectator=spectator_process,
     )

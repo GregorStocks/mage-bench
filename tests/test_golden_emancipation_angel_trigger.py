@@ -3,27 +3,14 @@
 from tests.golden_helpers import (
     DECK_EMANCIPATION_ANGEL,
     DECK_FILLER,
-    run_golden_scenario,
 )
 from tests.golden_test_identities import golden_test
 
 
 @golden_test("emancipation_angel_trigger")
-def test_emancipation_angel_trigger(
-    xmage_server,
-    tmp_path,
-    project_root,
-    bridge_session,
-    opponent_session,
-    spectator_process,
-):
+def test_emancipation_angel_trigger(play_golden):
     """Capture the prompt when Emancipation Angel's ETB trigger asks for a target."""
-    server, port = xmage_server
-    run_golden_scenario(
-        server=server,
-        port=port,
-        project_root=project_root,
-        game_dir=tmp_path / "emancipation_angel_trigger",
+    play_golden(
         deck_a=DECK_EMANCIPATION_ANGEL,
         deck_b=DECK_FILLER,
         script_a=[
@@ -47,8 +34,4 @@ def test_emancipation_angel_trigger(
             {"name": "choose_action", "arguments": {"choice": "p11"}},
             {"name": "pass_priority", "arguments": {}},
         ],
-        golden_name="emancipation_angel_trigger",
-        bridge_a=bridge_session,
-        bridge_b=opponent_session,
-        spectator=spectator_process,
     )

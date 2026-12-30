@@ -416,13 +416,10 @@ async def _process_tool_calls(
         result_data = _maybe_extract_result_dict(result_text)
         if result_data:
             if result_data.get("game_over"):
-                logger.info(
-                    "[pilot] Game over detected from %s, switching to auto-pass",
-                    fn.name,
-                )
+                # A terminal result revokes a managed seat. Another pass would hit a closed endpoint.
+                logger.info("[pilot] Game over detected from %s", fn.name)
                 if game_log:
                     game_log.emit("auto_pilot_mode", reason="game_over")
-                await auto_pass_loop(session, "pilot")
                 return True, turn_state.tools_called
             if result_data.get("player_dead"):
                 logger.info(
