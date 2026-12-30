@@ -45,8 +45,8 @@ class BridgeGameLogStateTest {
         BridgeGameLogState state = new BridgeGameLogState();
 
         state.recordFetchedBridgeEvents(List.of(
-            bridgeLogEntry(5, "BEGIN_TURN", 1, "Alice", "Alice", null, null),
-            bridgeLogEntry(6, "LAND_PLAYED", 1, "Alice", "Alice", "Mountain", null)
+            bridgeLogEntry(0, "BEGIN_TURN", 1, "Alice", "Alice", null, null),
+            bridgeLogEntry(1, "LAND_PLAYED", 1, "Alice", "Alice", "Mountain", null)
         ));
         state.recordOutgoingChatMessage("Alice", "glhf", 1_000L, 30_000L);
 
@@ -54,6 +54,48 @@ class BridgeGameLogStateTest {
         assertThat(published.entries()).extracting(entry ->
             entry.isBridgeEvent() ? entry.bridgeEvent().type() : entry.rendered()
         ).containsExactly("BEGIN_TURN", "LAND_PLAYED", "[Chat] Alice: glhf");
+    }
+
+    @Test
+    void delayedEventsFillGapsWithoutRepublishingEventsOrMovingChatCursors() {
+        BridgeGameLogState state = new BridgeGameLogState();
+        var turn = bridgeLogEntry(0, "BEGIN_TURN", 1, "Alice", "Alice", null, null);
+        var land = bridgeLogEntry(1, "LAND_PLAYED", 1, "Alice", "Alice", "Mountain", null);
+        var spell = bridgeLogEntry(2, "SPELL_CAST", 1, "Alice", "Alice", "Shock", "Bob");
+
+        state.recordFetchedBridgeEvents(List.of(turn, spell));
+        state.recordOutgoingChatMessage("Alice", "glhf", 1_000L, 30_000L);
+        var before = state.publishedGameLog();
+        state.recordFetchedBridgeEvents(List.of(turn, land, spell));
+        state.recordFetchedBridgeEvents(List.of(land));
+
+        var after = state.publishedGameLog();
+        assertThat(before.nextCursor()).isEqualTo(2);
+        assertThat(after.entries()).startsWith(before.entries().toArray(BridgePublishedLogEntry[]::new));
+        assertThat(after.entries()).extracting(BridgePublishedLogEntry::seq).containsExactly(0, 1, 2, 3);
+        assertThat(after.entries()).extracting(entry ->
+            entry.isBridgeEvent() ? entry.bridgeEvent().type() : entry.rendered()
+        ).containsExactly("BEGIN_TURN", "[Chat] Alice: glhf", "LAND_PLAYED", "SPELL_CAST");
+    }
+
+    @Test
+    void waitsForTheFirstEventAndDiscardsBufferedEventsOnReset() {
+        BridgeGameLogState state = new BridgeGameLogState();
+        var turn = bridgeLogEntry(0, "BEGIN_TURN", 1, "Alice", "Alice", null, null);
+        var land = bridgeLogEntry(1, "LAND_PLAYED", 1, "Alice", "Alice", "Mountain", null);
+
+        state.recordFetchedBridgeEvents(List.of(land));
+        assertThat(state.publishedGameLog().entries()).isEmpty();
+        state.recordFetchedBridgeEvents(List.of(turn));
+        assertThat(state.publishedGameLog().entries()).extracting(BridgePublishedLogEntry::bridgeEvent)
+            .containsExactly(turn, land);
+
+        state.reset();
+        state.recordFetchedBridgeEvents(List.of(land));
+        state.reset();
+        state.recordFetchedBridgeEvents(List.of(turn));
+        assertThat(state.publishedGameLog().entries()).extracting(BridgePublishedLogEntry::bridgeEvent)
+            .containsExactly(turn);
     }
 
     private static BridgeLogEntry bridgeLogEntry(

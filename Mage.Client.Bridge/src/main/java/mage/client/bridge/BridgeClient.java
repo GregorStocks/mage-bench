@@ -231,8 +231,6 @@ public class BridgeClient {
                     }
                 } catch (InterruptedException e) {
                     logger.info("Interrupted, stopping...");
-                    client.stop();
-                    mcpServer.stop();
                     break outer;
                 }
             }
@@ -294,6 +292,7 @@ public class BridgeClient {
             }
         }
         mcpServer.stop();
+        client.stop();
 
         logger.info("Disconnecting...");
         session.connectStop(false, false);

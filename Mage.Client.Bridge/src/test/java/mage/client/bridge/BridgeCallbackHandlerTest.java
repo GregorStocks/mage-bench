@@ -56,6 +56,8 @@ import mage.view.PlayerView;
 import mage.view.StackAbilityView;
 import mage.view.TableClientMessage;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.apache.log4j.Logger;
 import sun.misc.Unsafe;
 
@@ -666,21 +668,28 @@ class BridgeCallbackHandlerTest {
     void gameLogUsesProcessorLocalCursorInsteadOfServerEventIndex() throws Exception {
         BridgeMageClient client = new BridgeMageClient("TestPlayer");
         BridgeCallbackHandler handler = client.getCallbackHandler();
+        // Chat advances the published cursor independently of the server event index.
+        ChatMessage chat = new ChatMessage("Opponent", "glhf", null, null, ChatMessage.MessageColor.BLUE,
+            ChatMessage.MessageType.TALK, null);
+        client.onCallback(new ClientCallback(ClientCallbackMethod.CHATMESSAGE, UUID.randomUUID(), chat, false));
+        var before = handler.getGameHistory(null, null);
+        assertThat(before.cursor).isOne();
+        assertThat(before.event_count).isZero();
         setCachedBridgeEvents(handler, List.of(
-            new BridgeLogEntry(50, 50, "BEGIN_TURN", 3, "PRECOMBAT_MAIN", "PRECOMBAT_MAIN",
+            new BridgeLogEntry(0, 50, "BEGIN_TURN", 3, "PRECOMBAT_MAIN", "PRECOMBAT_MAIN",
                 "TestPlayer", "TestPlayer", null, null, 0, true),
-            new BridgeLogEntry(51, 51, "LAND_PLAYED", 3, "PRECOMBAT_MAIN", "PRECOMBAT_MAIN",
+            new BridgeLogEntry(1, 51, "LAND_PLAYED", 3, "PRECOMBAT_MAIN", "PRECOMBAT_MAIN",
                 "TestPlayer", "TestPlayer", "Island", null, 0, true),
-            new BridgeLogEntry(71, 71, "SPELL_CAST", 3, "PRECOMBAT_MAIN", "PRECOMBAT_MAIN",
+            new BridgeLogEntry(2, 71, "SPELL_CAST", 3, "PRECOMBAT_MAIN", "PRECOMBAT_MAIN",
                 "TestPlayer", "TestPlayer", "Opt", null, 0, true)
         ));
 
-        var log = handler.getGameLogChunk(0, null);
-        var history = handler.getGameHistory(null, null);
+        var log = handler.getGameLogChunk(0, before.cursor);
+        var history = handler.getGameHistory(null, before.cursor);
 
-        assertThat(log.cursor).isEqualTo(3);
-        assertThat(history.cursor).isEqualTo(3);
-        assertThat(log.log).contains("TestPlayer turn 1:");
+        assertThat(log.cursor).isEqualTo(4);
+        assertThat(history.cursor).isEqualTo(4);
+        assertThat(log.log).contains("TestPlayer turn 1:").doesNotContain("glhf");
         assertThat(history.event_count).isEqualTo(3);
     }
 
@@ -694,8 +703,8 @@ class BridgeCallbackHandlerTest {
         // so a cursor carried over from the longer prior game is out of range.
         handler.reset();
         setCachedBridgeEvents(handler, List.of(
-            bridgeLogEntry(9, "BEGIN_TURN", 4, "Alice", "Alice", null, null),
-            bridgeLogEntry(10, "SPELL_CAST", 4, "Alice", "Alice", "Shock", "Bob")
+            bridgeLogEntry(0, "BEGIN_TURN", 4, "Alice", "Alice", null, null),
+            bridgeLogEntry(1, "SPELL_CAST", 4, "Alice", "Alice", "Shock", "Bob")
         ));
 
         var result = handler.getGameLogChunk(0, 6);
@@ -771,26 +780,19 @@ class BridgeCallbackHandlerTest {
         assertThat(result.history).contains("Alice played Shock");
     }
 
-    @Test
-    void endGameInfoStillStopsSingleGameClientWhenGameOverMissed() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void singleGamePublishesFinalViewAndHistoryInEitherCallbackOrder(boolean summaryFirst) throws Exception {
         UUID gameId = UUID.randomUUID();
-        UUID playerId = UUID.randomUUID();
         UUID chatId = UUID.randomUUID();
         AtomicInteger leaveChatCalls = new AtomicInteger();
-        CountDownLatch stopped = new CountDownLatch(1);
-
-        BridgeMageClient client = new BridgeMageClient("TestPlayer") {
-            @Override
-            public void stop() {
-                super.stop();
-                stopped.countDown();
-            }
-        };
+        BridgeMageClient client = new BridgeMageClient("TestPlayer");
         client.setSession((Session) Proxy.newProxyInstance(
             Session.class.getClassLoader(),
             new Class<?>[]{Session.class},
             (proxy, method, args) -> {
                 if ("leaveChat".equals(method.getName())) {
+                    assertThat(args[0]).isEqualTo(chatId);
                     leaveChatCalls.incrementAndGet();
                     return true;
                 }
@@ -798,23 +800,152 @@ class BridgeCallbackHandlerTest {
             }
         ));
         BridgeCallbackHandler handler = client.getCallbackHandler();
+        try {
+            addActiveGame(handler, gameId);
+            setCurrentChatId(handler, gameId, chatId);
+            var land = bridgeLogEntry(0, "LAND_PLAYED", 3, "TestPlayer", "TestPlayer", "Mountain", null);
+            var spell = bridgeLogEntry(1, "SPELL_CAST", 3, "TestPlayer", "TestPlayer", "Lightning Bolt", "Opponent");
+            ClientCallback select = new ClientCallback(ClientCallbackMethod.GAME_SELECT, gameId,
+                new GameClientMessage(gameView(8), Map.of(), "Pass"), false);
+            select.setBridgeEvents(List.of(land));
+            client.onCallback(select);
+            var before = handler.getGameHistory(null, null);
+            assertThat(before.event_count).isOne();
+            ClientCallback summary = new ClientCallback(ClientCallbackMethod.END_GAME_INFO, gameId, null, false);
+            if (summaryFirst) {
+                client.onCallback(summary);
+                // Force the summary to be processed before the final callback can arrive.
+                assertThat(handler.getGameState().game_seq).isEqualTo(8);
+                assertThat(client.isRunning()).isTrue();
+                assertThat(handler.isActionPending()).isTrue();
+                assertThat(leaveChatCalls.get()).isZero();
+            }
 
-        addActiveGame(handler, gameId, playerId);
-        setCurrentChatId(handler, gameId, chatId);
-        setField(handler, "gameEverStarted", true);
+            ClientCallback gameOver = new ClientCallback(ClientCallbackMethod.GAME_OVER, gameId,
+                new GameClientMessage(gameView(9), null, "TestPlayer wins"), false);
+            gameOver.setBridgeEvents(List.of(land, spell));
+            client.onCallback(gameOver);
+            if (!summaryFirst) {
+                client.onCallback(summary);
+            }
 
-        // Send END_GAME_INFO without prior GAME_OVER — simulates dropped callback
-        ClientCallback callback = new ClientCallback(
-            ClientCallbackMethod.END_GAME_INFO,
-            gameId,
-            null,
-            false
-        );
-        handler.handleCallback(callback);
+            assertThat(handler.getGameState().game_seq).isEqualTo(9);
+            assertThat(client.isRunning()).isFalse();
+            assertThat(handler.isActionPending()).isFalse();
+            assertThat(hasActiveGame(handler, gameId)).isFalse();
+            assertThat(leaveChatCalls.get()).isOne();
+            var history = handler.getGameHistory(null, before.cursor);
+            assertThat(history.event_count).isOne();
+            assertThat(history.history).contains("TestPlayer cast Lightning Bolt targeting Opponent");
 
-        assertThat(stopped.await(2, TimeUnit.SECONDS)).isTrue();
-        assertThat(hasActiveGame(handler, gameId)).isFalse();
-        assertThat(leaveChatCalls.get()).isEqualTo(1);
+            // The final view and history must already be complete if the last update arrives late.
+            ClientCallback lateUpdate = new ClientCallback(ClientCallbackMethod.GAME_UPDATE, gameId, gameView(8), false);
+            lateUpdate.setBridgeEvents(List.of(spell));
+            client.onCallback(lateUpdate);
+            assertThat(handler.getGameHistory(null, history.cursor).event_count).isZero();
+            assertThat(handler.getGameHistory(null, null).event_count).isEqualTo(2);
+            ActionResult terminal = handler.passPriority(null, null);
+            assertThat(terminal.game_over).isTrue();
+            assertThat(terminal.game_seq).isEqualTo(9);
+        } finally {
+            client.stop();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void gameOverClosesHistoryGapBeforeReleasingGame(boolean keepAlive) throws Exception {
+        UUID gameId = UUID.randomUUID();
+        BridgeMageClient client = new BridgeMageClient("TestPlayer");
+        BridgeCallbackHandler handler = client.getCallbackHandler();
+        handler.setKeepAliveAfterGame(keepAlive);
+        try {
+            addActiveGame(handler, gameId);
+            var land = bridgeLogEntry(0, "LAND_PLAYED", 3, "TestPlayer", "TestPlayer", "Mountain", null);
+            var first = bridgeLogEntry(1, "SPELL_CAST", 3, "TestPlayer", "TestPlayer", "Shock", "Opponent");
+            var second = bridgeLogEntry(2, "SPELL_CAST", 3, "TestPlayer", "TestPlayer", "Lightning Bolt", "Opponent");
+            for (var event : List.of(land, second)) {
+                ClientCallback update = new ClientCallback(ClientCallbackMethod.GAME_UPDATE, gameId, gameView(8), false);
+                update.setBridgeEvents(List.of(event));
+                client.onCallback(update);
+            }
+            var before = handler.getGameHistory(null, null);
+
+            ClientCallback end = new ClientCallback(ClientCallbackMethod.GAME_OVER, gameId,
+                new GameClientMessage(gameView(9), null, "TestPlayer wins"), false);
+            end.setBridgeEvents(List.of(land, first, second));
+            client.onCallback(end);
+
+            assertThat(handler.getGameState().game_seq).isEqualTo(9);
+            assertThat(hasActiveGame(handler, gameId)).isFalse();
+            assertThat(client.isRunning()).isEqualTo(keepAlive);
+            assertThat(before.event_count).isOne();
+            var delta = handler.getGameHistory(null, before.cursor);
+            assertThat(delta.event_count).isEqualTo(2);
+            assertThat(delta.history).containsSubsequence("cast Shock", "cast Lightning Bolt");
+            var all = handler.getGameHistory(null, null);
+            assertThat(all.event_count).isEqualTo(3);
+            assertThat(all.history).containsSubsequence("played Mountain", "cast Shock", "cast Lightning Bolt");
+
+            ClientCallback late = new ClientCallback(ClientCallbackMethod.GAME_UPDATE, gameId, gameView(8), false);
+            late.setBridgeEvents(List.of(first));
+            client.onCallback(late);
+            assertThat(handler.getGameHistory(null, all.cursor).event_count).isZero();
+            assertThat(handler.getGameState().game_seq).isEqualTo(9);
+        } finally {
+            client.stop();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void waitingPilotDistinguishesFinalViewFromDisconnectAfterMatchSummary(boolean disconnected) throws Exception {
+        UUID gameId = UUID.randomUUID();
+        BridgeMageClient client = new BridgeMageClient("TestPlayer");
+        BridgeCallbackHandler handler = client.getCallbackHandler();
+        CountDownLatch passed = new CountDownLatch(1);
+        client.setSession((Session) Proxy.newProxyInstance(
+            Session.class.getClassLoader(),
+            new Class<?>[]{Session.class},
+            (proxy, method, args) -> {
+                if ("sendPlayerBoolean".equals(method.getName())) {
+                    passed.countDown();
+                    return true;
+                }
+                return defaultReturnValue(method.getReturnType());
+            }
+        ));
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            addActiveGame(handler, gameId);
+            client.onCallback(new ClientCallback(ClientCallbackMethod.GAME_SELECT, gameId,
+                new GameClientMessage(gameView(8), Map.of(), "Pass"), false));
+            client.awaitCallbackListenerIdle();
+            handler.awaitProcessorIdle();
+            Future<ActionResult> waiting = executor.submit(() -> handler.passPriority(null, null));
+            assertThat(passed.await(2, TimeUnit.SECONDS)).isTrue();
+            client.onCallback(new ClientCallback(ClientCallbackMethod.END_GAME_INFO, gameId, null, false));
+            assertThat(handler.getGameState().game_seq).isEqualTo(8);
+            assertThat(waiting.isDone()).isFalse();
+
+            if (disconnected) {
+                client.disconnected(true, true);
+                ActionResult result = waiting.get(2, TimeUnit.SECONDS);
+                assertThat(result.game_over).isNull();
+                assertThat(client.isReconnectable()).isTrue();
+                assertThat(hasActiveGame(handler, gameId)).isTrue();
+            } else {
+                client.onCallback(new ClientCallback(ClientCallbackMethod.GAME_OVER, gameId,
+                    new GameClientMessage(gameView(9), null, "TestPlayer wins"), false));
+                ActionResult result = waiting.get(2, TimeUnit.SECONDS);
+                assertThat(result.game_over).isTrue();
+                assertThat(result.game_seq).isEqualTo(9);
+                assertThat(hasActiveGame(handler, gameId)).isFalse();
+            }
+        } finally {
+            client.stop();
+            executor.shutdownNow();
+        }
     }
 
     @Test
@@ -3491,37 +3622,32 @@ class BridgeCallbackHandlerTest {
     void joinPublishesTheNewSeatBeforeTheServerCanCallBack() throws Exception {
         UUID table = UUID.randomUUID();
         UUID game = UUID.randomUUID();
-        CountDownLatch joining = new CountDownLatch(1);
-        CountDownLatch returnJoin = new CountDownLatch(1);
-        BridgeMageClient client = workerClient((proxy, method, args) -> {
-            switch (method.getName()) {
-                case "joinTable" -> {
-                    joining.countDown();
-                    assertThat(returnJoin.await(5, TimeUnit.SECONDS)).isTrue();
-                    return true;
-                }
-                case "joinGame" -> { return true; }
-                case "getGameChatId" -> { return Optional.empty(); }
-                default -> { return defaultReturnValue(method.getReturnType()); }
-            }
-        });
+        BridgeMageClient client = new BridgeMageClient("worker");
         BridgeCallbackHandler previous = client.getCallbackHandler();
-        try (var executor = Executors.newSingleThreadExecutor()) {
-            Future<?> join = executor.submit(() -> previous.joinNextTable(joinTableDeckPath(), table, "Alice"));
-            try {
-                assertThat(joining.await(5, TimeUnit.SECONDS)).isTrue();
-                BridgeCallbackHandler current = client.getCallbackHandler();
-                assertThat(current).isNotSameAs(previous);
-                client.onCallback(startGameCallback(table, game));
-                client.awaitCallbackListenerIdle();
-                current.awaitProcessorIdle();
-                assertThat(hasActiveGame(current, game)).isTrue();
-                assertThatThrownBy(() -> previous.createFreshForNextGame(UUID.randomUUID(), "stale"))
-                    .hasMessageContaining("current keepAlive handler");
-            } finally {
-                returnJoin.countDown();
+        previous.setKeepAliveAfterGame(true);
+        client.setSession((Session) Proxy.newProxyInstance(
+            Session.class.getClassLoader(), new Class<?>[]{Session.class},
+            (proxy, method, args) -> {
+                switch (method.getName()) {
+                    case "joinTable" -> {
+                        // Deliver START_GAME before the join RPC returns, independently of deck load time.
+                        BridgeCallbackHandler current = client.getCallbackHandler();
+                        assertThat(current).isNotSameAs(previous);
+                        client.onCallback(startGameCallback(table, game));
+                        assertThat(current.awaitGameStart(table)).isEqualTo(game);
+                        assertThat(hasActiveGame(current, game)).isTrue();
+                        assertThatThrownBy(() -> previous.createFreshForNextGame(UUID.randomUUID(), "stale"))
+                            .hasMessageContaining("current keepAlive handler");
+                        return true;
+                    }
+                    case "joinGame" -> { return true; }
+                    case "getGameChatId" -> { return Optional.empty(); }
+                    default -> { return defaultReturnValue(method.getReturnType()); }
+                }
             }
-            join.get(5, TimeUnit.SECONDS);
+        ));
+        try {
+            previous.joinNextTable(joinTableDeckPath(), table, "Alice");
             assertThat(client.getCallbackHandler().awaitGameStart(table)).isEqualTo(game);
         } finally {
             client.stop();

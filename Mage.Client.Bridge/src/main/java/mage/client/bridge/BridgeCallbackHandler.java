@@ -155,7 +155,8 @@ public class BridgeCallbackHandler {
             this::logBridgeEvent,
             this::logError,
             this::advancePendingFlows,
-            client::stop,
+            // The pilot can still query the final state and history until it closes stdin.
+            () -> client.setRunning(false),
             processorServices::clearShortIds,
             (gameView, source) -> publishedQueryStateRef.get().projectGameState(
                 gameView,

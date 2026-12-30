@@ -329,14 +329,17 @@ public final class BridgePassPriorityFlow {
                 context.declareZombieGame(absoluteIdle);
             }
         }
-        if (context.superseded() || context.playerDead() || (!context.hasActiveGame() && context.gameEverStarted()) || !context.clientRunning()) {
+        boolean gameOverObserved = !context.hasActiveGame() && context.gameEverStarted();
+        if (context.superseded() || context.playerDead() || gameOverObserved || !context.clientRunning()) {
             long elapsed = System.currentTimeMillis() - startTimeMs;
             loggerGameOver(elapsed);
             var gameOver = new ActionResult();
             gameOver.action_pending = false;
             gameOver.stop_reason = "game_over";
-            gameOver.game_seq = lastSeenGameSeq;
-            finish(gameOver, null, context.lastGameView(), false);
+            GameView view = context.lastGameView();
+            // GAME_OVER can advance the view after the last actionable callback.
+            gameOver.game_seq = gameOverObserved ? view.getGameSeq() : lastSeenGameSeq;
+            finish(gameOver, null, view, false);
         }
     }
 

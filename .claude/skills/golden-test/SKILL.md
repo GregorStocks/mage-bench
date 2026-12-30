@@ -106,6 +106,10 @@ Use the make targets only. Direct `pytest -m golden` is blocked.
 Before regenerating existing exports, check `tests/weird/test_convention_harness_epoch.py`.
 A change to logged actions can shift `game_seq` and `snapshot_id` even when the decisions stay the same.
 Compare `server_game_events.jsonl` with the export to explain the shift.
+For a terminal `pass_priority`, compare its `game_seq` with the `game_over` entry in
+`game_events.jsonl`. The last decision can precede lethal damage by several events.
+You can query the final state and history through `bridge_session.session` after
+`run_golden_scenario` returns, before the worker joins its next table.
 For an epoch change, update the history and value in `src/magebench/game/harness_epoch.py` first.
 Then run `make regen-golden` without a filter so every export embeds the new epoch, and run `make leaderboard`.
 

@@ -15,6 +15,7 @@ import mage.view.UserRequestMessage;
 import org.apache.log4j.Logger;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
@@ -36,7 +37,7 @@ public final class BridgeCallbackProcessorService
     private final BridgeCallbackBridgeEventLogger bridgeEventLogger;
     private final Consumer<String> errorLogger;
     private final Runnable advancePendingFlows;
-    private final Runnable stopClient;
+    private final Runnable finishSingleGame;
     private final Runnable clearShortIds;
     private final BiConsumer<GameView, String> projectPublishedGameState;
     private final long chatDedupWindowMs;
@@ -54,7 +55,7 @@ public final class BridgeCallbackProcessorService
             BridgeCallbackBridgeEventLogger bridgeEventLogger,
             Consumer<String> errorLogger,
             Runnable advancePendingFlows,
-            Runnable stopClient,
+            Runnable finishSingleGame,
             Runnable clearShortIds,
             BiConsumer<GameView, String> projectPublishedGameState,
             long chatDedupWindowMs) {
@@ -70,7 +71,7 @@ public final class BridgeCallbackProcessorService
         this.bridgeEventLogger = bridgeEventLogger;
         this.errorLogger = errorLogger;
         this.advancePendingFlows = advancePendingFlows;
-        this.stopClient = stopClient;
+        this.finishSingleGame = finishSingleGame;
         this.clearShortIds = clearShortIds;
         this.projectPublishedGameState = projectPublishedGameState;
         this.chatDedupWindowMs = chatDedupWindowMs;
@@ -86,6 +87,11 @@ public final class BridgeCallbackProcessorService
         UUID callbackGameId = event.objectId();
         ClientCallbackMethod method = event.method();
         BridgeGameState state = processorState.gameState();
+        // A match summary can precede GAME_OVER. Only GAME_OVER carries the
+        // final view and remaining history. Connection loss is signaled separately.
+        if (method == ClientCallbackMethod.END_GAME_INFO) {
+            return "match_info";
+        }
         if (state.keepAliveAfterGame()) {
             if (method == ClientCallbackMethod.START_GAME) {
                 UUID tableId = ((TableClientMessage) event.data()).getCurrentTableId();
@@ -99,11 +105,6 @@ public final class BridgeCallbackProcessorService
                 if (!state.isCurrentActiveGame(callbackGameId) || !callbackGameId.equals(requestedGame)) {
                     return "stale_user_request";
                 }
-            }
-            // Match results can overtake GAME_OVER in transit. Only GAME_OVER
-            // carries the final view and may release a reusable seat.
-            if (method == ClientCallbackMethod.END_GAME_INFO) {
-                return "match_info";
             }
         }
         if (callbackGameId == null) {
@@ -322,34 +323,20 @@ public final class BridgeCallbackProcessorService
     @Override
     public void handleGameOver(UUID gameId, Object data) {
         GameClientMessage message = (GameClientMessage) data;
-        GameView gameView = message.getGameView();
-        if (gameView != null) {
-            updateLastGameView(gameView, "handleGameOver");
+        GameView gameView = Objects.requireNonNull(message.getGameView(), "GAME_OVER requires a final view");
+        updateLastGameView(gameView, "handleGameOver");
+        processorState.gameState().clearActiveGame(gameId);
+        processorState.decisionState().replacePendingAction(null);
+        UUID chatId = processorState.gameState().clearCurrentChatId(gameId);
+        if (chatId != null) {
+            sessionSupplier.get().leaveChat(chatId);
         }
-        cleanupGame(gameId);
         logger.info("[" + username + "] Game over: " + message.getMessage());
 
         if (processorState.gameState().keepAliveAfterGame()) {
             logger.info("[" + username + "] Game ended (keepAlive mode, staying connected)");
         } else {
-            logger.info("[" + username + "] Game ended, stopping client");
-            stopClient.run();
-        }
-        advancePendingFlows.run();
-    }
-
-    @Override
-    public void handleEndGameInfo(UUID gameId) {
-        boolean wasActive = cleanupGame(gameId);
-        if (!wasActive) {
-            logger.info("[" + username + "] End game info received for game " + gameId);
-            return;
-        }
-        logger.warn("[" + username + "] END_GAME_INFO cleaning up game " + gameId
-            + " (GAME_OVER was likely dropped)");
-        if (!processorState.gameState().keepAliveAfterGame()) {
-            logger.info("[" + username + "] END_GAME_INFO stopping client (missed GAME_OVER)");
-            stopClient.run();
+            finishSingleGame.run();
         }
         advancePendingFlows.run();
     }
@@ -445,15 +432,6 @@ public final class BridgeCallbackProcessorService
             projectPublishedGameState.accept(gameView, source);
         }
         return updated;
-    }
-
-    private boolean cleanupGame(UUID gameId) {
-        boolean wasActive = processorState.gameState().clearActiveGame(gameId);
-        UUID chatId = processorState.gameState().clearCurrentChatId(gameId);
-        if (chatId != null) {
-            sessionSupplier.get().leaveChat(chatId);
-        }
-        return wasActive;
     }
 
     private String summarizeCallbackContext(UUID callbackGameId, String ignoreReason) {

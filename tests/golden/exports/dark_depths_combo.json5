@@ -2611,7 +2611,7 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
     "seq": 111,
   },
   "game_type": "Two Player Duel",
-  "harness_epoch": 61,
+  "harness_epoch": 62,
   "id": "dark_depths_combo",
   "llm_events": [
     {
@@ -6007,12 +6007,12 @@ When Dark Depths has no ice counters on it, sacrifice it. If you do, create Mari
       "args": {
         "board_cursor": 30,
       },
-      "game_seq": 106,
+      "game_seq": 113,
       "player": "TestPlayer",
       "result": {
         "action_pending": false,
         "game_over": true,
-        "game_seq": 106,
+        "game_seq": 113,
         "stop_reason": "game_over",
       },
       "seq": 49,

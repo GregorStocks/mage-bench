@@ -117,10 +117,6 @@ public final class BridgeCallbackDispatcher {
                     context.handleGameOver(objectId, data);
                     break;
 
-                case END_GAME_INFO:
-                    context.handleEndGameInfo(objectId);
-                    break;
-
                 case CHATMESSAGE:
                     context.handleChatMessage(data);
                     break;
