@@ -332,7 +332,7 @@ def _worker_spectator(xmage_server, project_root, worker_id, _worker_client_env)
     tmp_dir = project_root / "tmp" / f"golden-{label}"
     tmp_dir.mkdir(parents=True, exist_ok=True)
 
-    # Health port file: Java will bind with retry and write the actual port here
+    # The observer publishes its OS-assigned loopback port here.
     health_port_file = tmp_dir / "health_port"
     health_port_file.unlink(missing_ok=True)
 
@@ -346,7 +346,6 @@ def _worker_spectator(xmage_server, project_root, worker_id, _worker_client_env)
             "xmage.aiPuppeteer.disableWhatsNew": "true",
             "xmage.observer.noWindow": "true",
             "xmage.observer.keepAlive": "true",
-            "xmage.observer.healthPort": "20000",
             "xmage.observer.healthPortFile": str(health_port_file),
             "xmage.aiPuppeteer.server": server,
             "xmage.aiPuppeteer.port": str(port),

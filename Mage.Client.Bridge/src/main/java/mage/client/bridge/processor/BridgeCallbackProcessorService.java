@@ -100,8 +100,10 @@ public final class BridgeCallbackProcessorService
                     return "stale_user_request";
                 }
             }
-            if (method == ClientCallbackMethod.END_GAME_INFO && !state.isCurrentActiveGame(callbackGameId)) {
-                return "late_end_info";
+            // Match results can overtake GAME_OVER in transit. Only GAME_OVER
+            // carries the final view and may release a reusable seat.
+            if (method == ClientCallbackMethod.END_GAME_INFO) {
+                return "match_info";
             }
         }
         if (callbackGameId == null) {
@@ -159,8 +161,8 @@ public final class BridgeCallbackProcessorService
             warnMessage = "Ignoring " + method + " for game " + callbackGameId
                 + " (reason=" + ignoreReason + ")";
         }
-        // Lobby chat and the normal END_GAME_INFO after GAME_OVER are expected.
-        if ("stale_chat".equals(ignoreReason) || "late_end_info".equals(ignoreReason)) {
+        // Lobby chat and match summaries are expected on a shared connection.
+        if ("stale_chat".equals(ignoreReason) || "match_info".equals(ignoreReason)) {
             logger.debug("[" + username + "] " + warnMessage);
         } else {
             logger.warn("[" + username + "] " + warnMessage);
@@ -275,14 +277,15 @@ public final class BridgeCallbackProcessorService
     public void handleStartGame(UUID gameId, Object data) {
         TableClientMessage message = (TableClientMessage) data;
         UUID playerId = message.getPlayerId();
-        processorState.gameState().activateGame(gameId, playerId);
-        clearShortIds.run();
-
         Session session = sessionSupplier.get();
         if (!session.joinGame(gameId)) {
             throw new IllegalStateException("Failed to join game " + gameId);
         }
 
+        // Callbacks sent during joinGame are queued behind this one. A rejected
+        // join must never leave an active game that cannot confirm a concession.
+        processorState.gameState().activateGame(gameId, playerId);
+        clearShortIds.run();
         session.getGameChatId(gameId).ifPresent(chatId -> {
             processorState.gameState().setCurrentChatId(gameId, chatId);
             session.joinChat(chatId);

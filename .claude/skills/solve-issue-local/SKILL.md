@@ -17,6 +17,7 @@ make lint           # Python lint only
 ```
 
 - If you need live progress or a concrete failing sub-target, prefer `make check VERBOSE=1` over launching a second blind `make check`.
+- Match CI's Java 21 and use a Node 22 patch supported by Astro. Check `npm version --json` as well as `node --version`. A system npm with a fixed interpreter can run an older Node even after you prepend a newer one to `PATH`.
 - For large Java refactors, especially under `Mage.Client.Bridge/`, use a module-scoped Maven loop for fast feedback while iterating (e.g. `mvn -pl Mage.Client.Bridge -DskipTests compile`). Still finish with the full `make check` before finalizing.
 
 ## Code Review
@@ -29,7 +30,7 @@ If you run targeted Ruff fixes or formatting on "changed files only", remember t
 
 ## Test Considerations
 
-- When stress-testing golden cases in a different order, preserve their original `@golden_test` IDs. Those IDs determine player names, which affect `snapshot_id`. Use `PYTEST_ADDOPTS=-rP make test-golden` to see phase timings and RSS for passing xdist workers.
+- Use `make test-golden` for stress runs too. For shuffled repeats, put temporary wrapper tests under `tests/` and select their module with `K=`. Give each repeat a distinct log label but preserve the original case's player names because they affect `snapshot_id`. Use `PYTEST_ADDOPTS=-rP` to see phase timings and RSS for passing xdist workers.
 
 - If your code changes prompt rendering, bridge responses, MCP tool output, replay behavior, or exported game data, proactively search existing goldens for the affected prompt fragment or behavior and regenerate every impacted golden before moving on.
 - If you move a canonical file or schema path, search `conftest.py` and shared test fixtures for hardcoded repo paths before relying on the full test suite.

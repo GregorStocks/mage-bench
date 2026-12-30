@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from threading import Event
@@ -10,6 +11,23 @@ from unittest.mock import create_autospec
 import pytest
 
 from tests import golden_helpers as golden
+
+
+def test_mid_script_cancellation_propagates_and_closes_the_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    bridge = create_autospec(golden.BridgeSession, instance=True)
+    bridge.list_tool_defs.return_value = []
+
+    async def cancel_during_tool(**kwargs):
+        await kwargs["client"].chat.completions.create(messages=[{"role": "user", "content": "first choice"}])
+        raise asyncio.CancelledError("cancelled mid-script")
+
+    monkeypatch.setattr(golden, "run_pilot_loop", cancel_during_tool)
+    script = [{"name": "pass_priority"}, {"name": "choose_action", "arguments": {"index": 0}}]
+    with pytest.raises(asyncio.CancelledError, match="cancelled mid-script"):
+        golden._run_pilot_on_bridge(bridge, script, tmp_path, "Alice", "deck.dck")
+    assert not (tmp_path / "Alice_golden_prompt.json").exists()
+    events = [json.loads(line) for line in (tmp_path / "Alice_llm.jsonl").read_text().splitlines()]
+    assert [event["type"] for event in events] == ["game_start", "game_end"]
 
 
 class Scenario:

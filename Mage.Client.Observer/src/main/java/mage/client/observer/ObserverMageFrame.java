@@ -176,9 +176,7 @@ public class ObserverMageFrame extends MageFrame implements ObserverHealthServer
         super.setTitle(titlePrefix + currentTitle);
     }
 
-    /**
-     * Auto-reconnect instead of showing a dialog.
-     */
+    /** Interactive observers reconnect automatically. A golden run owns one connection. */
     @Override
     public void disconnected(boolean askToReconnect, boolean keepMySessionActive) {
         LOGGER.info("Disconnected (askToReconnect=" + askToReconnect + ", keepSession=" + keepMySessionActive + ")");
@@ -187,6 +185,10 @@ public class ObserverMageFrame extends MageFrame implements ObserverHealthServer
 
         if (!askToReconnect) {
             return;
+        }
+        if (healthServer != null) {
+            LOGGER.error("keepAlive observer lost its XMage connection");
+            System.exit(1);
         }
 
         Thread reconnectThread = new Thread(() -> {

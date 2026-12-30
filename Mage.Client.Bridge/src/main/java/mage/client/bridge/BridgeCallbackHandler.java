@@ -589,10 +589,18 @@ public class BridgeCallbackHandler {
     public boolean concede() {
         // Cancel a reserved seat on the same queue that accepts START_GAME.
         // If START_GAME won the race, concede the actual game and wait for its end.
-        if (startGame != null && processor.submit(BridgeCommand.of(startGame::cancel))) {
+        if (startGame != null && processor.submit(BridgeCommand.of(this::cancelUnstartedSeat))) {
             return true;
         }
         return mcpActionApi.concede();
+    }
+
+    private boolean cancelUnstartedSeat() {
+        if (processorState.gameState().currentGameId() != null) {
+            return false;
+        }
+        startGame.cancel();
+        return true;
     }
 
     /**

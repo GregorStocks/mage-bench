@@ -28,13 +28,13 @@ public class ObserverHealthServerTest implements ObserverHealthServer.Tables {
 
     @Before
     public void setUp() throws Exception {
-        server = new ObserverHealthServer(0);
+        server = new ObserverHealthServer();
         server.start();
     }
 
     @After
     public void tearDown() {
-        server.stop();
+        server.close();
     }
 
     @Override
@@ -68,8 +68,10 @@ public class ObserverHealthServerTest implements ObserverHealthServer.Tables {
     public void commandsAndLobbyHaveSeparateReadinessSignals() throws Exception {
         assertEquals(400, ObserverHttpTestSupport.openGet(server.getPort(), "/health").getResponseCode());
         assertEquals(400, ObserverHttpTestSupport.openGet(server.getPort(), "/health?timeout=-1").getResponseCode());
+        assertEquals(400, ObserverHttpTestSupport.openGet(server.getPort(), "/health?timeout=2147483648").getResponseCode());
         assertEquals(408, ObserverHttpTestSupport.openGet(server.getPort(), "/wait-for-commands?timeout=0").getResponseCode());
         server.signalKeepAliveReady(this);
+        command("create-table", 400, -1);
         assertEquals(200, ObserverHttpTestSupport.openGet(server.getPort(), "/wait-for-commands?timeout=1").getResponseCode());
         assertEquals(408, ObserverHttpTestSupport.openGet(server.getPort(), "/health?timeout=0").getResponseCode());
         server.signalLobbyReady();

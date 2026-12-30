@@ -772,13 +772,20 @@ class BridgeCallbackHandlerTest {
     }
 
     @Test
-    void endGameInfoCleansUpWhenGameOverMissed() throws Exception {
+    void endGameInfoStillStopsSingleGameClientWhenGameOverMissed() throws Exception {
         UUID gameId = UUID.randomUUID();
         UUID playerId = UUID.randomUUID();
         UUID chatId = UUID.randomUUID();
         AtomicInteger leaveChatCalls = new AtomicInteger();
+        CountDownLatch stopped = new CountDownLatch(1);
 
-        BridgeMageClient client = new BridgeMageClient("TestPlayer");
+        BridgeMageClient client = new BridgeMageClient("TestPlayer") {
+            @Override
+            public void stop() {
+                super.stop();
+                stopped.countDown();
+            }
+        };
         client.setSession((Session) Proxy.newProxyInstance(
             Session.class.getClassLoader(),
             new Class<?>[]{Session.class},
@@ -791,7 +798,6 @@ class BridgeCallbackHandlerTest {
             }
         ));
         BridgeCallbackHandler handler = client.getCallbackHandler();
-        handler.setKeepAliveAfterGame(true);
 
         addActiveGame(handler, gameId, playerId);
         setCurrentChatId(handler, gameId, chatId);
@@ -806,7 +812,7 @@ class BridgeCallbackHandlerTest {
         );
         handler.handleCallback(callback);
 
-        handler.awaitProcessorIdle();
+        assertThat(stopped.await(2, TimeUnit.SECONDS)).isTrue();
         assertThat(hasActiveGame(handler, gameId)).isFalse();
         assertThat(leaveChatCalls.get()).isEqualTo(1);
     }
@@ -862,7 +868,7 @@ class BridgeCallbackHandlerTest {
     }
 
     @Test
-    void concedeWaitsForGameOverOnProcessorFlow() throws Exception {
+    void keepAliveConcedeWaitsForGameOverEvenIfEndGameInfoArrivesFirst() throws Exception {
         UUID gameId = UUID.randomUUID();
         UUID playerId = UUID.randomUUID();
         UUID chatId = UUID.randomUUID();
@@ -905,8 +911,11 @@ class BridgeCallbackHandlerTest {
             Future<Boolean> future = executor.submit(handler::concede);
 
             assertThat(concedeSent.await(1, TimeUnit.SECONDS)).isTrue();
-            assertThatThrownBy(() -> future.get(200, TimeUnit.MILLISECONDS))
-                .isInstanceOf(TimeoutException.class);
+            handler.handleCallback(new ClientCallback(ClientCallbackMethod.END_GAME_INFO, gameId, null, false));
+            handler.awaitProcessorIdle();
+            assertThat(hasActiveGame(handler, gameId)).isTrue();
+            assertThat(leaveChatCalls.get()).isZero();
+            assertThat(future.isDone()).isFalse();
 
             handler.handleCallback(new ClientCallback(
                 ClientCallbackMethod.GAME_OVER,
@@ -3638,11 +3647,15 @@ class BridgeCallbackHandlerTest {
     }
 
     @Test
-    void rejectedSeatAndGameJoinAreReportedToCaller() throws Exception {
+    void rejectedSeatAndGameJoinFailWithoutStrandingTheNextSeat() throws Exception {
         UUID table = UUID.randomUUID();
+        UUID next = UUID.randomUUID();
         BridgeMageClient client = workerClient((proxy, method, args) -> {
             if (method.getName().equals("joinTable")) {
-                return args[1].equals(table);
+                return args[1].equals(table) || args[1].equals(next);
+            }
+            if (method.getName().equals("sendPlayerAction")) {
+                throw new AssertionError("Cannot concede a game the server refused to join");
             }
             return defaultReturnValue(method.getReturnType());
         });
@@ -3651,8 +3664,12 @@ class BridgeCallbackHandlerTest {
                 joinTableDeckPath(), UUID.randomUUID(), "first")).hasMessageContaining("Server rejected seat");
             client.getCallbackHandler().joinNextTable(joinTableDeckPath(), table, "second");
             client.onCallback(startGameCallback(table, UUID.randomUUID()));
-            assertThatThrownBy(() -> client.getCallbackHandler().awaitGameStart(table))
+            BridgeCallbackHandler rejected = client.getCallbackHandler();
+            assertThatThrownBy(() -> rejected.awaitGameStart(table))
                 .hasMessageContaining("Failed to join game");
+            assertThat(rejected.concede()).isTrue();
+            rejected.joinNextTable(joinTableDeckPath(), next, "third");
+            assertThat(client.getCallbackHandler().concede()).isTrue();
         } finally {
             client.stop();
         }

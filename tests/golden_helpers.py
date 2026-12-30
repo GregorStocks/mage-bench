@@ -1002,17 +1002,14 @@ def _run_pilot_on_bridge(
     client = _ScriptedOpenAIClient(pilot_script, capture, execution_state)
     session = _AsyncBridgeSession(bridge, execution_state)
 
-    game_log = GameLogWriter(game_dir, player_name)
-    game_log.__enter__()
-    game_log.emit(
-        "game_start",
-        model=DEFAULT_MODEL,
-        system_prompt=system_prompt,
-        available_tools=tool_names,
-        deck_path=str(REPO_ROOT / deck_path),
-    )
-
-    try:
+    with GameLogWriter(game_dir, player_name) as game_log:
+        game_log.emit(
+            "game_start",
+            model=DEFAULT_MODEL,
+            system_prompt=system_prompt,
+            available_tools=tool_names,
+            deck_path=str(REPO_ROOT / deck_path),
+        )
         try:
             asyncio.run(
                 run_pilot_loop(
@@ -1028,16 +1025,17 @@ def _run_pilot_on_bridge(
                 )
             )
         except asyncio.CancelledError:
-            pass
+            # Only the scripted client reaching its final request is expected.
+            if capture.post_script_messages is None:
+                raise
+        finally:
+            game_log.emit("game_end", total_cost_usd=round(game_log.last_cumulative_cost_usd(), 6))
 
-        prompt = capture.post_script_messages or capture.last_messages
-        assert prompt is not None, "Scripted pilot did not capture a prompt"
-        prompt_path = game_dir / f"{player_name}_golden_prompt.json"
-        prompt_path.write_text(json.dumps(prompt, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
-        return prompt
-    finally:
-        game_log.emit("game_end", total_cost_usd=round(game_log.last_cumulative_cost_usd(), 6))
-        game_log.__exit__(None, None, None)
+    prompt = capture.last_messages
+    assert prompt is not None, "Scripted pilot did not capture a prompt"
+    prompt_path = game_dir / f"{player_name}_golden_prompt.json"
+    prompt_path.write_text(json.dumps(prompt, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+    return prompt
 
 
 def _is_game_over(data: dict) -> bool:

@@ -74,9 +74,8 @@ fragile and would drift from what the server actually produces.
 files written during gameplay. Testing it requires actually generating those
 logs by playing a game.
 
-The cost is startup time (~30-60s to compile Java and start the server), which
-is why golden tests are gated behind `GOLDEN_INTEGRATION=1` and excluded from
-`make test`.
+Compiling Java and starting the server and clients takes time. Golden tests
+require `GOLDEN_INTEGRATION=1` and are skipped by `make test`.
 
 ## How a golden test works
 
@@ -127,6 +126,8 @@ the names of the players. Chat also uses the worker login, so comparisons map
 both names to the corresponding player.
 
 Each observer panel owns its own watch and game-over signals and event log.
+The bridges wait for `GAME_OVER` with the final view before releasing a seat.
+The separate `END_GAME_INFO` match summary can arrive first.
 Late callbacks cannot satisfy the next table's waits. A failed scenario cancels
 reserved seats or concedes active games before waiting for the replay threads.
 Cleanup errors fail the test or appear as notes on its original exception.
@@ -287,19 +288,19 @@ that decision point:
 
 ```bash
 make test-golden        # Run all golden tests
-make regen-golden       # Regenerate all golden files (export + blunder prompts)
+make regen-golden       # Regenerate prompts, exports and blunder prompts
 ```
 
-`make test-golden` is included in `make check` (which CI runs).
-All require `GOLDEN_INTEGRATION=1` (set automatically by the make targets).
+Run `make test-golden` separately from `make check`. CI has a dedicated
+golden job. Both golden targets set `GOLDEN_INTEGRATION=1` automatically.
 
 ## Adding a new test
 
 1. Design a deck in `tests/decks/<name>.dck` — first 7 cards are
    the opening hand, pad to 60 with filler
 2. Write the replay script (predict card IDs, plan mana carefully)
-3. Create `tests/test_golden_<name>.py` following the existing
-   pattern (mark with `@pytest.mark.golden`, call `run_golden_scenario`)
+3. Create `tests/test_golden_<name>.py`, mark the case with
+   `@golden_test("<name>")` and call `run_golden_scenario`
 4. Run `make regen-golden` to generate golden files
 5. Review the generated files — verify the prompt, export, and any blunder
    prompts look correct

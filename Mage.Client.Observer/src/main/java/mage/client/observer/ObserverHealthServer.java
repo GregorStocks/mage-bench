@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /** Loopback control channel for one keepAlive observer. */
-public class ObserverHealthServer {
+final class ObserverHealthServer implements AutoCloseable {
 
     interface Tables {
         UUID createTable(JsonObject request) throws Exception;
@@ -37,8 +37,8 @@ public class ObserverHealthServer {
     private Tables tables;
     private volatile ObserverGame current;
 
-    public ObserverHealthServer(int port) throws IOException {
-        httpServer = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
+    ObserverHealthServer() throws IOException {
+        httpServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         // A blocked watch/end request must not prevent cancellation.
         httpServer.setExecutor(Thread::startVirtualThread);
         httpServer.createContext("/wait-for-commands", exchange -> handleReady(exchange, commandsReady));
@@ -53,7 +53,8 @@ public class ObserverHealthServer {
         LOGGER.info("Observer health server started on port " + httpServer.getAddress().getPort());
     }
 
-    public void stop() {
+    @Override
+    public void close() {
         httpServer.stop(0);
     }
 
@@ -88,7 +89,7 @@ public class ObserverHealthServer {
                 sendJson(exchange, 400, Map.of("error", "Expected timeout in seconds"));
                 return;
             }
-            int timeout = Integer.parseUnsignedInt(query.substring("timeout=".length()));
+            int timeout = parseTimeout(query.substring("timeout=".length()));
             if (latch.await(timeout, TimeUnit.SECONDS)) {
                 sendJson(exchange, 200, Map.of("status", "ready"));
             } else {
@@ -102,6 +103,14 @@ public class ObserverHealthServer {
         }
     }
 
+    private static int parseTimeout(String seconds) {
+        int timeout = Integer.parseInt(seconds);
+        if (timeout < 0) {
+            throw new NumberFormatException("Negative timeout");
+        }
+        return timeout;
+    }
+
     private void handleCommand(HttpExchange exchange) throws IOException {
         if (!"POST".equals(exchange.getRequestMethod())) {
             exchange.sendResponseHeaders(405, -1);
@@ -113,7 +122,7 @@ public class ObserverHealthServer {
         try {
             String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             JsonObject req = gson.fromJson(body, JsonObject.class);
-            int timeout = req.get("timeout").getAsInt();
+            int timeout = parseTimeout(req.get("timeout").getAsString());
             game = dispatch(command, req);
             // Wait outside the lifecycle lock so /finish-game can cancel a pending request.
             if (command.equals("/watch")) {
@@ -121,6 +130,9 @@ public class ObserverHealthServer {
             } else if (command.equals("/wait-for-game-end")) {
                 game.ended.get(timeout, TimeUnit.SECONDS);
             }
+        } catch (NumberFormatException e) {
+            sendJson(exchange, 400, Map.of("error", "Invalid number: " + e.getMessage()));
+            return;
         } catch (TimeoutException e) {
             sendJson(exchange, 408, Map.of("error", "timeout"));
             return;

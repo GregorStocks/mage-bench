@@ -94,12 +94,10 @@ Touch the minimum set of files:
 - Golden helper constant if adding a new deck path
 - Generated files under `tests/golden/`
 
-Mark gameplay goldens with `@pytest.mark.golden`.
-
-If you are adding a helper/unit test around golden infrastructure rather than a
-real golden integration, do **not** name it `test_golden_*.py` unless it is
-actually marked `@pytest.mark.golden`; the golden naming convention tests
-enforce that contract.
+Mark gameplay goldens with `@golden_test("<name>")` from
+`tests.golden_test_identities`. The decorator supplies the pytest marker,
+player names and per-case log labels. The case ID must be unique and stable.
+Give helper unit tests a name outside the `test_golden_*.py` pattern.
 
 ## Regeneration And Validation
 

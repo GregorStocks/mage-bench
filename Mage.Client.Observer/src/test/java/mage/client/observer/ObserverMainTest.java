@@ -2,99 +2,65 @@ package mage.client.observer;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import java.net.InetSocketAddress;
-import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertThrows;
 
 public class ObserverMainTest {
+    private static final String PORT_FILE = "xmage.observer.healthPortFile";
+    private String originalPortFile;
 
-    private static final String HEALTH_PORT_PROP = "xmage.observer.healthPort";
-    private static final String HEALTH_PORT_FILE_PROP = "xmage.observer.healthPortFile";
-
-    private String originalHealthPort;
-    private String originalHealthPortFile;
-    private ObserverHealthServer healthServer;
+    @Rule
+    public TemporaryFolder folder = new TemporaryFolder();
 
     @Before
     public void setUp() {
-        originalHealthPort = System.getProperty(HEALTH_PORT_PROP);
-        originalHealthPortFile = System.getProperty(HEALTH_PORT_FILE_PROP);
-        System.clearProperty(HEALTH_PORT_PROP);
-        System.clearProperty(HEALTH_PORT_FILE_PROP);
+        originalPortFile = System.clearProperty(PORT_FILE);
     }
 
     @After
     public void tearDown() {
-        if (healthServer != null) {
-            healthServer.stop();
-            healthServer = null;
-        }
-        if (originalHealthPort == null) {
-            System.clearProperty(HEALTH_PORT_PROP);
+        if (originalPortFile == null) {
+            System.clearProperty(PORT_FILE);
         } else {
-            System.setProperty(HEALTH_PORT_PROP, originalHealthPort);
-        }
-        if (originalHealthPortFile == null) {
-            System.clearProperty(HEALTH_PORT_FILE_PROP);
-        } else {
-            System.setProperty(HEALTH_PORT_FILE_PROP, originalHealthPortFile);
+            System.setProperty(PORT_FILE, originalPortFile);
         }
     }
 
     @Test
-    public void startConfiguredHealthServerSkipsWhenPortUnset() {
-        assertNull(ObserverMain.startConfiguredHealthServer());
+    public void keepAliveRequiresAPortFile() {
+        assertThrows(IllegalStateException.class, ObserverMain::startConfiguredHealthServer);
     }
 
     @Test
-    public void startHealthServerBindsPortImmediately() throws Exception {
-        healthServer = ObserverMain.startHealthServer(0);
+    public void concurrentWorkersPublishDistinctListeningPorts() throws Exception {
+        Path first = folder.getRoot().toPath().resolve("gw0");
+        Path second = folder.getRoot().toPath().resolve("gw1");
+        try (ObserverHealthServer a = start(first); ObserverHealthServer b = start(second)) {
+            assertNotEquals(a.getPort(), b.getPort());
+            assertListening(first, a.getPort());
+            assertListening(second, b.getPort());
+        }
+    }
 
-        assertNotNull(healthServer);
+    private static ObserverHealthServer start(Path portFile) throws Exception {
+        System.setProperty(PORT_FILE, portFile.toString());
+        return ObserverMain.startConfiguredHealthServer();
+    }
 
+    private static void assertListening(Path file, int port) throws Exception {
+        assertEquals(port, Integer.parseInt(Files.readString(file).trim()));
         try (Socket socket = new Socket()) {
-            socket.connect(new InetSocketAddress("127.0.0.1", healthServer.getPort()), 1000);
-            assertTrue(socket.isConnected());
+            socket.connect(new InetSocketAddress("127.0.0.1", port), 1000);
         }
     }
-
-    @Test
-    public void startConfiguredHealthServerRetriesWhenPortIsBusy() throws Exception {
-        try (ServerSocket busySocket = new ServerSocket()) {
-            busySocket.bind(new InetSocketAddress("127.0.0.1", 0));
-            int busyPort = busySocket.getLocalPort();
-            System.setProperty(HEALTH_PORT_PROP, Integer.toString(busyPort));
-            healthServer = ObserverMain.startConfiguredHealthServer();
-            assertNotNull(healthServer);
-            assertTrue("Should bind to a port after the busy one",
-                    healthServer.getPort() > busyPort);
-        }
-    }
-
-    @Test
-    public void startConfiguredHealthServerWritesPortFile() throws Exception {
-        Path tmpFile = Files.createTempFile("health-port-", ".txt");
-        Files.delete(tmpFile);
-        try {
-            System.setProperty(HEALTH_PORT_PROP, "20000");
-            System.setProperty(HEALTH_PORT_FILE_PROP, tmpFile.toString());
-            healthServer = ObserverMain.startConfiguredHealthServer();
-            assertNotNull(healthServer);
-            assertTrue("Port file should be created", Files.exists(tmpFile));
-            int writtenPort = Integer.parseInt(Files.readString(tmpFile).trim());
-            assertEquals(healthServer.getPort(), writtenPort);
-        } finally {
-            Files.deleteIfExists(tmpFile);
-        }
-    }
-
 }

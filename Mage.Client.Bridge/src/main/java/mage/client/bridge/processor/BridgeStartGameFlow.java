@@ -48,7 +48,7 @@ public final class BridgeStartGameFlow {
         started.completeExceptionally(error);
     }
 
-    public boolean cancel() {
-        return started.completeExceptionally(new IllegalStateException("Table " + tableId + " cancelled"));
+    public void cancel() {
+        started.completeExceptionally(new IllegalStateException("Table " + tableId + " cancelled"));
     }
 }
