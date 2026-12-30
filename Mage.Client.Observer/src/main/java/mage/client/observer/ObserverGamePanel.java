@@ -44,7 +44,6 @@ public class ObserverGamePanel extends GamePanel {
     private Path recordingPath;
     private Thread shutdownHook;
 
-    private CombinedChatPanel combinedChatPanel;
     private boolean chatPanelReplaced = false;
 
     private final Path gameDirPath;
@@ -81,10 +80,7 @@ public class ObserverGamePanel extends GamePanel {
             playerChatPanel.useExtendedView(ChatPanelBasic.VIEW_MODE.GAME);
             playerChatPanel.disableInput();
 
-            combinedChatPanel = new CombinedChatPanel();
-            combinedChatPanel.setPlayerChatPanel(playerChatPanel);
-            combinedChatPanel.setRoundTracker(roundTracker);
-            combinedChatPanel.setEventLogger(gameEventLogger);
+            var combinedChatPanel = new CombinedChatPanel(playerChatPanel, roundTracker, gameEventLogger);
 
             Field gameChatField = GamePanel.class.getDeclaredField("gameChatPanel");
             gameChatField.setAccessible(true);

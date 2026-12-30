@@ -12,29 +12,19 @@ import java.util.regex.Pattern;
  * Game log panel for observer mode that filters spammy messages
  * and routes player chat (TALK) messages to a separate panel.
  */
-public class CombinedChatPanel extends ChatPanelBasic {
+final class CombinedChatPanel extends ChatPanelBasic {
 
-    private ChatPanelBasic playerChatPanel;
-    private RoundTracker roundTracker;
-    private ObserverGameEventLogger events;
+    private final ChatPanelBasic playerChatPanel;
+    private final RoundTracker roundTracker;
+    private final ObserverGameEventLogger events;
 
-    public CombinedChatPanel() {
-        super();
+    CombinedChatPanel(ChatPanelBasic playerChatPanel, RoundTracker roundTracker, ObserverGameEventLogger events) {
+        this.playerChatPanel = playerChatPanel;
+        this.roundTracker = roundTracker;
+        this.events = events;
         useExtendedView(VIEW_MODE.GAME);
         setChatType(ChatType.GAME);
         disableInput();  // Observers cannot chat
-    }
-
-    public void setPlayerChatPanel(ChatPanelBasic panel) {
-        this.playerChatPanel = panel;
-    }
-
-    public void setRoundTracker(RoundTracker tracker) {
-        this.roundTracker = tracker;
-    }
-
-    void setEventLogger(ObserverGameEventLogger events) {
-        this.events = events;
     }
 
     // Pattern to match "T<number>" at the start of turnInfo (e.g. "T5" or "T5.1")
@@ -46,7 +36,7 @@ public class CombinedChatPanel extends ChatPanelBasic {
      * Replace the raw turn number in turnInfo (e.g. "T5.1") with the game round ("T2.1").
      */
     private String fixTurnInfo(String turnInfo) {
-        if (turnInfo == null || roundTracker == null) {
+        if (turnInfo == null) {
             return turnInfo;
         }
         Matcher m = TURN_NUM_PATTERN.matcher(turnInfo);
@@ -60,7 +50,7 @@ public class CombinedChatPanel extends ChatPanelBasic {
      * Replace the raw turn number in "TURN X for Player" messages with the game round.
      */
     private String fixTurnMessage(String message) {
-        if (message == null || roundTracker == null) {
+        if (message == null) {
             return message;
         }
         Matcher m = TURN_MSG_PATTERN.matcher(message);
@@ -75,9 +65,7 @@ public class CombinedChatPanel extends ChatPanelBasic {
             String turnInfo, MessageType messageType, MessageColor color) {
         events.logChat(messageType, message, username);
         if (ObserverGameEventLogger.isPlayerChat(messageType)) {
-            if (playerChatPanel != null) {
-                playerChatPanel.receiveMessage(username, message, time, turnInfo, messageType, color);
-            }
+            playerChatPanel.receiveMessage(username, message, time, turnInfo, messageType, color);
             return;
         }
 
