@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+import "../src/scripts/game-renderer.js";
+import "../src/scripts/game-viewer.js";
+import { indexDecisions, mergeLlmEvents } from "../src/scripts/agent-trace.js";
+import { prerenderTimeline } from "../src/utils/prerender-timeline.ts";
+
+const response = {
+  type: "llm_response", player: "Alice", seq: 2, game_seq: 5,
+  agent_session: 1, agent_turn: 1, latency_ms: 850, usage: { prompt_tokens: 12, completion_tokens: 3 },
+  reasoning_status: "summary", reasoning_summary: "Play <first> & keep.", reasoning: "<img src=x>Ready",
+};
+const call = {
+  type: "tool_call", tool: "choose_action", player: "Alice", args: { choice: "no" },
+  mcp_seq: 2, seq: 3, game_seq: 5, result: "{}", response_seq: 2,
+};
+
+function gameFixture() {
+  return {
+    version: 9,
+    players: [{ name: "Alice" }, { name: "Bob" }],
+    actions: [],
+    snapshots: [5, 7, 9].map(seq => ({ seq, turn: 1, players: [], stack: [], active_player: "Alice" })),
+    llm_events: [
+      { type: "tool_call", player: "Alice", seq: 1, game_seq: 5, mcp_seq: 1, tool: "pass_priority", result: "{}" },
+      { ...response },
+      { ...response, player: "Bob", reasoning: "Bob only", reasoning_summary: "Do not cross seats." },
+      { ...call, game_seq: 7 },
+      { type: "agent_activity", player: "Alice", seq: 4, game_seq: 7, activity: "shell", latency_ms: 27 },
+      { type: "agent_activity", player: "Alice", seq: 5, game_seq: 7, activity: "compaction" },
+      { type: "agent_activity", player: "Alice", seq: 6, game_seq: 7, activity: "restart" },
+      { type: "llm_response", player: "Alice", seq: 7, game_seq: 7, agent_session: 2, agent_turn: 1,
+        reasoning_status: "unavailable", reasoning: "Hello", usage: { reasoning_tokens: 35 } },
+      { ...call, mcp_seq: 3, seq: 8, game_seq: 9, response_seq: 7 },
+      { type: "tool_call", player: "Bob", mcp_seq: 1, seq: 3, game_seq: 9, tool: "pass_priority", result: "{}" },
+    ],
+    decisions: [
+      { player: "Alice", snapshot_index: 0, message: "Mulligan down to 6 cards?", chosen: false, llm_event_indices: [0, 1, 3] },
+      { player: "Alice", snapshot_index: 1, message: "Play spells and abilities", chosen: false, llm_event_indices: [3, 4, 5, 6, 7, 8] },
+      { player: "Bob", snapshot_index: 2, message: "Play spells and abilities", chosen: null, llm_event_indices: [9] },
+    ],
+  };
+}
+
+describe("agent replay", () => {
+  it("links by seat and response, preserves multiple calls and never reveals a later board early", () => {
+    const later = { ...call, mcp_seq: 4, game_seq: 7 };
+    const unlinked = { ...call, mcp_seq: 5, response_seq: undefined };
+    const merged = mergeLlmEvents([
+      response, { ...response, player: "Bob" }, call, { ...call, mcp_seq: 3 }, later, unlinked,
+    ]);
+    expect(merged[0].toolResults.map(e => e.mcp_seq)).toEqual([2, 3]);
+    expect(merged[0].maxGameSeq).toBe(5);
+    expect(merged[1].toolResults).toEqual([]);
+    expect(merged[2].maxGameSeq).toBe(7);
+    expect(merged[2].toolResults).toEqual([later]);
+    expect(merged[3].toolResults).toEqual([unlinked]);
+    const wrong = mergeLlmEvents([response, { ...call, response_seq: 9 }]);
+    expect(wrong[0].toolResults).toEqual([]);
+    const separate = mergeLlmEvents([response, unlinked]);
+    expect(separate[0].toolResults).toEqual([]);
+  });
+
+  it("keeps the answer with its original prompt and excludes rejected attempts", () => {
+    const game = gameFixture();
+    const byCall = indexDecisions(game.llm_events, game.decisions);
+    expect(byCall[3]).toBe(game.decisions[0]);
+    expect(byCall[8]).toBe(game.decisions[1]);
+    const retry = indexDecisions([game.llm_events[0], call, call], [{ llm_event_indices: [0, 1, 2] }]);
+    expect(Object.keys(retry)).toEqual(["2"]);
+  });
+
+  it.each(["dynamic", "prerendered"])("shows the same decision trace in the %s viewer", (mode) => {
+    const game = gameFixture();
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    if (mode === "prerendered") {
+      // Hydrate the same viewer skeleton the static page supplies. It omits llm_events.
+      const skeleton = document.createElement("div");
+      const viewer = window.GameViewer.create(skeleton, gameFixture());
+      root.innerHTML = skeleton.innerHTML;
+      viewer.destroy();
+      const actionList = root.querySelector("#action-list");
+      actionList.dataset.prerendered = "";
+      actionList.innerHTML = prerenderTimeline(game).entries.join("");
+      game.llm_events = [];
+    }
+    const viewer = window.GameViewer.create(root, game);
+    try {
+      const trace = () => root.querySelector(".decision-prompt").textContent;
+      expect(trace()).toContain("Reasoning summaryPlay <first> & keep.");
+      expect(trace()).toContain("Assistant<img src=x>Ready");
+      expect(trace()).toContain("850 ms · 12 tokens in · 3 tokens out");
+      expect(trace()).toContain("MCP #2 choose_action");
+      expect(trace()).not.toContain("Bob only");
+      expect(root.querySelector(".agent-event img, .agent-event first")).toBeNull();
+      viewer.goTo(1);
+      expect(trace()).toMatch(/Shell.*Context compacted.*Session restarted.*Session 2.*35 reasoning tokens.*Reasoning unavailable.*AssistantHello/);
+      expect(trace()).not.toContain("Ready");
+      viewer.goTo(2);
+      expect(trace()).toContain("Reasoning unavailable");
+      expect(trace()).not.toContain("Hello");
+      expect([...root.querySelectorAll(".decision-action-text")].map(el => el.textContent)).toEqual(["Keep hand", "Pass"]);
+    } finally {
+      viewer.destroy();
+      root.remove();
+    }
+  });
+});

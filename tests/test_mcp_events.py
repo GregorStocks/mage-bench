@@ -51,7 +51,7 @@ def test_identical_native_ids_on_two_seats_and_one_response_across_two_decisions
     for seat, player in enumerate(["Alice", "Bob"]):
         _write(
             tmp_path / f"{player}_llm.jsonl",
-            _response(player),
+            {**_response(player), "model_call_ids": ["third", "first", "second"]},
             {"type": "tool_call", "player": player, "tool": "choose_action", "result": "pilot copy"},
         )
         _write(
@@ -95,6 +95,9 @@ def test_identical_native_ids_on_two_seats_and_one_response_across_two_decisions
     assert len(events) == 10
     assert "private card reference" not in json.dumps(events)
     assert "pilot copy" not in json.dumps(events)
+    for player in ("Alice", "Bob"):
+        assert [e["model_call_index"] for e in events if e["player"] == player and "response_seq" in e] == [1, 2, 0]
+    assert "model_call_id" not in json.dumps(events)
     snapshots = [{"seq": seq} for seq in [5, 6, 10, 11]]
     decisions = build_decisions(snapshots, [], events, HARNESS_EPOCH)
     assert [d.action_seq for d in decisions] == [5, 6, 10, 11]
@@ -172,6 +175,46 @@ def test_runner_log_cannot_substitute_for_missing_bridge_log(tmp_path):
     _write(tmp_path / "Alice_llm.jsonl", _response("Alice"))
     with pytest.raises(ValueError, match="expected one MCP log"):
         read_llm_events(tmp_path, seats=["Alice"])
+
+
+@pytest.mark.parametrize(
+    ("change", "error"),
+    [
+        ({"game_id": "different"}, "another game or seat"),
+        ({"seat": 1}, "another game or seat"),
+        ({"model_call_ids": ["unrelated"]}, "Unknown model call"),
+    ],
+)
+def test_native_identity_must_agree_with_the_bridge(tmp_path, change, error):
+    _write(tmp_path / "Alice_llm.jsonl", {**_response("Alice"), "game_id": "duel", "seat": 0, **change})
+    _write(tmp_path / "seat-0-mcp.jsonl", _call(1, 5, response_seq=42, model_call_id="actual"))
+    with pytest.raises(ValueError, match=error):
+        read_llm_events(tmp_path, seats=["Alice"])
+
+
+def test_decision_keeps_work_before_dispatch_in_order_without_model_call_ids(tmp_path):
+    _write(
+        tmp_path / "Alice_llm.jsonl",
+        {**_response("Alice"), "seq": 1, "reasoning": "Check mana."},
+        {**_response("Alice"), "seq": 2, "ts": "2026-01-01T08:00:01.200Z"},
+        {
+            "player": "Alice",
+            "seq": 3,
+            "type": "agent_activity",
+            "activity": "shell",
+            "ts": "2026-01-01T08:00:01.300Z",
+        },
+    )
+    _write(
+        tmp_path / "seat-0-mcp.jsonl",
+        _call(1, 5),
+        _call(2, 7, response_seq=2, tool="choose_action", args={"choice": "no"}, result={"success": True}),
+    )
+    events, *_ = read_llm_events(tmp_path, seats=["Alice"])
+    (decision,) = build_decisions([{"seq": 5}], [], events, HARNESS_EPOCH)
+    assert decision.llm_event_indices == [0, 1, 2, 3, 4]
+    assert events[4]["response_seq"] == events[2]["seq"]
+    assert all(e["game_seq"] == 5 for e in events[:4])
 
 
 def test_partial_batch_advances_to_a_new_prompt_without_stealing_its_answer(tmp_path):

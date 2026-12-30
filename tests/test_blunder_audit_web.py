@@ -117,6 +117,10 @@ class TestStaticFiles:
         assert resp.status == 200
         body = resp.read().decode()
         assert "GameViewer" in body
+        assert "agent-trace.js" in body
+        trace = urlopen(f"http://127.0.0.1:{server_port}/agent-trace.js", timeout=5)
+        assert "javascript" in trace.headers["Content-Type"]
+        assert "export function agentTraceHtml" in trace.read().decode()
 
     def test_serves_game_viewer_css(self, server_port: int) -> None:
         resp = urlopen(f"http://127.0.0.1:{server_port}/game-viewer.css", timeout=5)

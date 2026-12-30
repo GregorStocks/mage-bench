@@ -345,6 +345,7 @@ export interface LlmEvent {
   type:
     | "game_start"
     | "llm_response"
+    | "agent_activity"
     | "tool_call"
     | "stall"
     | "context_reset"
@@ -357,8 +358,31 @@ export interface LlmEvent {
   game_seq?: number;
   model?: string;
   available_tools?: string[];
+  /**
+   * Assistant message text (the historical v9 name for message.content).
+   */
   reasoning?: string | null;
+  /**
+   * Provider-emitted reasoning text, separate from assistant messages and summaries.
+   */
   thinking?: string | null;
+  /**
+   * Summary explicitly emitted by the agent or provider.
+   */
+  reasoning_summary?: string;
+  /**
+   * Visibility of reasoning for this response. Emitted text may also have a summary.
+   */
+  reasoning_status?: "emitted" | "summary" | "unavailable";
+  /**
+   * Session ordinal within this player's game. Native identifiers stay private.
+   */
+  agent_session?: number;
+  /**
+   * Agent turn ordinal within a session, independent of the Magic turn.
+   */
+  agent_turn?: number;
+  activity?: "shell" | "tool" | "subagent" | "compaction" | "restart";
   tool_calls?: unknown;
   usage?: LlmUsage;
   cost_usd?: number;
@@ -375,6 +399,10 @@ export interface LlmEvent {
    * The seq of the same player's llm_response that issued this call, when available.
    */
   response_seq?: number;
+  /**
+   * Zero-based index within a multi-call response, matched by native call ID.
+   */
+  model_call_index?: number;
   latency_ms?: number;
   turns_without_progress?: number;
   last_tools?: string[];

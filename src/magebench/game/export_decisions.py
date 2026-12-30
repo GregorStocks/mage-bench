@@ -1,6 +1,7 @@
 """Decision construction helpers for game export construction."""
 
 import json
+from bisect import insort
 
 from magebench.game.game_export_types import (
     Choice,
@@ -352,6 +353,7 @@ def build_decisions(
         for i, event in enumerate(llm_events)
         if event["type"] == "llm_response" and "seq" in event
     }
+    linked_responses = {(event["player"], event["response_seq"]) for event in llm_events if "response_seq" in event}
     snapshot_indices = {snap["seq"]: i for i, snap in enumerate(snapshots) if "seq" in snap}
     decisions: list[Decision] = []
 
@@ -385,14 +387,20 @@ def build_decisions(
                 continue
 
             if bridge:
+                # Preserve intervening work without assigning a different call's
+                # response by proximity. One response can span several decisions.
+                if ev["type"] in ("agent_activity", "context_trim", "context_reset") or (
+                    ev["type"] == "llm_response" and (player, ev["seq"]) not in linked_responses
+                ):
+                    llm_event_indices.append(j)
                 if ev["type"] != "tool_call":
                     continue
-                # A response can issue several tools, even spanning prompts.
-                # Only the identified response belongs to these calls.
                 if "response_seq" in ev:
                     response_idx = responses[player, ev["response_seq"]]
                     if response_idx not in llm_event_indices:
-                        llm_event_indices.append(response_idx)
+                        # Work may have occurred between emission and dispatch.
+                        # Keep the source first even for a multi-prompt response.
+                        insort(llm_event_indices, response_idx, lo=1)
                 llm_event_indices.append(j)
                 if ev["tool"] != "choose_action":
                     if _is_decision_source(ev) and ev["game_seq"] != action_seq:

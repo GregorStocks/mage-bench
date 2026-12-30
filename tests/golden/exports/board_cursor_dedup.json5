@@ -1326,9 +1326,13 @@
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 1,
       "cost_usd": 0.0,
+      "game_seq": 1,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 3,
       "tool_calls": [
         {
@@ -1496,10 +1500,13 @@
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 2,
       "cost_usd": 0.0,
       "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 5,
       "tool_calls": [
         {
@@ -1587,10 +1594,13 @@
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 3,
       "cost_usd": 0.0,
       "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 7,
       "tool_calls": [
         {
@@ -1895,10 +1905,13 @@
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 4,
       "cost_usd": 0.0,
       "game_seq": 13,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 9,
       "tool_calls": [
         {
@@ -2151,10 +2164,13 @@
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 5,
       "cost_usd": 0.0,
       "game_seq": 19,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 11,
       "tool_calls": [
         {
@@ -2301,10 +2317,13 @@
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 6,
       "cost_usd": 0.0,
       "game_seq": 23,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 13,
       "tool_calls": [
         {
@@ -2613,10 +2632,13 @@
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 7,
       "cost_usd": 0.0,
       "game_seq": 29,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 15,
       "tool_calls": [
         {
@@ -2667,10 +2689,13 @@
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 8,
       "cost_usd": 0.0,
       "game_seq": 29,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 17,
       "tool_calls": [
         {

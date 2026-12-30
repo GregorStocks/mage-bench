@@ -60,7 +60,7 @@ Use an `external` entry in the benchmark config's `players` array. This example 
 
 The runner executes the argument list directly, with stdin closed. Use a trusted config and executable.
 This process runs as your local user and can use the host filesystem and network. It has no container isolation.
-The runner creates an empty temporary working directory, sets it as `HOME`, passes through `PATH` and provides four assignment variables.
+The runner creates an empty temporary working directory, sets it as `HOME`, passes through `PATH` and provides these assignment variables.
 
 | Variable | Value |
 | --- | --- |
@@ -68,6 +68,7 @@ The runner creates an empty temporary working directory, sets it as `HOME`, pass
 | `MAGEBENCH_GAME_OBJECTIVE` | Instructions for this player |
 | `MAGEBENCH_SEAT_ENDPOINT` | Private URL for one seat in one game |
 | `MAGEBENCH_GAME_TOOLS` | JSON array of allowed MCP tool names |
+| `MAGEBENCH_TRACE_FD` | Write-only file descriptor for optional [native events](#send-native-events) |
 
 Keep credentials out of command arguments and output. The runner saves the config and combines stdout and stderr in `<name>_external.log`.
 It removes the working directory when the process group closes. The pilot runs separately with its own prompt, provider configuration, context and recovery policy.
@@ -84,6 +85,49 @@ Reading the board and retrying an invalid choice leave the same clock running. W
 The table deadline and XMage match clocks apply independently. After a completed game the players share up to 150 seconds to flush their logs and exit.
 
 See [the scripted CLI](../tests/fixtures/seat_client.py) and run `make test-golden K=seat_runtime` for a complete offline duel and failure cases.
+
+### Send native events
+
+A trusted adapter can read its agent's supported event stream or session log
+and write one UTF-8 JSON object per line to `MAGEBENCH_TRACE_FD`. Flush each
+line and keep the descriptor out of child tools. Leave the stream empty when
+the agent exposes no trace. The runner never scans terminal output or files
+in the agent's workspace. The bridge still records every game call.
+
+For example, an adapter for a scripted player can report a shell invocation
+and a response that requests two game tools in the same agent turn.
+
+```jsonl
+{"type":"shell","session_id":"s1","turn_id":"t1","ts":"2026-12-01T09:00:00Z","native":{"command":"./plan"},"public":{"latency_ms":42}}
+{"type":"llm_response","session_id":"s1","turn_id":"t1","ts":"2026-12-01T09:00:01Z","native":{"id":"r1","summary":"Keep the hand."},"model_call_ids":["a","b"],"public":{"reasoning_summary":"Keep the hand.","usage":{"completion_tokens":12}}}
+```
+
+- Give each event its native timestamp with an offset. Include session and
+  turn IDs as nonempty strings when available. The runner owns game and seat
+  identity. The export assigns each session a per-seat number and each
+  agent turn a number within that session.
+- For a game tool, send `_meta.response_seq` equal to the one-based **line
+  number** of the issuing response, counting all events from the start of
+  this game. Include `_meta.model_call_id` for the individual call. The two
+  tools above both use `response_seq: 2` with IDs `a` and `b`. Order
+  `model_call_ids` as emitted. Use an empty list for a response with no calls.
+  If the agent exposes no individual call IDs, omit both ID fields and
+  link the response by its line number alone.
+  Keep counting across `compaction` and `restart`. The public call links to
+  the exported per-player response sequence and uses a zero-based
+  `model_call_index` for multi-call responses.
+- Supply a credential-free `native` object and an explicit `public` object,
+  which may be empty. Only `llm_response` can publish `assistant_text`,
+  `reasoning_text` or `reasoning_summary`. Approve only game text that the
+  integration permits sharing. Keep commands, files, private prompts, tool
+  results and subagent transcripts out of these text fields.
+- `shell`, `tool`, `subagent`, `compaction` and `restart` expose just their
+  category and metrics. All events may include nonnegative integer
+  `latency_ms` and `usage` counts for `prompt_tokens`, `completion_tokens`,
+  `cached_tokens` or `reasoning_tokens`. Omit unavailable metrics.
+- Strip credentials before writing. The collector also removes known auth
+  fields and redacts the seat URL. An invalid record fails the run.
+  [Logging](logging.md#what-replay-can-show) describes the public fields.
 
 ## Start a service
 

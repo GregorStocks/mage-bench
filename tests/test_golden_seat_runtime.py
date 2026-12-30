@@ -11,6 +11,7 @@ import pytest
 from magebench.analysis.blunder.blunder_analysis import build_decision_prompt
 from magebench.analysis.blunder.blunder_context import actions_by_turn, game_overview
 from magebench.game.export_game import build_export
+from magebench.game.game_export_types import game_export_to_jsonable
 from magebench.game.game_log import merge_game_log
 from magebench.orchestration import batch_coordination
 from magebench.orchestration.config import Config, ExternalPlayer, PilotPlayer, ReplayPlayer, SleepwalkerPlayer
@@ -157,6 +158,33 @@ def test_seat_runtime_mixed(duel):
 
     pilot_rows, pilot_game = _export_duel(mixed, a, b)
     direct_rows, direct_game = _export_duel(replayed, a, b)
+    assert "private-signature" in json.dumps(trace)
+    external_trace = (replayed.game_dir / f"{a}_llm_trace.jsonl").read_text()
+    assert "private-command" in external_trace and "private-auth" not in external_trace
+    for game in (pilot_game, direct_game):
+        assert "private-" not in json.dumps(game_export_to_jsonable(game))
+        keep = next(e for e in game.llm_events if e.type == "llm_response" and e.reasoning == "Keep.")
+        assert keep.reasoning_status == "unavailable"
+        assert keep.player == a
+    pilot_choice = next(e for e in pilot_game.llm_events if e.type == "llm_response" and e.agent_turn == 2)
+    assert pilot_choice.thinking == "We have lethal."
+    assert pilot_choice.reasoning_status == "emitted"
+    assert pilot_choice.reasoning_summary == "Choose to play first."
+    assert pilot_choice.latency_ms >= 0
+    opening = [direct_game.llm_events[i] for i in direct_game.decisions[0].llm_event_indices]
+    (response,) = [e for e in opening if e.type == "llm_response"]
+    assert response.reasoning_status == "summary" and response.reasoning_summary == pilot_choice.reasoning_summary
+    assert response.usage.completion_tokens == 12 and response.usage.prompt_tokens is None
+    assert [e.model_call_index for e in opening if e.type == "tool_call" and e.response_seq == response.seq] == [0, 1]
+    assert [(e.activity, e.agent_session) for e in direct_game.llm_events if e.type == "agent_activity"] == [
+        ("shell", 1),
+        ("subagent", 1),
+        ("compaction", 1),
+        ("restart", 2),
+    ]
+    mulligan = [direct_game.llm_events[i] for i in direct_game.decisions[1].llm_event_indices]
+    assert [e.activity for e in mulligan if e.type == "agent_activity"] == ["subagent", "compaction", "restart"]
+    assert keep.agent_session == 2
     assert {row["rpc_id"] for row in direct_rows} == {1}
     for pilot, external, received, native in zip(pilot_rows[1:], direct_rows[1:], direct, calls, strict=True):
         assert pilot["model_call_id"] == native["call_id"]

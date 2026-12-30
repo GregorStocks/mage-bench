@@ -9,6 +9,7 @@
 
 import type { GameExportV9, LlmEvent, Decision, Annotation } from '../types/game-export';
 import {
+  type MergedLlmEvent,
   chosenDisplayText,
   decodeHtmlEntitiesOnce,
   escapeHtml,
@@ -16,6 +17,7 @@ import {
   formatToolArgs,
   tryFormatJson,
 } from '../scripts/game-log-helpers';
+import { agentTraceHtml, indexDecisions, mergeLlmEvents } from '../scripts/agent-trace.js';
 
 // ── Constants ──
 
@@ -72,92 +74,6 @@ function computePlayerTurnNumbers(snapshots: GameExportV9['snapshots']): (number
     result[i] = ap ? (counts[ap] || 0) : null;
   }
   return result;
-}
-
-// ── LLM event processing ──
-
-interface MergedLlmEvent {
-  type: string;
-  ts: string;
-  game_seq: number;
-  /** Max game_seq across all events in the merged block.  Used for
-   *  firstSnap computation so tool results don't appear too early. */
-  maxGameSeq: number;
-  player: string;
-  reasoning?: string | null;
-  thinking?: string | null;
-  tool_calls?: unknown;
-  cost_usd?: number;
-  toolResults?: LlmEvent[];
-  // Metadata events
-  turns_without_progress?: number;
-  error_type?: string;
-  error_message?: string;
-  reason?: string;
-  message?: string;
-}
-
-function mergeLlmEvents(events: LlmEvent[]): MergedLlmEvent[] {
-  const merged: MergedLlmEvent[] = [];
-  let i = 0;
-  while (i < events.length) {
-    const e = events[i];
-    if (e.type === 'llm_response') {
-      const toolResults: LlmEvent[] = [];
-      let j = i + 1;
-      while (j < events.length && events[j].type === 'tool_call' && events[j].player === e.player) {
-        toolResults.push(events[j]);
-        j++;
-      }
-      const mergedSeq = e.game_seq || (toolResults.length > 0 ? toolResults[0].game_seq : 0) || 0;
-      // Max game_seq across all events so the block doesn't appear before
-      // its tool results would be individually visible.
-      let maxSeq = mergedSeq;
-      for (const tr of toolResults) {
-        if ((tr.game_seq || 0) > maxSeq) maxSeq = tr.game_seq || 0;
-      }
-      merged.push({
-        type: 'llm_merged',
-        ts: e.ts || '',
-        game_seq: mergedSeq,
-        maxGameSeq: maxSeq,
-        player: e.player,
-        reasoning: e.reasoning,
-        thinking: e.thinking,
-        tool_calls: e.tool_calls,
-        cost_usd: e.cost_usd,
-        toolResults,
-      });
-      i = j;
-    } else if (e.type === 'tool_call') {
-      const seq = e.game_seq || 0;
-      merged.push({
-        type: 'llm_merged',
-        ts: e.ts || '',
-        game_seq: seq,
-        maxGameSeq: seq,
-        player: e.player,
-        toolResults: [e],
-      });
-      i++;
-    } else {
-      const seq = e.game_seq || 0;
-      merged.push({
-        type: e.type,
-        ts: e.ts || '',
-        game_seq: seq,
-        maxGameSeq: seq,
-        player: e.player,
-        turns_without_progress: e.turns_without_progress,
-        error_type: e.error_type,
-        error_message: e.error_message,
-        reason: e.reason,
-        message: (e as unknown as Record<string, unknown>).message as string | undefined,
-      });
-      i++;
-    }
-  }
-  return merged;
 }
 
 // ── HTML rendering ──
@@ -249,42 +165,22 @@ function renderLlmEventHtml(
 ): string | null {
   const type = event.type;
 
+  const trace = agentTraceHtml(event, escapeHtml);
+  if (trace) {
+    const cls = 'llm-event llm-thought ' + playerColorClass(event.player, playerColorMap);
+    let html = '<div class="' + cls + '">' + playerSpan(event.player, playerColorMap) + trace;
+    for (const tc of event.toolResults ?? []) {
+      const result = renderToolResultHtml(tc, llmEventIndexToDecision, playerColorMap);
+      if (result) html += result;
+    }
+    return html + '</div>';
+  }
+
   if (type === 'llm_merged') {
-    const hasReasoning = event.reasoning && event.reasoning.trim();
-    const hasThinking = event.thinking && event.thinking.trim();
-    const hasToolResults = event.toolResults && event.toolResults.length > 0;
-
-    if (hasReasoning || hasThinking) {
-      let html = '<div>';
-      html += '<span class="thinking-badge">thinking</span>';
-      html += playerSpan(event.player, playerColorMap);
-      html += '</div>';
-
-      if (hasThinking) {
-        html += '<details class="llm-thinking-block">';
-        html += '<summary>Thinking (' + event.thinking!.length + ' chars)</summary>';
-        html += '<pre class="llm-thinking-text">' + escapeHtml(event.thinking!) + '</pre>';
-        html += '</details>';
-      }
-
-      if (hasReasoning) {
-        html += '<div class="llm-reasoning">' + escapeHtml(event.reasoning!) + '</div>';
-      }
-
-      if (hasToolResults) {
-        for (const tc of event.toolResults!) {
-          const tcHtml = renderToolResultHtml(tc, llmEventIndexToDecision, playerColorMap);
-          if (tcHtml) html += tcHtml;
-        }
-      }
-
-      // Wrap in outer div with classes
-      const cls = 'llm-event llm-thought ' + playerColorClass(event.player, playerColorMap);
-      return '<div class="' + cls + '">' + html + '</div>';
-    } else if (hasToolResults) {
+    if (event.toolResults?.length) {
       let innerHtml = playerSpan(event.player, playerColorMap);
       let hasVisible = false;
-      for (const tc of event.toolResults!) {
+      for (const tc of event.toolResults) {
         const tcHtml = renderToolResultHtml(tc, llmEventIndexToDecision, playerColorMap);
         if (tcHtml) {
           innerHtml += tcHtml;
@@ -296,8 +192,6 @@ function renderLlmEventHtml(
     }
     return null;
   }
-
-  if (type === 'context_trim') return null;
 
   if (type === 'system_message') {
     return '<div class="llm-event llm-system-message">'
@@ -313,8 +207,6 @@ function renderLlmEventHtml(
     metaText = event.player + ' stalled (' + (event.turns_without_progress || 0) + ' turns without progress)';
   } else if (type === 'llm_error') {
     metaText = event.player + ' error: ' + (event.error_type || '') + ' ' + (event.error_message || '');
-  } else if (type === 'context_reset') {
-    metaText = event.player + ' context reset: ' + (event.reason || '');
   } else if (type === 'auto_pilot_mode') {
     metaText = event.player + ' switched to auto-pilot: ' + (event.reason || '');
   } else {
@@ -443,19 +335,8 @@ export function prerenderTimeline(game: GameExportV9): PrerenderResult {
     }
   }
 
-  // Stamp _origIdx for decision lookup
-  for (let i = 0; i < llm_events.length; i++) {
-    (llm_events[i] as unknown as Record<string, unknown>)._origIdx = i;
-  }
-
-  // Build llmEvent index → decision reverse lookup
   const decisions = game.decisions || [];
-  const llmEventIndexToDecision: Record<number, Decision> = {};
-  for (const d of decisions) {
-    for (const ei of (d.llm_event_indices || [])) {
-      llmEventIndexToDecision[ei] = d;
-    }
-  }
+  const llmEventIndexToDecision = indexDecisions(llm_events, decisions);
 
   // Per-player turn numbers
   const playerTurnNumbers = computePlayerTurnNumbers(snapshots);

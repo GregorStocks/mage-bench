@@ -60,6 +60,8 @@ For pending actions, compare the bridge's `content[0].text` with the pilot promp
 
 When comparing a standalone client to a pilot, match the actual tool arguments in the pilot log. The pilot sends the last `board_cursor` on subsequent `pass_priority` and `get_action_choices` calls. Omitting it can change both the text and structured board on a repeated decision. See `tests/test_golden_seat_runtime.py` for a complete offline comparison.
 
+For trace changes, run `make test-golden K=seat_runtime` and check the **Agent trace** panel on a prerendered replay too. The static page strips `llm_events` from its inline game data. A passing test with the full export alone can miss broken links on the website. When previewing a pre-annotation fixture locally, supply the published game's `annotations` array (empty for an unannotated test game).
+
 ## Script Design
 
 Use the standard mulligan preamble:

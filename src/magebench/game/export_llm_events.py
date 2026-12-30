@@ -11,8 +11,10 @@ from magebench.game.game_log import GAME_LOG_TZ
 _LLM_EVENT_TYPES = {
     "game_start",
     "llm_response",
+    "agent_activity",
     "stall",
     "context_reset",
+    "context_trim",
     "llm_error",
     "auto_pilot_mode",
 }
@@ -94,10 +96,11 @@ def _export_mcp_call(raw: dict, location: str) -> dict:
         if type(raw["response_seq"]) is not int or raw["response_seq"] < 1:
             raise ValueError(f"{location}: invalid native response id")
         event["response_seq"] = raw["response_seq"]
+        event["_model_call_id"] = raw.get("model_call_id")
     return event
 
 
-def _read_mcp_calls(game_dir: Path, seats: list[str]) -> list[dict]:
+def _read_mcp_calls(game_dir: Path, seats: list[str]) -> tuple[list[dict], str | None]:
     """The bridge is authoritative for game tools, even when a runner produced no log."""
     calls: list[dict] = []
     game_ids: set[str] = set()
@@ -134,7 +137,7 @@ def _read_mcp_calls(game_dir: Path, seats: list[str]) -> list[dict]:
             raise ValueError(f"{path}: gap in MCP call sequence")
     if len(game_ids) > 1:
         raise ValueError(f"{game_dir}: MCP calls belong to different games")
-    return calls
+    return calls, next(iter(game_ids), None)
 
 
 def _order_events(events: list[dict]) -> list[dict]:
@@ -151,26 +154,39 @@ def _order_events(events: list[dict]) -> list[dict]:
         native = sorted((e for e in timeline if e["type"] != "tool_call"), key=lambda e: e["seq"])
         stream = merge(native, calls, key=lambda e: datetime.fromisoformat(e.get("_started_at", e["ts"])))
         responses: dict[int, int] = {}
+        model_calls: dict[int, list[str]] = {}
         position = 0
         for seq, event in enumerate(stream, 1):
             if event["type"] == "llm_response":
                 if event["seq"] in responses:
                     raise ValueError(f"Duplicate native response for {player}: {event['seq']}")
+                if "_model_call_ids" in event:
+                    model_calls[event["seq"]] = event.pop("_model_call_ids")
                 responses[event["seq"]] = seq
             event["seq"] = seq
             # Lifecycle events may have no game position of their own.
             if "game_seq" in event:
                 position = max(position, event["game_seq"])
+            elif event["type"] in ("llm_response", "agent_activity", "context_reset", "context_trim"):
+                # A native event has only seen the preceding result in its own seat.
+                event["game_seq"] = position
             ordered.append((position, player, seq, event))
 
         for call in calls:
             del call["_started_at"]
             if "response_seq" in call:
                 ref = call.pop("response_seq")
+                call_id = call.pop("_model_call_id")
                 # A bridge log is also usable without any native trace.
                 if native:
                     if ref not in responses:
                         raise ValueError(f"Missing native response for {player}: {ref}")
+                    if ref in model_calls:
+                        ids = model_calls[ref]
+                        if call_id not in ids:
+                            raise ValueError(f"Unknown model call for {player} response {ref}")
+                        if len(ids) > 1:
+                            call["model_call_index"] = ids.index(call_id)
                     call["response_seq"] = responses[ref]
     return [event for _, _, _, event in sorted(ordered)]
 
@@ -192,7 +208,7 @@ def read_llm_events(
     {player_name: available_tools}, {player_name: (ok_count, failed_count)},
     {player_name: thinking_time_secs}).
     """
-    events = _read_mcp_calls(game_dir, seats)
+    events, game_id = _read_mcp_calls(game_dir, seats)
     player_costs: dict[str, float] = {}
     player_tools: dict[str, list[str]] = {}
 
@@ -205,8 +221,12 @@ def read_llm_events(
 
             event_type = raw["type"]
             player = raw["player"]
-            if player not in seats:
-                raise ValueError(f"{path}: unknown agent {player}")
+            if player not in seats or path.name != f"{player}_llm.jsonl":
+                raise ValueError(f"{path}: unexpected agent {player}")
+            if ("game_id" in raw or "seat" in raw) and (
+                raw["game_id"] != game_id or raw["seat"] != seats.index(player)
+            ):
+                raise ValueError(f"{path}: native event belongs to another game or seat")
 
             if event_type == "game_end" and "total_cost_usd" in raw:
                 player_costs[player] = raw["total_cost_usd"]
@@ -228,6 +248,17 @@ def read_llm_events(
 
             game_seq = raw.get("game_seq")
 
+            if event_type in ("llm_response", "agent_activity"):
+                for key in ("agent_session", "agent_turn", "latency_ms"):
+                    if key in raw:
+                        exported[key] = raw[key]
+                if "usage" in raw:
+                    exported["usage"] = {
+                        key: raw["usage"][key]
+                        for key in ("prompt_tokens", "completion_tokens", "cached_tokens", "reasoning_tokens")
+                        if key in raw["usage"]
+                    }
+
             if event_type == "game_start":
                 model = raw.get("model")
                 if model is not None:
@@ -237,22 +268,24 @@ def read_llm_events(
                     exported["available_tools"] = available_tools
             elif event_type == "llm_response":
                 exported["reasoning"] = raw.get("reasoning")
+                if "model_call_ids" in raw:
+                    exported["_model_call_ids"] = raw["model_call_ids"]
+                exported["reasoning_status"] = "unavailable"
+                if raw.get("reasoning_summary"):
+                    exported["reasoning_summary"] = raw["reasoning_summary"]
+                    exported["reasoning_status"] = "summary"
                 if raw.get("thinking"):
                     exported["thinking"] = raw["thinking"]
+                    exported["reasoning_status"] = "emitted"
                 if raw.get("tool_calls"):
                     exported["tool_calls"] = raw["tool_calls"]
-                usage = raw.get("usage")
-                if usage:
-                    exported["usage"] = {
-                        "prompt_tokens": usage.get("prompt_tokens", 0),
-                        "completion_tokens": usage.get("completion_tokens", 0),
-                    }
-                    if usage.get("cached_tokens"):
-                        exported["usage"]["cached_tokens"] = usage["cached_tokens"]
-                    if usage.get("reasoning_tokens"):
-                        exported["usage"]["reasoning_tokens"] = usage["reasoning_tokens"]
                 if "cost_usd" in raw:
                     exported["cost_usd"] = raw["cost_usd"]
+            elif event_type == "agent_activity":
+                exported["activity"] = raw["activity"]
+            elif event_type == "context_trim":
+                exported["messages_before"] = raw["messages_before"]
+                exported["messages_after"] = raw["messages_after"]
             elif event_type == "stall":
                 exported["turns_without_progress"] = raw.get("turns_without_progress", 0)
                 last_tools = raw.get("last_tools")

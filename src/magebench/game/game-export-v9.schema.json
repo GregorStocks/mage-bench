@@ -511,6 +511,7 @@
           "enum": [
             "game_start",
             "llm_response",
+            "agent_activity",
             "tool_call",
             "stall",
             "context_reset",
@@ -533,16 +534,41 @@
           }
         },
         "reasoning": {
+          "description": "Assistant message text (the historical v9 name for message.content).",
           "type": [
             "string",
             "null"
           ]
         },
         "thinking": {
+          "description": "Provider-emitted reasoning text, separate from assistant messages and summaries.",
           "type": [
             "string",
             "null"
           ]
+        },
+        "reasoning_summary": {
+          "type": "string",
+          "description": "Summary explicitly emitted by the agent or provider."
+        },
+        "reasoning_status": {
+          "type": "string",
+          "enum": ["emitted", "summary", "unavailable"],
+          "description": "Visibility of reasoning for this response. Emitted text may also have a summary."
+        },
+        "agent_session": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Session ordinal within this player's game. Native identifiers stay private."
+        },
+        "agent_turn": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Agent turn ordinal within a session, independent of the Magic turn."
+        },
+        "activity": {
+          "type": "string",
+          "enum": ["shell", "tool", "subagent", "compaction", "restart"]
         },
         "tool_calls": {},
         "usage": {
@@ -569,6 +595,11 @@
           "type": "integer",
           "minimum": 1,
           "description": "The seq of the same player's llm_response that issued this call, when available."
+        },
+        "model_call_index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Zero-based index within a multi-call response, matched by native call ID."
         },
         "latency_ms": {
           "type": "integer"

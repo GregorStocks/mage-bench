@@ -25,7 +25,7 @@ from magebench.common.llm_cost import (
 from magebench.common.log import get_logger, log_error, setup_logging
 from magebench.game.game_log import GameLogWriter
 from magebench.pilot.auto_pass import auto_pass_loop
-from magebench.pilot.bridge_transport import connect_to_seat
+from magebench.pilot.bridge_transport import SEAT_ENDPOINT, connect_to_seat
 from magebench.pilot.pilot_bridge import (
     ToolExecutionError,
     ToolResult,
@@ -466,6 +466,27 @@ async def _prefetch_first_action(session: ClientSession) -> str:
     return build_initial_message(result.data)
 
 
+def _reasoning_fields(message: object) -> dict[str, str]:
+    """Keep provider text and summaries distinct. Encrypted blocks and signatures stay local."""
+    details = getattr(message, "reasoning_details", None)
+    if details:
+        # OpenRouter can also flatten these blocks into message.reasoning.
+        # That loses the distinction between a summary and emitted text.
+        fields = {}
+        for kind, key, field in (
+            ("reasoning.text", "text", "thinking"),
+            ("reasoning.summary", "summary", "reasoning_summary"),
+        ):
+            parts = [block[key] for block in details if block["type"] == kind and block[key]]
+            if parts:
+                fields[field] = "\n".join(parts)
+        return fields
+    # Other Chat Completions providers expose a plain text field.
+    texts = [getattr(message, key, None) for key in ("reasoning_content", "reasoning")]
+    parts = list(dict.fromkeys(text for text in texts if text))
+    return {"thinking": "\n".join(parts)} if parts else {}
+
+
 async def run_pilot_loop(
     session: ClientSession,
     client: AsyncOpenAI,
@@ -489,6 +510,9 @@ async def run_pilot_loop(
         _record_tool_execution_failure(exc, username, game_dir, game_log)
         raise
     state = PilotLoopState(history=[{"role": "user", "content": initial_message}])
+    agent_turn = 0
+    if game_log:
+        state.cumulative_cost = game_log.last_cumulative_cost_usd()
     model_price = get_model_price(model, prices)
     game_start = time.monotonic()
 
@@ -522,10 +546,22 @@ async def run_pilot_loop(
                 extra_body["provider"] = provider_cfg
             if extra_body:
                 create_kwargs["extra_body"] = extra_body
+            agent_turn += 1
+            started = time.monotonic_ns()
             response = await asyncio.wait_for(
                 client.chat.completions.create(**create_kwargs),
                 timeout=LLM_REQUEST_TIMEOUT_SECS,
             )
+            latency_ms = (time.monotonic_ns() - started) // 1_000_000
+            if trace_log:
+                trace_log.emit(
+                    "llm_call",
+                    agent_session=trace_log.session,
+                    agent_turn=agent_turn,
+                    latency_ms=latency_ms,
+                    request=create_kwargs,
+                    response=response.model_dump(),
+                )
             state.consecutive_timeouts = 0
             if not response.choices:
                 state.consecutive_empty_choices += 1
@@ -553,16 +589,6 @@ async def run_pilot_loop(
                 continue
             state.consecutive_empty_choices = 0
             choice = response.choices[0]
-            if _handle_truncated_response(state, choice, response, game_log):
-                continue
-
-            if trace_log:
-                trace_log.emit(
-                    "llm_call",
-                    request=create_kwargs,
-                    response=response.model_dump(),
-                )
-
             call_cost = 0.0
             if response.usage and model_price is not None:
                 input_cost = (response.usage.prompt_tokens or 0) * model_price[0] / 1_000_000
@@ -574,11 +600,16 @@ async def run_pilot_loop(
 
             response_seq = None
             if game_log:
-                llm_event = {"reasoning": choice.message.content}
-                thinking = getattr(choice.message, "reasoning_content", None)
-                if thinking:
-                    llm_event["thinking"] = thinking
+                llm_event: dict = {
+                    "agent_session": game_log.session,
+                    "agent_turn": agent_turn,
+                    "latency_ms": latency_ms,
+                    "reasoning": choice.message.content,
+                    "model_call_ids": [],
+                    **_reasoning_fields(choice.message),
+                }
                 if choice.message.tool_calls:
+                    llm_event["model_call_ids"] = [call.id for call in choice.message.tool_calls]
                     llm_event["tool_calls"] = [
                         {
                             "name": tool_call.function.name,
@@ -618,6 +649,9 @@ async def run_pilot_loop(
                 if state.last_game_seq is not None:
                     llm_event["game_seq"] = state.last_game_seq
                 response_seq = game_log.emit("llm_response", **llm_event)
+
+            if _handle_truncated_response(state, choice, response, game_log):
+                continue
 
             turn_tools_called: set[str] = set()
             if choice.message.tool_calls:
@@ -772,8 +806,9 @@ async def run_pilot(
     trace_log = None
     with ExitStack() as log_stack:
         if game_dir:
-            game_log = log_stack.enter_context(GameLogWriter(game_dir, username))
-            trace_log = log_stack.enter_context(GameLogWriter(game_dir, username, suffix="llm_trace"))
+            secrets = (api_key, os.environ[SEAT_ENDPOINT])
+            game_log = log_stack.enter_context(GameLogWriter(game_dir, username, secrets=secrets))
+            trace_log = log_stack.enter_context(GameLogWriter(game_dir, username, suffix="llm_trace", secrets=secrets))
 
         try:
             async with llm_client, connect_to_seat() as session:
