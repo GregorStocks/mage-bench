@@ -171,6 +171,8 @@ Each entry in `seats` gives the requested player `name`, the warm client's serve
 An agent can list and call player tools through JSON-RPC over HTTP POST.
 There is no join, startup, administration or spectator operation on that listener.
 Drive seats concurrently because a tool may be waiting for another player's decision.
+In a duel, a final `pass_priority` reports `game_over` and the final view's `game_seq` for both players.
+The losing seat also gets `player_dead`. In multiplayer, elimination can report `player_dead` alone while opponents keep playing.
 Game end revokes the URL. Requests to a revoked URL return HTTP 410 while that bridge is running, even after it takes a new seat.
 
 For each successful `tools/call`, display `result.content[0].text` and read `result.structuredContent` for automation and logging.

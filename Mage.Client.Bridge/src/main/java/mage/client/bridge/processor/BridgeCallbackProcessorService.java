@@ -319,7 +319,13 @@ public final class BridgeCallbackProcessorService
     public void logGameState(Object data) {
         GameView gameView = extractGameView(data);
         if (gameView != null) {
-            updateLastGameView(gameView, "GAME_UPDATE");
+            // A loss can end this seat's game while two or more opponents keep playing.
+            // With fewer survivors, wait for GAME_OVER to publish the final sequence and history.
+            if (updateLastGameView(gameView, "GAME_UPDATE") && lostGame(gameView)
+                    && gameView.getPlayers().stream().filter(p -> !p.hasLost() && !p.hasLeft()).count() > 1) {
+                processorState.gameState().markPlayerDead();
+                advancePendingFlows.run();
+            }
             logger.debug("[" + username + "] Game update: turn " + gameView.getTurn()
                     + ", phase " + gameView.getPhase() + ", active player " + gameView.getActivePlayerName());
             return;
@@ -329,11 +335,19 @@ public final class BridgeCallbackProcessorService
         }
     }
 
+    private static boolean lostGame(GameView view) {
+        var player = view.getMyPlayer();
+        return player != null && player.hasLost();
+    }
+
     @Override
     public void handleGameOver(UUID gameId, Object data) {
         GameClientMessage message = (GameClientMessage) data;
         GameView gameView = Objects.requireNonNull(message.getGameView(), "GAME_OVER requires a final view");
         updateLastGameView(gameView, "handleGameOver");
+        if (lostGame(gameView)) {
+            processorState.gameState().markPlayerDead();
+        }
         processorState.gameState().clearActiveGame(gameId);
         processorState.decisionState().replacePendingAction(null);
         UUID chatId = processorState.gameState().clearCurrentChatId(gameId);
@@ -353,16 +367,7 @@ public final class BridgeCallbackProcessorService
     @Override
     public void handleChatMessage(Object data) {
         if (data instanceof ChatMessage chatMessage) {
-            if (chatMessage.getMessageType() == ChatMessage.MessageType.GAME) {
-                String message = chatMessage.getMessage();
-                if (!processorState.gameState().playerDead()
-                        && message != null
-                        && message.contains("has lost the game")
-                        && message.contains(username)) {
-                    processorState.gameState().markPlayerDead();
-                    logger.info("[" + username + "] Player death detected from game log");
-                }
-            } else if (chatMessage.getMessageType() == ChatMessage.MessageType.TALK) {
+            if (chatMessage.getMessageType() == ChatMessage.MessageType.TALK) {
                 String user = chatMessage.getUsername();
                 String message = chatMessage.getMessage();
                 if (user != null && message != null && !message.isEmpty()) {

@@ -36,6 +36,7 @@ public class PlayerView implements Serializable {
     private final boolean hasPriority;
     private final boolean timerActive;
     private final boolean hasLeft;
+    private final boolean hasLost;
     private final ManaPoolView manaPool;
     private final CardsView graveyard = new CardsView();
     private final CardsView exile = new CardsView();
@@ -84,6 +85,7 @@ public class PlayerView implements Serializable {
                 || player.getId().equals(game.getState().getChoosingPlayerId());
 
         this.hasLeft = player.hasLeft();
+        this.hasLost = player.hasLost();
         for (Card card : player.getGraveyard().getCards(game)) {
             graveyard.put(card.getId(), new CardView(card, game, CardUtil.canShowAsControlled(card, createdForPlayerId)));
         }
@@ -260,6 +262,10 @@ public class PlayerView implements Serializable {
 
     public boolean hasLeft() {
         return this.hasLeft;
+    }
+
+    public boolean hasLost() {
+        return this.hasLost;
     }
 
     public CardView getTopCard() {

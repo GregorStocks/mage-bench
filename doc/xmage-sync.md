@@ -56,6 +56,7 @@ Update the base in these instructions for the following import.
   Off-thread views use the last stable game snapshot, including the sequence captured at publication.
   Use `copyForView` for both snapshot and render copies. Ordinary simulation copies clear undo bookmarks.
   Register the game controller before publishing the DUELING table state.
+  Preserve `PlayerView.hasLost()` so the bridge can tell who lost even if game chat arrives after the final view.
 - Preserve the failed-game outcome on critical errors. Upstream can select a technical winner to advance tournaments.
   The benchmark closes the match, logs a terminal error and rejects the failed game during export and tournament scoring.
 - Keep explicit printing requirements in Arena and plain-text deck imports. A name-only entry may use the preferred printing.

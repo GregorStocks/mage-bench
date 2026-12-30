@@ -638,7 +638,7 @@ def _is_game_over(data: dict) -> bool:
     return bool(data.get("game_over") or data.get("player_dead") or data.get("stop_reason") == "game_over")
 
 
-def _run_opponent_autopass(bridge: BridgeSession) -> None:
+def _run_opponent_autopass(bridge: BridgeSession) -> dict:
     """Auto-pass for the opponent until the game ends.
 
     Uses ``pass_priority(until=end_of_turn)`` to batch-handle callbacks
@@ -654,19 +654,19 @@ def _run_opponent_autopass(bridge: BridgeSession) -> None:
     while True:
         data = bridge.execute_tool("pass_priority", {"until": "end_of_turn"}).data
         if _is_game_over(data):
-            break
+            return data
         stop_reason = data.get("stop_reason")
         if stop_reason in ("non_priority_action", "combat", "playable_cards"):
             # pass_priority can't auto-handle these; use choose_action.
             data = bridge.execute_tool("choose_action", {"choice": "no"}).data
             if _is_game_over(data):
-                break
+                return data
             # Prompts that don't accept "no" (GAME_CHOOSE_ABILITY,
             # GAME_CHOOSE_CHOICE) need an index — select the first option.
             if not data.get("success") and data.get("retryable"):
                 data = bridge.execute_tool("choose_action", {"choice": "0"}).data
                 if _is_game_over(data):
-                    break
+                    return data
 
 
 # ---------------------------------------------------------------------------
@@ -679,6 +679,7 @@ class GoldenResult:
     game: Game
     game_dir: Path
     prompt: list[dict]
+    autopass_terminal: dict | None
 
 
 def golden_request(game_dir: Path, decks: Mapping[str, str], *, player_type: str) -> dict:
@@ -736,7 +737,7 @@ def run_golden_scenario(
             if opponent in done and pilot not in done:
                 opponent.result()
             prompt_a = pilot.result(timeout=deadline - time.monotonic())
-            opponent.result(timeout=deadline - time.monotonic())
+            autopass_terminal = opponent.result(timeout=deadline - time.monotonic())
 
         with timed_phase(golden_name, "game_release"):
             scope.close()
@@ -773,7 +774,7 @@ def run_golden_scenario(
                 name_map=canonical_name_map,
             )
 
-    return GoldenResult(game, game_dir, prompt_a)
+    return GoldenResult(game, game_dir, prompt_a, autopass_terminal)
 
 
 def _write_game_meta(
