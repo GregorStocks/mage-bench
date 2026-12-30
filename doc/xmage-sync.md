@@ -66,6 +66,7 @@ Update the base in these instructions for the following import.
 - Keep the game service's loopback server startup and packaged plugin loading working without a desktop distribution.
 - Give each game worker an independent random stream. Keep seat order fixed when initial shuffling is disabled.
   Isolate simulated shuffles and rolls, including search setup on the game thread.
+  Keep MAD's node budget on each search tree, including pruned branches and triggered abilities.
   Recognize both AI worker types as simulation threads and join Monte Carlo searches before merging their trees.
 - Check the game event collector, bridge event cursors, short IDs, deterministic test decks, oracle text and hidden information.
   Assess whether any changes to priority or tool semantics require a harness epoch update.

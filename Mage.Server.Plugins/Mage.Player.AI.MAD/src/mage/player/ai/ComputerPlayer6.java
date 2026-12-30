@@ -199,6 +199,14 @@ public class ComputerPlayer6 extends ComputerPlayer {
         }
     }
 
+    boolean exceedsNodeBudget(SimulationNode2 node) {
+        int count = node.getCount();
+        if (count > MAX_SIMULATED_NODES_PER_ERROR) {
+            throw new IllegalStateException("MAD search created " + count + " nodes, exceeding " + MAX_SIMULATED_NODES_PER_ERROR);
+        }
+        return count > maxNodes;
+    }
+
     protected int addActions(SimulationNode2 node, int depth, int alpha, int beta) {
         boolean stepFinished = false;
         int val;
@@ -213,14 +221,7 @@ public class ComputerPlayer6 extends ComputerPlayer {
             logger.debug("AI game sim interrupted by timeout");
             return GameStateEvaluator2.evaluate(playerId, game).getTotalScore();
         }
-        // Condition to stop deeper simulation
-        if (SimulationNode2.nodeCount > MAX_SIMULATED_NODES_PER_ERROR) {
-            // how-to fix: make sure you are disabled debug mode by COMPUTER_DISABLE_TIMEOUT_IN_GAME_SIMULATIONS = false
-            throw new IllegalStateException("AI ERROR: too much nodes (possible actions)");
-        }
-        if (depth <= 0
-                || SimulationNode2.nodeCount > maxNodes
-                || game.checkIfGameIsOver()) {
+        if (exceedsNodeBudget(node) || depth <= 0 || game.checkIfGameIsOver()) {
             val = GameStateEvaluator2.evaluate(playerId, game).getTotalScore();
             if (logger.isTraceEnabled()) {
                 StringBuilder sb = new StringBuilder("Add Actions -- reached end state  <").append(val).append('>');
@@ -337,10 +338,7 @@ public class ComputerPlayer6 extends ComputerPlayer {
             if (alpha >= beta) {
                 break;
             }
-            if (SimulationNode2.nodeCount > MAX_SIMULATED_NODES_PER_ERROR) {
-                throw new IllegalStateException("AI ERROR: too much nodes (possible actions)");
-            }
-            if (SimulationNode2.nodeCount > maxNodes) {
+            if (exceedsNodeBudget(node)) {
                 break;
             }
             int val = addActions(child, depth - 1, alpha, beta);
@@ -415,7 +413,7 @@ public class ComputerPlayer6 extends ComputerPlayer {
                         SimulationNode2 newNode = new SimulationNode2(node, sim, depth, stackObject.getControllerId());
                         node.children.add(newNode);
                         newNode.getTargets().add(targetId);
-                        logger.trace("Sim search -- node#: " + SimulationNode2.getCount() + " for player: " + sim.getPlayer(stackObject.getControllerId()).getName());
+                        logger.trace("Sim search -- node#: " + newNode.getCount() + " for player: " + sim.getPlayer(stackObject.getControllerId()).getName());
                     }
                     return;
                 }
@@ -439,8 +437,9 @@ public class ComputerPlayer6 extends ComputerPlayer {
         // TODO: all actions added and calculated one by one,
         //  multithreading do not supported here
         // run new game simulation in parallel thread
+        SimulationNode2 searchRoot = root;
         FutureTask<Integer> task = new FutureTask<>(RandomUtil.forSimulation(
-                () -> addActions(root, maxDepth, Integer.MIN_VALUE, Integer.MAX_VALUE)));
+                () -> addActions(searchRoot, maxDepth, Integer.MIN_VALUE, Integer.MAX_VALUE)));
         threadPoolSimulations.execute(task);
         try {
             int maxSeconds = maxThinkTimeSecs;
@@ -718,10 +717,7 @@ public class ComputerPlayer6 extends ComputerPlayer {
                 if (alpha >= beta) {
                     break;
                 }
-                if (SimulationNode2.nodeCount > MAX_SIMULATED_NODES_PER_ERROR) {
-                    throw new IllegalStateException("AI ERROR: too many nodes (possible actions)");
-                }
-                if (SimulationNode2.nodeCount > maxNodes) {
+                if (exceedsNodeBudget(node)) {
                     logger.debug("Sim Prio -- reached end-state");
                     break;
                 }
@@ -730,7 +726,7 @@ public class ComputerPlayer6 extends ComputerPlayer {
 
         if (depth == maxDepth) {
             // TODO: buggy? Why it ended with depth limit 6 on one Pass action?!
-            logger.info("Sim Prio [" + depth + "] ## Ended due max actions chain depth limit (" + maxDepth + ") -- Nodes calculated: " + SimulationNode2.nodeCount);
+            logger.info("Sim Prio [" + depth + "] ## Ended due max actions chain depth limit (" + maxDepth + ") -- Nodes calculated: " + node.getCount());
         }
         if (bestNode != null) {
             node.children.clear();

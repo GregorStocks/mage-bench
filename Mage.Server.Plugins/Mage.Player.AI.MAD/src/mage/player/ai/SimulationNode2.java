@@ -5,6 +5,7 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import mage.abilities.Ability;
 import mage.game.Game;
 import mage.game.combat.Combat;
@@ -15,7 +16,9 @@ import mage.game.combat.Combat;
  */
 public class SimulationNode2 implements Serializable {
 
-    protected static int nodeCount;
+    // The game thread creates the root. Its simulation worker expands and
+    // prunes branches, all of which count against this search's budget.
+    private final AtomicInteger nodeCount;
 
     protected Game game;
     protected int gameValue; // game state hash to monitor changes
@@ -34,8 +37,9 @@ public class SimulationNode2 implements Serializable {
         this.game = game;
         this.depth = depth;
         this.playerId = playerId;
+        nodeCount = parent == null ? new AtomicInteger() : parent.nodeCount;
+        nodeCount.incrementAndGet();
         game.setCustomData(this);
-        nodeCount++;
     }
 
     public SimulationNode2(SimulationNode2 parent, Game game, List<Ability> abilities, int depth, UUID playerId) {
@@ -49,12 +53,8 @@ public class SimulationNode2 implements Serializable {
         abilities.add(ability);
     }
 
-    public static void resetCount() {
-        nodeCount = 0;
-    }
-
-    public static int getCount() {
-        return nodeCount;
+    public int getCount() {
+        return nodeCount.get();
     }
 
     public Game getGame() {
