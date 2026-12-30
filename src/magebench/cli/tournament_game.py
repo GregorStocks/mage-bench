@@ -316,6 +316,7 @@ def build_game_config(
         "deckType": "Limited",
         "matchTimeLimit": "MIN__60",
         "matchBufferTime": "NONE",
+        "customStartLife": 0,
         "players": players,
     }
 

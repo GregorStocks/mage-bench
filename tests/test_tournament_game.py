@@ -307,6 +307,18 @@ class TestWriteTournamentDeck:
         assert not rel_path.is_absolute()
 
 
+def test_tournament_config_sets_match_rules(tmp_path):
+    tournament = {
+        "entrants": [{"seed": i, "preset": f"model-{i}", "personality": "analyst"} for i in (1, 2)],
+        "draft": {"decklists": {str(i): {"cards": ["1 [JMP:2] Plains"], "half_decks": ["Cats"]} for i in (1, 2)}},
+    }
+    path = tournament_game.build_game_config(tournament, 1, 2, tmp_path)
+    config = json.loads(path.read_text())
+    assert config["matchTimeLimit"] == "MIN__60"
+    assert config["matchBufferTime"] == "NONE"
+    assert config["customStartLife"] == 0
+
+
 def test_load_match_wins_resumes_partial_series():
     """Recorded games should count toward the current best-of score."""
     match = {

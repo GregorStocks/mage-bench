@@ -53,11 +53,9 @@ record GameRequest(Path directory, AiPuppeteerConfig match, String choosingPlaye
         require(timeout > 0, "timeoutSeconds must be positive");
         require(body.has("skipInitShuffling") && body.get("skipInitShuffling").isJsonPrimitive()
                 && body.getAsJsonPrimitive("skipInitShuffling").isBoolean(), "Missing skipInitShuffling");
-        MatchTimeLimit limit = body.has("matchTimeLimit")
-                ? MatchTimeLimit.valueOf(string(body, "matchTimeLimit")) : MatchTimeLimit.NONE;
-        MatchBufferTime buffer = body.has("matchBufferTime")
-                ? MatchBufferTime.valueOf(string(body, "matchBufferTime")) : MatchBufferTime.NONE;
-        int life = body.has("customStartLife") ? integer(body, "customStartLife") : 0;
+        MatchTimeLimit limit = MatchTimeLimit.valueOf(string(body, "matchTimeLimit"));
+        MatchBufferTime buffer = MatchBufferTime.valueOf(string(body, "matchBufferTime"));
+        int life = integer(body, "customStartLife");
         require(life >= 0, "customStartLife must be nonnegative");
         return new GameRequest(directory.normalize(), match, choosing, body.get("skipInitShuffling").getAsBoolean(),
                 timeout, limit, buffer, life);

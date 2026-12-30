@@ -65,7 +65,7 @@ See the [game service guide](doc/game-service.md) for mixed batches, tournament 
 | **Replay** | No | Runs a JSON script of MCP calls, captures the prompt and concedes |
 | **CPU** | No | XMage's built-in AI (COMPUTER_MAD) |
 
-Configure players in JSON config files (see `configs/`).
+Start a custom game config from one of the JSON files in `configs/`. Each game requires `matchTimeLimit`, `matchBufferTime` and `customStartLife`. For an untimed game with the format’s usual starting life, use `"NONE"`, `"NONE"` and `0` respectively.
 
 ## Replays and existing videos
 

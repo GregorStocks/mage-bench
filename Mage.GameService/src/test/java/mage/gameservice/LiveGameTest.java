@@ -27,6 +27,7 @@ class LiveGameTest {
         return new Gson().toJsonTree(Map.of(
                 "gameDir", directory.toString(), "gameType", "Two Player Duel",
                 "deckType", "Constructed - Legacy", "skipInitShuffling", true,
+                "matchTimeLimit", "NONE", "matchBufferTime", "NONE", "customStartLife", 0,
                 "choosingPlayer", "Alpha", "timeoutSeconds", 60, "players", List.of(
                         Map.of("name", "Alpha", "type", "cpu", "deck", deck.toString()),
                         Map.of("name", "Bravo", "type", "cpu", "deck", deck.toString())))).getAsJsonObject();
@@ -36,6 +37,19 @@ class LiveGameTest {
         JsonObject body = new JsonObject();
         body.addProperty(key, UUID.randomUUID().toString());
         return CompletableFuture.completedFuture(body);
+    }
+
+    @Test
+    void rejectsNullMatchRulesAndNegativeStartingLife() throws IOException {
+        var body = request();
+        for (String rule : List.of("matchTimeLimit", "matchBufferTime", "customStartLife")) {
+            var invalid = body.deepCopy();
+            invalid.add(rule, null);
+            assertThatThrownBy(() -> GameRequest.parse(invalid, 0))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(rule);
+        }
+        body.addProperty("customStartLife", -1);
+        assertThatThrownBy(() -> GameRequest.parse(body, 0)).hasMessageContaining("customStartLife");
     }
 
     @Test

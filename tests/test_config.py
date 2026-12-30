@@ -25,6 +25,8 @@ from magebench.orchestration.config import (
     resolve_preset,
 )
 
+UNTIMED_MATCH = {"matchTimeLimit": "NONE", "matchBufferTime": "NONE", "customStartLife": 0}
+
 
 def test_config_defaults():
     config = Config()
@@ -33,8 +35,24 @@ def test_config_defaults():
     assert config.pilot_players == []
 
 
+@pytest.mark.parametrize("rule", UNTIMED_MATCH)
+@pytest.mark.parametrize("missing", [True, False], ids=["missing", "null"])
+def test_config_requires_explicit_match_rules(tmp_path, rule, missing):
+    config_data = {**UNTIMED_MATCH, "players": []}
+    if missing:
+        del config_data[rule]
+    else:
+        config_data[rule] = None
+    path = tmp_path / "incomplete.json"
+    path.write_text(json.dumps(config_data))
+    with pytest.raises(ValueError, match=rule):
+        Config(config_file=path).load_config()
+
+
 def test_config_load_players_from_json():
     config_data = {
+        "matchBufferTime": "NONE",
+        "customStartLife": 0,
         "players": [
             {"type": "sleepwalker", "name": "spud"},
             {"type": "cpu", "name": "skynet"},
@@ -94,6 +112,7 @@ def test_config_load_players_from_json():
 
 def test_config_rejects_base_url_field():
     config_data = {
+        **UNTIMED_MATCH,
         "players": [
             {
                 "type": "pilot",
@@ -177,6 +196,9 @@ def test_game_request_rejects_paths_in_player_names(tmp_path):
     config = Config(
         game_type="Two Player Duel",
         deck_type="Limited",
+        match_time_limit="NONE",
+        match_buffer_time="NONE",
+        custom_start_life=0,
         pilot_players=[PilotPlayer("../outside", deck="alpha.dck")],
     )
     with pytest.raises(ValueError, match="Invalid player name"):
@@ -186,6 +208,7 @@ def test_game_request_rejects_paths_in_player_names(tmp_path):
 def test_config_default_player_name():
     """Players without a name should get 'player-{index}' as default."""
     config_data = {
+        **UNTIMED_MATCH,
         "players": [
             {"type": "sleepwalker"},
             {"type": "cpu"},
@@ -460,6 +483,7 @@ def test_preset_end_to_end_config_load():
         )
 
         config_data = {
+            **UNTIMED_MATCH,
             "players": [
                 {
                     "type": "pilot",
@@ -474,7 +498,7 @@ def test_preset_end_to_end_config_load():
                     "personality": "test-hero",
                     "deck": "random",
                 },
-            ]
+            ],
         }
         config_path = tmpdir_path / "config.json"
         config_path.write_text(json.dumps(config_data))
@@ -784,6 +808,8 @@ def test_random_end_to_end_config_load():
         (tmpdir_path / "models.json").write_text(json.dumps(models))
 
         config_data = {
+            "matchBufferTime": "NONE",
+            "customStartLife": 0,
             "matchTimeLimit": "MIN__60",
             "players": [
                 {
@@ -1008,6 +1034,7 @@ def test_preset_unknown_toolset_raises():
 def test_tools_loaded_from_config_json():
     """tools field in player JSON should populate PilotPlayer.tools."""
     config_data = {
+        **UNTIMED_MATCH,
         "players": [
             {
                 "type": "pilot",
@@ -1043,6 +1070,7 @@ def test_tools_loaded_from_config_json():
 def test_tools_none_when_not_specified():
     """Player without tools should have tools=None when preset has no toolset."""
     config_data = {
+        **UNTIMED_MATCH,
         "players": [
             {"type": "pilot", "name": "plain", "preset": "test-preset"},
         ],
@@ -1087,6 +1115,7 @@ def test_resolve_random_decks_crashes_on_unresolved_choice():
 def test_load_config_choice_on_non_pilot_crashes():
     """deck='choice' on a non-pilot player should crash during load_config."""
     config_data = {
+        **UNTIMED_MATCH,
         "players": [
             {"type": "sleepwalker", "name": "spud", "deck": "choice"},
         ],
@@ -1133,9 +1162,10 @@ def test_toolset_end_to_end_config_load():
         (tmpdir_path / "toolsets.json").write_text(json.dumps({"minimal": ["pass_priority", "choose_action"]}))
 
         config_data = {
+            **UNTIMED_MATCH,
             "players": [
                 {"type": "pilot", "preset": "test-preset", "personality": "test-hero"},
-            ]
+            ],
         }
         config_path = tmpdir_path / "config.json"
         config_path.write_text(json.dumps(config_data))
@@ -1163,6 +1193,7 @@ def _make_config_dir(tmpdir_path: Path) -> None:
 def test_deck_type_list_parsed():
     """deckType as a list should populate deck_type_candidates."""
     config_data = {
+        **UNTIMED_MATCH,
         "deckType": ["Constructed - Standard", "Constructed - Modern"],
         "players": [],
     }
@@ -1185,6 +1216,7 @@ def test_deck_type_list_parsed():
 def test_deck_type_string_backward_compat():
     """Single string deckType should still work."""
     config_data = {
+        **UNTIMED_MATCH,
         "deckType": "Constructed - Legacy",
         "players": [],
     }
@@ -1203,7 +1235,7 @@ def test_deck_type_string_backward_compat():
 
 def test_deck_type_empty_list_asserts():
     """Empty deckType list should crash."""
-    config_data = {"deckType": [], "players": []}
+    config_data = {**UNTIMED_MATCH, "deckType": [], "players": []}
     with tempfile.TemporaryDirectory() as tmpdir:
         tmpdir_path = Path(tmpdir)
         _make_config_dir(tmpdir_path)
@@ -1218,7 +1250,7 @@ def test_deck_type_empty_list_asserts():
 
 def test_deck_type_empty_string():
     """Empty string deckType should leave deck_type_candidates empty."""
-    config_data = {"deckType": "", "players": []}
+    config_data = {**UNTIMED_MATCH, "deckType": "", "players": []}
     with tempfile.TemporaryDirectory() as tmpdir:
         tmpdir_path = Path(tmpdir)
         _make_config_dir(tmpdir_path)
