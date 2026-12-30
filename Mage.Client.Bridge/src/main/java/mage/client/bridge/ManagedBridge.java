@@ -45,9 +45,16 @@ final class ManagedBridge implements AutoCloseable {
     }
 
     @Override
-    public void close() {
+    public void close() throws IOException {
         players.stop(0);
         control.stop(0);
+        synchronized (this) {
+            // An unexpected disconnect can end the worker before /release.
+            if (current != null) {
+                current.close();
+                current = null;
+            }
+        }
     }
 
     private void command(HttpExchange exchange) throws IOException {
@@ -94,9 +101,7 @@ final class ManagedBridge implements AutoCloseable {
         // A warm handler inherits the previous seat's configuration. Each join owns its limit.
         handler.setMaxInteractionsPerTurn(body.has("maxInteractionsPerTurn")
                 ? body.get("maxInteractionsPerTurn").getAsInt() : BridgeCallbackHandler.DEFAULT_MAX_INTERACTIONS_PER_TURN);
-        var log = new McpCallLog(Path.of(body.get("mcpLog").getAsString()),
-                UUID.fromString(body.get("gameId").getAsString()), body.get("seat").getAsInt(), name);
-        current = new Seat(table, handler, mcp, log);
+        current = new Seat(table, handler, mcp, body);
         return Map.of("login", client.getUsername());
     }
 
@@ -117,7 +122,7 @@ final class ManagedBridge implements AutoCloseable {
     private synchronized Map<String, ?> release(UUID table, Path finalView) throws Exception {
         Seat seat = requireSeat(table);
         current = null;
-        try (seat.log) {
+        try (seat) {
             seat.drain();
             seat.handler.releaseSeat();
         }
@@ -148,7 +153,7 @@ final class ManagedBridge implements AutoCloseable {
     }
 
     /** A request admitted before revocation cannot follow the client to its next table. */
-    private static final class Seat {
+    private static final class Seat implements AutoCloseable {
         final UUID table;
         final BridgeCallbackHandler handler;
         final McpServer mcp;
@@ -156,11 +161,18 @@ final class ManagedBridge implements AutoCloseable {
         final String path = "/mcp/" + UUID.randomUUID();
         final Phaser calls = new Phaser(1);
 
-        Seat(UUID table, BridgeCallbackHandler handler, McpServer mcp, McpCallLog log) {
-            this.log = log;
+        Seat(UUID table, BridgeCallbackHandler handler, McpServer mcp, JsonObject join) throws IOException {
             this.mcp = mcp;
             this.table = table;
             this.handler = handler;
+            log = new McpCallLog(Path.of(join.get("mcpLog").getAsString()),
+                    UUID.fromString(join.get("gameId").getAsString()),
+                    join.get("seat").getAsInt(), join.get("name").getAsString());
+        }
+
+        @Override
+        public void close() throws IOException {
+            log.close();
         }
 
         void drain() throws Exception {
