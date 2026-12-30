@@ -1,5 +1,6 @@
 package mage.gameservice;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
@@ -10,6 +11,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -53,6 +55,7 @@ final class LiveGame {
     private UUID tableId;
     private UUID xmageGameId;
     private volatile View view;
+    private volatile JsonObject finalBoard;
     private volatile boolean reusable = true;
 
     LiveGame(GameRequest request, Channel owner, List<? extends Channel> clients) {
@@ -65,6 +68,64 @@ final class LiveGame {
 
     View view() {
         return view;
+    }
+
+    // Deliberately exclude the control record's directory, logins and player URLs.
+    JsonObject listing() {
+        return listing(view);
+    }
+
+    private JsonObject listing(View observed) {
+        var result = new JsonObject();
+        result.addProperty("gameId", id.toString());
+        result.addProperty("status", observed.status());
+        var names = new JsonArray();
+        request.match().getPlayers().forEach(p -> names.add(p.name));
+        result.add("names", names);
+        return result;
+    }
+
+    JsonObject watch() throws Exception {
+        View observed = view;
+        if (observed.status().equals("starting")) {
+            return watchView(observed, null);
+        }
+        if (observed.status().equals("running")) {
+            // This read belongs only to the viewer. Never join the game's deadline,
+            // cancellation or slot retirement paths on a spectator's behalf.
+            JsonObject reply = owner.call("/snapshot/" + tableId, null, 5).get();
+            if (observed == view) {
+                return watchView(observed, board(reply));
+            }
+        }
+        // Release may have won the race. Never ask a reused owner for the old table.
+        return watchView(view, finalBoard);
+    }
+
+    private JsonObject board(JsonObject reply) {
+        JsonObject board = Objects.requireNonNull(reply.getAsJsonObject("state"), "Missing live state");
+        // Chat is attributed to a warm login. Resolve it before publishing, without
+        // rewriting the observer's log or sharing the mapping with the viewer.
+        for (var row : board.getAsJsonArray("events")) {
+            var event = row.getAsJsonObject();
+            if (event.has("from")) {
+                int seat = logins.indexOf(event.get("from").getAsString());
+                if (seat >= 0) {
+                    event.addProperty("from", request.match().getBridges().get(seat).name);
+                }
+            }
+        }
+        return board;
+    }
+
+    private JsonObject watchView(View observed, JsonObject board) {
+        var result = listing(observed);
+        result.addProperty("winner", observed.winner());
+        result.addProperty("error", observed.error());
+        if (board != null) {
+            board.entrySet().forEach(field -> result.add(field.getKey(), field.getValue()));
+        }
+        return result;
     }
 
     boolean reusable() {
@@ -183,7 +244,10 @@ final class LiveGame {
         // Waking the game thread must precede draining blocked player tool calls.
         Exception failure = null;
         try {
-            owner.call("/finish-game", table(CLEANUP_SECONDS), CLEANUP_SECONDS).get();
+            var finished = owner.call("/finish-game", table(CLEANUP_SECONDS), CLEANUP_SECONDS).get();
+            if (finished.has("state")) {
+                finalBoard = board(finished);
+            }
         } catch (Exception ex) {
             failure = ex;
         }

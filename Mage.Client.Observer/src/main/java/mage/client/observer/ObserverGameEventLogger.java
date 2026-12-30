@@ -109,9 +109,14 @@ final class ObserverGameEventLogger {
         lastSnapshotKey = key;
 
         lastServerGameSeq = game.getGameSeq();
+        writeGameEvent("state_snapshot", snapshot(game, roundTracker.getGameRound(), loadedCards));
+    }
 
+    // Pure projection of one callback. A live reader must not advance the replay's
+    // sequence number, use its card cache or depend on the log's deduplication key.
+    static JsonObject snapshot(GameView game, int turn, Map<String, Card> loadedCards) {
         var event = new JsonObject();
-        event.addProperty("turn", roundTracker.getGameRound());
+        event.addProperty("turn", turn);
         event.addProperty("phase", game.getPhase() != null ? game.getPhase().name() : "");
         event.addProperty("step", game.getStep() != null ? game.getStep().name() : "");
         event.addProperty("active_player", safe(game.getActivePlayerName()));
@@ -516,32 +521,28 @@ final class ObserverGameEventLogger {
             event.add("helper_emblems", emblemsArray);
         }
 
-        writeGameEvent("state_snapshot", event);
+        return event;
     }
 
     static boolean isPlayerChat(MessageType type) {
         return type == MessageType.TALK || type == MessageType.WHISPER_FROM || type == MessageType.WHISPER_TO;
     }
 
-    void logChat(MessageType type, String message, String username) {
-        if (message == null || message.isEmpty()) {
-            return;
+    JsonObject logChat(MessageType type, String message, String username) {
+        if (gameEventWriter == null || message == null || message.isEmpty()) {
+            return null;
         }
+        var event = new JsonObject();
         if (isPlayerChat(type)) {
-            logChatEvent("player_chat", message, username);
+            event.addProperty("from", username != null ? username : "");
+            event.addProperty("message", message);
+            writeGameEvent("player_chat", event);
         } else {
             // Status messages such as " has started watching" carry the name separately.
-            logChatEvent("game_action", username == null ? message : username + message, null);
+            event.addProperty("message", username == null ? message : username + message);
+            writeGameEvent("game_action", event);
         }
-    }
-
-    private void logChatEvent(String type, String message, String username) {
-        var event = new JsonObject();
-        if ("player_chat".equals(type)) {
-            event.addProperty("from", username != null ? username : "");
-        }
-        event.addProperty("message", message != null ? message : "");
-        writeGameEvent(type, event);
+        return event;
     }
 
     void logGameOver(String message) {
@@ -579,7 +580,7 @@ final class ObserverGameEventLogger {
         }
     }
 
-    private JsonArray countersToJson(PlayerView player) {
+    private static JsonArray countersToJson(PlayerView player) {
         var counters = new JsonArray();
         for (CounterView counter : player.getCounters()) {
             var counterJson = new JsonObject();
@@ -626,7 +627,7 @@ final class ObserverGameEventLogger {
         return value == null ? "" : value;
     }
 
-    private static String stripHtml(String value) {
+    static String stripHtml(String value) {
         if (value == null || value.isEmpty()) {
             return value;
         }

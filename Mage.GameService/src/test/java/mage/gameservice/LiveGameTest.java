@@ -1,6 +1,7 @@
 package mage.gameservice;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -82,15 +84,62 @@ class LiveGameTest {
         }, List.of());
         var result = CompletableFuture.supplyAsync(game::run, Thread::startVirtualThread);
         creating.get(5, TimeUnit.SECONDS);
+        assertThat(game.watch().get("status").getAsString()).isEqualTo("starting");
+        assertThat(game.watch().has("players")).isFalse();
         game.cancel();
         created.complete(reply("tableId").join());
         closing.get(5, TimeUnit.SECONDS);
         assertThat(game.view().status()).isEqualTo("closing");
+        assertThat(game.watch().get("status").getAsString()).isEqualTo("closing");
         assertThat(game.ready).isNotDone();
         assertThat(result).isNotDone();
         closed.complete(new JsonObject());
         assertThat(result.get(5, TimeUnit.SECONDS).status()).isEqualTo("cancelled");
         assertThat(game.reusable()).isTrue();
+    }
+
+    @Test
+    void slowOrFailedWatchCannotCancelOrDelayRelease() throws Exception {
+        var reading = new CompletableFuture<Void>();
+        var delayed = new CompletableFuture<JsonObject>();
+        var finished = new JsonObject();
+        var state = new JsonObject();
+        state.addProperty("gameSeq", 7);
+        state.add("events", new JsonArray());
+        finished.add("state", state);
+        LiveGame game = new LiveGame(GameRequest.parse(request(), 0), (path, body, timeout) -> {
+            if (path.startsWith("/snapshot/")) {
+                if (!reading.complete(null)) {
+                    return CompletableFuture.failedFuture(new IOException("lost viewer connection"));
+                }
+                return delayed;
+            }
+            return switch (path) {
+                case "/create-table" -> reply("tableId");
+                case "/start-match" -> reply("gameId");
+                case "/wait-for-game-end" -> new CompletableFuture<>();
+                case "/finish-game" -> CompletableFuture.completedFuture(finished);
+                default -> throw new AssertionError(path);
+            };
+        }, List.of());
+        var owner = CompletableFuture.runAsync(() -> game.publish(game.run()), Thread::startVirtualThread);
+        game.ready.get(5, TimeUnit.SECONDS);
+        try (var readers = Executors.newVirtualThreadPerTaskExecutor()) {
+            var slow = readers.submit(game::watch);
+            try {
+                reading.get(5, TimeUnit.SECONDS);
+                assertThatThrownBy(game::watch).hasRootCauseMessage("lost viewer connection");
+                assertThat(game.view().status()).isEqualTo("running");
+                game.cancel();
+                owner.get(5, TimeUnit.SECONDS);
+                assertThat(game.reusable()).isTrue();
+                assertThat(game.watch().get("gameSeq").getAsInt()).isEqualTo(7);
+            } finally {
+                delayed.complete(new Gson().toJsonTree(Map.of("released", true)).getAsJsonObject());
+            }
+            assertThat(slow.get(5, TimeUnit.SECONDS)).isEqualTo(game.watch());
+            assertThat(game.watch().get("status").getAsString()).isEqualTo("cancelled");
+        }
     }
 
     @Test

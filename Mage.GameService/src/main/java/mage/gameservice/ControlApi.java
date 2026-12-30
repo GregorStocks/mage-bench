@@ -26,6 +26,8 @@ final class ControlApi implements AutoCloseable {
     private final HttpServer server;
     private final GamePool pool;
     private final String token = UUID.randomUUID().toString();
+    private final String watchToken = UUID.randomUUID().toString();
+    private String watchCommand;
     final CompletableFuture<Void> shutdown = new CompletableFuture<>();
 
     ControlApi(GamePool pool) throws IOException {
@@ -36,31 +38,42 @@ final class ControlApi implements AutoCloseable {
     }
 
     void start(Path root) throws IOException {
+        watchCommand = "uv run mage-watch '" + root.toString().replace("'", "'\\''") + "'";
         server.start();
         String url = "http://127.0.0.1:" + server.getAddress().getPort();
+        publish(root, "watch.json", url, watchToken);
+        publish(root, "service.json", url, token);
+        System.out.println("Game service ready at " + url + " (credentials in " + root.resolve("service.json") + ")");
+        System.out.println("List games: " + watchCommand);
+    }
+
+    private static void publish(Path root, String name, String url, String token) throws IOException {
         Path file = Files.createTempFile(root, "service", ".tmp");
         Files.writeString(file, JSON.toJson(Map.of("url", url, "token", token)) + "\n");
-        Path target = root.resolve("service.json");
-        Files.move(file, target, StandardCopyOption.ATOMIC_MOVE);
-        System.out.println("Game service ready at " + url + " (credentials in " + target + ")");
+        Files.move(file, root.resolve(name), StandardCopyOption.ATOMIC_MOVE);
     }
 
     private record Reply(int code, Object body) {}
 
     private void handle(HttpExchange exchange) throws IOException {
         try (exchange) {
-            if (!("Bearer " + token).equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
+            String path = exchange.getRequestURI().getRawPath();
+            boolean watching = "/watch".equals(path) || path.startsWith("/watch/");
+            String credential = watching ? watchToken : token;
+            if (!("Bearer " + credential).equals(exchange.getRequestHeaders().getFirst("Authorization"))
+                    || (watching && !"GET".equals(exchange.getRequestMethod()))) {
                 exchange.sendResponseHeaders(403, -1);
                 return;
             }
-            boolean stopping = "POST".equals(exchange.getRequestMethod())
-                    && "/shutdown".equals(exchange.getRequestURI().getRawPath());
+            boolean stopping = "POST".equals(exchange.getRequestMethod()) && "/shutdown".equals(path);
             try {
                 Reply reply;
                 try {
                     if (stopping) {
                         pool.close();
                         reply = new Reply(200, Map.of("status", "stopped"));
+                    } else if (watching) {
+                        reply = watch(path);
                     } else {
                         reply = route(exchange);
                     }
@@ -85,12 +98,26 @@ final class ControlApi implements AutoCloseable {
         }
     }
 
+    private Reply watch(String path) throws Exception {
+        if ("/watch".equals(path)) {
+            return new Reply(200, pool.active(LiveGame::listing));
+        }
+        String[] parts = path.split("/", -1);
+        if (parts.length == 5 && "api".equals(parts[3]) && "state".equals(parts[4])) {
+            LiveGame game = pool.find(UUID.fromString(parts[2]));
+            if (game != null) {
+                return new Reply(200, game.watch());
+            }
+        }
+        return new Reply(404, Map.of("error", "Unknown game or watch operation"));
+    }
+
     private Reply route(HttpExchange exchange) throws Exception {
         String path = exchange.getRequestURI().getRawPath();
         String method = exchange.getRequestMethod();
         if ("/games".equals(path)) {
             if ("GET".equals(method)) {
-                return new Reply(200, pool.active());
+                return new Reply(200, pool.active(LiveGame::view));
             }
             if ("POST".equals(method)) {
                 String text = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
@@ -99,8 +126,12 @@ final class ControlApi implements AutoCloseable {
                     throw new IllegalArgumentException("Expected a game request object");
                 }
                 LiveGame game = pool.create(GameRequest.parse(body.getAsJsonObject(), pool.agentsPerTable));
+                String command = watchCommand + " " + game.id;
+                System.out.println("Watch game: " + command);
                 game.ready.get();
-                return new Reply(201, game.view());
+                var started = JSON.toJsonTree(game.view()).getAsJsonObject();
+                started.addProperty("watchCommand", command);
+                return new Reply(201, started);
             }
         }
         var missing = new Reply(404, Map.of("error", "Unknown game or operation"));

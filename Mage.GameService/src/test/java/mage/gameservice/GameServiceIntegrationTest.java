@@ -20,8 +20,10 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -37,6 +39,7 @@ class GameServiceIntegrationTest {
     private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
     private String url;
     private String auth;
+    private String watchAuth;
 
     @Test
     @Timeout(value = 6, unit = TimeUnit.MINUTES)
@@ -52,6 +55,7 @@ class GameServiceIntegrationTest {
             assertThat(Files.isSameFile(catalog, copy)).isFalse();
         }
         assertThat(send("GET", url + "/games", null, null).get().statusCode()).isEqualTo(403);
+        checkWatchAccess();
         cpuDuel("cpu1");
         cpuDuel("cpu2");
 
@@ -66,10 +70,14 @@ class GameServiceIntegrationTest {
         assertThat(work.resolve("busy")).doesNotExist();
         assertThat(control("GET", path(first) + "/await?timeout=0", null, 202)).contains("running");
         checkSeatAccess(first);
+        checkWatchTables(first, second);
         prompt(first);
         prompt(second);
         String oldUrl = first.seats().getFirst().endpoint();
         cancelWithBlockedCall(first);
+        var stoppedBoard = watch(first);
+        assertThat(stoppedBoard.get("status").getAsString()).isEqualTo("cancelled");
+        assertThat(stoppedBoard.get("winner").isJsonNull()).isTrue();
         // A failed second join must release the first seat, keeping the other table alive.
         Path badDeck = Files.writeString(work.resolve("invalid.dck"), "invalid deck line\n");
         JsonObject invalid = game("broken", "agent");
@@ -79,6 +87,8 @@ class GameServiceIntegrationTest {
         assertThat(failed.error()).contains("/join");
         assertThat(failed.winner()).isNull();
         assertThat(failed.seats()).isEmpty();
+        assertThat(watch(failed).get("error").getAsString()).contains("/join");
+        assertThat(watch(failed).has("players")).isFalse();
         assertThat(work.resolve("broken/seat-0-final.json")).doesNotExist();
 
         var next = running(create("next").get());
@@ -88,6 +98,8 @@ class GameServiceIntegrationTest {
         assertThat(tool(oldUrl, "concede", Map.of()).get().statusCode()).isEqualTo(410);
         prompt(next);
         finishOtherTable(second);
+        assertThat(watch(first)).isEqualTo(stoppedBoard);
+        assertThat(watch(next).toString()).doesNotContain("other table only");
         assertThat(view(control("GET", path(next), null, 200)).status()).isEqualTo("running");
         assertThat(work.resolve("next/game_events.jsonl")).content().doesNotContain("other table only");
         var last = running(create("last").get());
@@ -122,6 +134,9 @@ class GameServiceIntegrationTest {
         assertThat(result.status()).as(result.toString()).isEqualTo("failed");
         assertThat(result.winner()).isNull();
         assertThat(result.error()).contains(Long.toString(pid));
+        var failure = watch(interrupted);
+        assertThat(failure.get("status").getAsString()).isEqualTo("failed");
+        assertThat(failure.get("error").getAsString()).contains(Long.toString(pid));
 
         cpuDuel("surviving");
         control("POST", "/shutdown", null, 200);
@@ -147,6 +162,10 @@ class GameServiceIntegrationTest {
         var credentials = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
         url = credentials.get("url").getAsString();
         auth = "Bearer " + credentials.get("token").getAsString();
+        var watch = JsonParser.parseString(Files.readString(file.resolveSibling("watch.json"))).getAsJsonObject();
+        assertThat(watch.get("url").getAsString()).isEqualTo(url);
+        watchAuth = "Bearer " + watch.get("token").getAsString();
+        assertThat(watchAuth).isNotEqualTo(auth);
     }
 
     @AfterEach
@@ -180,6 +199,64 @@ class GameServiceIntegrationTest {
         assertThat(end.get("winner").getAsString()).isEqualTo(terminal.winner());
         assertThat(end.get("seq").getAsInt()).isEqualTo(400);
         lastEvent(terminal, "game_events.jsonl", "game_over");
+        var board = watch(terminal);
+        assertThat(board.get("winner").getAsString()).isEqualTo("Alpha");
+        assertThat(board.get("status").getAsString()).isEqualTo("completed");
+        assertThat(board.getAsJsonArray("players").get(0).getAsJsonObject().getAsJsonArray("battlefield"))
+                .anyMatch(card -> card.getAsJsonObject().get("name").getAsString().equals("Savannah Lions"));
+        assertThat(board.getAsJsonArray("events")).hasSize(24);
+    }
+
+    private void checkWatchAccess() throws Exception {
+        assertThat(send("GET", url + "/watch", null, null).get().statusCode()).isEqualTo(403);
+        assertThat(send("GET", url + "/watch", auth, null).get().statusCode()).isEqualTo(403);
+        assertThat(send("GET", url + "/games", watchAuth, null).get().statusCode()).isEqualTo(403);
+        assertThat(send("POST", url + "/shutdown", watchAuth, null).get().statusCode()).isEqualTo(403);
+        assertThat(send("GET", url + "/watch", watchAuth, null).get().body()).isEqualTo("[]");
+        assertThat(send("GET", url + "/watch/" + UUID.randomUUID() + "/api/state", watchAuth, null)
+                .get().statusCode()).isEqualTo(404);
+    }
+
+    private JsonObject watch(LiveGame.View game) throws Exception {
+        var response = send("GET", url + "/watch/" + game.gameId() + "/api/state", watchAuth, null).get();
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        assertThat(response.body()).doesNotContain("\"endpoint\"", "\"seats\"", "\"gameDir\"", "\"watchCommand\"");
+        var state = JsonParser.parseString(response.body()).getAsJsonObject();
+        assertThat(state.get("gameId").getAsString()).isEqualTo(game.gameId().toString());
+        return state;
+    }
+
+    private JsonObject waitForBoard(LiveGame.View game, Predicate<JsonObject> ready) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+        while (true) {
+            var board = watch(game);
+            if (ready.test(board)) {
+                return board;
+            }
+            assertThat(System.nanoTime()).as(board.toString()).isLessThan(deadline);
+            Thread.sleep(20);
+        }
+    }
+
+    private void checkWatchTables(LiveGame.View first, LiveGame.View second) throws Exception {
+        var list = send("GET", url + "/watch", watchAuth, null).get();
+        assertThat(list.body()).contains(first.gameId().toString(), second.gameId().toString(), "Alpha", "Bravo")
+                .doesNotContain("endpoint", "seats", "gameDir", "watchCommand");
+        assertThat(send("DELETE", url + path(first), watchAuth, null).get().statusCode()).isEqualTo(403);
+        assertThat(send("DELETE", url + "/watch/" + first.gameId() + "/api/state", watchAuth, null)
+                .get().statusCode()).isEqualTo(403);
+        var opening = waitForBoard(first, state -> state.get("gameSeq").getAsInt() > 0
+                && !state.getAsJsonArray("events").isEmpty());
+        assertThat(opening.get("gameSeq").getAsInt()).isEqualTo(1);
+        assertThat(opening.get("priorityPlayer").getAsString()).isEmpty();
+        assertThat(opening.getAsJsonArray("players").get(0).getAsJsonObject().get("deciding").getAsBoolean())
+                .isTrue();
+        Path log = Path.of(first.gameDir(), "game_events.jsonl");
+        byte[] before = Files.readAllBytes(log);
+        assertThat(watch(first)).isEqualTo(opening);
+        assertThat(Files.readAllBytes(log)).isEqualTo(before);
+        var other = waitForBoard(second, state -> state.get("gameSeq").getAsInt() > 0);
+        assertThat(other.get("gameSeq").getAsInt()).isEqualTo(1);
     }
 
     private void checkSeatAccess(LiveGame.View game) throws Exception {
@@ -244,12 +321,24 @@ class GameServiceIntegrationTest {
         checkHand(bravo, "Bravo");
         var chat = result(tool(bravo, "send_chat_message", Map.of("message", "other table only")).get());
         assertThat(chat.get("success").getAsBoolean()).isTrue();
+        var state = waitForBoard(game, board -> board.getAsJsonArray("events").toString().contains("other table only"));
+        assertThat(state.getAsJsonArray("events").toString()).contains("\"from\":\"Bravo\"").doesNotContain("<font");
+        var players = state.getAsJsonArray("players");
+        assertThat(players.get(1).getAsJsonObject().get("deciding").getAsBoolean()).isTrue();
+        for (var player : players) {
+            assertThat(player.getAsJsonObject().getAsJsonArray("hand")).hasSize(7);
+        }
         assertThat(result(tool(bravo, "concede", Map.of()).get()).get("success").getAsBoolean()).isTrue();
         assertThat(completed(game).winner()).isEqualTo("Alpha");
         assertThat(keep.get().statusCode()).isEqualTo(200);
         assertThat(tool(alpha, "concede", Map.of()).get().statusCode()).isEqualTo(410);
         assertThat(Files.readString(Path.of(game.gameDir(), "game_events.jsonl"))).contains("other table only");
         int finalSeq = lastEvent(game, "game_events.jsonl", "game_over").get("game_seq").getAsInt();
+        var finalBoard = watch(game);
+        assertThat(finalBoard.getAsJsonArray("players"))
+                .noneMatch(row -> row.getAsJsonObject().get("deciding").getAsBoolean());
+        assertThat(finalBoard.get("gameSeq").getAsInt()).isEqualTo(finalSeq);
+        assertThat(finalBoard.get("winner").getAsString()).isEqualTo("Alpha");
         for (int i = 0; i < game.seats().size(); i++) {
             Path path = Path.of(game.gameDir(), "seat-" + i + "-final.json");
             var snapshot = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
@@ -310,6 +399,8 @@ class GameServiceIntegrationTest {
     private static LiveGame.View running(HttpResponse<String> response) {
         assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
         var game = view(response.body());
+        assertThat(JsonParser.parseString(response.body()).getAsJsonObject().get("watchCommand").getAsString())
+                .startsWith("uv run mage-watch ").endsWith(" " + game.gameId());
         assertThat(game.status()).as(response.body()).isEqualTo("running");
         assertThat(game.seats()).extracting(LiveGame.Seat::name).containsExactly("Alpha", "Bravo");
         return game;

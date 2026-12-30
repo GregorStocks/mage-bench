@@ -13,6 +13,7 @@ import mage.view.TableClientMessage;
 
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -32,6 +33,8 @@ final class ObserverGame {
     private final RoundTracker rounds = new RoundTracker();
     private final Map<String, Card> loadedCards = new HashMap<>();
     private final ObserverHands hands = new ObserverHands();
+    // Only the ordered callback thread publishes. Readers never enter the lifecycle lock.
+    private volatile ObserverSnapshot latest;
     private UUID chatId;
 
     ObserverGame(Path directory, UUID tableId, boolean watchOnStart) {
@@ -68,7 +71,10 @@ final class ObserverGame {
                     && IgnoreList.userIsIgnored(session.getServerHost(), chat.getUsername())) {
                 return;
             }
-            events.logChat(chat.getMessageType(), chat.getMessage(), chat.getUsername());
+            var event = events.logChat(chat.getMessageType(), chat.getMessage(), chat.getUsername());
+            if (event != null) {
+                latest = latest.withEvent(event);
+            }
             return;
         }
         if (!gameId.equals(id)) {
@@ -107,12 +113,17 @@ final class ObserverGame {
         hands.requestPermissions(session, gameId, view);
         rounds.update(view);
         events.writeStateSnapshotIfChanged(view, rounds, loadedCards);
+        latest = new ObserverSnapshot(view, latest == null ? List.of() : latest.events());
         // For bots, GAME_INIT is captured before the worker even opens its log.
         // Acknowledge /start-match on the first view of actual play. Bridge
         // seats already have a game and must be able to answer the first prompt.
         if (!watchOnStart || view.getGameSeq() > 0) {
             watching.complete(null);
         }
+    }
+
+    ObserverSnapshot snapshot() {
+        return latest;
     }
 
     void fail(Throwable failure) {

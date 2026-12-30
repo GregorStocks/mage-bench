@@ -39,6 +39,43 @@ This is a local test service with a loopback XMage server in test mode.
 Keep the operator token, game directories and worker files private.
 Give each agent just its own MCP URL. Treat that URL as a credential until it is revoked.
 
+## Watch games in a terminal
+
+From the repo root, run `uv run mage-watch` with the service directory in a second terminal.
+Omit the game ID to list active games. Add the service game ID from the list to follow one table.
+The service prints the complete watch command for each new game. Python also prints
+the `watchCommand` returned by `POST /games` when it launches a game.
+
+```sh
+uv run mage-watch "$run/service"
+uv run mage-watch "$run/service" "$id"
+uv run mage-watch "$run/service" "$id" --once
+```
+
+Use the directory from the printed command if the other shell has no `run` variable.
+The viewer shows the turn, phase, active player, who is deciding, life totals,
+visible hands, battlefield, stack and the last 24 actions or chat messages.
+Use **j** and **k** or the arrow keys to scroll, **Home** to return to the top and **q** or
+**Ctrl-C** to leave. Run the same command to reconnect. Use `--once` for a single
+snapshot, or pipe the command to get a stream of changed boards without terminal controls.
+The final output reports the winner, draw, cancellation or failure. Finished games
+remain available by ID until the service stops.
+
+The viewer reads only `watch.json` in the service directory. Its bearer token only
+authorizes `GET /watch` and `GET /watch/{gameId}/api/state` on loopback. Keep both
+credential files and the service directory outside agent containers. The watch view
+can include every hand. Never put the token in a URL or give it to a player.
+
+Each poll reads the latest callback from the existing observer. It never registers
+another spectator, calls a player tool, tails logs or sends a command on exit.
+Before the first view, the response carries the game ID, names and status.
+At release the service keeps the final board with the result, independent of table reuse.
+
+The board uses the same player, stack and sequenced event fields consumed by
+`/games/live`. A trusted local proxy could supply the watch credential and forward
+its `/api/state` requests to this route. The browser has no direct token access.
+The terminal works without a web server, desktop or video capture.
+
 ## Create a game
 
 ```sh

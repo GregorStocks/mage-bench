@@ -1080,6 +1080,12 @@ public class GameController implements GameCallback {
     }
 
     private void informOthers(UUID waitingPlayerId) {
+        // The service observer can join after the opening prompt, before the
+        // first updateGame(). Publish the chooser and its matching sequence for
+        // that off-thread GAME_INIT while the game thread owns the board.
+        if (game.getState().getChoosingPlayerId() != null && ThreadUtils.isRunGameThread()) {
+            lastStableGame.set(GameSessionWatcher.GameSnapshot.capture(game));
+        }
         // send game status to non-active players and watchers, can be async
         StringBuilder message = new StringBuilder();
         if (game.getStep() != null) {

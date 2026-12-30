@@ -11,6 +11,7 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
+import java.util.function.Function;
 
 /** A slot is one table owner plus a fixed set of warm, independent player processes. */
 final class GamePool implements AutoCloseable {
@@ -88,8 +89,8 @@ final class GamePool implements AutoCloseable {
         return games.get(id);
     }
 
-    synchronized List<LiveGame.View> active() {
-        return slots.stream().filter(s -> s.game != null).map(s -> s.game.view()).toList();
+    synchronized <T> List<T> active(Function<LiveGame, T> describe) {
+        return slots.stream().filter(s -> s.game != null).map(s -> describe.apply(s.game)).toList();
     }
 
     private final class Slot {

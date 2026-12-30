@@ -64,6 +64,7 @@ class GameService:
         # A CPU-only game can already be finishing by the time the HTTP request returns.
         if record["status"] not in ("running", "closing", "completed"):
             raise RuntimeError(f"Game {record['gameId']} {record['status']} during startup: {record['error']}")
+        print(f"Watch game: {record['watchCommand']}", flush=True)
         return Game(record["gameId"], record["xmageGameId"], tuple(Seat(**seat) for seat in record["seats"]))
 
     def cancel(self, game: Game) -> None:
