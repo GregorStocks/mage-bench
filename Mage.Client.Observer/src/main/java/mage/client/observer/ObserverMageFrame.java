@@ -15,30 +15,25 @@ import mage.client.util.IgnoreList;
 import mage.constants.*;
 import mage.game.match.MatchOptions;
 import mage.interfaces.WatchResult;
-import mage.players.PlayerType;
 import mage.remote.Connection;
-import mage.util.DeckUtil;
 import mage.view.TableView;
 import org.apache.log4j.Logger;
 
 import javax.swing.*;
 import java.awt.*;
 import java.io.BufferedReader;
-import java.io.File;
 import java.io.InputStreamReader;
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.net.SocketException;
-import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.Collection;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 
 /**
  * observer-optimized MageFrame that uses ObserverGamePane for watching games.
  * Skips the lobby UI and supports auto-watching a table via command-line args.
  */
-public class ObserverMageFrame extends MageFrame {
+public class ObserverMageFrame extends MageFrame implements ObserverHealthServer.Tables {
 
     private static final Logger LOGGER = Logger.getLogger(ObserverMageFrame.class);
     private static final int MAX_RECONNECT_ATTEMPTS = 5;
@@ -181,9 +176,7 @@ public class ObserverMageFrame extends MageFrame {
         super.setTitle(titlePrefix + currentTitle);
     }
 
-    /**
-     * Auto-reconnect instead of showing a dialog.
-     */
+    /** Interactive observers reconnect automatically. A golden run owns one connection. */
     @Override
     public void disconnected(boolean askToReconnect, boolean keepMySessionActive) {
         LOGGER.info("Disconnected (askToReconnect=" + askToReconnect + ", keepSession=" + keepMySessionActive + ")");
@@ -192,6 +185,10 @@ public class ObserverMageFrame extends MageFrame {
 
         if (!askToReconnect) {
             return;
+        }
+        if (healthServer != null) {
+            LOGGER.error("keepAlive observer lost its XMage connection");
+            System.exit(1);
         }
 
         Thread reconnectThread = new Thread(() -> {
@@ -256,6 +253,14 @@ public class ObserverMageFrame extends MageFrame {
      */
     @Override
     public void watchGame(UUID currentTableId, UUID parentTableId, UUID gameId) {
+        ObserverGame game = null;
+        if (healthServer != null) {
+            game = healthServer.gameForWatch(currentTableId, gameId);
+            if (game == null) {
+                LOGGER.info("Ignoring delayed watch for table " + currentTableId + ", game " + gameId);
+                return;
+            }
+        }
         // Check if we're already watching this game
         for (Component component : getDesktop().getComponents()) {
             if (component instanceof ObserverGamePane ogp
@@ -272,10 +277,7 @@ public class ObserverMageFrame extends MageFrame {
         }
 
         // Create observer game pane
-        ObserverGamePane gamePane = new ObserverGamePane();
-        if (healthServer != null) {
-            gamePane.setHealthServer(healthServer);
-        }
+        ObserverGamePane gamePane = new ObserverGamePane(game);
         getDesktop().add(gamePane, JLayeredPane.DEFAULT_LAYER);
         gamePane.setVisible(true);
         gamePane.watchGame(currentTableId, parentTableId, gameId);
@@ -328,94 +330,65 @@ public class ObserverMageFrame extends MageFrame {
         }
     }
 
-    // -----------------------------------------------------------------------
-    // keepAlive mode: stdin-driven game lifecycle for session-scoped spectator
-    // -----------------------------------------------------------------------
-
-    /**
-     * Start the keepAlive stdin loop. Each line from stdin is a JSON command
-     * that creates a new game table. When stdin closes, the JVM exits.
-     *
-     * JSON command format:
-     * {"gameDir":"/path","playersConfig":{"players":[...],"gameType":"...","deckType":"..."},
-     *  "choosingPlayer":"TestPlayer","skipInitShuffling":true,"winsNeeded":1}
-     */
+    /** Stdin only controls the process lifetime. Table commands are acknowledged over HTTP. */
     public void startKeepAliveLoop() {
-        int healthPort = Integer.getInteger("xmage.observer.healthPort", 0);
-        if (healthPort > 0 && healthServer == null) {
-            throw new IllegalStateException(
-                    "Observer health server must be initialized before keepAlive startup on port " + healthPort
-            );
+        if (healthServer == null) {
+            throw new IllegalStateException("A keepAlive observer requires a health port");
         }
-        if (healthServer != null) {
-            healthServer.signalKeepAliveReady();
-        }
-
-        LOGGER.info("keepAlive: ready for commands");
-
-        Thread stdinThread = new Thread(() -> {
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(System.in))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    line = line.trim();
-                    if (line.isEmpty()) continue;
-                    LOGGER.info("keepAlive: received command: " + line);
-                    try {
-                        handleKeepAliveCommand(line);
-                    } catch (Exception e) {
-                        LOGGER.error("keepAlive: command failed", e);
-                    }
+        healthServer.signalKeepAliveReady(this);
+        Thread.ofPlatform().daemon().name("Observer-KeepAlive-Stdin").start(() -> {
+            try {
+                if (System.in.read() != -1) {
+                    throw new IOException("Unexpected data on the observer lifetime pipe");
                 }
-            } catch (Exception e) {
-                LOGGER.info("keepAlive: stdin read error: " + e.getMessage());
+            } catch (IOException e) {
+                LOGGER.error("keepAlive: stdin read error", e);
+                System.exit(1);
             }
             LOGGER.info("keepAlive: stdin closed, exiting");
             System.exit(0);
-        }, "Observer-KeepAlive-Stdin");
-        stdinThread.setDaemon(true);
-        stdinThread.start();
+        });
     }
 
-    private void handleKeepAliveCommand(String json) throws Exception {
-        Gson gson = new Gson();
-        JsonObject cmd = gson.fromJson(json, JsonObject.class);
-
-        String gameDir = cmd.get("gameDir").getAsString();
-        JsonObject playersConfigObj = cmd.getAsJsonObject("playersConfig");
-        String choosingPlayer = cmd.has("choosingPlayer") ? cmd.get("choosingPlayer").getAsString() : null;
-        boolean skipInitShuffling = cmd.has("skipInitShuffling") && cmd.get("skipInitShuffling").getAsBoolean();
-        int winsNeeded = cmd.has("winsNeeded") ? cmd.get("winsNeeded").getAsInt() : 1;
-
-        // Update game directory for the new game
-        System.setProperty("xmage.observer.gameDir", gameDir);
-
-        // Clean up any previous game pane
-        SwingUtilities.invokeAndWait(this::cleanUpCurrentGame);
-
-        // Parse player config
-        AiPuppeteerConfig config = gson.fromJson(playersConfigObj.toString(), AiPuppeteerConfig.class);
-
-        // Create the game table
-        UUID roomId = SessionHandler.getSession().getMainRoomId();
-        assert roomId != null : "keepAlive: no main room ID";
-
-        UUID tableId = createGameTable(roomId, config, gameDir, choosingPlayer, skipInitShuffling, winsNeeded);
-
-        // Start watching for the game to begin
-        watchForGameStart(roomId, tableId, gameDir);
+    @Override
+    public UUID createTable(JsonObject cmd) throws Exception {
+        AiPuppeteerConfig config = new Gson().fromJson(cmd.get("playersConfig"), AiPuppeteerConfig.class);
+        return createGameTable(
+                SessionHandler.getSession().getMainRoomId(), config,
+                cmd.get("gameDir").getAsString(), cmd.get("choosingPlayer").getAsString(),
+                cmd.get("skipInitShuffling").getAsBoolean(), cmd.get("winsNeeded").getAsInt()
+        );
     }
 
-    /**
-     * Remove any existing ObserverGamePane from the desktop.
-     * Must be called on the EDT.
-     */
-    private void cleanUpCurrentGame() {
-        for (Component component : getDesktop().getComponents()) {
-            if (component instanceof ObserverGamePane ogp) {
-                ogp.removeGame();
-                LOGGER.info("keepAlive: cleaned up previous game pane");
-            }
+    @Override
+    public void startMatch(UUID tableId) {
+        if (!SessionHandler.startMatch(SessionHandler.getSession().getMainRoomId(), tableId)) {
+            throw new IllegalStateException("Failed to start table " + tableId);
         }
+    }
+
+    @Override
+    public void watchTable(UUID tableId) {
+        WatchResult result = SessionHandler.watchTable(SessionHandler.getSession().getMainRoomId(), tableId);
+        if (!result.isSuccess()) {
+            throw new IllegalStateException("watchTable failed for table " + tableId + ": " + result.getFailReason());
+        }
+    }
+
+    @Override
+    public void finishTable(ObserverGame game) throws Exception {
+        // The health server disarms watch callbacks before draining the EDT.
+        SwingUtilities.invokeAndWait(() -> {
+            for (Component component : getDesktop().getComponents()) {
+                if (component instanceof ObserverGamePane pane && pane.getGameId().equals(game.gameId)) {
+                    pane.removeGame();
+                }
+            }
+        });
+        if (game.ended.isCompletedExceptionally()) {
+            SessionHandler.removeTable(SessionHandler.getSession().getMainRoomId(), game.tableId);
+        }
+        LOGGER.info("keepAlive: released table " + game.tableId + " in " + game.directory);
     }
 
     /**
@@ -431,22 +404,9 @@ public class ObserverMageFrame extends MageFrame {
             boolean skipInitShuffling,
             int winsNeeded
     ) throws Exception {
-        // Create a minimal test deck for bot slots (headless players bring their own decks)
-        String testDeckFile = "test.dck";
-        File f = new File(testDeckFile);
-        if (!f.exists()) {
-            testDeckFile = DeckUtil.writeTextToTempFile(""
-                    + "5 Swamp" + System.lineSeparator()
-                    + "5 Forest" + System.lineSeparator()
-                    + "5 Island" + System.lineSeparator()
-                    + "5 Mountain" + System.lineSeparator()
-                    + "5 Plains");
-        }
-        DeckCardLists testDeck = DeckImporter.importDeckFromFile(testDeckFile, false);
-
         int numPlayers = config.getPlayers().size();
-        String gameTypeStr = config.getGameType() != null ? config.getGameType() : "Two Player Duel";
-        String deckTypeStr = config.getDeckType() != null ? config.getDeckType() : "Constructed - Legacy";
+        String gameTypeStr = config.getGameType();
+        String deckTypeStr = config.getDeckType();
 
         MatchOptions options = new MatchOptions("AI Puppeteer", gameTypeStr, numPlayers > 2);
         for (AiPuppeteerConfig.PlayerConfig player : config.getPlayers()) {
@@ -475,121 +435,23 @@ public class ObserverMageFrame extends MageFrame {
         options.setGameLogDir(gameDir);
 
         TableView table = SessionHandler.createTable(roomId, options);
-        LOGGER.info("keepAlive: created table " + table.getTableId());
-
-        // Join players to the table
-        int deckIndex = 0;
-        for (AiPuppeteerConfig.PlayerConfig player : config.getPlayers()) {
-            String name = player.name != null ? player.name : ("Player " + (deckIndex + 1));
-            PlayerType playerType = player.getPlayerType();
-
-            DeckCardLists deckToUse;
-            if (player.deck != null && !player.deck.isEmpty()) {
-                File deckFile = new File(player.deck);
-                if (!deckFile.exists()) {
-                    deckFile = new File("../" + player.deck);
-                }
-                assert deckFile.exists() : "keepAlive: deck file not found: " + player.deck;
-                deckToUse = DeckImporter.importDeckFromFile(deckFile.getPath(), false);
-            } else {
-                deckToUse = testDeck;
-            }
-
-            if (player.isHeadless()) {
-                LOGGER.info("keepAlive: slot reserved for headless client: " + name);
-            } else {
-                boolean joined = SessionHandler.joinTable(roomId, table.getTableId(), name, playerType, 1, deckToUse, "");
-                LOGGER.info("keepAlive: joined " + name + " (" + playerType + ") -> " + joined);
-            }
-            if (player.isBot()) {
-                deckIndex++;
-            }
+        if (table == null) {
+            throw new IllegalStateException("Failed to create table for " + gameDir);
         }
-
-        // Start match or wait for bridge clients
-        if (config.getBridgeCount() == 0) {
-            SessionHandler.startMatch(roomId, table.getTableId());
-        } else {
-            LOGGER.info("AI Puppeteer: waiting for " + config.getBridgeCount()
-                    + " bridge client(s) to join table " + table.getTableId()
-                    + " gameDir=" + gameDir);
-            if (healthServer != null) {
-                healthServer.signalGameReady(gameDir, table.getTableId().toString());
-            }
-            final UUID finalTableId = table.getTableId();
-            Thread starter = new Thread(() -> {
-                long deadline = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(600);
-                while (System.currentTimeMillis() < deadline) {
-                    try {
-                        Collection<TableView> tables = SessionHandler.getTables(roomId);
-                        for (TableView tv : tables) {
-                            if (finalTableId.equals(tv.getTableId())) {
-                                if (tv.getTableState() == TableState.READY_TO_START) {
-                                    LOGGER.info("keepAlive: all players joined, starting match for table " + finalTableId);
-                                    SessionHandler.startMatch(roomId, finalTableId);
-                                    return;
-                                }
-                                break;
-                            }
-                        }
-                        Thread.sleep(1000);
-                    } catch (Exception e) {
-                        LOGGER.warn("keepAlive: error polling for ready state", e);
-                    }
-                }
-                LOGGER.error("keepAlive: timed out waiting for bridge clients (600s)");
-            }, "KeepAlive-MatchStarter");
-            starter.setDaemon(true);
-            starter.start();
-        }
-
-        return table.getTableId();
-    }
-
-    /**
-     * Poll for a game to start on the given table, then auto-watch it.
-     */
-    private void watchForGameStart(UUID roomId, UUID tableId, String gameDir) {
-        Thread watcher = new Thread(() -> {
-            long deadline = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(600);
-            while (System.currentTimeMillis() < deadline) {
-                Collection<TableView> tables = SessionHandler.getTables(roomId);
-                for (TableView tableView : tables) {
-                    if (!tableId.equals(tableView.getTableId())) {
-                        continue;
-                    }
-                    if (TableState.DUELING.equals(tableView.getTableState())) {
-                        LOGGER.info("keepAlive: auto-watching table " + tableId);
-                        WatchResult result = SessionHandler.watchTable(roomId, tableId);
-                        if (!result.isSuccess()) {
-                            signalWatchFailed(gameDir, "watchTable failed for table " + tableId
-                                    + ": " + result.getFailReason());
-                        }
-                        return;
-                    }
-                }
-                try {
-                    Thread.sleep(1000);
-                } catch (InterruptedException ex) {
-                    Thread.currentThread().interrupt();
-                    return;
+        UUID tableId = table.getTableId();
+        LOGGER.info("keepAlive: created table " + tableId + " in " + gameDir);
+        try {
+            // Headless seats bring their own decks when they join.
+            for (AiPuppeteerConfig.PlayerConfig bot : config.getBots()) {
+                DeckCardLists deck = DeckImporter.importDeckFromFile(bot.deck, false);
+                if (!SessionHandler.joinTable(roomId, tableId, bot.name, bot.getPlayerType(), 1, deck, "")) {
+                    throw new IllegalStateException("Failed to join bot " + bot.name + " at " + tableId);
                 }
             }
-            signalWatchFailed(gameDir, "auto-watch timed out after 600s waiting for table " + tableId
-                    + " to reach DUELING");
-        }, "KeepAlive-AutoWatch");
-        watcher.setDaemon(true);
-        watcher.start();
-    }
-
-    /**
-     * Log a watch-attach failure loudly and surface it through the health
-     * server so wait-for-watching fails fast instead of timing out.
-     */
-    private void signalWatchFailed(String gameDir, String reason) {
-        LOGGER.error("keepAlive: " + reason);
-        if (healthServer != null) {
-            healthServer.signalGameWatchFailed(gameDir, reason);
+            return tableId;
+        } catch (Exception e) {
+            SessionHandler.removeTable(roomId, tableId);
+            throw e;
         }
     }
 }

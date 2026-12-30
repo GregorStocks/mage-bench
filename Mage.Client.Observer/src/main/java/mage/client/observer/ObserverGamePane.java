@@ -19,16 +19,16 @@ public class ObserverGamePane extends MagePane {
     private UUID parentTableId;
     private UUID gameId;
 
-    public ObserverGamePane() {
-        initComponents();
+    ObserverGamePane(ObserverGame game) {
+        initComponents(game);
         gamePanel.setJLayeredPane(this);
         gamePanel.installComponents();
     }
 
-    private void initComponents() {
+    private void initComponents(ObserverGame game) {
         jScrollPane1 = new JScrollPane();
         jScrollPane1.setBorder(BorderFactory.createEmptyBorder());
-        gamePanel = new ObserverGamePanel();
+        gamePanel = new ObserverGamePanel(game);
 
         jScrollPane1.setViewportView(gamePanel);
 
@@ -44,11 +44,6 @@ public class ObserverGamePane extends MagePane {
                         .addComponent(jScrollPane1, GroupLayout.Alignment.TRAILING, GroupLayout.DEFAULT_SIZE, 400, Short.MAX_VALUE)
                         .addGap(0, 400, Short.MAX_VALUE)
         );
-    }
-
-    /** Pass the health server to the game panel for game-end signaling. */
-    public void setHealthServer(ObserverHealthServer healthServer) {
-        gamePanel.setHealthServer(healthServer);
     }
 
     public void showGame(UUID currentTableId, UUID parentTableId, UUID gameId, UUID playerId) {

@@ -74,9 +74,8 @@ fragile and would drift from what the server actually produces.
 files written during gameplay. Testing it requires actually generating those
 logs by playing a game.
 
-The cost is startup time (~30-60s to compile Java and start the server), which
-is why golden tests are gated behind `GOLDEN_INTEGRATION=1` and excluded from
-`make test`.
+Compiling Java and starting the server and clients takes time. Golden tests
+require `GOLDEN_INTEGRATION=1` and are skipped by `make test`.
 
 ## How a golden test works
 
@@ -99,36 +98,50 @@ A golden test has three inputs:
 ### Execution flow
 
 ```text
-1. Session-scoped fixtures start (once per test run):
-   - Compile Java project
-   - Start XMage server on a random port
-
-2. For each test:
-   a. Start fresh bridge JVMs (Player A + Opponent) with unique usernames
-   b. Start a fresh spectator/observer JVM with a unique username
-   c. Spectator creates a game table
-   d. Both bridges join the table concurrently
-   e. Both replay scripts run concurrently:
-      - Player A executes the test's script
-      - Player B auto-passes (or runs its own script)
-   f. Player A's prompt is captured after the script completes
-   g. Spectator confirms game end
-   h. Compare prompt against golden file
-   i. Run export pipeline on game logs, compare against golden file
-   j. If script has blunder annotations, compare blunder prompts
-   k. Both bridges concede and all three per-test JVMs exit
+1. Compile once and start a single XMage server.
+2. Each pytest worker starts two bridge JVMs and one observer JVM.
+   The worker keeps these three logins until its last test.
+3. For each case
+   a. The observer creates a table with the case's log directory.
+   b. Each bridge installs a new callback handler and joins a named seat.
+   c. The observer starts the match after both seats have joined.
+   d. Both bridges report the same game ID for this table.
+   e. The observer watches that game and requests hand permissions.
+   f. Run the production pilot and the scripted or auto-passing opponent.
+   g. Capture the prompt, concede and await the observer's game-over event.
+   h. Release the table and drain both replay threads.
+   i. Compare the prompt, export and any annotated blunder prompts.
+4. Close the clients' stdin pipes, wait for exit and stop the server.
 ```
 
-### Why only the server is shared
+### Isolation and timing
 
-The XMage server is still session-scoped because compilation plus server
-startup is the most expensive one-time setup. The bridge JVMs and spectator
-are fresh per test so state cannot leak across games.
+The default two workers use six client JVMs. Serial runs use three.
+On Linux each worker owns a virtual display for the lifetime of its clients.
+The server, display and client PIDs appear in the RSS snapshots.
 
-This split keeps the suite fast enough for CI while giving each golden test
-a clean client/session boundary. It also enables `pytest -n 2` against one
-shared XMage server, as long as every golden test declares distinct bridge
-and spectator usernames.
+The `@golden_test(...)` case ID determines player names and log labels.
+Keep that ID stable when varying test order. Game-state snapshot IDs depend on
+the names of the players. Chat also uses the worker login, so comparisons map
+both names to the corresponding player.
+
+Each observer panel owns its own watch and game-over signals and event log.
+The bridges wait for `GAME_OVER` with the final view before releasing a seat.
+The separate `END_GAME_INFO` match summary can arrive first.
+Late callbacks cannot satisfy the next table's waits. A failed scenario cancels
+reserved seats or concedes active games before waiting for the replay threads.
+Cleanup errors fail the test or appear as notes on its original exception.
+
+Worker logs live under `tmp/golden-<worker>-{bridge,opponent,spectator}/`.
+The worker is `master` in serial runs and `gw0`, `gw1`, etc. under xdist.
+Each directory contains the live log and case-specific slices, including
+for failed scenarios. The bridges also record callback events in JSONL.
+
+Use `make test-golden GOLDEN_N=` to see a serial timing and memory summary.
+Use `PYTEST_ADDOPTS=-rP make test-golden` to see captured timings for passing
+tests in parallel. Inspect the session startup phases separately from each
+case's join, watch and replay times. Each worker's RSS includes the same server,
+so count the server only once when comparing total memory.
 
 ## Determinism: the priority serialization invariant
 
@@ -275,19 +288,19 @@ that decision point:
 
 ```bash
 make test-golden        # Run all golden tests
-make regen-golden       # Regenerate all golden files (export + blunder prompts)
+make regen-golden       # Regenerate prompts, exports and blunder prompts
 ```
 
-`make test-golden` is included in `make check` (which CI runs).
-All require `GOLDEN_INTEGRATION=1` (set automatically by the make targets).
+Run `make test-golden` separately from `make check`. CI has a dedicated
+golden job. Both golden targets set `GOLDEN_INTEGRATION=1` automatically.
 
 ## Adding a new test
 
 1. Design a deck in `tests/decks/<name>.dck` — first 7 cards are
    the opening hand, pad to 60 with filler
 2. Write the replay script (predict card IDs, plan mana carefully)
-3. Create `tests/test_golden_<name>.py` following the existing
-   pattern (mark with `@pytest.mark.golden`, call `run_golden_scenario`)
+3. Create `tests/test_golden_<name>.py`, mark the case with
+   `@golden_test("<name>")` and call `run_golden_scenario`
 4. Run `make regen-golden` to generate golden files
 5. Review the generated files — verify the prompt, export, and any blunder
    prompts look correct
@@ -301,7 +314,7 @@ Golden tests should never be flaky. If one fails intermittently, it has a
 root cause. Common categories:
 
 **Race conditions:** `game_seq` drift (async `lastGameView` updates),
-`bridge_join` timeout (keepAlive loop ordering), empty `get_game_history`
+`bridge_join` timeout (check the table ID and both `START_GAME` callbacks), empty `get_game_history`
 (cache not populated before signal). Fix by reordering operations or using
 authoritative callbacks.
 

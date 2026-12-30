@@ -1,38 +1,54 @@
 package mage.client.bridge.processor;
 
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
+/** One keepAlive handler owns exactly one table, even before START_GAME arrives. */
 public final class BridgeStartGameFlow {
-    private volatile UUID expectedTableId;
-    private final CompletableFuture<Boolean> result = new CompletableFuture<>();
+    private final UUID tableId;
+    private final CompletableFuture<UUID> started = new CompletableFuture<>();
 
-    public BridgeStartGameFlow(UUID expectedTableId) {
-        this.expectedTableId = expectedTableId;
+    public BridgeStartGameFlow(UUID tableId) {
+        this.tableId = Objects.requireNonNull(tableId);
     }
 
-    public UUID expectedTableId() {
-        return expectedTableId;
+    public boolean pending() {
+        return !started.isDone();
     }
 
-    public void setExpectedTableId(UUID expectedTableId) {
-        this.expectedTableId = expectedTableId;
+    public boolean expects(UUID candidate) {
+        return tableId.equals(candidate) && pending();
     }
 
-    public boolean isDone() {
-        return result.isDone();
+    public UUID awaitResult(UUID requestedTableId) {
+        if (!tableId.equals(requestedTableId)) {
+            throw new IllegalArgumentException("Joined " + tableId + ", not " + requestedTableId);
+        }
+        try {
+            return started.get(60, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted waiting for table " + tableId, e);
+        } catch (TimeoutException e) {
+            throw new IllegalStateException("START_GAME not received within 60s for table " + tableId, e);
+        } catch (ExecutionException e) {
+            throw new IllegalStateException("Failed to start table " + tableId + ": " + e.getCause().getMessage(), e.getCause());
+        }
     }
 
-    public boolean awaitResult() throws InterruptedException, ExecutionException {
-        return result.get();
+    public void complete(UUID gameId) {
+        started.complete(gameId);
     }
 
-    public void complete(boolean value) {
-        result.complete(value);
+    public void fail(Throwable error) {
+        started.completeExceptionally(error);
     }
 
-    public void fail(Throwable t) {
-        result.completeExceptionally(t);
+    public void cancel() {
+        started.completeExceptionally(new IllegalStateException("Table " + tableId + " cancelled"));
     }
 }

@@ -19,16 +19,14 @@ def test_golden_test_attaches_identity() -> None:
     assert identity == GoldenTestIdentity.from_case_id("initial_decision")
 
 
-def test_identity_derives_distinct_usernames_and_labels() -> None:
+def test_identity_derives_distinct_seats_and_labels() -> None:
     identity = GoldenTestIdentity.from_case_id("mana_drain_fact_or_fiction")
 
     assert identity.player_a_name != identity.player_b_name
-    assert identity.player_a_name != identity.spectator_name
     assert identity.bridge_label != identity.opponent_label
     assert identity.bridge_label != identity.spectator_label
     assert len(identity.player_a_name) <= 14
     assert len(identity.player_b_name) <= 14
-    assert len(identity.spectator_name) <= 14
     assert identity.player_a_name.replace("_", "").isalnum()
 
 

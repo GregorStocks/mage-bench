@@ -45,36 +45,17 @@ public class ObserverGamePanel extends GamePanel {
     private CombinedChatPanel combinedChatPanel;
     private boolean chatPanelReplaced = false;
 
-    private Path gameDirPath;
-    private boolean watchingSignaled = false;
+    private final ObserverGame observerGame;
+    private final Path gameDirPath;
 
-    private ObserverHealthServer healthServer;
-
-    /** Set the health server so game-end can be signaled via HTTP. */
-    public void setHealthServer(ObserverHealthServer healthServer) {
-        this.healthServer = healthServer;
-    }
-
-    private Path requireConfiguredGameDirPath(String source) {
-        if (gameDirPath != null) {
-            return gameDirPath;
+    ObserverGamePanel(ObserverGame observerGame) {
+        this.observerGame = observerGame;
+        if (observerGame != null) {
+            gameDirPath = observerGame.directory;
+        } else {
+            String configured = System.getProperty("xmage.observer.gameDir");
+            gameDirPath = configured == null || configured.isEmpty() ? null : Paths.get(configured);
         }
-        String gameDirStr = System.getProperty("xmage.observer.gameDir");
-        if (gameDirStr == null || gameDirStr.isEmpty()) {
-            throw new IllegalStateException(
-                    source + ": xmage.observer.gameDir must be configured before watching a game"
-            );
-        }
-        gameDirPath = Paths.get(gameDirStr);
-        return gameDirPath;
-    }
-
-    private void signalWatchingReady() {
-        if (watchingSignaled || healthServer == null) {
-            return;
-        }
-        healthServer.signalGameWatching(requireConfiguredGameDirPath("signalWatchingReady").toString());
-        watchingSignaled = true;
     }
 
     /**
@@ -85,39 +66,37 @@ public class ObserverGamePanel extends GamePanel {
      * init(GameView) path entirely. Request permissions and complete the health
      * signal from every callback path that carries a real GameView instead.
      */
-    private void requestPermissionsAndSignalReady(GameView game) {
-        handManager.requestHandPermissions(game);
-        signalWatchingReady();
+    private void recordGameView(GameView game) {
+        try {
+            gameEventLogger.init(gameDirPath);
+            handManager.requestHandPermissions(game);
+            gameEventLogger.writeStateSnapshotIfChanged(game, roundTracker, getLoadedCards());
+            if (observerGame != null) {
+                observerGame.watching.complete(null);
+            }
+        } catch (RuntimeException error) {
+            if (observerGame != null) {
+                observerGame.fail(error);
+            }
+            throw error;
+        }
     }
 
     /**
      * Surface a failed gameWatchStart through the health server so the golden
-     * harness's wait-for-watching fails fast with a real error instead of
+     * harness's watch command fails fast with a real error instead of
      * timing out after the panel was silently removed.
      */
     @Override
     protected void onWatchGameFailed(UUID requestedGameId, String failReason) {
-        if (healthServer != null) {
-            healthServer.signalGameWatchFailed(
-                    requireConfiguredGameDirPath("onWatchGameFailed").toString(),
-                    "gameWatchStart failed for game " + requestedGameId
-                            + " — the spectator panel was removed before attaching: " + failReason
-            );
+        if (observerGame != null) {
+            observerGame.fail(new IllegalStateException(
+                    "gameWatchStart failed for game " + requestedGameId + ": " + failReason));
         }
     }
 
     @Override
     public synchronized void watchGame(UUID currentTableId, UUID parentTableId, UUID gameId, MagePane gamePane) {
-        if (healthServer != null) {
-            requireConfiguredGameDirPath("watchGame");
-        } else {
-            String gameDirStr = System.getProperty("xmage.observer.gameDir");
-            if (gameDirStr != null && !gameDirStr.isEmpty()) {
-                gameDirPath = Paths.get(gameDirStr);
-            }
-        }
-
-        watchingSignaled = false;
         handManager.resetForGame(gameId);
         replaceChatWithCombinedPanel();
         super.watchGame(currentTableId, parentTableId, gameId, gamePane);
@@ -178,24 +157,21 @@ public class ObserverGamePanel extends GamePanel {
         roundTracker.update(game);
         updateFrameGameName();
         layoutManager.hideHandContainer(this);
-        requestPermissionsAndSignalReady(game);
-        initCostPolling();
-        initGameEventLog();
+        costDisplay.init(gameDirPath, System.getenv("XMAGE_AI_PUPPETEER_PLAYERS_CONFIG"));
+        recordGameView(game);
         playerPanelStyler.initializePlayerColors(game);
         playerPanelStyler.stylePlayerPanels(getPlayers());
         playerPanelStyler.updatePlayerHighlights(game, getPlayers());
         layoutManager.schedulePopupDismissal(this);
-        gameEventLogger.writeStateSnapshotIfChanged(game, roundTracker, getLoadedCards());
     }
 
     private void updateFrameGameName() {
-        String gameDirStr = System.getProperty("xmage.observer.gameDir");
-        if (gameDirStr == null || gameDirStr.isEmpty()) {
+        if (gameDirPath == null) {
             return;
         }
         MageFrame frame = MageFrame.getInstance();
         if (frame instanceof ObserverMageFrame observerMageFrame) {
-            String gameName = Paths.get(gameDirStr).getFileName().toString();
+            String gameName = gameDirPath.getFileName().toString();
             observerMageFrame.setGameName(gameName);
         }
     }
@@ -210,8 +186,7 @@ public class ObserverGamePanel extends GamePanel {
     ) {
         super.updateGame(messageId, game, showPlayable, options, targets);
         roundTracker.update(game);
-        requestPermissionsAndSignalReady(game);
-        gameEventLogger.writeStateSnapshotIfChanged(game, roundTracker, getLoadedCards());
+        recordGameView(game);
     }
 
     @Override
@@ -238,17 +213,19 @@ public class ObserverGamePanel extends GamePanel {
 
     @Override
     public void endMessage(int messageId, GameView gameView, Map<String, Serializable> options, String message) {
-        super.endMessage(messageId, gameView, options, message);
-
-        gameEventLogger.logGameOver(message);
-
-        if (healthServer != null && gameDirPath != null) {
-            healthServer.signalGameEnd(gameDirPath.toString());
+        try {
+            super.endMessage(messageId, gameView, options, message);
+            gameEventLogger.logGameOver(message);
+        } catch (RuntimeException error) {
+            if (observerGame != null) {
+                observerGame.fail(error);
+            }
+            throw error;
+        } finally {
+            costDisplay.stop();
         }
-
-        costDisplay.stop();
-
-        if (Boolean.getBoolean("xmage.observer.keepAlive")) {
+        if (observerGame != null) {
+            observerGame.ended.complete(null);
             logger.info("Game ended (keepAlive mode, staying alive for next game)");
         } else {
             logger.info("Game ended, will auto-close in 10 seconds");
@@ -302,24 +279,12 @@ public class ObserverGamePanel extends GamePanel {
         gameEventLogger.logChatEvent(type, message, username);
     }
 
-    private void initCostPolling() {
-        if (gameDirPath == null) {
-            String gameDirStr = System.getProperty("xmage.observer.gameDir");
-            if (gameDirStr != null && !gameDirStr.isEmpty()) {
-                gameDirPath = Paths.get(gameDirStr);
-            }
-        }
-        costDisplay.init(gameDirPath, System.getenv("XMAGE_AI_PUPPETEER_PLAYERS_CONFIG"));
-    }
-
-    private void initGameEventLog() {
-        if (gameDirPath == null) {
-            String gameDirStr = System.getProperty("xmage.observer.gameDir");
-            if (gameDirStr != null && !gameDirStr.isEmpty()) {
-                gameDirPath = Paths.get(gameDirStr);
-            }
-        }
-        gameEventLogger.init(gameDirPath);
+    @Override
+    public void cleanUp() {
+        costDisplay.stop();
+        layoutManager.cancelPopupDismissals();
+        gameEventLogger.close();
+        super.cleanUp();
     }
 
     /**

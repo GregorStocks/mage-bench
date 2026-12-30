@@ -26,7 +26,7 @@ public final class BridgeCallbackDispatcher {
         Object data = event.data();
         boolean actionable = ACTIONABLE_CALLBACKS.contains(method);
         try {
-            String ignoreReason = context.nonCurrentGameCallbackIgnoreReason(objectId, method);
+            String ignoreReason = context.nonCurrentGameCallbackIgnoreReason(event);
             context.logCallbackReceived(objectId, method, ignoreReason);
             if (context.shouldIgnoreNonCurrentGameCallback(objectId, method, ignoreReason)) {
                 return;

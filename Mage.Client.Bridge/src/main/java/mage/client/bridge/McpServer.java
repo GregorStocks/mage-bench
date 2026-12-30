@@ -48,6 +48,7 @@ public class McpServer {
     /** Additional tools only available in keepAlive (multi-game) mode. */
     private static final Class<?>[] KEEP_ALIVE_TOOL_CLASSES = {
         JoinTableTool.class,
+        AwaitGameStartTool.class,
     };
 
     private final BridgeMageClient client;

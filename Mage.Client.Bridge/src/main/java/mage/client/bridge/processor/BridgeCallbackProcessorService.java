@@ -25,10 +25,11 @@ import java.util.function.Supplier;
 public final class BridgeCallbackProcessorService
         implements BridgeCallbackDispatcherContext, BridgeCallbackIngressErrorHandler {
     private final String username;
+    private final String chatLogin;
     private final Logger logger;
     private final BridgeProcessorState processorState;
     private final Supplier<BridgeProcessor> processorSupplier;
-    private final Supplier<BridgeStartGameFlowManager> startGameFlowManagerSupplier;
+    private final BridgeStartGameFlow startGame;
     private final Predicate<ClientCallbackMethod> actionableCallback;
     private final Supplier<Session> sessionSupplier;
     private final BooleanSupplier shouldLogBridgeEvents;
@@ -42,10 +43,11 @@ public final class BridgeCallbackProcessorService
 
     public BridgeCallbackProcessorService(
             String username,
+            String chatLogin,
             Logger logger,
             BridgeProcessorState processorState,
             Supplier<BridgeProcessor> processorSupplier,
-            Supplier<BridgeStartGameFlowManager> startGameFlowManagerSupplier,
+            BridgeStartGameFlow startGame,
             Predicate<ClientCallbackMethod> actionableCallback,
             Supplier<Session> sessionSupplier,
             BooleanSupplier shouldLogBridgeEvents,
@@ -60,7 +62,8 @@ public final class BridgeCallbackProcessorService
         this.logger = logger;
         this.processorState = processorState;
         this.processorSupplier = processorSupplier;
-        this.startGameFlowManagerSupplier = startGameFlowManagerSupplier;
+        this.chatLogin = chatLogin;
+        this.startGame = startGame;
         this.actionableCallback = actionableCallback;
         this.sessionSupplier = sessionSupplier;
         this.shouldLogBridgeEvents = shouldLogBridgeEvents;
@@ -79,7 +82,30 @@ public final class BridgeCallbackProcessorService
     }
 
     @Override
-    public String nonCurrentGameCallbackIgnoreReason(UUID callbackGameId, ClientCallbackMethod method) {
+    public String nonCurrentGameCallbackIgnoreReason(BridgeCallbackEvent event) {
+        UUID callbackGameId = event.objectId();
+        ClientCallbackMethod method = event.method();
+        BridgeGameState state = processorState.gameState();
+        if (state.keepAliveAfterGame()) {
+            if (method == ClientCallbackMethod.START_GAME) {
+                UUID tableId = ((TableClientMessage) event.data()).getCurrentTableId();
+                return startGame != null && startGame.expects(tableId) ? null : "unexpected_table:" + tableId;
+            }
+            if (method == ClientCallbackMethod.CHATMESSAGE) {
+                return callbackGameId != null && callbackGameId.equals(state.currentChatId()) ? null : "stale_chat";
+            }
+            if (method == ClientCallbackMethod.USER_REQUEST_DIALOG) {
+                UUID requestedGame = ((UserRequestMessage) event.data()).getGameId();
+                if (!state.isCurrentActiveGame(callbackGameId) || !callbackGameId.equals(requestedGame)) {
+                    return "stale_user_request";
+                }
+            }
+            // Match results can overtake GAME_OVER in transit. Only GAME_OVER
+            // carries the final view and may release a reusable seat.
+            if (method == ClientCallbackMethod.END_GAME_INFO) {
+                return "match_info";
+            }
+        }
         if (callbackGameId == null) {
             return null;
         }
@@ -93,14 +119,14 @@ public final class BridgeCallbackProcessorService
             return null;
         }
 
-        UUID gameId = processorState.gameState().currentGameId();
+        UUID gameId = state.currentGameId();
         if (gameId == null) {
             return "no_current_game_id";
         }
         if (!gameId.equals(callbackGameId)) {
             return "non_current_game";
         }
-        if (!processorState.gameState().isCurrentActiveGame(callbackGameId)) {
+        if (!state.isCurrentActiveGame(callbackGameId)) {
             return "inactive_game";
         }
         return null;
@@ -135,7 +161,12 @@ public final class BridgeCallbackProcessorService
             warnMessage = "Ignoring " + method + " for game " + callbackGameId
                 + " (reason=" + ignoreReason + ")";
         }
-        logger.warn("[" + username + "] " + warnMessage);
+        // Lobby chat and match summaries are expected on a shared connection.
+        if ("stale_chat".equals(ignoreReason) || "match_info".equals(ignoreReason)) {
+            logger.debug("[" + username + "] " + warnMessage);
+        } else {
+            logger.warn("[" + username + "] " + warnMessage);
+        }
         bridgeEventLogger.logBridgeEvent(
             "CALLBACK_IGNORED",
             callbackGameId,
@@ -245,26 +276,16 @@ public final class BridgeCallbackProcessorService
     @Override
     public void handleStartGame(UUID gameId, Object data) {
         TableClientMessage message = (TableClientMessage) data;
-        UUID startTableId = message.getCurrentTableId();
-        String ignoreReason = startGameFlowManager().ignoreReasonForStartGame(
-            startTableId,
-            processorState.gameState().keepAliveAfterGame()
-        );
-        if (ignoreReason != null) {
-            logger.warn("[" + username + "] Ignoring START_GAME for table "
-                    + startTableId + " because " + ignoreReason
-                    + " (gameId=" + gameId + ")");
-            return;
-        }
         UUID playerId = message.getPlayerId();
-        processorState.gameState().activateGame(gameId, playerId);
-        clearShortIds.run();
-
         Session session = sessionSupplier.get();
         if (!session.joinGame(gameId)) {
-            logger.error("[" + username + "] Failed to join game: " + gameId);
+            throw new IllegalStateException("Failed to join game " + gameId);
         }
 
+        // Callbacks sent during joinGame are queued behind this one. A rejected
+        // join must never leave an active game that cannot confirm a concession.
+        processorState.gameState().activateGame(gameId, playerId);
+        clearShortIds.run();
         session.getGameChatId(gameId).ifPresent(chatId -> {
             processorState.gameState().setCurrentChatId(gameId, chatId);
             session.joinChat(chatId);
@@ -272,7 +293,9 @@ public final class BridgeCallbackProcessorService
         });
 
         logger.info("[" + username + "] Game started: gameId=" + gameId + ", playerId=" + playerId);
-        startGameFlowManager().completePendingFlow();
+        if (startGame != null) {
+            startGame.complete(gameId);
+        }
     }
 
     @Override
@@ -348,7 +371,7 @@ public final class BridgeCallbackProcessorService
                 String message = chatMessage.getMessage();
                 if (user != null && message != null && !message.isEmpty()) {
                     processorState.gameLogState().recordTalkMessage(
-                        username,
+                        chatLogin,
                         user,
                         message,
                         System.currentTimeMillis(),
@@ -394,6 +417,9 @@ public final class BridgeCallbackProcessorService
 
     @Override
     public void handleCallbackIngressException(ClientCallbackMethod method, Exception exception, boolean actionable) {
+        if (method == ClientCallbackMethod.START_GAME && startGame != null) {
+            startGame.fail(exception);
+        }
         errorLogger.accept("Error handling callback " + method + ": " + exception.getMessage());
         logger.debug("[" + username + "] Callback error stack trace", exception);
         if (!actionable) {
@@ -410,10 +436,6 @@ public final class BridgeCallbackProcessorService
         } catch (IllegalStateException ignored) {
             // Processor is already gone; there is nothing left to wake.
         }
-    }
-
-    private BridgeStartGameFlowManager startGameFlowManager() {
-        return startGameFlowManagerSupplier.get();
     }
 
     private boolean updateLastGameView(GameView gameView, String source) {

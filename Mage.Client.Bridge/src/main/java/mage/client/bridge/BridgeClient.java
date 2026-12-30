@@ -191,14 +191,6 @@ public class BridgeClient {
             }
         }
 
-        // Set up JoinHandler so the join_table MCP tool can trigger table joining
-        if (keepAlive) {
-            callbackHandler.setJoinHandler((deckPath, targetTableId) -> {
-                DeckCardLists d = loadDeck(deckPath);
-                return tryJoinTable(session, roomId, username, d, targetTableId);
-            });
-        }
-
         // Start MCP server on HTTP
         int mcpPort = getIntProperty("xmage.bridge.mcpPort", 0);
         if (mcpPort == 0) {

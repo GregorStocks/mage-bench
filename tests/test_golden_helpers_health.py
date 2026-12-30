@@ -7,14 +7,13 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
 from tests.golden_helpers import (
+    SpectatorProcess,
     _wait_for_commands,
-    _wait_for_game_end_http,
-    _wait_for_game_ready,
-    _wait_for_game_watching,
     _wait_for_health,
     read_health_port_file,
 )
@@ -26,9 +25,8 @@ class _HealthHandler(BaseHTTPRequestHandler):
     # Class-level configuration set by tests
     commands_ready_delay: float = 0
     lobby_ready_delay: float = 0
-    game_ready_delay: float = 0
-    game_watching_delay: float = 0
-    game_end_delay: float = 0
+    fail_command: str | None = None
+    requests: ClassVar[list[tuple[str, dict]]] = []
 
     def do_GET(self) -> None:
         if self.path.startswith("/wait-for-commands"):
@@ -43,38 +41,12 @@ class _HealthHandler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self) -> None:
-        if self.path == "/wait-for-ready":
-            length = int(self.headers.get("Content-Length", 0))
-            body = json.loads(self.rfile.read(length))
-            timeout = body.get("timeout", 240)
-            if self.game_ready_delay > 0:
-                time.sleep(min(self.game_ready_delay, timeout))
-                if self.game_ready_delay > timeout:
-                    self._send_json(408, {"ready": False, "error": "timeout"})
-                    return
-            self._send_json(200, {"ready": True, "tableId": "test-table-id"})
-        elif self.path == "/wait-for-watching":
-            length = int(self.headers.get("Content-Length", 0))
-            body = json.loads(self.rfile.read(length))
-            timeout = body.get("timeout", 240)
-            if self.game_watching_delay > 0:
-                time.sleep(min(self.game_watching_delay, timeout))
-                if self.game_watching_delay > timeout:
-                    self._send_json(408, {"watching": False, "error": "timeout"})
-                    return
-            self._send_json(200, {"watching": True})
-        elif self.path == "/wait-for-game-end":
-            length = int(self.headers.get("Content-Length", 0))
-            body = json.loads(self.rfile.read(length))
-            timeout = body.get("timeout", 30)
-            if self.game_end_delay > 0:
-                time.sleep(min(self.game_end_delay, timeout))
-                if self.game_end_delay > timeout:
-                    self._send_json(408, {"done": False, "error": "timeout"})
-                    return
-            self._send_json(200, {"done": True})
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        self.requests.append((self.path, body))
+        if self.path == self.fail_command:
+            self._send_json(502, {"error": "table unavailable"})
         else:
-            self.send_error(404)
+            self._send_json(200, {"tableId": "test-table-id"})
 
     def _send_json(self, status: int, data: dict) -> None:
         body = json.dumps(data).encode()
@@ -94,16 +66,16 @@ def mock_health_server():
     # Reset delays
     _HealthHandler.commands_ready_delay = 0
     _HealthHandler.lobby_ready_delay = 0
-    _HealthHandler.game_ready_delay = 0
-    _HealthHandler.game_watching_delay = 0
-    _HealthHandler.game_end_delay = 0
-
+    _HealthHandler.fail_command = None
+    _HealthHandler.requests = []
     server = HTTPServer(("127.0.0.1", 0), _HealthHandler)
     port = server.server_address[1]
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield port, server
     server.shutdown()
+    server.server_close()
+    thread.join()
 
 
 class TestWaitForHealth:
@@ -134,69 +106,37 @@ class TestWaitForHealth:
         assert elapsed < 2.0
 
 
-class TestWaitForGameReady:
-    def test_game_ready_immediately(self, mock_health_server: tuple[int, HTTPServer]) -> None:
-        port, _server = mock_health_server
-        table_id = _wait_for_game_ready(port, Path("/tmp/test-game"), timeout=5)
-        assert table_id == "test-table-id"
-
-    def test_game_ready_after_delay(self, mock_health_server: tuple[int, HTTPServer]) -> None:
-        port, _server = mock_health_server
-        _HealthHandler.game_ready_delay = 0.3
-        t0 = time.monotonic()
-        table_id = _wait_for_game_ready(port, Path("/tmp/test-game"), timeout=5)
-        elapsed = time.monotonic() - t0
-        assert elapsed >= 0.2
-        assert elapsed < 2.0
-        assert table_id == "test-table-id"
-
-    def test_game_ready_timeout(self, mock_health_server: tuple[int, HTTPServer]) -> None:
-        port, _server = mock_health_server
-        _HealthHandler.game_ready_delay = 10
-        with pytest.raises(RuntimeError, match="Wait-for-ready failed"):
-            _wait_for_game_ready(port, Path("/tmp/test-game"), timeout=1)
-
-
-class TestWaitForGameWatching:
-    def test_game_watching_immediately(self, mock_health_server: tuple[int, HTTPServer]) -> None:
-        port, _server = mock_health_server
-        _wait_for_game_watching(port, Path("/tmp/test-game"), timeout=5)
-
-    def test_game_watching_after_delay(self, mock_health_server: tuple[int, HTTPServer]) -> None:
-        port, _server = mock_health_server
-        _HealthHandler.game_watching_delay = 0.3
-        t0 = time.monotonic()
-        _wait_for_game_watching(port, Path("/tmp/test-game"), timeout=5)
-        elapsed = time.monotonic() - t0
-        assert elapsed >= 0.2
-        assert elapsed < 2.0
-
-    def test_game_watching_timeout(self, mock_health_server: tuple[int, HTTPServer]) -> None:
-        port, _server = mock_health_server
-        _HealthHandler.game_watching_delay = 10
-        with pytest.raises(RuntimeError, match="Wait-for-watching failed"):
-            _wait_for_game_watching(port, Path("/tmp/test-game"), timeout=1)
+def test_observer_commands_are_bound_to_case_and_table(mock_health_server, tmp_path: Path) -> None:
+    port, _ = mock_health_server
+    observer = SpectatorProcess(tmp_path / "log", health_port=port)
+    table = observer.create_table(tmp_path, {"players": []}, "Alice")
+    observer.start_match(tmp_path, table)
+    observer.watch(tmp_path, table, "game")
+    observer.wait_for_game_end(tmp_path, table)
+    observer.finish_game(tmp_path, table)
+    with pytest.raises(RuntimeError, match="Reused game"):
+        observer.watch(tmp_path / "next", "next-table", "game")
+    requests = _HealthHandler.requests
+    assert [url for url, _ in requests] == [
+        "/create-table",
+        "/start-match",
+        "/watch",
+        "/wait-for-game-end",
+        "/finish-game",
+    ]
+    assert all(body["gameDir"] == str(tmp_path) for _, body in requests)
+    assert all(body["tableId"] == table for _, body in requests[1:])
+    assert requests[2][1]["gameId"] == "game"
 
 
-class TestWaitForGameEnd:
-    def test_game_end_immediately(self, mock_health_server: tuple[int, HTTPServer]) -> None:
-        port, _server = mock_health_server
-        _wait_for_game_end_http(port, Path("/tmp/test-game"), timeout=5)
-
-    def test_game_end_after_delay(self, mock_health_server: tuple[int, HTTPServer]) -> None:
-        port, _server = mock_health_server
-        _HealthHandler.game_end_delay = 0.3
-        t0 = time.monotonic()
-        _wait_for_game_end_http(port, Path("/tmp/test-game"), timeout=5)
-        elapsed = time.monotonic() - t0
-        assert elapsed >= 0.2
-        assert elapsed < 2.0
-
-    def test_game_end_timeout(self, mock_health_server: tuple[int, HTTPServer]) -> None:
-        port, _server = mock_health_server
-        _HealthHandler.game_end_delay = 10
-        with pytest.raises(RuntimeError, match="Wait-for-game-end failed"):
-            _wait_for_game_end_http(port, Path("/tmp/test-game"), timeout=1)
+def test_observer_errors_fail_immediately(mock_health_server, tmp_path: Path) -> None:
+    port, _ = mock_health_server
+    observer = SpectatorProcess(tmp_path / "log", health_port=port)
+    _HealthHandler.fail_command = "/watch"
+    with pytest.raises(RuntimeError, match=r"watch failed.*502.*table unavailable"):
+        observer.watch(tmp_path, "test-table-id", "game")
+    with pytest.raises(RuntimeError, match="wrong table"):
+        observer.finish_game(tmp_path, "stale-id")
 
 
 class TestReadHealthPortFile:

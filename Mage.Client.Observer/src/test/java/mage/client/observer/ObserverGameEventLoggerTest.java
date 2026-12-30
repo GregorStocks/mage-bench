@@ -4,15 +4,42 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.junit.Test;
 
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 public class ObserverGameEventLoggerTest {
+    @Test
+    public void missingGameDirectoryFailsBeforeWatchIsSignalled() throws Exception {
+        Path missing = Files.createTempDirectory("missing-game-");
+        Files.delete(missing);
+        ObserverGameEventLogger logger = new ObserverGameEventLogger();
+        assertThrows(UncheckedIOException.class, () -> logger.init(missing));
+    }
+
+    @Test
+    public void cancelledPanelCannotReopenItsLogOnALateUpdate() throws Exception {
+        Path directory = Files.createTempDirectory("cancelled-");
+        Path log = directory.resolve("game_events.jsonl");
+        try {
+            ObserverGameEventLogger logger = new ObserverGameEventLogger();
+            logger.init(directory);
+            logger.logChatEvent("player_chat", "before", "Pilot");
+            logger.close();
+            logger.init(directory);
+            logger.logChatEvent("player_chat", "after", "Pilot");
+            assertEquals(1, Files.readAllLines(log).size());
+        } finally {
+            Files.deleteIfExists(log);
+            Files.delete(directory);
+        }
+    }
 
     @Test
     public void logChatEventWritesStructuredJsonl() throws Exception {

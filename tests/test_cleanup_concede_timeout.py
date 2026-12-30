@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from tests.golden_helpers import DEFENSIVE_CONCEDE_TIMEOUT_SECONDS, REPO_ROOT
+from tests.golden_helpers import CONCEDE_TIMEOUT_SECONDS, REPO_ROOT
 
 BRIDGE_CALLBACK_HANDLER = (
     REPO_ROOT
@@ -26,6 +26,6 @@ def _java_keepalive_concede_wait_seconds() -> int:
     return int(match.group(1))
 
 
-def test_defensive_concede_timeout_exceeds_java_keepalive_wait() -> None:
+def test_concede_timeout_exceeds_java_keepalive_wait() -> None:
     java_wait = _java_keepalive_concede_wait_seconds()
-    assert java_wait + 5 <= DEFENSIVE_CONCEDE_TIMEOUT_SECONDS
+    assert java_wait + 5 <= CONCEDE_TIMEOUT_SECONDS

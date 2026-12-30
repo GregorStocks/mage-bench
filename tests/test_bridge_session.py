@@ -1,12 +1,13 @@
 """Unit tests for BridgeSession wrapper."""
 
 import json
+import subprocess
 import urllib.error
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-from tests.golden_helpers import BridgeSession
+from tests.golden_helpers import BridgeSession, stop_client
 
 
 def _mock_http_response(data: dict) -> MagicMock:
@@ -139,10 +140,6 @@ class TestBridgeSession:
         assert req1["id"] == 1
         assert req2["id"] == 2
 
-    def test_close_does_not_raise(self):
-        bridge = BridgeSession("http://localhost:9999/mcp")
-        bridge.close()  # Should not raise
-
     @patch("urllib.request.urlopen")
     def test_http_error_raises(self, mock_urlopen):
         """Bridge detects when the HTTP request fails."""
@@ -151,3 +148,27 @@ class TestBridgeSession:
         bridge = BridgeSession("http://localhost:9999/mcp")
         with pytest.raises(RuntimeError, match="Connection refused"):
             bridge.call_tool("pass_priority", {})
+
+
+def test_teardown_closes_lifetime_pipe_and_reaps_client():
+    proc = MagicMock()
+    proc.wait.return_value = 0
+    stop_client(proc, timeout=5)
+    proc.stdin.close.assert_called_once()
+    proc.wait.assert_called_once_with(timeout=5)
+
+
+def test_client_crash_is_a_teardown_failure():
+    proc = MagicMock(pid=123)
+    proc.wait.return_value = 1
+    with pytest.raises(AssertionError, match="Client 123 exited with status 1"):
+        stop_client(proc, timeout=5)
+
+
+@patch("tests.golden_helpers.kill_tree")
+def test_hung_client_is_killed_and_timeout_is_reported(kill_tree):
+    proc = MagicMock(pid=456)
+    proc.wait.side_effect = subprocess.TimeoutExpired("java", 5)
+    with pytest.raises(subprocess.TimeoutExpired):
+        stop_client(proc, timeout=5)
+    kill_tree.assert_called_once_with(456)

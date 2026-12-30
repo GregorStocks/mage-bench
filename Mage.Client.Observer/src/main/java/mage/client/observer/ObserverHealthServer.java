@@ -10,53 +10,42 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-/**
- * Lightweight HTTP health server for observer readiness detection.
- *
- * Provides two long-polling endpoints so the Python test harness can detect
- * readiness without polling log files:
- *
- * <ul>
- *   <li>{@code GET /wait-for-commands?timeout=N} — blocks until observer startup
- *       reaches the keepAlive command-loop phase</li>
- *   <li>{@code GET /health?timeout=N} — blocks until lobby is initialized</li>
- *   <li>{@code POST /wait-for-ready} — blocks until a game table is created for
- *       the requested gameDir and bridge clients can join it</li>
- *   <li>{@code POST /wait-for-watching} — blocks until the spectator has attached
- *       to the requested game's actual GameView</li>
- *   <li>{@code POST /wait-for-game-end} — blocks until a game's event files are
- *       fully written and closed for the requested gameDir</li>
- * </ul>
- */
-public class ObserverHealthServer {
+/** Loopback control channel for one keepAlive observer. */
+final class ObserverHealthServer implements AutoCloseable {
+
+    interface Tables {
+        UUID createTable(JsonObject request) throws Exception;
+        void startMatch(UUID tableId);
+        void watchTable(UUID tableId);
+        void finishTable(ObserverGame game) throws Exception;
+    }
 
     private static final Logger LOGGER = Logger.getLogger(ObserverHealthServer.class);
-
     private final HttpServer httpServer;
     private final Gson gson = new Gson();
     private final CountDownLatch commandsReady = new CountDownLatch(1);
     private final CountDownLatch lobbyReady = new CountDownLatch(1);
-    private final ConcurrentHashMap<String, CompletableFuture<String>> gameReadyFutures = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, CompletableFuture<Void>> gameWatchingFutures = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, CompletableFuture<Void>> gameEndFutures = new ConcurrentHashMap<>();
+    private Tables tables;
+    private volatile ObserverGame current;
 
-    public ObserverHealthServer(int port) throws IOException {
-        httpServer = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
-        httpServer.createContext("/wait-for-commands", this::handleWaitForCommands);
-        httpServer.createContext("/health", this::handleHealth);
-        httpServer.createContext("/wait-for-ready", this::handleWaitForReady);
-        httpServer.createContext("/wait-for-watching", this::handleWaitForWatching);
-        httpServer.createContext("/wait-for-game-end", this::handleWaitForGameEnd);
+    ObserverHealthServer() throws IOException {
+        httpServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        // A blocked watch/end request must not prevent cancellation.
+        httpServer.setExecutor(Thread::startVirtualThread);
+        httpServer.createContext("/wait-for-commands", exchange -> handleReady(exchange, commandsReady));
+        httpServer.createContext("/health", exchange -> handleReady(exchange, lobbyReady));
+        for (String path : new String[]{"/create-table", "/start-match", "/watch", "/wait-for-game-end", "/finish-game"}) {
+            httpServer.createContext(path, this::handleCommand);
+        }
     }
 
     public void start() {
@@ -64,238 +53,154 @@ public class ObserverHealthServer {
         LOGGER.info("Observer health server started on port " + httpServer.getAddress().getPort());
     }
 
-    public void stop() {
-        httpServer.stop(2);
+    @Override
+    public void close() {
+        httpServer.stop(0);
     }
 
     int getPort() {
         return httpServer.getAddress().getPort();
     }
 
-    /** Signal that observer startup reached the keepAlive command-loop phase. */
-    public void signalKeepAliveReady() {
+    synchronized void signalKeepAliveReady(Tables tables) {
+        this.tables = Objects.requireNonNull(tables);
         commandsReady.countDown();
     }
 
-    /** Signal that the lobby is initialized and ready for commands. */
     public void signalLobbyReady() {
         lobbyReady.countDown();
     }
 
-    /** Signal that a game table has been created for the given gameDir. */
-    public void signalGameReady(String gameDir, String tableId) {
-        CompletableFuture<String> future = gameReadyFutures.computeIfAbsent(gameDir, k -> new CompletableFuture<>());
-        future.complete(tableId);
+    // Called on the EDT, including while finishTable waits for the EDT to drain.
+    ObserverGame gameForWatch(UUID tableId, UUID gameId) {
+        ObserverGame game = current;
+        return game != null && game.owns(tableId, gameId) ? game : null;
     }
 
-    /** Signal that the spectator is actively watching the given gameDir. */
-    public void signalGameWatching(String gameDir) {
-        CompletableFuture<Void> future = gameWatchingFutures.computeIfAbsent(gameDir, k -> new CompletableFuture<>());
-        future.complete(null);
-    }
-
-    /**
-     * Signal that the watch-attach chain failed for the given gameDir, so
-     * wait-for-watching returns the real failure reason instead of timing out.
-     * No-op if watching was already signaled for this gameDir.
-     */
-    public void signalGameWatchFailed(String gameDir, String reason) {
-        CompletableFuture<Void> future = gameWatchingFutures.computeIfAbsent(gameDir, k -> new CompletableFuture<>());
-        future.completeExceptionally(new IllegalStateException(reason));
-    }
-
-    /** Signal that event files for the given gameDir are fully written and closed. */
-    public void signalGameEnd(String gameDir) {
-        CompletableFuture<Void> future = gameEndFutures.computeIfAbsent(gameDir, k -> new CompletableFuture<>());
-        future.complete(null);
-    }
-
-    private void handleWaitForCommands(HttpExchange exchange) throws IOException {
-        if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+    private void handleReady(HttpExchange exchange, CountDownLatch latch) throws IOException {
+        if (!"GET".equals(exchange.getRequestMethod())) {
             exchange.sendResponseHeaders(405, -1);
             exchange.close();
             return;
         }
-
-        int timeout = parseQueryInt(exchange, "timeout", 120);
-
+        String query = exchange.getRequestURI().getQuery();
         try {
-            if (commandsReady.await(timeout, TimeUnit.SECONDS)) {
-                sendJson(exchange, 200, "{\"status\":\"ready\"}");
-            } else {
-                sendJson(exchange, 408, "{\"status\":\"timeout\"}");
+            if (query == null || !query.startsWith("timeout=")) {
+                sendJson(exchange, 400, Map.of("error", "Expected timeout in seconds"));
+                return;
             }
+            int timeout = parseTimeout(query.substring("timeout=".length()));
+            if (latch.await(timeout, TimeUnit.SECONDS)) {
+                sendJson(exchange, 200, Map.of("status", "ready"));
+            } else {
+                sendJson(exchange, 408, Map.of("status", "timeout"));
+            }
+        } catch (NumberFormatException e) {
+            sendJson(exchange, 400, Map.of("error", "Invalid timeout in seconds"));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            sendJson(exchange, 500, "{\"status\":\"interrupted\"}");
+            sendJson(exchange, 500, Map.of("status", "interrupted"));
         }
     }
 
-    private void handleHealth(HttpExchange exchange) throws IOException {
-        if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+    private static int parseTimeout(String seconds) {
+        int timeout = Integer.parseInt(seconds);
+        if (timeout < 0) {
+            throw new NumberFormatException("Negative timeout");
+        }
+        return timeout;
+    }
+
+    private void handleCommand(HttpExchange exchange) throws IOException {
+        if (!"POST".equals(exchange.getRequestMethod())) {
             exchange.sendResponseHeaders(405, -1);
             exchange.close();
             return;
         }
-
-        int timeout = parseQueryInt(exchange, "timeout", 120);
-
+        String command = exchange.getRequestURI().getPath();
+        ObserverGame game;
         try {
-            if (lobbyReady.await(timeout, TimeUnit.SECONDS)) {
-                sendJson(exchange, 200, "{\"status\":\"ready\"}");
-            } else {
-                sendJson(exchange, 408, "{\"status\":\"timeout\"}");
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            JsonObject req = gson.fromJson(body, JsonObject.class);
+            int timeout = parseTimeout(req.get("timeout").getAsString());
+            game = dispatch(command, req);
+            // Wait outside the lifecycle lock so /finish-game can cancel a pending request.
+            if (command.equals("/watch")) {
+                game.watching.get(timeout, TimeUnit.SECONDS);
+            } else if (command.equals("/wait-for-game-end")) {
+                game.ended.get(timeout, TimeUnit.SECONDS);
             }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            sendJson(exchange, 500, "{\"status\":\"interrupted\"}");
-        }
-    }
-
-    private void handleWaitForReady(HttpExchange exchange) throws IOException {
-        if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
-            exchange.sendResponseHeaders(405, -1);
-            exchange.close();
+        } catch (NumberFormatException e) {
+            sendJson(exchange, 400, Map.of("error", "Invalid number: " + e.getMessage()));
             return;
-        }
-
-        String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-        JsonObject req = gson.fromJson(body, JsonObject.class);
-        String gameDir = req.get("gameDir").getAsString();
-        int timeout = req.has("timeout") ? req.get("timeout").getAsInt() : 240;
-
-        CompletableFuture<String> future = gameReadyFutures.computeIfAbsent(gameDir, k -> new CompletableFuture<>());
-
-        try {
-            String tableId = future.get(timeout, TimeUnit.SECONDS);
-            sendJson(exchange, 200, "{\"ready\":true,\"tableId\":\"" + tableId + "\"}");
         } catch (TimeoutException e) {
-            sendJson(exchange, 408, "{\"ready\":false,\"error\":\"timeout\"}");
-        } catch (Exception e) {
-            sendJson(exchange, 500, "{\"ready\":false,\"error\":\"" + e.getMessage() + "\"}");
-        } finally {
-            gameReadyFutures.remove(gameDir);
-        }
-    }
-
-    private void handleWaitForWatching(HttpExchange exchange) throws IOException {
-        if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
-            exchange.sendResponseHeaders(405, -1);
-            exchange.close();
+            sendJson(exchange, 408, Map.of("error", "timeout"));
             return;
-        }
-
-        String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-        JsonObject req = gson.fromJson(body, JsonObject.class);
-        String gameDir = req.get("gameDir").getAsString();
-        int timeout = req.has("timeout") ? req.get("timeout").getAsInt() : 240;
-
-        CompletableFuture<Void> future = gameWatchingFutures.computeIfAbsent(gameDir, k -> new CompletableFuture<>());
-
-        try {
-            future.get(timeout, TimeUnit.SECONDS);
-            sendJson(exchange, 200, "{\"watching\":true}");
-        } catch (TimeoutException e) {
-            sendJson(exchange, 408, "{\"watching\":false,\"error\":\"timeout\"}");
         } catch (ExecutionException e) {
-            // Watch-attach chain reported a hard failure via signalGameWatchFailed;
-            // gson.toJson escapes the reason string for JSON.
-            sendJson(exchange, 502, "{\"watching\":false,\"error\":" + gson.toJson(e.getCause().getMessage()) + "}");
+            sendJson(exchange, 502, Map.of("error", e.getCause().toString()));
+            return;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            sendJson(exchange, 500, Map.of("error", "interrupted"));
+            return;
         } catch (Exception e) {
-            sendJson(exchange, 500, "{\"watching\":false,\"error\":\"" + e.getMessage() + "\"}");
-        } finally {
-            gameWatchingFutures.remove(gameDir);
-        }
-    }
-
-    private void handleWaitForGameEnd(HttpExchange exchange) throws IOException {
-        if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
-            exchange.sendResponseHeaders(405, -1);
-            exchange.close();
+            LOGGER.error("Observer command failed: " + command, e);
+            sendJson(exchange, 500, Map.of("error", e.toString()));
             return;
         }
-
-        String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-        JsonObject req = gson.fromJson(body, JsonObject.class);
-        String gameDir = req.get("gameDir").getAsString();
-        int timeout = req.has("timeout") ? req.get("timeout").getAsInt() : 30;
-
-        CompletableFuture<Void> future = gameEndFutures.computeIfAbsent(gameDir, k -> new CompletableFuture<>());
-
-        // Wait for game end via two paths:
-        // 1. CompletableFuture signaled by ObserverGamePanel.endMessage()
-        // 2. Polling server_game_events.jsonl for "game_end" marker (fallback
-        //    for when the spectator panel wasn't watching the game at end time)
-        long deadlineMs = System.currentTimeMillis() + timeout * 1000L;
-        try {
-            while (System.currentTimeMillis() < deadlineMs) {
-                // Check the CompletableFuture (primary signal)
-                try {
-                    future.get(500, TimeUnit.MILLISECONDS);
-                    break;
-                } catch (TimeoutException ignored) {
-                    // Not signaled yet — check file fallback
-                }
-
-                // File-based fallback: check server event log
-                if (isGameEndInServerLog(gameDir)) {
-                    future.complete(null);
-                    break;
-                }
-            }
-
-            if (future.isDone()) {
-                sendJson(exchange, 200, "{\"done\":true}");
-            } else {
-                sendJson(exchange, 408, "{\"done\":false,\"error\":\"timeout\"}");
-            }
-        } catch (Exception e) {
-            sendJson(exchange, 500, "{\"done\":false,\"error\":\"" + e.getMessage() + "\"}");
-        } finally {
-            gameEndFutures.remove(gameDir);
-        }
+        sendJson(exchange, 200, Map.of("tableId", game.tableId.toString()));
     }
 
-    /**
-     * Check if server_game_events.jsonl contains a "game_end" event.
-     * This file is written by the server directly and doesn't depend on
-     * the spectator panel being connected when the game ends.
-     */
-    private static boolean isGameEndInServerLog(String gameDir) {
-        try {
-            Path serverEvents = Paths.get(gameDir, "server_game_events.jsonl");
-            if (Files.exists(serverEvents)) {
-                String content = Files.readString(serverEvents);
-                return content.contains("\"game_end\"");
+    private synchronized ObserverGame dispatch(String command, JsonObject req) throws Exception {
+        Path directory = Path.of(req.get("gameDir").getAsString());
+        ObserverGame game = current;
+        if (command.equals("/create-table")) {
+            if (game != null) {
+                throw new IllegalStateException("Previous table still owned: " + game.tableId);
             }
-        } catch (IOException e) {
-            // File might be partially written; ignore and retry next poll
+            current = new ObserverGame(directory, tables.createTable(req));
+            return current;
         }
-        return false;
+        UUID tableId = UUID.fromString(req.get("tableId").getAsString());
+        if (game == null || !game.tableId.equals(tableId) || !game.directory.equals(directory)) {
+            throw new IllegalStateException("Not the current table: " + tableId + " in " + directory);
+        }
+        switch (command) {
+            case "/start-match" -> {
+                if (game.started) {
+                    throw new IllegalStateException("Already started table " + tableId);
+                }
+                tables.startMatch(tableId);
+                game.started = true;
+            }
+            case "/watch" -> {
+                if (!game.started || game.gameId != null) {
+                    throw new IllegalStateException("Cannot watch table " + tableId + " in its current state");
+                }
+                game.gameId = UUID.fromString(req.get("gameId").getAsString());
+                tables.watchTable(tableId);
+            }
+            case "/wait-for-game-end" -> {
+                if (!game.watching.isDone() || game.watching.isCompletedExceptionally()) {
+                    throw new IllegalStateException("Not watching table " + tableId);
+                }
+            }
+            case "/finish-game" -> {
+                current = null;
+                game.cancel();
+                tables.finishTable(game);
+            }
+            default -> throw new IllegalArgumentException("Unknown observer command " + command);
+        }
+        return game;
     }
 
-    private void sendJson(HttpExchange exchange, int status, String json) throws IOException {
-        byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+    private void sendJson(HttpExchange exchange, int status, Map<String, String> response) throws IOException {
+        byte[] bytes = gson.toJson(response).getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "application/json");
         exchange.sendResponseHeaders(status, bytes.length);
         try (OutputStream os = exchange.getResponseBody()) {
             os.write(bytes);
         }
-    }
-
-    private static int parseQueryInt(HttpExchange exchange, String key, int defaultValue) {
-        String query = exchange.getRequestURI().getQuery();
-        if (query == null) return defaultValue;
-        for (String param : query.split("&")) {
-            String[] kv = param.split("=", 2);
-            if (kv.length == 2 && kv[0].equals(key)) {
-                try {
-                    return Integer.parseInt(kv[1]);
-                } catch (NumberFormatException e) {
-                    return defaultValue;
-                }
-            }
-        }
-        return defaultValue;
     }
 }

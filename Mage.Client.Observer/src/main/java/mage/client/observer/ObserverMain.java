@@ -9,12 +9,10 @@ import org.apache.log4j.Logger;
 import javax.swing.*;
 import java.awt.*;
 import java.io.IOException;
-import java.net.BindException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 
 /**
@@ -43,58 +41,23 @@ public class ObserverMain {
 
     private static final Logger LOGGER = Logger.getLogger(ObserverMain.class);
 
-    static ObserverHealthServer startConfiguredHealthServer() {
-        int healthPort = Integer.getInteger("xmage.observer.healthPort", 0);
-        if (healthPort <= 0) {
-            return null;
+    /** Bind a worker-specific loopback port and publish it atomically once listening. */
+    static ObserverHealthServer startConfiguredHealthServer() throws IOException {
+        String file = System.getProperty("xmage.observer.healthPortFile");
+        if (file == null || file.isBlank()) {
+            throw new IllegalStateException("keepAlive requires xmage.observer.healthPortFile");
         }
-        String healthPortFile = System.getProperty("xmage.observer.healthPortFile");
-        int maxRetries = 100;
-        RuntimeException lastException = null;
-        for (int i = 0; i < maxRetries; i++) {
-            int candidatePort = healthPort + i;
-            ObserverHealthServer server;
-            try {
-                server = startHealthServer(candidatePort);
-            } catch (RuntimeException e) {
-                if (!(e.getCause() instanceof BindException)) {
-                    throw e;
-                }
-                lastException = e;
-                LOGGER.debug("Port " + candidatePort + " busy, trying next");
-                continue;
-            }
-            if (candidatePort != healthPort) {
-                LOGGER.info("Health port " + healthPort + " was busy, bound to " + candidatePort + " instead");
-            }
-            if (healthPortFile != null) {
-                writePortFile(healthPortFile, server.getPort());
-            }
-            return server;
-        }
-        throw new RuntimeException(
-                "Failed to bind observer health server on any port in range "
-                        + healthPort + "-" + (healthPort + maxRetries - 1), lastException);
-    }
-
-    static ObserverHealthServer startHealthServer(int healthPort) {
-        try {
-            ObserverHealthServer healthServer = new ObserverHealthServer(healthPort);
-            healthServer.start();
-            return healthServer;
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to start observer health server on port " + healthPort, e);
-        }
-    }
-
-    private static void writePortFile(String path, int port) {
-        Path target = Paths.get(path);
+        Path target = Path.of(file);
         Path tmp = target.resolveSibling(target.getFileName() + ".tmp");
+        ObserverHealthServer server = new ObserverHealthServer();
+        server.start();
         try {
-            Files.writeString(tmp, Integer.toString(port) + "\n", StandardCharsets.UTF_8);
+            Files.writeString(tmp, server.getPort() + "\n", StandardCharsets.UTF_8);
             Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            return server;
         } catch (IOException e) {
-            throw new RuntimeException("Failed to write health port file: " + path, e);
+            server.close();
+            throw e;
         }
     }
 
@@ -226,10 +189,8 @@ public class ObserverMain {
                 }
                 LOGGER.info("Observer client started successfully");
 
-                // In keepAlive mode, start the stdin command loop.
-                // The loop reads game configs from stdin; actual "ready" signal
-                // is logged later when prepareAndShowServerLobby() completes.
-                if (Boolean.getBoolean("xmage.observer.keepAlive")) {
+                // Bind table commands before signaling that the observer is ready.
+                if (healthServer != null) {
                     observerFrame.startKeepAliveLoop();
                 }
             } catch (Throwable e) {

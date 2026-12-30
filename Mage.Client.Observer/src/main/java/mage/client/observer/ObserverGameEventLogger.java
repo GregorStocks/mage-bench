@@ -17,11 +17,11 @@ import mage.view.PlayerView;
 import mage.view.RevealedView;
 import mage.view.SimpleCardView;
 import mage.view.StackAbilityView;
-import org.apache.log4j.Logger;
 
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -35,23 +35,23 @@ import java.util.UUID;
 
 final class ObserverGameEventLogger {
 
-    private static final Logger logger = Logger.getLogger(ObserverGameEventLogger.class);
     private static final ZoneId LOG_TZ = ZoneId.of("America/Los_Angeles");
     private static final DateTimeFormatter LOG_TS_FMT = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
 
     private PrintWriter gameEventWriter;
+    private boolean closed;
     private int gameEventSeq = 0;
     private int lastServerGameSeq = 0;
     private String lastSnapshotKey = "";
 
     void init(Path gameDirPath) {
-        if (gameEventWriter != null || gameDirPath == null) {
+        if (closed || gameEventWriter != null || gameDirPath == null) {
             return;
         }
         try {
             gameEventWriter = new PrintWriter(new FileWriter(gameDirPath.resolve("game_events.jsonl").toString(), true));
         } catch (IOException e) {
-            logger.warn("Failed to open game_events.jsonl", e);
+            throw new UncheckedIOException("Failed to open game_events.jsonl in " + gameDirPath, e);
         }
     }
 
@@ -534,8 +534,15 @@ final class ObserverGameEventLogger {
         var event = new JsonObject();
         event.addProperty("message", message != null ? message : "");
         writeGameEvent("game_over", event);
-        gameEventWriter.close();
-        gameEventWriter = null;
+        close();
+    }
+
+    void close() {
+        closed = true;
+        if (gameEventWriter != null) {
+            gameEventWriter.close();
+            gameEventWriter = null;
+        }
     }
 
     private void writeGameEvent(String type, JsonObject data) {
@@ -550,7 +557,9 @@ final class ObserverGameEventLogger {
         }
         data.addProperty("type", type);
         gameEventWriter.println(data.toString());
-        gameEventWriter.flush();
+        if (gameEventWriter.checkError()) {
+            throw new IllegalStateException("Failed to write " + type + " to game_events.jsonl");
+        }
     }
 
     private JsonArray countersToJson(PlayerView player) {
