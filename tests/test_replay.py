@@ -1,5 +1,9 @@
+from contextlib import nullcontext
+from unittest.mock import AsyncMock
+
 import pytest
 
+from magebench.pilot import replay
 from magebench.pilot.replay import execute_replay_script
 
 
@@ -70,3 +74,15 @@ async def test_execute_replay_script_requires_arguments() -> None:
             system_prompt="System prompt",
             skip_postscript=True,
         )
+
+
+async def test_replay_fails_if_bridge_rejects_concession(monkeypatch, tmp_path):
+    session = AsyncMock()
+    session.list_tools.return_value.tools = []
+    monkeypatch.setattr(replay, "connect_to_seat", lambda: nullcontext(session))
+    call = AsyncMock(return_value='{"success":false}')
+    monkeypatch.setattr(replay, "execute_tool", call)
+
+    with pytest.raises(RuntimeError, match="Alice did not confirm game end"):
+        await replay.run_replay("Alice", [], tmp_path, skip_postscript=True)
+    call.assert_awaited_once_with(session, "concede", {})

@@ -125,7 +125,7 @@ build-website: leaderboard $(WEBSITE_NPM_STAMP)
 #   make run                              # free, no API keys (2 CPU Jumpstart duel)
 #   make run CONFIG=round-robin-commander  # 4 LLM pilots (needs OPENROUTER_API_KEY)
 #   make run CONFIG=path/to/x.json  # custom config file
-# Pass OUTPUT to specify recording path: make run OUTPUT=/path/to/video.mov
+# The service prints a read-only watch command for each game.
 # Parallel games: make run CONFIG=round-robin-commander GAMES=3
 CONFIG ?= jumpstart-dumb
 .PHONY: run
@@ -135,8 +135,7 @@ run:
 	  */*|*.json) ;; \
 	  *) CONFIG_PATH="configs/$$CONFIG_PATH.json" ;; \
 	esac; \
-	uv run python -m magebench.cli --observer \
-	  --record$(if $(OUTPUT),=$(OUTPUT)) $(if $(GAMES),--games $(GAMES)) \
+	uv run python -m magebench.cli $(if $(GAMES),--games $(GAMES)) \
 	  --config "$$CONFIG_PATH" $(ARGS)
 
 # List available configs
@@ -186,13 +185,13 @@ diagrams:
 export-game:
 	uv run python -m magebench.cli.export_game $(GAME)
 
-# Upload a game recording to YouTube
+# Upload an archived game recording to YouTube
 # Usage: make upload-youtube GAME=game_20260208_220934
 .PHONY: upload-youtube
 upload-youtube:
 	uv run python -m magebench.cli.upload_youtube $(GAME)
 
-# Extract a screenshot from a game recording
+# Extract a screenshot from an archived game recording
 # Usage: make screenshot [GAME=path] [T=time] [FILE=path]
 #   T=-0.5  (default) 0.5s before end. Negative = from end, positive = from start.
 #   GAME    path to game log dir (default: most recent)
@@ -330,7 +329,7 @@ conclude-tournament:
 tournament-draft:
 	uv run python -m magebench.cli.tournament_draft
 
-# Run tournament match(es). GAMES=N plays N sequential matches (default: 1).
+# Run tournament match(es). GAMES=N plays up to N matches, parallel when ready (default: 1).
 #   make tournament-game             # play the next match
 #   make tournament-game GAMES=3     # play the next 3 matches
 .PHONY: tournament-game

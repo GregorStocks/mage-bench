@@ -28,8 +28,7 @@ from magebench.orchestration.config import (
 
 def test_config_defaults():
     config = Config()
-    assert config.server == "localhost"
-    assert config.start_port == 17171
+    assert config.num_games == 1
     assert config.sleepwalker_players == []
     assert config.pilot_players == []
 
@@ -146,66 +145,42 @@ def test_player_dataclass_fields():
     assert player_with_deck.deck == "decks/test.dck"
 
 
-def test_get_players_config_json_roundtrip():
-    """Load players from JSON, serialize back, verify structure is preserved."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        tmpdir_path = Path(tmpdir)
-
-        presets = {
-            "presets": {"test-preset": {"model": "test/model", "system_prompt": "default"}},
-            "gauntlet": [],
-        }
-        (tmpdir_path / "presets.json").write_text(json.dumps(presets))
-        (tmpdir_path / "prompts.json").write_text(json.dumps({"default": "Test prompt."}))
-        (tmpdir_path / "personalities.json").write_text("{}")
-        (tmpdir_path / "models.json").write_text(
-            json.dumps(
-                {
-                    "models": [
-                        {
-                            "id": "test/model",
-                            "name": "Test Model",
-                            "name_part": "TModel",
-                        }
-                    ]
-                }
-            )
-        )
-
-        config_data = {
-            "players": [
-                {"type": "sleepwalker", "name": "spud", "deck": "decks/burn.dck"},
-                {
-                    "type": "pilot",
-                    "name": "ace",
-                    "preset": "test-preset",
-                    "deck": "decks/control.dck",
-                },
-                {"type": "cpu", "name": "skynet"},
-            ],
-            "gameType": "Two Player Duel",
-            "deckType": "Constructed - Legacy",
-        }
-
-        config_path = tmpdir_path / "config.json"
-        config_path.write_text(json.dumps(config_data))
-
-        config = Config(config_file=config_path)
-        config.load_config()
-        result = json.loads(config.get_players_config_json())
-
-        assert result["gameType"] == "Two Player Duel"
-        assert result["deckType"] == "Constructed - Legacy"
-        names = [p["name"] for p in result["players"]]
-        assert "spud" in names
-        assert "ace" in names
-        assert "skynet" in names
+def test_game_request_keeps_secrets_and_pilot_options_out_of_game_service(tmp_path):
+    (tmp_path / "alpha.dck").touch()
+    (tmp_path / "beta.dck").touch()
+    config = Config(
+        game_type="Two Player Duel",
+        deck_type="Limited",
+        match_time_limit="MIN__60",
+        match_buffer_time="NONE",
+        custom_start_life=17,
+        pilot_players=[
+            PilotPlayer("Alpha", deck="alpha.dck", max_interactions_per_turn=13, system_prompt="hidden pilot persona")
+        ],
+        cpu_players=[CpuPlayer("Beta", deck="beta.dck")],
+    )
+    request = config.game_request(tmp_path, tmp_path / "game")
+    assert request["players"] == [
+        {"type": "pilot", "name": "Alpha", "deck": str(tmp_path / "alpha.dck"), "maxInteractionsPerTurn": 13},
+        {"type": "cpu", "name": "Beta", "deck": str(tmp_path / "beta.dck")},
+    ]
+    assert request["gameDir"] == str(tmp_path / "game")
+    assert request["matchTimeLimit"] == "MIN__60"
+    assert request["matchBufferTime"] == "NONE"
+    assert request["customStartLife"] == 17
+    assert request["choosingPlayer"] == ""
+    assert request["skipInitShuffling"] is False
+    assert "hidden pilot persona" not in json.dumps(request)
 
 
-def test_get_players_config_json_empty():
-    """No players should return empty string."""
-    config = Config()
-    assert config.get_players_config_json() == ""
+def test_game_request_rejects_paths_in_player_names(tmp_path):
+    config = Config(
+        game_type="Two Player Duel",
+        deck_type="Limited",
+        pilot_players=[PilotPlayer("../outside", deck="alpha.dck")],
+    )
+    with pytest.raises(ValueError, match="Invalid player name"):
+        config.game_request(tmp_path, tmp_path / "game")
 
 
 def test_config_default_player_name():
@@ -263,52 +238,20 @@ def test_new_game_config_preserves_runtime_options(tmp_path: Path):
     config_b.write_text("{}\n")
 
     base = Config(
-        server="127.0.0.1",
-        start_port=18181,
-        user="spectator",
-        password="secret",
-        server_wait=321,
-        bridge_delay=9,
         log_dir=tmp_path / "logs",
-        jvm_opens="--test-opens",
-        jvm_rendering="-Dtest.rendering=true",
         config_file=config_a,
-        observer=True,
-        record=True,
-        record_output=tmp_path / "recording.mov",
-        num_games=4,
-        debug=True,
-        skip_compile=True,
-        port=19191,
-        timestamp="20260101_120000",
-    )
-
-    game = base.new_game_config(
-        config_file=config_b,
-        user="spectator2",
         num_games=2,
-        port=20202,
-        timestamp="20260101_130000",
+        skip_compile=True,
+        debug=True,
+        timestamp="20261231_000000",
+        pilot_players=[PilotPlayer("Alice")],
     )
-
-    assert game.server == "127.0.0.1"
-    assert game.start_port == 18181
-    assert game.user == "spectator2"
-    assert game.password == "secret"
-    assert game.server_wait == 321
-    assert game.bridge_delay == 9
-    assert game.log_dir == tmp_path / "logs"
-    assert game.jvm_opens == "--test-opens"
-    assert game.jvm_rendering == "-Dtest.rendering=true"
+    game = base.new_game_config(config_b)
     assert game.config_file == config_b
-    assert game.observer is True
-    assert game.record is True
-    assert game.record_output == tmp_path / "recording.mov"
+    assert game.log_dir == tmp_path / "logs"
     assert game.num_games == 2
-    assert game.debug is True
-    assert game.skip_compile is True
-    assert game.port == 20202
-    assert game.timestamp == "20260101_130000"
+    assert game.skip_compile and game.debug
+    assert game.timestamp == base.timestamp
     assert game.pilot_players == []
 
 
@@ -794,50 +737,6 @@ def test_resolve_randoms_requires_known_model() -> None:
             SAMPLE_PRESETS_WITH_POOL,
             SAMPLE_PROMPTS,
             {"models": []},
-        )
-
-
-def test_resolve_randoms_cross_game_dedup():
-    """Random resolution should re-roll personality to avoid cross-game name collisions."""
-    player = PilotPlayer(name="player-0", personality="random", preset="random")
-    players = [(player, False)]
-    used_names = {"ModA Hero"}  # "hero" + "preset-a" would produce this name
-
-    # First call returns "hero" (collides), second call returns "chill" (unique)
-    choices = ["hero", "preset-a", "chill"]
-    with patch("magebench.orchestration.config.random.choice", side_effect=choices):
-        _resolve_randoms(
-            players,
-            SAMPLE_PERSONALITIES_WITH_PARTS,
-            SAMPLE_PRESETS_WITH_POOL,
-            SAMPLE_PROMPTS,
-            SAMPLE_MODELS_DATA,
-            cross_game_used_names=used_names,
-        )
-
-    assert player.name == "ModA Chill"
-    assert player.personality == "chill"
-
-
-def test_resolve_randoms_cross_game_dedup_crashes_when_exhausted():
-    """Should crash when all personalities collide with cross-game names."""
-    player = PilotPlayer(name="player-0", personality="random", preset="random")
-    players = [(player, False)]
-    # All possible names for preset-a are taken
-    used_names = {"ModA Hero", "ModA Chill", "ModA Nerd"}
-
-    choices = ["hero", "preset-a", "chill", "nerd"]
-    with (
-        patch("magebench.orchestration.config.random.choice", side_effect=choices),
-        pytest.raises(AssertionError, match="Cannot generate unique player name"),
-    ):
-        _resolve_randoms(
-            players,
-            SAMPLE_PERSONALITIES_WITH_PARTS,
-            SAMPLE_PRESETS_WITH_POOL,
-            SAMPLE_PROMPTS,
-            SAMPLE_MODELS_DATA,
-            cross_game_used_names=used_names,
         )
 
 

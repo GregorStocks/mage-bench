@@ -39,6 +39,29 @@ class LiveGameTest {
     }
 
     @Test
+    void matchRulesAndSeatLimitsAreValidatedBeforeAdmission() throws IOException {
+        var body = request();
+        body.addProperty("matchTimeLimit", "MIN__60");
+        body.addProperty("matchBufferTime", "SEC__10");
+        body.addProperty("customStartLife", 8);
+        var seat = body.getAsJsonArray("players").get(0).getAsJsonObject();
+        seat.addProperty("type", "pilot");
+        seat.addProperty("maxInteractionsPerTurn", 12);
+        var match = GameRequest.parse(body, 1);
+        assertThat(match.tableOptions(10)).containsEntry("matchTimeLimit", "MIN__60")
+                .containsEntry("matchBufferTime", "SEC__10").containsEntry("customStartLife", 8);
+        assertThat(match.match().getBridges().getFirst().maxInteractionsPerTurn).isEqualTo(12);
+        seat.addProperty("name", "../outside");
+        assertThatThrownBy(() -> GameRequest.parse(body, 1)).hasMessageContaining("player name");
+        seat.addProperty("name", "Alpha");
+        seat.addProperty("maxInteractionsPerTurn", 0);
+        assertThatThrownBy(() -> GameRequest.parse(body, 1)).hasMessageContaining("maxInteractionsPerTurn");
+        seat.remove("maxInteractionsPerTurn");
+        body.addProperty("matchBufferTime", "BAD");
+        assertThatThrownBy(() -> GameRequest.parse(body, 1)).hasMessageContaining("BAD");
+    }
+
+    @Test
     void engineErrorTakesPrecedenceOverResultAndIsReadAfterRelease() throws Exception {
         LiveGame game = new LiveGame(GameRequest.parse(request(), 0), (path, body, timeout) -> switch (path) {
             case "/create-table" -> reply("tableId");

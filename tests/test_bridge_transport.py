@@ -1,130 +1,86 @@
-"""Tests for shared bridge launch argument assembly."""
+"""The Python client attaches to a managed MCP URL without spawning a JVM."""
 
-from contextlib import asynccontextmanager
-from pathlib import Path
-from unittest.mock import MagicMock
+import asyncio
+import json
+import os
 
 import httpx2
+import pytest
+from mcp import MCPError
 
-from magebench.pilot import bridge_transport
+from magebench.pilot.bridge_transport import SEAT_ENDPOINT, connect_to_seat
+from magebench.pilot.pilot import PermanentLLMError
 
-
-def test_build_bridge_launch_args_for_sleepwalker() -> None:
-    launch_args = bridge_transport.build_bridge_launch_args(
-        server="example.org",
-        port=17171,
-        username="Sleeper",
-        deck_path=Path("/tmp/decks/sleeper.dck"),
-        heap_size_mb=512,
-    )
-
-    assert launch_args.jvm_args == (
-        "--add-opens=java.base/java.io=ALL-UNNAMED -Xmx512m -Dxmage.bridge.server=example.org -Dxmage.bridge.port=17171"
-    )
-    assert launch_args.mvn_args == [
-        "-q",
-        "-Dxmage.bridge.username=Sleeper",
-        "-Dxmage.bridge.deck=/tmp/decks/sleeper.dck",
-        "exec:java",
-    ]
+URL = "http://127.0.0.1:19042/mcp/private-seat"
 
 
-def test_build_bridge_launch_args_for_pilot_with_logs() -> None:
-    game_dir = Path("/tmp/game-001")
+def _mock_bridge(monkeypatch, status):
+    methods = []
 
-    launch_args = bridge_transport.build_bridge_launch_args(
-        server="localhost",
-        port=17171,
-        username="Pilot",
-        deck_path=Path("/tmp/decks/pilot.dck"),
-        heap_size_mb=512,
-        error_log_path=game_dir / "Pilot_errors.log",
-        bridge_log_path=game_dir / "Pilot_bridge.jsonl",
-        max_interactions_per_turn=9,
-    )
+    async def respond(request):
+        assert str(request.url) == URL
+        message = json.loads(request.content)
+        methods.append(message["method"])
+        if message["method"] == "notifications/initialized":
+            return httpx2.Response(202)
+        if message["method"] == "initialize":
+            result = {
+                "protocolVersion": message["params"]["protocolVersion"],
+                "serverInfo": {"name": "test", "version": "1"},
+                "capabilities": {"tools": {}},
+            }
+        else:
+            if status != 200:
+                return httpx2.Response(status)
+            result = {"tools": []}
+        return httpx2.Response(200, json={"jsonrpc": "2.0", "id": message["id"], "result": result})
 
-    assert launch_args.jvm_args == (
-        "--add-opens=java.base/java.io=ALL-UNNAMED -Xmx512m -Dxmage.bridge.server=localhost -Dxmage.bridge.port=17171"
-    )
-    assert launch_args.mvn_args == [
-        "-q",
-        "-Dxmage.bridge.username=Pilot",
-        "-Dxmage.bridge.deck=/tmp/decks/pilot.dck",
-        "-Dxmage.bridge.errorlog=/tmp/game-001/Pilot_errors.log",
-        "-Dxmage.bridge.bridgelog=/tmp/game-001/Pilot_bridge.jsonl",
-        "-Dxmage.bridge.maxInteractionsPerTurn=9",
-        "exec:java",
-    ]
+    client = httpx2.AsyncClient
 
+    def build(**kwargs):
+        assert kwargs["timeout"].read is None
+        assert kwargs["trust_env"] is False
+        return client(transport=httpx2.MockTransport(respond), **kwargs)
 
-def test_build_bridge_launch_args_for_replay_with_table_id() -> None:
-    launch_args = bridge_transport.build_bridge_launch_args(
-        server="localhost",
-        port=17171,
-        username="Replay",
-        table_id="table-123",
-        error_log_path=Path("/tmp/game-002/Replay_errors.log"),
-    )
-
-    assert launch_args.jvm_args == (
-        "--add-opens=java.base/java.io=ALL-UNNAMED "
-        "-Dxmage.bridge.server=localhost "
-        "-Dxmage.bridge.port=17171 "
-        "-Dxmage.bridge.tableId=table-123"
-    )
-    assert launch_args.mvn_args == [
-        "-q",
-        "-Dxmage.bridge.username=Replay",
-        "-Dxmage.bridge.errorlog=/tmp/game-002/Replay_errors.log",
-        "exec:java",
-    ]
+    monkeypatch.setattr(httpx2, "AsyncClient", build)
+    monkeypatch.setenv(SEAT_ENDPOINT, URL)
+    return methods
 
 
-def test_build_bridge_launch_args_adds_darwin_ui_flag(monkeypatch) -> None:
-    monkeypatch.setattr(bridge_transport.sys, "platform", "darwin")
-
-    launch_args = bridge_transport.build_bridge_launch_args(
-        server="localhost",
-        port=17171,
-        username="MacPilot",
-    )
-
-    assert launch_args.jvm_args == (
-        "--add-opens=java.base/java.io=ALL-UNNAMED "
-        "-Dxmage.bridge.server=localhost "
-        "-Dxmage.bridge.port=17171 "
-        "-Dapple.awt.UIElement=true"
-    )
+async def test_attach_to_assigned_seat(monkeypatch, caplog):
+    methods = _mock_bridge(monkeypatch, 200)
+    async with connect_to_seat() as session:
+        await session.initialize()
+        assert (await session.list_tools()).tools == []
+        assert SEAT_ENDPOINT not in os.environ
+    assert methods == ["initialize", "notifications/initialized", "tools/list"]
+    assert URL not in caplog.text
 
 
-async def test_spawn_bridge_uses_mcp_two_stream_transport(monkeypatch, tmp_path) -> None:
-    """Exercise SDK client creation and the MCP 2 transport's two-stream contract."""
-    reservation = MagicMock(port=19042)
-    process = MagicMock()
-    read, write = object(), object()
-    session = object()
+async def test_revocation_exits_player_between_calls(monkeypatch):
+    _mock_bridge(monkeypatch, 410)
+    async with connect_to_seat() as session:
+        await session.initialize()
+        await session.list_tools()
+        pytest.fail("player ran after revocation")
+    await asyncio.sleep(0)
 
-    @asynccontextmanager
-    async def transport(url, *, http_client):
-        assert url == "http://127.0.0.1:19042/mcp"
-        assert isinstance(http_client, httpx2.AsyncClient)
-        assert http_client.timeout.read is None
-        assert http_client.timeout.connect == 30.0
-        yield read, write
 
-    @asynccontextmanager
-    async def client_session(read_stream, write_stream):
-        assert (read_stream, write_stream) == (read, write)
-        yield session
+async def test_mcp_failures_are_not_revocation(monkeypatch):
+    _mock_bridge(monkeypatch, 500)
+    async with connect_to_seat() as session:
+        await session.initialize()
+        with pytest.raises(MCPError):
+            await session.list_tools()
 
-    monkeypatch.setattr(bridge_transport, "find_available_port", lambda _: reservation)
-    monkeypatch.setattr(bridge_transport.subprocess, "Popen", lambda *_args, **_kwargs: process)
-    monkeypatch.setattr(bridge_transport, "wait_for_port", lambda *_args: True)
-    monkeypatch.setattr(bridge_transport, "streamable_http_client", transport)
-    monkeypatch.setattr(bridge_transport, "ClientSession", client_session)
 
-    async with bridge_transport.spawn_bridge_http(mvn_args=[], project_root=tmp_path, jvm_args="") as actual:
-        assert actual is session
+async def test_player_failure_survives_both_mcp_task_groups(monkeypatch):
+    _mock_bridge(monkeypatch, 200)
 
-    process.stdin.close.assert_called_once()
-    process.wait.assert_called_once_with(timeout=10)
+    async def play():
+        async with connect_to_seat() as session:
+            await session.initialize()
+            raise PermanentLLMError("Credits exhausted")
+
+    with pytest.raises(PermanentLLMError, match="Credits exhausted"):
+        await play()

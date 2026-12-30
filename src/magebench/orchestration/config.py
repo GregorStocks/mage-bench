@@ -2,7 +2,6 @@
 
 import json
 import random
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -25,7 +24,7 @@ class DeckEntry:
 
 @dataclass
 class SleepwalkerPlayer:
-    """Sleepwalker personality: MCP-based, Python client controls via stdio."""
+    """Sleepwalker personality: MCP-based, Python client controls a service seat."""
 
     name: str
     deck: str | None = None  # Path to .dck file, relative to project root
@@ -77,7 +76,8 @@ class CpuPlayer:
 
 
 # Union type for all player types
-Player = SleepwalkerPlayer | PilotPlayer | ReplayPlayer | CpuPlayer
+AgentPlayer = SleepwalkerPlayer | PilotPlayer | ReplayPlayer
+Player = AgentPlayer | CpuPlayer
 
 # XMage server username constraints (from Mage.Server/config/config.xml)
 MIN_USERNAME_LENGTH = 3
@@ -255,17 +255,12 @@ def _resolve_randoms(
     prompts: dict[str, str],
     models_data: dict,
     toolsets: dict[str, list[str]] | None = None,
-    cross_game_used_names: set[str] | None = None,
     round_robin_picks: list[str] | None = None,
 ) -> None:
     """Resolve 'random'/'round-robin' preset/personality values and apply defaults.
 
     Each player tuple is (player, had_explicit_name). Modifies players in-place.
     Avoids duplicate personalities and presets across players.
-
-    cross_game_used_names: names already taken by other games in a parallel
-    batch.  When a randomly generated name collides, the personality is
-    re-rolled to produce a unique name.
 
     round_robin_picks: ordered preset names for coverage-optimal matchup
     (from matchmaker.get_round_robin_matchup). Required when any player has
@@ -362,24 +357,6 @@ def _resolve_randoms(
             assert player.model is not None, "Model must be set before name generation"
             assert player.personality is not None, "Personality must be set before name generation"
             player.name = generate_player_name(player.model, player.personality, models_data, personalities)
-
-            # Avoid cross-game name collisions in parallel batches.  Two bridge
-            # clients with the same XMage username on the same server will
-            # endlessly kick each other's sessions (same-host duplicate
-            # detection), so we re-roll personality until the name is unique.
-            if cross_game_used_names is not None:
-                while player.name in cross_game_used_names:
-                    remaining = [k for k in available_personalities if k not in used_personalities]
-                    assert remaining, (
-                        f"Cannot generate unique player name for model {player.model!r}: "
-                        f"all personality combinations collide with names from other games "
-                        f"({cross_game_used_names}). Reduce num_games or add more "
-                        f"personalities/presets."
-                    )
-                    chosen_p = random.choice(remaining)
-                    used_personalities.add(chosen_p)
-                    player.personality = chosen_p
-                    player.name = generate_player_name(player.model, player.personality, models_data, personalities)
 
             # Mark as having a name so _resolve_personality skips the name requirement
             had_explicit_name = True
@@ -488,25 +465,7 @@ def generate_dck_file(project_root: Path, entry: DeckEntry) -> Path:
 class Config:
     """Puppeteer configuration with sensible defaults."""
 
-    # Hardcoded defaults
-    server: str = "localhost"
-    start_port: int = 17171
-    user: str = "spectator"
-    password: str = ""
-    server_wait: int = 240
-    bridge_delay: int = 5
     log_dir: Path = field(default_factory=lambda: Path.home() / ".mage-bench" / "logs")
-    jvm_opens: str = "--add-opens=java.base/java.io=ALL-UNNAMED"
-    # Enable XRender pipeline for Java 2D — GPU-accelerated rendering on Linux
-    jvm_rendering: str = "-Dsun.java2d.xrender=true"
-
-    @property
-    def jvm_bridge_opts(self) -> str:
-        """JVM options for bridge (non-GUI) processes."""
-        opts = [self.jvm_opens]
-        if sys.platform == "darwin":
-            opts.append("-Dapple.awt.UIElement=true")
-        return " ".join(opts)
 
     @property
     def run_tag(self) -> str:
@@ -514,43 +473,20 @@ class Config:
         assert self.config_file is not None, "run_tag requires config_file to be set"
         return self.config_file.stem
 
-    def new_game_config(
-        self,
-        *,
-        config_file: Path | None = None,
-        user: str | None = None,
-        num_games: int | None = None,
-        port: int | None = None,
-        timestamp: str | None = None,
-    ) -> "Config":
-        """Create a fresh Config with this run's CLI/runtime options only."""
+    def new_game_config(self, config_file: Path) -> "Config":
+        """Resolve each game's matchup and decks independently, including in a batch."""
         return Config(
-            server=self.server,
-            start_port=self.start_port,
-            user=self.user if user is None else user,
-            password=self.password,
-            server_wait=self.server_wait,
-            bridge_delay=self.bridge_delay,
             log_dir=self.log_dir,
-            jvm_opens=self.jvm_opens,
-            jvm_rendering=self.jvm_rendering,
-            config_file=self.config_file if config_file is None else config_file,
-            observer=self.observer,
-            record=self.record,
-            record_output=self.record_output,
-            num_games=self.num_games if num_games is None else num_games,
+            config_file=config_file,
+            num_games=self.num_games,
             debug=self.debug,
             skip_compile=self.skip_compile,
-            port=self.port if port is None else port,
-            timestamp=self.timestamp if timestamp is None else timestamp,
+            timestamp=self.timestamp,
         )
 
     # CLI options
     config_file: Path | None = None
     batch_config_files: list[Path] = field(default_factory=list)
-    observer: bool = False
-    record: bool = False
-    record_output: Path | None = None
     num_games: int = 1  # Number of parallel games on the same server
     debug: bool = False  # Enable DEBUG-level logging
     skip_compile: bool = False  # Skip compilation (caller already compiled)
@@ -566,14 +502,13 @@ class Config:
     custom_start_life: int = 0  # 0 = use game type default
 
     # Post-game behavior
-    skip_post_game_prompts: bool = False  # Skip YouTube/export prompts
+    skip_post_game_prompts: bool = False  # Skip automatic website export and annotation
     tournament_game: bool = False  # Tournament match (bypasses tournament-phase block)
 
     # Deterministic game options
     skip_init_shuffling: bool = False  # Don't shuffle libraries at game start
 
     # Runtime state (set during execution)
-    port: int = 0
     timestamp: str = ""
 
     # Player lists by type
@@ -584,15 +519,10 @@ class Config:
 
     def load_config(
         self,
-        cross_game_used_names: set[str] | None = None,
         cross_game_round_robin: list[tuple[str, ...]] | None = None,
         cross_game_format_picks: list[str] | None = None,
     ) -> None:
         """Load player configuration from JSON file.
-
-        cross_game_used_names: names already claimed by earlier games in a
-        parallel batch.  Passed to _resolve_randoms so it can re-roll
-        personalities to avoid duplicate XMage usernames.
 
         cross_game_round_robin: matchups already selected by earlier games in a
         parallel batch.  Passed to get_round_robin_matchup as extra_matchups so
@@ -603,22 +533,7 @@ class Config:
         parallel batch.  Passed to pick_round_robin_format so each game in a
         batch spreads across formats.
         """
-        if self.config_file is None:
-            # Try default locations in order
-            candidates = [
-                Path(".context/ai-puppeteer-config.json"),  # User override
-                Path("configs/dumb.json"),  # Repo default
-            ]
-            for candidate in candidates:
-                if candidate.exists():
-                    self.config_file = candidate
-                    break
-            else:
-                return
-
-        if not self.config_file.exists():
-            return
-
+        assert self.config_file is not None, "A game config file is required"
         with open(self.config_file) as f:
             data = json.load(f)
             self.match_time_limit = data.get("matchTimeLimit")
@@ -669,6 +584,7 @@ class Config:
                         provider=provider,
                         personality=player.get("personality"),
                         tools=player.get("tools"),
+                        max_interactions_per_turn=player.get("maxInteractionsPerTurn"),
                     )
                     llm_players.append((p, has_explicit_name))
                     self.pilot_players.append(p)
@@ -711,7 +627,6 @@ class Config:
                 prompts,
                 models_data,
                 toolsets,
-                cross_game_used_names=cross_game_used_names,
                 round_robin_picks=rrp,
             )
 
@@ -727,51 +642,65 @@ class Config:
                 if cross_game_format_picks is not None:
                     cross_game_format_picks.append(chosen_format)
 
-    def get_players_config_json(self) -> str:
-        """Serialize resolved player config to JSON for passing to spectator/GUI client."""
+    @property
+    def agents(self) -> list[AgentPlayer]:
+        return [*self.pilot_players, *self.sleepwalker_players, *self.replay_players]
+
+    @property
+    def players(self) -> list[tuple[Player, str]]:
+        return [
+            *((p, "pilot") for p in self.pilot_players),
+            *((p, "sleepwalker") for p in self.sleepwalker_players),
+            *((p, "replay") for p in self.replay_players),
+            *((p, "cpu") for p in self.cpu_players),
+        ]
+
+    def game_request(self, project_root: Path, game_dir: Path) -> dict:
+        """Only resolved decks and match rules cross the service boundary."""
+        if not self.game_type or not self.deck_type:
+            raise ValueError("gameType and deckType are required")
         players = []
-        p: Player
-        for p in self.pilot_players:
-            d = {"type": "pilot", "name": p.name}
-            if p.deck:
-                d["deck"] = p.deck
-            if p.model:
-                d["model"] = p.model
-            players.append(d)
-        for p in self.sleepwalker_players:
-            d = {"type": "sleepwalker", "name": p.name}
-            if p.deck:
-                d["deck"] = p.deck
-            players.append(d)
-        for p in self.replay_players:
-            d = {"type": "replay", "name": p.name}
-            if p.deck:
-                d["deck"] = p.deck
-            players.append(d)
-        for p in self.cpu_players:
-            d = {"type": "cpu", "name": p.name}
-            if p.deck:
-                d["deck"] = p.deck
-            players.append(d)
-        if not players:
-            return ""
-        result: dict = {"players": players}
-        if self.game_type:
-            result["gameType"] = self.game_type
-        if self.deck_type:
-            result["deckType"] = self.deck_type
-        return json.dumps(result, separators=(",", ":"))
+        for player, kind in self.players:
+            if not player.deck:
+                raise ValueError(f"Missing deck for {player.name}")
+            if isinstance(player, ReplayPlayer) and not player.script:
+                raise ValueError(f"Replay player {player.name} needs a script")
+            if not player.name or Path(player.name).name != player.name or "\\" in player.name:
+                raise ValueError(f"Invalid player name {player.name!r}")
+            seat: dict[str, str | int] = {
+                "type": kind,
+                "name": player.name,
+                "deck": str((project_root / player.deck).resolve(strict=True)),
+            }
+            if isinstance(player, PilotPlayer) and player.max_interactions_per_turn is not None:
+                seat["maxInteractionsPerTurn"] = player.max_interactions_per_turn
+            players.append(seat)
+        request = {
+            "gameDir": str(game_dir),
+            "gameType": self.game_type,
+            "deckType": self.deck_type,
+            "players": players,
+            "choosingPlayer": "",
+            "skipInitShuffling": self.skip_init_shuffling,
+            "customStartLife": self.custom_start_life,
+            # Separate wall-clock deadline for setup and all seats combined.
+            "timeoutSeconds": 6 * 3600,
+        }
+        if self.match_time_limit is not None:
+            request["matchTimeLimit"] = self.match_time_limit
+        if self.match_buffer_time is not None:
+            request["matchBufferTime"] = self.match_buffer_time
+        return request
 
     def resolve_random_decks(self, project_root: Path) -> None:
         """Replace any deck="random" with a randomly chosen deck from the registry."""
         # Fail fast if any player still has deck="choice" — caller must resolve those first
-        all_typed_players = self.sleepwalker_players + self.pilot_players + self.replay_players + self.cpu_players
-        choice_names = [p.name for p in all_typed_players if p.deck == "choice"]
+        all_players = [*self.agents, *self.cpu_players]
+        choice_names = [p.name for p in all_players if p.deck == "choice"]
         assert not choice_names, (
             f"Unresolved deck='choice' for {choice_names} — call resolve_choice_decks() before resolve_random_decks()"
         )
 
-        all_players = self.sleepwalker_players + self.pilot_players + self.replay_players + self.cpu_players
         if not any(p.deck == "random" for p in all_players):
             return
 
@@ -815,7 +744,7 @@ class Config:
         Called after all deck resolution is complete. Looks up static deck paths
         in the registry by matching card content.
         """
-        all_players = self.sleepwalker_players + self.pilot_players + self.replay_players + self.cpu_players
+        all_players = [*self.agents, *self.cpu_players]
         for player in all_players:
             # Skip players that already have metadata (from random/choice resolution)
             # or don't have a deck path

@@ -20,7 +20,6 @@ _TOURNAMENTS_DIR = _ROOT / "data" / "tournaments"
 
 FONT_TAG_RE = re.compile(r"<font[^>]*>|</font>")
 OBJECT_ID_RE = re.compile(r"\s*\[[0-9a-f]{3,}\]")
-WON_GAME_RE = re.compile(r"^(.+?) has won the game$")
 TIMED_OUT_RE = re.compile(r"^(.+?) has run out of time, losing the match\.$")
 
 
@@ -107,7 +106,11 @@ def _game_end_winner(event: dict, events_file: Path) -> str | None:
     if "error" in event:
         # Earlier eliminations must never turn a failed game into a scored result.
         raise GameExportError(f"{events_file}: critical engine failure: {event['error']}")
-    winner = event.get("winner")
+    if event.get("cancelled"):
+        raise GameExportError(f"{events_file}: game cancelled")
+    if "winner" not in event:
+        raise GameExportError(f"{events_file}: missing winner on game_end")
+    winner = event["winner"]
     assert winner is None or isinstance(winner, str), (
         f"{events_file}: game_end winner must be a string or null, got {winner!r}"
     )
@@ -126,7 +129,7 @@ def read_game_winner(game_dir: Path) -> str | None:
         assert isinstance(event, dict), f"{events_file}: expected JSON object per line"
         if event.get("type") == "game_end":
             return _game_end_winner(event, events_file)
-    return None
+    raise GameExportError(f"{events_file}: missing game_end")
 
 
 def _read_server_events(
@@ -193,6 +196,8 @@ def _read_server_events(
                 snap["seq"] = event["seq"]
                 snapshots.append(snap)
 
+    if game_over is None:
+        raise GameExportError(f"{server_events_path}: missing game_end")
     return snapshots, actions, game_over, winner
 
 
@@ -208,7 +213,7 @@ def _find_tournament_for_game(game_id: str) -> str | None:
     return None
 
 
-def build_export(game_dir: Path) -> BuiltGameExport:
+def build_export(game_dir: Path, *, tournament_id: str | None = None) -> BuiltGameExport:
     """Build the export data dict from a game directory.
 
     Reads server_game_events.jsonl (version 2 format).
@@ -234,17 +239,7 @@ def build_export(game_dir: Path) -> BuiltGameExport:
     game_id = game_dir.name
     total_turns = max((s.get("turn", 0) for s in snapshots), default=0)
 
-    # Fallback for interrupted games where game_end wasn't written
-    if not winner:
-        for a in actions:
-            msg = a.get("message")
-            m = WON_GAME_RE.match(msg) if msg else None
-            if m:
-                winner = m.group(1)
-                break
-
     # Extract placement from elimination order
-    player_names = [p.get("name", "?") for p in meta["players"]]
     eliminations = []
     for a in actions:
         msg = a.get("message")
@@ -256,18 +251,6 @@ def build_export(game_dir: Path) -> BuiltGameExport:
         placements[winner] = 1
         for i, name in enumerate(reversed(eliminations)):
             placements[name] = i + 2
-    elif eliminations:
-        surviving = [n for n in player_names if n not in eliminations]
-        for name in surviving:
-            placements[name] = 1
-        for i, name in enumerate(reversed(eliminations)):
-            placements[name] = len(surviving) + i + 1
-
-    # Derive winner from placements if not already set
-    if not winner:
-        first_place = [n for n, p in placements.items() if p == 1]
-        if len(first_place) == 1:
-            winner = first_place[0]
 
     # Detect timer timeout losses
     timed_out_players: set[str] = set()
@@ -346,13 +329,12 @@ def build_export(game_dir: Path) -> BuiltGameExport:
         output["season"] = meta["season"]
     else:
         output["season"] = _compute_season(harness_epoch)
-    tournament_id: str | None = None
-    if meta.get("tournament_game", False):
+    if tournament_id is None:
+        # Re-exports look up an existing result. A new tournament game is
+        # exported before the bracket can safely reference it.
         tournament_id = _find_tournament_for_game(game_dir.name)
-        assert tournament_id is not None, f"tournament_game flag set but {game_dir.name} not found in any bracket"
-    else:
-        # Check tournament data for older games that predate the meta flag
-        tournament_id = _find_tournament_for_game(game_dir.name)
+        if meta.get("tournament_game", False):
+            assert tournament_id is not None, f"tournament_game flag set but {game_dir.name} not found in any bracket"
     output["tournament"] = tournament_id
     if tournament_id is not None:
         # Tournament games may not have been annotated yet
@@ -374,10 +356,10 @@ def build_export(game_dir: Path) -> BuiltGameExport:
     return require_built_game_export(output, source=game_dir.name)
 
 
-def export_game(game_dir: Path, website_games_dir: Path) -> Path:
+def export_game(game_dir: Path, website_games_dir: Path, *, tournament_id: str | None = None) -> Path:
     """Export a game directory to a website JSON file. Returns the output path."""
     try:
-        output = build_export(game_dir)
+        output = build_export(game_dir, tournament_id=tournament_id)
         game_id = output.id
 
         website_games_dir.mkdir(parents=True, exist_ok=True)

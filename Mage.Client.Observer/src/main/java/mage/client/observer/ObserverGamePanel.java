@@ -7,8 +7,6 @@ import mage.client.chat.ChatPanelBasic;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.game.GamePanel;
 import mage.client.game.PlayAreaPanelOptions;
-import mage.client.observer.recording.FFmpegEncoder;
-import mage.client.observer.recording.FrameCaptureService;
 import mage.view.GameView;
 import mage.view.PlayerView;
 import org.apache.log4j.Logger;
@@ -39,10 +37,6 @@ public class ObserverGamePanel extends GamePanel {
     private final ObserverPlayerPanelStyler playerPanelStyler = new ObserverPlayerPanelStyler();
     private final ObserverCostDisplay costDisplay = new ObserverCostDisplay();
     private final ObserverGameEventLogger gameEventLogger = new ObserverGameEventLogger();
-
-    private FrameCaptureService frameCaptureService;
-    private Path recordingPath;
-    private Thread shutdownHook;
 
     private boolean chatPanelReplaced = false;
 
@@ -231,57 +225,5 @@ public class ObserverGamePanel extends GamePanel {
         layoutManager.cancelPopupDismissals();
         gameEventLogger.close();
         super.cleanUp();
-    }
-
-    /**
-     * Start recording the game panel to a video file.
-     *
-     * @param outputPath Path to the output video file (.mov)
-     */
-    public void startRecording(Path outputPath) {
-        if (frameCaptureService != null && frameCaptureService.isRunning()) {
-            logger.warn("Recording already in progress");
-            return;
-        }
-
-        this.recordingPath = outputPath;
-        var encoder = new FFmpegEncoder(outputPath);
-        frameCaptureService = new FrameCaptureService(this, 30, encoder);
-        frameCaptureService.start();
-
-        shutdownHook = new Thread(() -> {
-            logger.info("Shutdown hook: stopping recording");
-            if (frameCaptureService != null) {
-                frameCaptureService.stop();
-            }
-        }, "RecordingShutdownHook");
-        Runtime.getRuntime().addShutdownHook(shutdownHook);
-    }
-
-    /**
-     * Stop recording if in progress.
-     */
-    public void stopRecording() {
-        if (shutdownHook != null) {
-            try {
-                Runtime.getRuntime().removeShutdownHook(shutdownHook);
-            } catch (IllegalStateException e) {
-                // JVM is already shutting down, hook will run anyway
-            }
-            shutdownHook = null;
-        }
-
-        if (frameCaptureService != null) {
-            frameCaptureService.stop();
-            frameCaptureService = null;
-            logger.info("Recording stopped: " + recordingPath);
-        }
-    }
-
-    /**
-     * Check if recording is currently active.
-     */
-    public boolean isRecording() {
-        return frameCaptureService != null && frameCaptureService.isRunning();
     }
 }

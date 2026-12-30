@@ -119,10 +119,11 @@ public class BridgeCallbackHandler {
     private static final long CHAT_DEDUP_WINDOW_MS = 30_000;
     private static final long KEEPALIVE_CONCEDE_WAIT_SECONDS = 15;
     private volatile boolean keepAliveAfterGameConfig = false;
-    private volatile int maxInteractionsPerTurnConfig = 25;
+    static final int DEFAULT_MAX_INTERACTIONS_PER_TURN = 25;
+    private volatile int maxInteractionsPerTurnConfig = DEFAULT_MAX_INTERACTIONS_PER_TURN;
 
     private volatile BridgePublishedDecklistSnapshot publishedDecklist = BridgePublishedDecklist.emptySnapshot();
-    private volatile String errorLogPath = null; // Path to write errors to (set via system property)
+    private volatile String errorLogPath = null; // Per-seat error log
     private volatile String bridgeLogPath = null; // Path to write bridge JSONL dump
     // Track actionable callbacks (GAME_SELECT, GAME_ASK, etc.) separately from passive
     // ones (CHATMESSAGE, GAME_UPDATE). Used by zombie detection and progress logging.

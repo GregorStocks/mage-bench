@@ -15,6 +15,7 @@ from magebench.game.game_export_types import Decision, PilotContext
 from magebench.pilot.pilot import (
     MAX_CHAT_MESSAGES_PER_TURN,
     MAX_CONSECUTIVE_EMPTY_CHOICES,
+    MAX_CONSECUTIVE_EMPTY_ERRORS,
     MAX_TOKENS,
     PermanentLLMError,
     _prefetch_first_action,
@@ -1269,3 +1270,14 @@ async def test_consecutive_empty_choices_triggers_auto_pass():
         mock_auto_pass.assert_called_once()
 
     assert client.chat.completions.create.call_count == MAX_CONSECUTIVE_EMPTY_CHOICES
+
+
+@pytest.mark.usefixtures("_no_prefetch")
+async def test_dead_bridge_fails_the_pilot():
+    session = _make_session()
+    session.call_tool.return_value = CallToolResult(content=[TextContent(type="text", text='{"error": ""}')])
+    client = MagicMock()
+    client.chat.completions.create = AsyncMock(return_value=_make_llm_response("get_game_state", "{}"))
+    with pytest.raises(ToolExecutionError, match="consecutive empty errors"):
+        await run_pilot_loop(session, client, "test-model", "test prompt", [], prices={})
+    assert session.call_tool.await_count == MAX_CONSECUTIVE_EMPTY_ERRORS

@@ -9,6 +9,7 @@ from mcp import MCPError
 from mcp.types import CallToolResult, TextContent
 
 from magebench.pilot.auto_pass import auto_pass_loop
+from magebench.pilot.tool_error import ToolExecutionError
 
 
 @pytest.fixture(autouse=True)
@@ -46,7 +47,8 @@ async def test_consecutive_errors_cause_exit():
     max_errors = 3
     responses = [json.dumps({"error": "something broke"})] * (max_errors + 1)
     session = _make_session(responses)
-    await auto_pass_loop(session, "test", max_consecutive_errors=max_errors)
+    with pytest.raises(ToolExecutionError, match="something broke"):
+        await auto_pass_loop(session, "test", max_consecutive_errors=max_errors)
     assert session.call_tool.call_count == max_errors
 
 
@@ -73,7 +75,8 @@ async def test_max_iterations_causes_exit():
     max_iter = 5
     responses = [json.dumps({})] * max_iter
     session = _make_session(responses)
-    await auto_pass_loop(session, "test", max_iterations=max_iter)
+    with pytest.raises(ToolExecutionError, match="5 iterations"):
+        await auto_pass_loop(session, "test", max_iterations=max_iter)
     assert session.call_tool.call_count == max_iter
 
 
@@ -82,7 +85,8 @@ async def test_exception_exits_immediately():
     """MCP infrastructure errors (ToolExecutionError) exit immediately, not after retries."""
     session = MagicMock()
     session.call_tool = AsyncMock(side_effect=RuntimeError("connection lost"))
-    await auto_pass_loop(session, "test")
+    with pytest.raises(ToolExecutionError, match="connection lost"):
+        await auto_pass_loop(session, "test")
     assert session.call_tool.call_count == 1
 
 
@@ -96,18 +100,18 @@ async def test_logs_errors_as_warnings(tmp_path: Path, caplog):
     max_errors = 2
     responses = [json.dumps({"error": "broken"})] * (max_errors + 1)
     session = _make_session(responses)
-    await auto_pass_loop(session, "test", max_consecutive_errors=max_errors)
+    with pytest.raises(ToolExecutionError, match="Too many consecutive errors"):
+        await auto_pass_loop(session, "test", max_consecutive_errors=max_errors)
     # Should NOT write to the error log file
     error_log = tmp_path / "player1_errors.log"
     assert not error_log.exists()
     # Should appear in log output as warnings
     assert "Auto-pass error: broken" in caplog.text
-    assert "Too many consecutive errors" in caplog.text
 
 
-async def test_mcp_protocol_error_exits_immediately(caplog):
+async def test_mcp_protocol_error_exits_immediately():
     session = MagicMock()
     session.call_tool = AsyncMock(side_effect=MCPError(-32603, "bridge disconnected"))
-    await auto_pass_loop(session, "test")
+    with pytest.raises(ToolExecutionError, match="bridge disconnected"):
+        await auto_pass_loop(session, "test")
     assert session.call_tool.call_count == 1
-    assert "bridge disconnected" in caplog.text

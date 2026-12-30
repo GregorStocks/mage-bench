@@ -1,6 +1,6 @@
 # YouTube Upload
 
-Game recordings can be uploaded to YouTube after each game.
+You can upload a previously saved `recording.mov` manually. New benchmarks produce structured replays without capturing or uploading video.
 
 ## Setup
 
@@ -27,15 +27,7 @@ The first time you upload, a browser window will open for Google OAuth consent. 
 
 ## Usage
 
-### After a game
-
-When a game finishes with a recording, the puppeteer prompts:
-
-```text
-Upload recording to YouTube? [y/N]:
-```
-
-### Standalone
+Use the ID of an existing game with a recording.
 
 ```bash
 make upload-youtube GAME=game_20260210_074307

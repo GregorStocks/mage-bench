@@ -6,12 +6,17 @@ result recording, and deck file writing.
 
 import json
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
 
 import magebench.cli.tournament_game as tournament_game
+from magebench.game.export_game import GameExportError
+from magebench.orchestration.batch_coordination import GameSession
+from magebench.orchestration.config import Config
+from magebench.orchestration.orchestrator import OrchestratorRunResult
 
 # -- Bracket generation --
 
@@ -184,7 +189,7 @@ def test_get_tournament_champion_seed_requires_complete_bracket():
     assert tournament_game.get_tournament_champion_seed(tournament) is None
 
 
-def test_run_match_crowns_champion_and_enters_between_seasons(monkeypatch, tmp_path: Path, capsys):
+def test_finalize_crowns_champion_and_enters_between_seasons(monkeypatch, tmp_path: Path, capsys):
     tournament = _make_finished_tournament()
     data_dir = tmp_path / "data"
     tournaments_dir = data_dir / "tournaments"
@@ -207,7 +212,7 @@ def test_run_match_crowns_champion_and_enters_between_seasons(monkeypatch, tmp_p
     monkeypatch.setattr(tournament_game, "_ROOT", tmp_path)
     monkeypatch.setattr(tournament_game, "_SEASON_FILE", season_file)
 
-    assert tournament_game.run_match(tournament, tournament_path) is False
+    assert tournament_game._finalize_completed_tournament_state(tournament, tournament_path) is True
 
     saved_tournament = json.loads(tournament_path.read_text())
     assert saved_tournament["champion_seed"] == 1
@@ -323,59 +328,29 @@ def test_make_runner_config_for_batch(tmp_path: Path):
     config_a.write_text("{}\n")
     config_b.write_text("{}\n")
 
-    config = tournament_game._make_runner_config(
-        [config_a, config_b],
-        skip_compile=True,
-    )
-
+    config = tournament_game._make_runner_config([config_a, config_b])
     assert config.config_file == config_a
     assert config.batch_config_files == [config_a, config_b]
     assert config.num_games == 2
-    assert config.skip_compile is True
-    assert config.observer is True
-    assert config.record is True
 
 
-def test_run_games_reads_winners_in_session_order(monkeypatch):
-    """Shared game runner should map each finished game back to its matchup."""
-
-    def fake_run_orchestrator(config, project_root):
-        _ = config, project_root
-        return MagicMock(
-            exit_code=0,
-            sessions=[
-                MagicMock(game_dir=Path("/tmp/game_1")),
-                MagicMock(game_dir=Path("/tmp/game_2")),
-            ],
-        )
-
-    monkeypatch.setattr(
-        tournament_game,
-        "build_game_config",
-        lambda _tournament, seed_a, seed_b, _root: Path(f"/tmp/{seed_a}-vs-{seed_b}.json"),
-    )
-    monkeypatch.setattr(tournament_game, "run_orchestrator", fake_run_orchestrator)
-    monkeypatch.setattr(
-        tournament_game,
-        "read_game_winner",
-        lambda game_dir: "alice" if game_dir.name == "game_1" else "bob",
-    )
-    monkeypatch.setattr(
-        tournament_game,
-        "map_winner_to_seed",
-        lambda winner_name, seed_a, seed_b, _tournament: seed_a if winner_name == "alice" else seed_b,
-    )
-
-    results = tournament_game._run_games(
-        {"entrants": []},
-        [(1, 8), (2, 7)],
-        skip_compile=True,
-    )
-
-    assert results == [
-        (Path("/tmp/game_1"), 1),
-        (Path("/tmp/game_2"), 7),
+def _results(*games: tuple[str, int | None]) -> OrchestratorRunResult:
+    sessions = [
+        GameSession(index, Path("/tmp") / game_id, Config(), completed=True, winner=str(seed) if seed else None)
+        for index, (game_id, seed) in enumerate(games)
     ]
+    return OrchestratorRunResult(sessions)
+
+
+def test_run_games_uses_same_service_and_keeps_matchup_order(monkeypatch):
+    service = MagicMock()
+    run = MagicMock(return_value=_results(("game_1", 1), ("game_2", 7)))
+    monkeypatch.setattr(tournament_game, "run_orchestrator", run)
+    monkeypatch.setattr(tournament_game, "build_game_config", lambda _t, a, b, _root: Path(f"/tmp/{a}-vs-{b}.json"))
+    result = tournament_game._run_games({"entrants": []}, [(1, 8), (2, 7)], service=service)
+    assert result is run.return_value
+    assert run.call_args.kwargs["service"] is service
+    assert run.call_args.args[0].batch_config_files == [Path("/tmp/1-vs-8.json"), Path("/tmp/2-vs-7.json")]
 
 
 def test_record_match_game_updates_series_and_finishes_match(monkeypatch, tmp_path: Path):
@@ -394,12 +369,12 @@ def test_record_match_game_updates_series_and_finishes_match(monkeypatch, tmp_pa
     wins = {1: 1, 4: 0}
     tournament_path = tmp_path / "tournament.json"
     tournament_path.write_text("{}\n")
-    uploads: list[Path] = []
+    exports: list[Path] = []
 
     monkeypatch.setattr(
         tournament_game,
-        "upload_and_export",
-        lambda game_dir, *_args, **_kwargs: uploads.append(game_dir),
+        "export_and_analyze",
+        lambda game_dir, *_args, **_kwargs: exports.append(game_dir),
     )
 
     finished = tournament_game._record_match_game(
@@ -418,10 +393,10 @@ def test_record_match_game_updates_series_and_finishes_match(monkeypatch, tmp_pa
     assert wins == {1: 2, 4: 0}
     assert match["winner_seed"] == 1
     assert [game["winner_seed"] for game in match["games"]] == [1, 1]
-    assert uploads == [Path("/tmp/game_2")]
+    assert exports == [Path("/tmp/game_2")]
 
 
-def test_run_match_on_resumes_partial_series(monkeypatch, tmp_path: Path):
+def test_run_match_batch_resumes_partial_series(monkeypatch, tmp_path: Path):
     """A resumed match should continue from existing recorded wins."""
     tournament = {
         "best_of": 3,
@@ -443,16 +418,16 @@ def test_run_match_on_resumes_partial_series(monkeypatch, tmp_path: Path):
     monkeypatch.setattr(
         tournament_game,
         "_run_games",
-        lambda *_args, **_kwargs: [(Path("/tmp/game_2"), 1)],
+        lambda *_args, **_kwargs: _results(("game_2", 1)),
     )
-    monkeypatch.setattr(tournament_game, "upload_and_export", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(tournament_game, "export_and_analyze", lambda *_args, **_kwargs: None)
 
-    tournament_game._run_match_on(
+    monkeypatch.setattr(tournament_game, "map_winner_to_seed", lambda name, *_: int(name))
+    tournament_game._run_match_batch(
         tournament,
         tournament_path,
-        {"round": 1, "name": "Semifinals"},
-        match,
-        skip_compile=True,
+        [({"round": 1, "name": "Semifinals"}, match)],
+        service=MagicMock(),
     )
 
     assert match["winner_seed"] == 1
@@ -482,24 +457,27 @@ def test_run_match_batch_plays_each_series_until_decided(monkeypatch, tmp_path: 
     tournament_path = tmp_path / "tournament.json"
     tournament_path.write_text("{}\n")
     results_by_call = [
-        [(Path("/tmp/g1"), 1), (Path("/tmp/g2"), 3)],
-        [(Path("/tmp/g3"), 1), (Path("/tmp/g4"), 3)],
+        _results(("g1", 1), ("g2", 3)),
+        _results(("g3", 1), ("g4", 3)),
     ]
     seen_matchups: list[list[tuple[int, int]]] = []
 
-    def fake_run_games(tournament_arg, matchups, *, skip_compile=False):
-        _ = tournament_arg, skip_compile
+    runtime = MagicMock()
+
+    def fake_run_games(_tournament, matchups, *, service):
+        assert service is runtime
         seen_matchups.append(matchups)
         return results_by_call.pop(0)
 
     monkeypatch.setattr(tournament_game, "_run_games", fake_run_games)
-    monkeypatch.setattr(tournament_game, "upload_and_export", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(tournament_game, "map_winner_to_seed", lambda name, *_: int(name))
+    monkeypatch.setattr(tournament_game, "export_and_analyze", lambda *_args, **_kwargs: None)
 
     tournament_game._run_match_batch(
         tournament,
         tournament_path,
         batch,
-        skip_compile=True,
+        service=runtime,
     )
 
     assert seen_matchups == [[(1, 4), (2, 3)], [(1, 4), (2, 3)]]
@@ -509,7 +487,7 @@ def test_run_match_batch_plays_each_series_until_decided(monkeypatch, tmp_path: 
     assert [game["winner_seed"] for game in batch[1][1]["games"]] == [3, 3]
 
 
-def test_main_parallel_uses_batch_runner(monkeypatch):
+def test_main_parallel_uses_batch_runner(monkeypatch, tmp_path):
     """Parallel tournament mode should batch matches onto one orchestrator run."""
     tournament = {
         "season": 1,
@@ -535,11 +513,11 @@ def test_main_parallel_uses_batch_runner(monkeypatch):
     monkeypatch.setattr(
         tournament_game,
         "load_tournament",
-        lambda _allowed_phases=None: (tournament, Path("/tmp/tournament.json")),
+        lambda _allowed_phases=None: (tournament, tmp_path / "tournament.json"),
     )
-    monkeypatch.setattr(tournament_game, "compile_project", lambda *_args, **_kwargs: True)
-    monkeypatch.setattr(tournament_game, "refresh_observer_resources", lambda *_args, **_kwargs: True)
-    monkeypatch.setattr(tournament_game, "clean_stale_h2_locks", lambda *_args, **_kwargs: None)
+    service = MagicMock()
+    start = MagicMock(return_value=nullcontext(service))
+    monkeypatch.setattr(tournament_game, "benchmark_service", start)
     monkeypatch.setattr(tournament_game, "find_ready_matches", lambda _tournament: ready)
     monkeypatch.setattr(tournament_game, "_run_match_batch", run_match_batch)
     monkeypatch.setattr(tournament_game, "resolve_annotation_failures", lambda *_args, **_kwargs: None)
@@ -548,4 +526,56 @@ def test_main_parallel_uses_batch_runner(monkeypatch):
 
     assert tournament_game.main() == 0
     run_match_batch.assert_called_once()
-    assert run_match_batch.call_args.kwargs["skip_compile"] is True
+    assert run_match_batch.call_args.kwargs["service"] is service
+    start.assert_called_once()
+    assert start.call_args.kwargs == {"tables": 2, "agents_per_table": 2}
+
+
+@pytest.mark.parametrize(
+    ("failure", "message"),
+    [("draw", "No winner"), ("pilot", "Pilot exited"), ("export", "could not export")],
+)
+def test_failed_or_drawn_game_never_awards_a_win(monkeypatch, tmp_path, failure, message):
+    matches = [{"match": i, "seed_a": i, "seed_b": 5 - i, "winner_seed": None, "games": []} for i in (1, 2)]
+    round_one = {"round": 1, "name": "Semifinals", "matches": matches}
+    tournament = {
+        "best_of": 1,
+        "entrants": [{"seed": n, "display_name": str(n)} for n in range(1, 5)],
+        "rounds": [round_one],
+    }
+    result = _results(("failed", 1 if failure == "export" else None), ("won", 3))
+    if failure == "pilot":
+        result.sessions[0].completed = False
+        result.sessions[0].failure = "Pilot exited with code 4"
+        result.exit_code = 1
+    monkeypatch.setattr(tournament_game, "_run_games", MagicMock(return_value=result))
+    monkeypatch.setattr(tournament_game, "map_winner_to_seed", lambda name, *_: int(name))
+    export = MagicMock()
+    if failure == "export":
+        export.side_effect = [GameExportError("could not export"), 0.0]
+    monkeypatch.setattr(tournament_game, "export_and_analyze", export)
+    path = tmp_path / "season-3.json"
+    with pytest.raises(RuntimeError, match=message):
+        tournament_game._run_match_batch(
+            tournament, path, [(round_one, match) for match in matches], service=MagicMock()
+        )
+    saved = json.loads(path.read_text())["rounds"][0]["matches"]
+    assert saved[0]["games"] == []
+    assert saved[0]["winner_seed"] is None
+    assert saved[1]["winner_seed"] == 3
+    assert saved[1]["games"] == [{"game_id": "won", "winner_seed": 3}]
+    assert export.call_count == (2 if failure == "export" else 1)
+    assert export.call_args.kwargs["tournament_id"] == "season-3"
+
+
+def test_failed_export_leaves_series_and_bracket_unchanged(monkeypatch, tmp_path):
+    match = {"games": [], "winner_seed": None}
+    wins = {1: 0, 2: 0}
+    path = tmp_path / "season-3.json"
+    path.write_text("{}")
+    monkeypatch.setattr(tournament_game, "export_and_analyze", MagicMock(side_effect=OSError("disk full")))
+    with pytest.raises(OSError, match="disk full"):
+        tournament_game._record_match_game({}, path, match, wins, 1, {}, tmp_path / "duel", 1, "Game 1")
+    assert wins == {1: 0, 2: 0}
+    assert match["games"] == []
+    assert path.read_text() == "{}"

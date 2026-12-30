@@ -12,6 +12,7 @@ dependencies = [
     "google-auth-oauthlib>=1.4.0",
     "google-auth-httplib2>=0.4.0",
     "pyjson5>=2.0.1",
+    "anyio>=4.14.2",
 ]
 
 [project.scripts]

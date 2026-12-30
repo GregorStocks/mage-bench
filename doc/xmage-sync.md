@@ -74,14 +74,14 @@ Update the base in these instructions for the following import.
 ## Verification
 
 Use a separate Maven repository per worktree and Java 21.
-Run these commands sequentially. Maven replaces class files during compilation, and the server and the golden suite use the same local database.
+Run these commands sequentially. Maven replaces class files and service artifacts during compilation.
 
 ```bash
 make build
 make check
 make test
 make test-golden
-xvfb-run -a make run
+make run
 ```
 
 Exercise newly imported cards with targeted tests from `Mage.Tests`.

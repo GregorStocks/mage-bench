@@ -12,31 +12,27 @@ Usage:
 
 import argparse
 import json
-import threading
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
 from magebench.common.log import setup_logging
-from magebench.game.export_game import read_game_winner
+from magebench.game.export_game import GameExportError
 from magebench.leaderboard.website_data import generate_all_website_data
+from magebench.orchestration.batch_coordination import MAX_TABLES
 from magebench.orchestration.config import (
     Config,
     generate_player_name,
     load_models,
     load_personalities,
 )
-from magebench.orchestration.orchestrator import (
-    clean_stale_h2_locks,
-    compile_project,
-    refresh_observer_resources,
-    run_orchestrator,
-)
+from magebench.orchestration.game_service import GameService
+from magebench.orchestration.orchestrator import OrchestratorRunResult, benchmark_service, run_orchestrator
 from magebench.orchestration.post_game_analysis import (
     AnnotationFailure,
+    export_and_analyze,
     resolve_annotation_failures,
-    upload_and_export,
 )
 
 _ROOT = Path(__file__).resolve().parents[3]
@@ -332,13 +328,10 @@ def build_game_config(
 
 # -- Game result extraction --
 
-_write_lock = threading.Lock()
-
 
 def _save_tournament(tournament: dict, tournament_path: Path) -> None:
-    """Thread-safe tournament JSON save."""
-    with _write_lock:
-        tournament_path.write_text(json.dumps(tournament, indent=2) + "\n")
+    """The runner commits the results in match order after the batch joins."""
+    tournament_path.write_text(json.dumps(tournament, indent=2) + "\n")
 
 
 @dataclass
@@ -385,20 +378,13 @@ def map_winner_to_seed(
 # -- Main logic --
 
 
-def _make_runner_config(
-    config_paths: list[Path],
-    *,
-    skip_compile: bool,
-) -> Config:
+def _make_runner_config(config_paths: list[Path]) -> Config:
     """Build an orchestrator Config for one or more tournament games."""
     assert config_paths, "Tournament runner requires at least one config file"
     return Config(
         config_file=config_paths[0],
         batch_config_files=config_paths if len(config_paths) > 1 else [],
-        observer=True,
-        record=True,
         num_games=len(config_paths),
-        skip_compile=skip_compile,
     )
 
 
@@ -442,38 +428,15 @@ def _complete_match_if_decided(
     return False
 
 
-def _read_game_result(
-    game_dir: Path,
-    seed_a: int,
-    seed_b: int,
-    tournament: dict,
-) -> tuple[Path, int]:
-    """Read a finished game's winner and map it back to a tournament seed."""
-    winner_name = read_game_winner(game_dir)
-    assert winner_name is not None, f"No winner found in {game_dir}. Check server_game_events.jsonl for details."
-    winner_seed = map_winner_to_seed(winner_name, seed_a, seed_b, tournament)
-    return game_dir, winner_seed
-
-
 def _run_games(
     tournament: dict,
     matchups: list[tuple[int, int]],
     *,
-    skip_compile: bool = False,
-) -> list[tuple[Path, int]]:
-    """Run one game for each matchup and return the winner for each."""
-    assert matchups, "_run_games requires at least one matchup"
+    service: GameService,
+) -> OrchestratorRunResult:
+    """Keep the caller's matchup order even when a table fails to launch."""
     config_paths = [build_game_config(tournament, seed_a, seed_b, _ROOT) for seed_a, seed_b in matchups]
-    result = run_orchestrator(
-        _make_runner_config(config_paths, skip_compile=skip_compile),
-        project_root=_ROOT,
-    )
-    assert result.exit_code == 0, f"Orchestrator exited with code {result.exit_code}"
-    assert len(result.sessions) == len(matchups), f"Expected {len(matchups)} game sessions, got {len(result.sessions)}"
-    return [
-        _read_game_result(session.game_dir, seed_a, seed_b, tournament)
-        for session, (seed_a, seed_b) in zip(result.sessions, matchups, strict=False)
-    ]
+    return run_orchestrator(_make_runner_config(config_paths), project_root=_ROOT, service=service)
 
 
 def _record_match_game(
@@ -489,6 +452,8 @@ def _record_match_game(
     deferred_failures: list[AnnotationFailure] | None = None,
 ) -> bool:
     """Persist a finished game and update the surrounding match state."""
+    # The bracket is authoritative. Never commit a win that has no replay.
+    export_and_analyze(game_dir, _ROOT, deferred_failures=deferred_failures, tournament_id=tournament_path.stem)
     wins[winner_seed] += 1
     match["games"].append(
         {
@@ -497,11 +462,6 @@ def _record_match_game(
         }
     )
     _save_tournament(tournament, tournament_path)
-    upload_and_export(
-        game_dir,
-        _ROOT,
-        deferred_failures=deferred_failures,
-    )
 
     winner_display = entrants_by_seed[winner_seed]["display_name"]
     print(f"  {result_label}: #{winner_seed} {winner_display} wins ({wins[match['seed_a']]}-{wins[match['seed_b']]})")
@@ -515,61 +475,15 @@ def _record_match_game(
     )
 
 
-def _run_match_on(
-    tournament: dict,
-    tournament_path: Path,
-    round_dict: dict,
-    match: dict,
-    *,
-    skip_compile: bool = False,
-    deferred_failures: list[AnnotationFailure] | None = None,
-) -> None:
-    """Run a specific match (best-of-N series)."""
-    seed_a = match["seed_a"]
-    seed_b = match["seed_b"]
-    best_of = tournament["best_of"]
-    wins_needed = best_of // 2 + 1
-    entrants_by_seed = {e["seed"]: e for e in tournament["entrants"]}
-    _print_match_header(round_dict, match, entrants_by_seed, best_of)
-
-    # Play games until one player reaches wins_needed
-    wins = _load_match_wins(match, seed_a, seed_b)
-    if _complete_match_if_decided(tournament, tournament_path, match, wins, wins_needed, entrants_by_seed):
-        return
-
-    for game_num in range(len(match["games"]) + 1, best_of + 1):
-        if best_of > 1:
-            print(f"\n--- Game {game_num} of {best_of} (series: {wins[seed_a]}-{wins[seed_b]}) ---")
-
-        game_dir, winner_seed = _run_games(
-            tournament,
-            [(seed_a, seed_b)],
-            skip_compile=skip_compile,
-        )[0]
-        if _record_match_game(
-            tournament,
-            tournament_path,
-            match,
-            wins,
-            wins_needed,
-            entrants_by_seed,
-            game_dir,
-            winner_seed,
-            f"Game {game_num}",
-            deferred_failures,
-        ):
-            break
-
-
 def _run_match_batch(
     tournament: dict,
     tournament_path: Path,
     batch: list[tuple[dict, dict]],
     *,
-    skip_compile: bool = False,
+    service: GameService,
     deferred_failures: list[AnnotationFailure] | None = None,
 ) -> None:
-    """Run multiple tournament matches in parallel on one XMage server per round."""
+    """Run every undecided series on the same service, one game per matchup at a time."""
     best_of = tournament["best_of"]
     wins_needed = best_of // 2 + 1
     entrants_by_seed = {e["seed"]: e for e in tournament["entrants"]}
@@ -590,45 +504,46 @@ def _run_match_batch(
                     f"(series: {series.wins[series.match['seed_a']]}-{series.wins[series.match['seed_b']]}) ---"
                 )
 
-        results = _run_games(
+        result = _run_games(
             tournament,
             [(series.match["seed_a"], series.match["seed_b"]) for series in active_series],
-            skip_compile=skip_compile,
+            service=service,
         )
-
+        assert len(result.sessions) == len(active_series), "Missing tournament game sessions"
         next_active: list[MatchSeries] = []
-        for series, (game_dir, winner_seed) in zip(active_series, results, strict=False):
-            if not _record_match_game(
-                tournament,
-                tournament_path,
-                series.match,
-                series.wins,
-                wins_needed,
-                entrants_by_seed,
-                game_dir,
-                winner_seed,
-                f"Match {series.match['match']} Game {len(series.match['games']) + 1}",
-                deferred_failures,
-            ):
+        failures = []
+        for index, (series, session) in enumerate(zip(active_series, result.sessions, strict=True)):
+            assert index == session.index, "Tournament games returned out of order"
+            if session.failure is not None:
+                failures.append(f"{session.game_dir.name}: {session.failure}")
+                continue
+            if not session.completed or session.winner is None:
+                failures.append(f"{session.game_dir.name}: No winner for this match")
+                continue
+            winner_seed = map_winner_to_seed(session.winner, series.match["seed_a"], series.match["seed_b"], tournament)
+            try:
+                finished = _record_match_game(
+                    tournament,
+                    tournament_path,
+                    series.match,
+                    series.wins,
+                    wins_needed,
+                    entrants_by_seed,
+                    session.game_dir,
+                    winner_seed,
+                    f"Match {series.match['match']} Game {len(series.match['games']) + 1}",
+                    deferred_failures,
+                )
+            except GameExportError as exc:
+                failures.append(f"{session.game_dir.name}: {exc}")
+                continue
+            if not finished:
                 next_active.append(series)
-
+        if failures:
+            raise RuntimeError("Tournament games failed: " + ", ".join(failures))
+        if result.exit_code != 0:
+            raise RuntimeError(f"Orchestrator failed with code {result.exit_code}")
         active_series = next_active
-
-
-def run_match(tournament: dict, tournament_path: Path) -> bool:
-    """Run the next tournament match. Returns True if a match was played, False if tournament is complete."""
-    result = find_next_match(tournament)
-    if result is None:
-        _finalize_completed_tournament_state(tournament, tournament_path)
-        return False
-
-    round_dict, match = result
-
-    # Save rounds state before running (in case of crash, bracket structure is preserved)
-    _save_tournament(tournament, tournament_path)
-
-    _run_match_on(tournament, tournament_path, round_dict, match)
-    return True
 
 
 def main() -> int:
@@ -656,64 +571,31 @@ def main() -> int:
 
     games_to_play = min(args.games, remaining)
     if games_to_play == 0:
-        # Tournament might be complete — call run_match to print champion
-        run_match(tournament, tournament_path)
+        _finalize_completed_tournament_state(tournament, tournament_path)
         return 0
-
-    # Pre-compile once so repeated orchestrator batches can skip compilation.
-    parallel = games_to_play > 1
-    if parallel:
-        print("\nPre-compiling before parallel execution...")
-        assert compile_project(_ROOT, observer=True), "Compilation failed"
-        assert refresh_observer_resources(_ROOT), "Observer resource refresh failed"
-
-        # Clean stale H2 lock files once before starting the first shared server
-        clean_stale_h2_locks(_ROOT)
 
     deferred_failures: list[AnnotationFailure] = []
     matches_played = 0
-    while matches_played < games_to_play:
-        ready = find_ready_matches(tournament)
-        if not ready:
-            run_match(tournament, tournament_path)  # prints champion
-            break
-
-        batch_size = min(len(ready), games_to_play - matches_played)
-        batch = ready[:batch_size]
-
-        if batch_size == 1:
-            # Single match — run with live output
-            round_dict, match = batch[0]
+    tables = min(games_to_play, tournament["size"] // 2, MAX_TABLES)
+    with benchmark_service(_ROOT, Config(), tables=tables, agents_per_table=2) as service:
+        while matches_played < games_to_play:
+            ready = find_ready_matches(tournament)
+            assert ready, "Tournament has unfinished matches but none can start"
+            batch = ready[: min(tables, games_to_play - matches_played)]
             _save_tournament(tournament, tournament_path)
-            _run_match_on(
-                tournament,
-                tournament_path,
-                round_dict,
-                match,
-                skip_compile=parallel,
-                deferred_failures=deferred_failures,
-            )
-        else:
-            # Multiple matches — run one game per match on a shared server batch
-            _save_tournament(tournament, tournament_path)
-            print(f"\nStarting {batch_size} matches in parallel on one XMage server...\n")
             _run_match_batch(
                 tournament,
                 tournament_path,
                 batch,
-                skip_compile=True,
+                service=service,
                 deferred_failures=deferred_failures,
             )
-
-        matches_played += batch_size
+            matches_played += len(batch)
 
     _finalize_completed_tournament_state(tournament, tournament_path)
-
-    # Resolve any deferred annotation failures
-    resolve_annotation_failures(deferred_failures)
-
+    unresolved = resolve_annotation_failures(deferred_failures)
     generate_all_website_data()
-    return 0
+    return 1 if unresolved else 0
 
 
 if __name__ == "__main__":

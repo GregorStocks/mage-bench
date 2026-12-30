@@ -99,6 +99,12 @@ Mark gameplay goldens with `@golden_test("<name>")` from
 player names and per-case directory name. The case ID must be unique and stable.
 Request the `play_golden` fixture and call it with `deck_a`, `deck_b`, `script_a`
 and optionally `script_b`. Its result includes the prompt, game and log directory.
+For a test of the benchmark runner itself, use the shared `game_service`
+fixture and pass it to `run_orchestrator`. The fixture reserves one table per
+xdist worker. Keep the game directory under `tmp_path` and set
+`skipPostGamePrompts` so the test never publishes to the real website.
+See `tests/test_golden_benchmark.py` for a replay against a sleepwalker.
+
 Give helper unit tests a name outside the `test_golden_*.py` pattern.
 
 ## Regeneration And Validation

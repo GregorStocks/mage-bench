@@ -16,6 +16,10 @@ GAME_DIR=~/.mage-bench/logs/$(readlink ~/.mage-bench/logs/last-round-robin-1v1)
 # Most recent game on a branch
 GAME_DIR=~/.mage-bench/logs/$(readlink ~/.mage-bench/logs/last-branch-GregorStocks-my-branch)
 
+# Find the shared service directory for this game
+GAME_ID=$(jq -er .game_id "$GAME_DIR/manifest.json")
+RUN_DIR=$(dirname "$(rg -l -F "$GAME_ID" ~/.mage-bench/logs/run_*/service.log)")
+
 # All recent games, newest first
 ls -dt ~/.mage-bench/logs/game_* | head -5
 ```
@@ -65,7 +69,7 @@ Chat messages are the most human-readable signal. Always check them first.
 
 ```bash
 # Extract all chat messages with timestamps
-jq -r 'select(.type=="player_chat") | "\(.timestamp) \(.message)"' "$GAME_DIR/game_events.jsonl"
+jq -r 'select(.type=="player_chat") | "\(.ts) \(.message)"' "$GAME_DIR/game_events.jsonl"
 ```
 
 If a pilot insists a trigger or discard choice belongs to the wrong player,
@@ -73,7 +77,7 @@ verify controller ownership from the bridge chat log before filing a bridge bug:
 
 ```bash
 # Who actually cast the suspicious spell or permanent?
-rg -n 'casts .*Rousing Read|puts .* from stack onto the Battlefield|Ability triggers' "$GAME_DIR"/*_bridge.jsonl
+rg -n 'casts .*Rousing Read|puts .* from stack onto the Battlefield|Ability triggers' "$GAME_DIR"/seat-*.jsonl
 ```
 
 This is faster than reasoning from the pilot log alone, and it catches
@@ -99,8 +103,8 @@ grep -n "Stalled:" "$GAME_DIR"/*_pilot.log
 # Find auto-pass triggers
 grep -n "auto-pass\|Brain freeze\|auto_pilot_mode" "$GAME_DIR"/*_pilot.log
 
-# Count tool calls in bridge log to spot loops (top 5 most-called tools)
-jq -r 'select(.type=="tool_call") | .tool' "$GAME_DIR"/*_bridge.jsonl | sort | uniq -c | sort -rn | head -5
+# Count tool calls in pilot log to spot loops (top 5 most-called tools)
+jq -r 'select(.type=="tool_call") | .tool' "$GAME_DIR"/*_llm.jsonl | sort | uniq -c | sort -rn | head -5
 ```
 
 ## Server connection issues
@@ -176,7 +180,7 @@ grep "choose mana source/pool" "$GAME_DIR"/*_errors.log
 # 1. Find the partial payment failure
 grep "no auto source available" "$GAME_DIR"/*_pilot.log
 # 2. Check if the spell is still in hand after the "cast" (compare hand before/after in bridge log)
-jq -r 'select(.method=="GAME_UPDATE" or .method=="GAME_UPDATE_AND_INFORM") | "\(.ts) \(.data)"' "$GAME_DIR"/*_bridge.jsonl | grep -A1 "GAME_PLAY_MANA"
+jq -r 'select(.method=="GAME_UPDATE" or .method=="GAME_UPDATE_AND_INFORM") | "\(.ts) \(.data)"' "$GAME_DIR"/seat-*.jsonl | grep -A1 "GAME_PLAY_MANA"
 ```
 
 ## Oracle lookup failures
@@ -198,7 +202,7 @@ relying on lazy repository loads.
 
 ```bash
 # Find ShortIdRegistry crashes (mana_plan referencing remapped IDs)
-grep "Unknown short ID" "$GAME_DIR"/*_mcp.log
+grep "Unknown short ID" "$RUN_DIR"/service/seat_*/process.log
 
 # Find GAME_TARGET ID mismatches (model sends valid-looking IDs that don't resolve)
 grep "not found in current choices" "$GAME_DIR"/*_errors.log
@@ -219,7 +223,7 @@ and other weak models that skip `get_action_choices`):
 
 ```bash
 # Detect hallucinated or stale IDs in blocker/attacker assignments and targeting
-grep "unknown attacker ID\|not a valid block target\|not found in current choices" "$GAME_DIR"/*_mcp.log "$GAME_DIR"/*_pilot.log
+grep "unknown attacker ID\|not a valid block target\|not found in current choices" "$RUN_DIR"/service/seat_*/process.log "$GAME_DIR"/*_pilot.log
 ```
 
 If the IDs look systematically wrong rather than random, compare the exact
@@ -309,7 +313,7 @@ often hitting the wrong creature (opponent's creatures may be listed first).
 
 ```bash
 # Count instances where model skipped get_action_choices
-grep -c "auto-populating choices" "$GAME_DIR"/*_mcp.log
+grep -c "auto-populating choices" "$RUN_DIR"/service/seat_*/process.log
 ```
 
 Cross-reference with blunder annotations to see if blind targeting caused misplays.
@@ -370,10 +374,10 @@ it may answer `false` (decline to pay), countering its own spell.
 
 ```bash
 # Find ward-related GAME_ASK decisions in bridge logs
-grep -A1 "GAME_ASK" "$GAME_DIR"/*_bridge.jsonl | grep -i "ward\|pay\|counter"
+grep -A1 "GAME_ASK" "$GAME_DIR"/seat-*.jsonl | grep -i "ward\|pay\|counter"
 
 # Check if a model declined to pay its own ward cost
-grep "chooses not to pay" "$GAME_DIR"/*_bridge.jsonl
+grep "chooses not to pay" "$GAME_DIR"/seat-*.jsonl
 ```
 
 Cross-reference with the LLM trace: look for `choose_action(answer=false)`
@@ -461,7 +465,7 @@ Also check `action_result.warning` for "Both id and index provided" messages.
 
 ```bash
 # Show GAME_PLAY_MANA callbacks with timestamps (auto-handled ones are ~100ms apart)
-jq -r 'select(.method=="GAME_PLAY_MANA") | .ts' "$GAME_DIR"/*_bridge.jsonl
+jq -r 'select(.method=="GAME_PLAY_MANA") | .ts' "$GAME_DIR"/seat-*.jsonl
 
 # Cross-reference with pilot log to see if LLM saw the mana prompt
 # If the pilot log shows no GAME_PLAY_MANA interaction between the cast and pass_priority,
@@ -478,7 +482,7 @@ LLM empty responses after context trim.
 
 ```bash
 # Count chat messages per player (>20 is suspicious, >50 is severe)
-jq -r 'select(.type=="player_chat") | .player' "$GAME_DIR/game_events.jsonl" | sort | uniq -c | sort -rn
+jq -r 'select(.type=="player_chat") | .from' "$GAME_DIR/game_events.jsonl" | sort | uniq -c | sort -rn
 
 # Count send_chat_message calls in pilot logs
 grep -c "send_chat_message" "$GAME_DIR"/*_pilot.log
@@ -557,7 +561,7 @@ the game state changed between prompt and response.
 ```bash
 # Find rapid GAME_SELECT pairs in bridge logs (potential race conditions)
 # Look for pairs within 500ms of each other
-jq -r 'select(.method=="GAME_SELECT") | .ts' "$GAME_DIR"/*_bridge.jsonl | \
+jq -r 'select(.method=="GAME_SELECT") | .ts' "$GAME_DIR"/seat-*.jsonl | \
   awk -F'[T.]' '{print $2"."$3}' | \
   awk 'NR>1 {split(prev,a,":"); split($0,b,":"); diff=(b[1]-a[1])*3600+(b[2]-a[2])*60+(b[3]-a[3]); if(diff<0.5 && diff>0) print "Rapid pair: "prev" -> "$0" ("diff"s)"} {prev=$0}'
 
@@ -617,7 +621,7 @@ the final stack item actually resolved on passive updates instead of a fresh `GA
 grep -n '"until":"stack_resolved"' "$GAME_DIR"/*_llm.jsonl
 
 # Then inspect the bridge callbacks around the end of the sequence
-nl -ba "$GAME_DIR"/*_bridge.jsonl | tail -n 40
+nl -ba "$GAME_DIR"/seat-*.jsonl | tail -n 40
 ```
 
 Look for this signature:
@@ -625,7 +629,7 @@ Look for this signature:
 - one last `GAME_SELECT` while the stack is still non-empty
 - then only `GAME_UPDATE` / `GAME_UPDATE_AND_INFORM` callbacks
 - `game_events.jsonl` or state snapshots showing `stack: []`
-- `*_mcp.log` `passPriority STILL WAITING` lines with `pendingAction=false`
+- `service/seat_*/process.log` `passPriority STILL WAITING` lines with `pendingAction=false`
 
 That pattern means the bridge auto-passed the last actionable priority window, the
 stack emptied on passive callbacks, and the `stack_resolved` waiter never noticed

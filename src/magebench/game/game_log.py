@@ -100,7 +100,7 @@ def merge_game_log(game_dir: Path) -> None:
     # Collect from all source files
     for pattern in ["server_game_events.jsonl", "game_events.jsonl", "*_llm.jsonl"]:
         for path in game_dir.glob(pattern):
-            for _line_num, line in enumerate(path.read_text().splitlines(), 1):
+            for line_num, line in enumerate(path.read_text().splitlines(), 1):
                 line = line.strip()
                 if not line:
                     continue
@@ -114,8 +114,8 @@ def merge_game_log(game_dir: Path) -> None:
                     ts_value = _parse_ts(event.get("ts"))
                     all_events.append((game_seq, ts_value, order, line))
                     order += 1
-                except json.JSONDecodeError:
-                    pass
+                except json.JSONDecodeError as exc:
+                    raise ValueError(f"{path}:{line_num}: invalid game log entry") from exc
 
     # Sort: events with game_seq first (ascending), then by timestamp, then by read order
     def sort_key(item: tuple[int | None, float | None, int, str]) -> tuple[bool, int, bool, float, int]:

@@ -88,6 +88,10 @@ final class ManagedBridge implements AutoCloseable {
         client.getCallbackHandler().joinNextTable(body.get("deck").getAsString(), table, name);
         BridgeCallbackHandler handler = client.getCallbackHandler();
         handler.setBridgeLogPath(body.get("bridgeLog").getAsString());
+        handler.setErrorLogPath(body.get("errorLog").getAsString());
+        // A warm handler inherits the previous seat's configuration. Each join owns its limit.
+        handler.setMaxInteractionsPerTurn(body.has("maxInteractionsPerTurn")
+                ? body.get("maxInteractionsPerTurn").getAsInt() : BridgeCallbackHandler.DEFAULT_MAX_INTERACTIONS_PER_TURN);
         current = new Seat(table, handler);
         return Map.of("login", client.getUsername());
     }

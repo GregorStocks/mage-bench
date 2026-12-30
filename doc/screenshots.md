@@ -1,50 +1,18 @@
 # Screenshots
 
-Two paths for visually inspecting the UI: extracting frames from game recordings (Java Swing UI) and browsing the website visualizer (Chrome automation).
+New benchmarks use the website replay viewer. To check a live table, use the printed [watch command](game-service.md#watch-games-in-a-terminal).
 
-## Java Swing UI
+## Archived Swing recordings
 
-Every game run with `--observer --record` (the default for `make run` and other `make run CONFIG=...` invocations) saves a video recording to `~/.mage-bench/logs/game_YYYYMMDD_HHMMSS/recording.mov`. Extract a frame with:
-
-```bash
-make screenshot
-```
-
-This saves `screenshot.png` inside the game's log directory from the most recent game recording (~0.5s before the end). Then view it:
-
-```text
-Read ~/.mage-bench/logs/game_.../screenshot.png
-```
-
-### Parameters
-
-| Param | Default | Description |
-| ------- | --------- | ------------- |
-| `T` | `-0.5` | Time position. Negative = seconds before end, positive = seconds from start |
-| `GAME` | most recent | Path to game log directory |
-| `FILE` | `<game_dir>/screenshot.png` | Output file path |
-
-### Examples
+For an older game with a `recording.mov`, install FFmpeg and pass the game directory explicitly.
+The default captures a frame half a second before the end and writes `screenshot.png` inside that directory.
 
 ```bash
-# Final game state (default)
-make screenshot
-
-# 5 seconds into the game
-make screenshot T=5
-
-# 2 seconds before the end
-make screenshot T=-2
-
-# From a specific game
 make screenshot GAME=~/.mage-bench/logs/game_20260208_220934
-
-# Custom output path
-make screenshot FILE=./my-screenshot.png
-
-# Manual ffmpeg (equivalent to default)
-ffmpeg -y -sseof -0.5 -i ~/.mage-bench/logs/game_.../recording.mov -frames:v 1 screenshot.png
+make screenshot GAME=~/.mage-bench/logs/game_20260208_220934 T=5 FILE=./my-screenshot.png
 ```
+
+A positive `T` counts seconds from the start. A negative `T` counts from the end.
 
 ## Website Visualizer
 
@@ -89,15 +57,7 @@ http://localhost:4321/games/game_20260208_220934
 3. `navigate` to the URL
 4. `computer screenshot` — capture the page
 
-## When to Use Which
-
-**Swing recording screenshot** — shows the actual Java UI that gets recorded to video. Use when:
-
-- Verifying Java UI rendering, card images, or layout changes
-- Checking what the recording looks like
-- Debugging `ObserverGamePanel` issues
-
-**Website visualizer** — shows the web-based game renderer. Use when:
+## Website checks
 
 - Verifying CSS/JS changes to `game-renderer.js` or `game-renderer.css`
 - Testing with mock data (no game needed)

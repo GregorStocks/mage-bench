@@ -15,7 +15,6 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.lang.reflect.Field;
 import java.net.SocketException;
-import java.nio.file.Paths;
 import java.util.UUID;
 
 /**
@@ -208,7 +207,7 @@ public class ObserverMageFrame extends MageFrame {
     }
 
     /**
-     * Suppress popup dialogs — the observer is an unattended recording client.
+     * Suppress popup dialogs — the observer is an unattended spectator.
      * Without this, transient errors (e.g. reconnect failures) show modal Swing
      * dialogs that block the EDT and require manual dismissal.
      */
@@ -248,16 +247,6 @@ public class ObserverMageFrame extends MageFrame {
         gamePane.setVisible(true);
         gamePane.watchGame(currentTableId, parentTableId, gameId);
         setActive(gamePane);
-
-        // Start recording if configured via system property
-        String recordPath = System.getProperty("xmage.observer.record");
-        if (recordPath != null && !recordPath.isEmpty()) {
-            // Delay recording start to allow the panel to fully render
-            SwingUtilities.invokeLater(() -> {
-                LOGGER.info("Starting recording to: " + recordPath);
-                gamePane.startRecording(Paths.get(recordPath));
-            });
-        }
     }
 
     /**

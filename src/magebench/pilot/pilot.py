@@ -25,7 +25,7 @@ from magebench.common.llm_cost import (
 from magebench.common.log import get_logger, log_error, setup_logging
 from magebench.game.game_log import GameLogWriter
 from magebench.pilot.auto_pass import auto_pass_loop
-from magebench.pilot.bridge_transport import build_bridge_launch_args, spawn_bridge_http
+from magebench.pilot.bridge_transport import connect_to_seat
 from magebench.pilot.pilot_bridge import (
     _record_tool_execution_failure as _record_tool_execution_failure_impl,
 )
@@ -260,8 +260,6 @@ async def _process_tool_calls(
     session: ClientSession,
     choice: _ChoiceLike,
     state: PilotLoopState,
-    username: str,
-    game_dir: Path | None,
     game_log: GameLogWriter | None,
 ) -> tuple[bool, set[str]]:
     """Execute a single LLM tool-calling turn."""
@@ -324,19 +322,7 @@ async def _process_tool_calls(
         if result_text == '{"error": ""}':
             state.consecutive_empty_errors += 1
             if state.consecutive_empty_errors >= MAX_CONSECUTIVE_EMPTY_ERRORS:
-                log_error(
-                    logger,
-                    game_dir,
-                    username,
-                    f"[pilot] {state.consecutive_empty_errors} consecutive empty errors — bridge is dead, exiting",
-                )
-                if game_log:
-                    game_log.emit(
-                        "auto_pilot_mode",
-                        reason="bridge_dead",
-                        consecutive_empty_errors=state.consecutive_empty_errors,
-                    )
-                return True, turn_state.tools_called
+                raise ToolExecutionError(f"Bridge returned {state.consecutive_empty_errors} consecutive empty errors")
         else:
             state.consecutive_empty_errors = 0
 
@@ -646,14 +632,7 @@ async def run_pilot_loop(
 
             turn_tools_called: set[str] = set()
             if choice.message.tool_calls:
-                finished, turn_tools_called = await _process_tool_calls(
-                    session,
-                    choice,
-                    state,
-                    username,
-                    game_dir,
-                    game_log,
-                )
+                finished, turn_tools_called = await _process_tool_calls(session, choice, state, game_log)
                 if finished:
                     return
             else:
@@ -758,10 +737,7 @@ async def run_pilot_loop(
 
 
 async def run_pilot(
-    server: str,
-    port: int,
     username: str,
-    project_root: Path,
     prices: dict[str, tuple[float, float]],
     deck_path: Path | None = None,
     api_key: str = "",
@@ -769,7 +745,6 @@ async def run_pilot(
     provider: str = DEFAULT_LLM_PROVIDER,
     system_prompt: str = "",
     game_dir: Path | None = None,
-    max_interactions_per_turn: int | None = None,
     reasoning_effort: str = "",
     tools: set[str] | None = None,
     ignore_providers: list[str] | None = None,
@@ -778,7 +753,7 @@ async def run_pilot(
 ) -> None:
     """Run the pilot client."""
     base_url = llm_base_url(provider)
-    logger.info("[pilot] Starting for %s@%s:%s", username, server, port)
+    logger.info("[pilot] Starting for %s", username)
     logger.info("[pilot] Model: %s", model)
     logger.info("[pilot] Provider: %s", provider)
     if reasoning_effort:
@@ -804,19 +779,6 @@ async def run_pilot(
         max_retries=1,
     )
 
-    launch_args = build_bridge_launch_args(
-        server=server,
-        port=port,
-        username=username,
-        deck_path=deck_path,
-        heap_size_mb=512,
-        error_log_path=game_dir / f"{username}_errors.log" if game_dir else None,
-        bridge_log_path=game_dir / f"{username}_bridge.jsonl" if game_dir else None,
-        max_interactions_per_turn=max_interactions_per_turn,
-    )
-
-    logger.info("[pilot] Spawning bridge client...")
-
     game_log = None
     trace_log = None
     with ExitStack() as log_stack:
@@ -825,12 +787,7 @@ async def run_pilot(
             trace_log = log_stack.enter_context(GameLogWriter(game_dir, username, suffix="llm_trace"))
 
         try:
-            async with spawn_bridge_http(
-                mvn_args=launch_args.mvn_args,
-                project_root=project_root,
-                jvm_args=launch_args.jvm_args,
-                log_file=game_dir / f"{username}_mcp.log" if game_dir else None,
-            ) as session:
+            async with llm_client, connect_to_seat() as session:
                 result = await session.initialize()
                 logger.debug("[pilot] MCP initialized: %s", result.server_info)
 
@@ -885,21 +842,13 @@ def main() -> int:
     """Main entry point."""
     setup_logging()
     parser = argparse.ArgumentParser(description="Pilot LLM game player for XMage")
-    parser.add_argument("--server", default="localhost", help="XMage server address")
-    parser.add_argument("--port", type=int, default=17171, help="XMage server port")
     parser.add_argument("--username", default="Pilot", help="Player username")
-    parser.add_argument("--project-root", type=Path, help="Project root directory")
     parser.add_argument("--deck", type=Path, help="Path to deck file (.dck)")
     parser.add_argument("--api-key", default="", help="API key (prefer provider-specific env vars)")
     parser.add_argument("--model", default=DEFAULT_MODEL, help=f"LLM model (default: {DEFAULT_MODEL})")
     parser.add_argument("--provider", choices=SUPPORTED_LLM_PROVIDERS, default=DEFAULT_LLM_PROVIDER)
     parser.add_argument("--system-prompt", default="", help="Custom system prompt")
     parser.add_argument("--game-dir", type=Path, help="Game directory for cost file output")
-    parser.add_argument(
-        "--max-interactions-per-turn",
-        type=int,
-        help="Loop detection threshold (default 25)",
-    )
     parser.add_argument(
         "--reasoning-effort",
         default="",
@@ -923,15 +872,6 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    if args.project_root:
-        project_root = args.project_root.resolve()
-    else:
-        project_root = Path.cwd().resolve()
-        if project_root.name == "puppeteer" and project_root.parent.name == "src":
-            project_root = project_root.parent.parent.parent
-        elif project_root.name == "puppeteer":
-            project_root = project_root.parent
-
     provider = args.provider or DEFAULT_LLM_PROVIDER
 
     api_key = args.api_key
@@ -944,7 +884,6 @@ def main() -> int:
         return 2
 
     prices = load_prices()
-    logger.debug("[pilot] Project root: %s", project_root)
 
     system_prompt = args.system_prompt or _load_default_system_prompt()
 
@@ -966,10 +905,7 @@ def main() -> int:
     try:
         asyncio.run(
             run_pilot(
-                server=args.server,
-                port=args.port,
                 username=args.username,
-                project_root=project_root,
                 deck_path=args.deck,
                 api_key=api_key,
                 model=args.model,
@@ -977,7 +913,6 @@ def main() -> int:
                 system_prompt=system_prompt,
                 game_dir=args.game_dir,
                 prices=prices,
-                max_interactions_per_turn=args.max_interactions_per_turn,
                 reasoning_effort=args.reasoning_effort,
                 tools=pilot_tools,
                 ignore_providers=ignore_providers,
@@ -986,7 +921,7 @@ def main() -> int:
             )
         )
     except KeyboardInterrupt:
-        pass
+        return 130
     except PermanentLLMError as exc:
         logger.error("[pilot] Permanent LLM failure: %s", exc)
         return PERMANENT_FAILURE_EXIT_CODE

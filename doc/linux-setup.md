@@ -1,5 +1,7 @@
 # Linux Setup
 
+Benchmarks and golden tests run headlessly. The following applies only to the standalone Swing observer.
+
 ## Preventing Observer Window Focus Stealing
 
 On Linux, the XMage observer windows steal focus from your active window when

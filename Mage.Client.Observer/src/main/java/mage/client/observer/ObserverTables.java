@@ -44,8 +44,13 @@ final class ObserverTables implements ObserverHealthServer.Tables {
         String choosingPlayer = cmd.get("choosingPlayer").getAsString();
         MatchOptions options = config.createMatchOptions(config.getGameType(), config.getDeckType(), session.getServerHost());
         options.setWinsNeeded(cmd.get("winsNeeded").getAsInt());
-        options.setMatchTimeLimit(MatchTimeLimit.NONE);
-        options.setMatchBufferTime(MatchBufferTime.NONE);
+        options.setMatchTimeLimit(MatchTimeLimit.valueOf(cmd.get("matchTimeLimit").getAsString()));
+        options.setMatchBufferTime(MatchBufferTime.valueOf(cmd.get("matchBufferTime").getAsString()));
+        int life = cmd.get("customStartLife").getAsInt();
+        if (life > 0) {
+            options.setCustomStartLifeEnabled(true);
+            options.setCustomStartLife(life);
+        }
         options.setSkipInitShuffling(cmd.get("skipInitShuffling").getAsBoolean());
         if (!choosingPlayer.isEmpty()) {
             options.setChoosingPlayerName(choosingPlayer);

@@ -1,6 +1,7 @@
 # Architecture
 
-mage-bench evaluates LLMs by having them play Magic: The Gathering through a full-rules game engine. The system has five main components: a game server, bridge clients that expose MCP tools, a Python orchestrator that runs LLM agents, a spectator that records games, and a post-game analysis pipeline.
+mage-bench evaluates LLMs by having them play Magic: The Gathering through a full-rules game engine.
+The [game service](game-service.md) owns XMage and its headless clients. Python schedules matches, runs the competitors and publishes the results.
 
 ## Game Engine
 
@@ -8,16 +9,12 @@ Games run on a vendored [XMage](https://github.com/magefree/mage) server. The [s
 
 ## Bridge
 
-Each player is backed by a headless Java client (`BridgeCallbackHandler.java`) that connects to the XMage server using the standard client API. It has no special permissions or server access — it's just another player at the table.
+Each agent uses a headless Java client (`BridgeCallbackHandler.java`) with the permissions of an ordinary player.
+CPU players run on the server. The bridge exposes [MCP](https://modelcontextprotocol.io) tools over loopback HTTP.
+Only the assigned Python process receives a seat's private endpoint. The service revokes it before reusing the client.
 
-Instead of rendering a UI, the bridge exposes [MCP](https://modelcontextprotocol.io) (Model Context Protocol) tools via HTTP JSON-RPC 2.0 on `127.0.0.1:{port}/mcp`. An external process can query game state, see available actions, and submit decisions through these tools. The available tools are: `pass_priority`, `get_action_choices`, `choose_action`, `get_game_state`, `get_game_log`, `get_oracle_text`, `send_chat_message`, and `concede`.
-
-The bridge now runs in a single MCP-oriented mode:
-
-- **sleepwalker**: Exposes pending actions via MCP and can auto-pass simple flows without an LLM. Used for infra and deterministic testing.
-- **pilot**: A Python LLM loop layered on top of the same MCP bridge. This is the primary evaluation path.
-- **replay**: A scripted Python controller layered on top of the same MCP bridge for golden tests.
-- **cpu**: XMage's built-in AI and not a bridge mode.
+A pilot uses an LLM, a replay follows a script and a sleepwalker automatically passes and resolves prompts.
+They share the same bridge tools for reading state and history, responding to decisions, chatting and conceding.
 
 The bridge also handles several things automatically so the LLM doesn't have to micromanage:
 
@@ -31,18 +28,12 @@ The puppeteer is split into two Python components: the **orchestrator** that man
 
 ### Orchestrator
 
-`orchestrator.py` manages the full game lifecycle:
-
-1. Compile Java project (server, client modules, bridge, observer)
-2. Start XMage server on a chosen port, wait for it to accept connections
-3. Start the spectator, which creates the game table (polls spectator log for a ready marker, 300s timeout)
-4. Spawn bridge clients — one per player, in sequence
-5. Spawn pilot processes — one per LLM player (polls for "all players joined" marker, 600s timeout)
-6. Monitor all processes with a 2s poll interval. If any pilot exits non-zero, abort the entire game
-7. After the game ends, merge logs: `server_game_events.jsonl` + all `*_llm.jsonl` → unified `game.jsonl` (sorted by `game_seq` then timestamp)
-8. Print summary: winner, life totals, turn count, API costs
-
-The orchestrator supports running multiple games in parallel with staggered startup, unique spectator usernames, and isolated game directories.
+1. Python resolves the scheduled matchups, formats, model presets and decks in order.
+2. It starts one packaged Java service for the command. The service owns the server, table creation, worker processes and deadlines.
+3. Each game gets an exclusive directory, a read-only watch command and one private MCP URL per agent. Python starts a competitor process for each URL.
+4. The runner waits on the service's `/await` endpoint and checks child exit codes. A failed player cancels its table. Other games keep running.
+5. Once the service closes the game logs, Python drains agent traces, validates the outcome and merges the logs. Failed games retain their diagnostics and cause a nonzero command exit.
+6. The runner exports eligible games and runs analysis. The tournament runner reuses the same service across best-of series, exports each completed game and updates the bracket in matchup order.
 
 ### Pilot
 
@@ -57,16 +48,16 @@ The orchestrator supports running multiple games in parallel with staggered star
 
 **Context window management**: The pilot maintains a bounded message history. The most recent 40 messages are kept at full fidelity. Up to 20 older messages are included with tool results summarized to ≤200 characters. The context is re-rendered every 5 iterations when history is long. Two cache-control breakpoints enable prompt caching: one after the system + summarized prefix (stable across iterations), and one at the state bridge message.
 
-**Error handling**: LLM requests have a 120s timeout. On timeout, the pilot auto-passes and continues. After 3 consecutive timeouts, it aborts. Permanent API failures (401/402/403/404) cause the pilot to exit with code 3, which triggers the orchestrator to abort the game. A stall detector tracks turns without game progress — after 20 stalled turns, the pilot enters an auto-pass loop and resets its context.
+**Error handling**: LLM requests have a 120s timeout. On timeout, the pilot auto-passes and continues. After 3 consecutive timeouts, it resets the conversation context. Permanent API failures (401/402/403/404) cause the pilot to exit with code 3, which triggers the orchestrator to abort the game. A stall detector tracks turns without game progress — after 20 stalled turns, the pilot enters an auto-pass loop and resets its context.
 
 **Shared decision renderer**: `decision_renderer.py` provides `render_decision()`, which formats board state (life totals, hands, battlefields, graveyards, exile, stack, combat) into structured text. The same renderer is used by the pilot at game time and by the blunder annotator at analysis time, ensuring the LLM sees an identical representation in both contexts.
 
-## Spectator
+## Observation
 
-A separate Java client (`Mage.Client.Observer/`) connects as a spectator and automatically requests permission to see all players' hands. It records two things:
-
-- **Video**: Renders the full game state visually (battlefield, hands, graveyards, stack) and pipes frames to FFmpeg for H.264 encoding. Pixel-identical frames are skipped to produce variable-frame-rate video.
-- **Structured event log**: Writes `server_game_events.jsonl` with one JSON object per line. Event types include `state_snapshot` (full board state at decision points, deduplicated by hash), `game_action` (log messages), `player_chat`, and `game_over`. Each event is tagged with the server's `game_seq` for deterministic ordering.
+A headless table owner (`Mage.Client.Observer`) requests hand visibility and logs observed actions, chat, snapshots and game over to `game_events.jsonl`.
+The server separately writes the authoritative decisions and result to `server_game_events.jsonl`.
+The service publishes the current board to the read-only `mage-watch` terminal client.
+New games use structured replay data and require no graphical desktop or video encoder.
 
 ## Game Export
 
@@ -79,7 +70,7 @@ The export pipeline:
 3. Extracts per-decision **pilot context**: untapped lands, land drops remaining, combat phase, playable cards
 4. Computes per-player stats: thinking time, tool call success/failure counts, API cost
 5. Fetches card images from Scryfall
-6. Outputs to `website/public/games/{game_id}.json` (gzipped to `.json.gz` if >25 MiB)
+6. Outputs to `website/public/games/{game_id}.json5` or `.json5.gz` for large exports
 
 Error classification filters LLM-caused errors (invalid tool calls, empty responses, stalls) from infrastructure bugs, so only real bugs surface on the website.
 
@@ -110,7 +101,8 @@ Golden tests exercise the full MCP pipeline end-to-end: set up a real XMage game
 
 Game logs go to `~/.mage-bench/logs/game_YYYYMMDD_HHMMSS/`. See [logging.md](logging.md) for the full file layout. Key files per game:
 
-- `server_game_events.jsonl` — spectator-captured events with `game_seq`
+- `server_game_events.jsonl` — server decisions, state and result ordered by `seq`
+- `game_events.jsonl` — observer snapshots, actions and chat with `game_seq`
 - `{name}_llm.jsonl` — per-player LLM events (responses, tool calls, errors, stalls)
 - `{name}_llm_trace.jsonl` — full LLM API request/response pairs
 - `{name}_cost.json` — cumulative API cost in USD
