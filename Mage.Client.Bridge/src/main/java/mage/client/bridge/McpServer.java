@@ -31,6 +31,7 @@ public class McpServer {
     private static final Logger logger = Logger.getLogger(McpServer.class);
     private static final String PROTOCOL_VERSION = "2024-11-05";
     private static final String SERVER_NAME = "xmage-bridge";
+    private static final String RESET_REFERENCES = "reset_card_references";
     private static final String SERVER_VERSION = "1.0.0";
 
     private static final Class<?>[] TOOL_CLASSES = {
@@ -236,11 +237,21 @@ public class McpServer {
         }
         JsonObject arguments = params.has("arguments") ? params.getAsJsonObject("arguments") : new JsonObject();
 
-        Map<String, Object> toolResult = registry.call(toolName, arguments, handler);
+        // Conversation resets are client metadata. They are never part of a model's tool arguments.
+        JsonObject meta = params.getAsJsonObject("_meta");
+        JsonElement reset = meta == null ? null : meta.get(RESET_REFERENCES);
+        if (reset != null && (!reset.isJsonPrimitive() || !reset.getAsJsonPrimitive().isBoolean())) {
+            throw new IllegalArgumentException(RESET_REFERENCES + " must be a boolean");
+        }
 
-        // Format as MCP tool result
+        Object result = registry.call(toolName, arguments, handler);
+        Map<String, Object> toolResult = McpToolRegistry.resultToMap(result);
+        // choose_action also returns an ActionResult when the next decision is already pending.
+        String text = result instanceof ActionResult action && Boolean.TRUE.equals(action.action_pending)
+                ? handler.renderDecision(action, reset != null && reset.getAsBoolean())
+                : gson.toJson(toolResult);
         return Map.of(
-                "content", List.of(Map.of("type", "text", "text", gson.toJson(toolResult))),
+                "content", List.of(Map.of("type", "text", "text", text)),
                 "structuredContent", toolResult,
                 "isError", false
         );

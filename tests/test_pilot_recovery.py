@@ -14,7 +14,7 @@ logger = MagicMock()
 
 
 def _mock_tool_result(text: str) -> CallToolResult:
-    return CallToolResult(content=[TextContent(type="text", text=text)])
+    return CallToolResult(content=[TextContent(type="text", text="Player text")], structured_content=json.loads(text))
 
 
 def _make_session(pass_priority_text: str) -> MagicMock:
@@ -137,7 +137,7 @@ async def test_handle_timeout_full_board_reset_after_max_consecutive():
     state = PilotLoopState(history=[{"role": "user", "content": "stale context"}])
     state.consecutive_timeouts = 2  # will become 3 inside _handle_timeout
     state.board_tracker.cursor = 42
-    state.last_board = [{"zone": "battlefield"}]
+    state.reset_card_references = False
     game_log = MagicMock()
 
     result = await _handle_timeout(
@@ -152,9 +152,9 @@ async def test_handle_timeout_full_board_reset_after_max_consecutive():
     assert result is False
     assert state.consecutive_timeouts == 0
     assert len(state.history) == 1
-    # Full board reset clears board tracker and last_board
+    # Full board reset requests the complete board and fresh Oracle text.
     assert state.board_tracker.cursor is None
-    assert state.last_board is None
+    assert state.reset_card_references
     game_log.emit.assert_any_call("context_reset", reason="repeated_timeouts")
 
 

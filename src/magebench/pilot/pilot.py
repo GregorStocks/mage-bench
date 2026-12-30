@@ -27,12 +27,14 @@ from magebench.game.game_log import GameLogWriter
 from magebench.pilot.auto_pass import auto_pass_loop
 from magebench.pilot.bridge_transport import connect_to_seat
 from magebench.pilot.pilot_bridge import (
-    _record_tool_execution_failure as _record_tool_execution_failure_impl,
-)
-from magebench.pilot.pilot_bridge import (
+    ToolExecutionError,
+    ToolResult,
     _tool_execution_error_result,
     execute_tool,
     mcp_tools_to_openai,
+)
+from magebench.pilot.pilot_bridge import (
+    _record_tool_execution_failure as _record_tool_execution_failure_impl,
 )
 from magebench.pilot.pilot_recovery import (
     _classify_permanent_llm_failure,
@@ -53,11 +55,9 @@ from magebench.pilot.pilot_rendering import (
     _find_cache_breakpoint_idx,
     _with_cache_control,
     render_context,
-    render_for_pilot,
 )
 from magebench.pilot.pilot_state import PilotLoopState, PilotTurnState, reset_context
 from magebench.pilot.prompts import load_prompts
-from magebench.pilot.tool_error import ToolExecutionError
 
 logger = get_logger(__name__)
 
@@ -247,15 +247,6 @@ def _build_assistant_tool_message(message: _AssistantMessageLike) -> dict:
     return assistant_msg
 
 
-def _maybe_extract_result_dict(result_text: str) -> dict | None:
-    """Parse a JSON tool result when it is a dict."""
-    try:
-        data = json.loads(result_text)
-    except (json.JSONDecodeError, TypeError):
-        return None
-    return data if isinstance(data, dict) else None
-
-
 async def _process_tool_calls(
     session: ClientSession,
     choice: _ChoiceLike,
@@ -280,14 +271,15 @@ async def _process_tool_calls(
         logger.info("[pilot] Tool: %s(%s)", fn.name, json.dumps(args, separators=(",", ":")))
 
         if fn.name == "send_chat_message" and turn_state.chat_messages_this_turn >= MAX_CHAT_MESSAGES_PER_TURN:
-            result_text = json.dumps({"success": False, "error": "Chat limit reached — focus on gameplay."})
+            error = {"success": False, "error": "Chat limit reached — focus on gameplay."}
+            result = ToolResult(json.dumps(error), error)
             tool_latency_ms = 0
         else:
             if fn.name == "send_chat_message":
                 turn_state.chat_messages_this_turn += 1
             tool_start = time.monotonic()
             try:
-                result_text = await execute_tool(session, fn.name, args)
+                result = await execute_tool(session, fn.name, args, reset_card_references=state.reset_card_references)
             except ToolExecutionError as exc:
                 tool_latency_ms = int((time.monotonic() - tool_start) * 1000)
                 if game_log:
@@ -303,10 +295,8 @@ async def _process_tool_calls(
                 raise
             tool_latency_ms = int((time.monotonic() - tool_start) * 1000)
 
-        result_data = _maybe_extract_result_dict(result_text)
-        if result_data and "game_seq" in result_data:
-            state.last_game_seq = result_data["game_seq"]
-        state.board_tracker.extract(result_text)
+        result_data = result.data
+        state.record_tool_result(result_data)
 
         if game_log:
             game_log.emit(
@@ -314,12 +304,12 @@ async def _process_tool_calls(
                 call_id=tool_call.id,
                 tool=fn.name,
                 arguments=args,
-                result=result_text,
+                result=result.log_json(),
                 latency_ms=tool_latency_ms,
                 game_seq=state.last_game_seq,
             )
 
-        if result_text == '{"error": ""}':
+        if result_data == {"error": ""}:
             state.consecutive_empty_errors += 1
             if state.consecutive_empty_errors >= MAX_CONSECUTIVE_EMPTY_ERRORS:
                 raise ToolExecutionError(f"Bridge returned {state.consecutive_empty_errors} consecutive empty errors")
@@ -328,22 +318,20 @@ async def _process_tool_calls(
 
         turn_state.tools_called.add(fn.name)
         if fn.name == "choose_action":
-            choice_result = json.loads(result_text)
-            action_taken = choice_result.get("action_taken")
-            success = choice_result.get("success", False)
+            action_taken = result_data.get("action_taken")
+            success = result_data.get("success", False)
             if success:
                 logger.info("[pilot] Action: %s", action_taken)
                 turn_state.had_successful_action = True
                 state.turns_without_progress = 0
             else:
-                logger.warning("[pilot] Action failed: %s", choice_result.get("error"))
+                logger.warning("[pilot] Action failed: %s", result_data.get("error"))
                 turn_state.had_actionable_opportunity = True
         elif fn.name == "get_action_choices":
-            choice_result = json.loads(result_text)
-            action_type = choice_result.get("action_type")
-            message = choice_result.get("message")
-            choices = choice_result.get("choices")
-            if choice_result.get("error"):
+            action_type = result_data.get("action_type")
+            message = result_data.get("message")
+            choices = result_data.get("choices")
+            if result_data.get("error"):
                 turn_state.had_actionable_opportunity = True
             elif choices:
                 logger.info("[pilot] Choices for %s: %d options", action_type, len(choices))
@@ -355,74 +343,71 @@ async def _process_tool_calls(
                     message[:100] if message else "",
                 )
         elif fn.name == "pass_priority":
-            try:
-                pass_result = json.loads(result_text)
-                context = pass_result.get("context")
-                if context and context.startswith("T"):
-                    try:
-                        state.current_game_turn = int(context[1:].split()[0])
-                    except (ValueError, IndexError):
-                        pass
-                if pass_result.get("action_pending"):
-                    turn_state.had_actionable_opportunity = True
-                    state.consecutive_pass_errors = 0
-                    state.last_pass_error_msg = ""
-                if pass_result.get("error"):
-                    turn_state.had_actionable_opportunity = True
-                    err_msg = pass_result["error"]
-                    if err_msg == state.last_pass_error_msg:
-                        state.consecutive_pass_errors += 1
-                    else:
-                        state.consecutive_pass_errors = 1
-                        state.last_pass_error_msg = err_msg
-                    if state.consecutive_pass_errors >= MAX_CONSECUTIVE_PASS_ERRORS:
-                        logger.warning(
-                            "[pilot] %d consecutive identical pass_priority errors, forcing plain pass",
-                            state.consecutive_pass_errors,
-                        )
-                        if game_log:
-                            game_log.emit(
-                                "forced_pass",
-                                reason="repeated_pass_error",
-                                error=err_msg,
-                                count=state.consecutive_pass_errors,
-                            )
-                        result_text = await execute_tool(session, "pass_priority", {})
-                        state.consecutive_pass_errors = 0
-                        state.last_pass_error_msg = ""
+            context = result_data.get("context")
+            if context and context.startswith("T"):
+                try:
+                    state.current_game_turn = int(context[1:].split()[0])
+                except (ValueError, IndexError):
+                    pass
+            if result_data.get("action_pending"):
+                turn_state.had_actionable_opportunity = True
+                state.consecutive_pass_errors = 0
+                state.last_pass_error_msg = ""
+            if result_data.get("error"):
+                turn_state.had_actionable_opportunity = True
+                err_msg = result_data["error"]
+                if err_msg == state.last_pass_error_msg:
+                    state.consecutive_pass_errors += 1
                 else:
+                    state.consecutive_pass_errors = 1
+                    state.last_pass_error_msg = err_msg
+                if state.consecutive_pass_errors >= MAX_CONSECUTIVE_PASS_ERRORS:
+                    logger.warning(
+                        "[pilot] %d consecutive identical pass_priority errors, forcing plain pass",
+                        state.consecutive_pass_errors,
+                    )
+                    if game_log:
+                        game_log.emit(
+                            "forced_pass",
+                            reason="repeated_pass_error",
+                            error=err_msg,
+                            count=state.consecutive_pass_errors,
+                        )
+                    result = await execute_tool(
+                        session, "pass_priority", {}, reset_card_references=state.reset_card_references
+                    )
+                    result_data = result.data
+                    state.record_tool_result(result_data)
                     state.consecutive_pass_errors = 0
                     state.last_pass_error_msg = ""
-            except (json.JSONDecodeError, TypeError):
-                pass
+            else:
+                state.consecutive_pass_errors = 0
+                state.last_pass_error_msg = ""
 
         if fn.name == "send_chat_message":
             state.last_chat_turn = state.current_game_turn
 
-        result_data = _maybe_extract_result_dict(result_text)
-        if result_data:
-            if result_data.get("game_over"):
-                # A terminal result revokes a managed seat. Another pass would hit a closed endpoint.
-                logger.info("[pilot] Game over detected from %s", fn.name)
-                if game_log:
-                    game_log.emit("auto_pilot_mode", reason="game_over")
-                return True, turn_state.tools_called
-            if result_data.get("player_dead"):
-                logger.info(
-                    "[pilot] Player dead detected from %s, switching to auto-pass",
-                    fn.name,
-                )
-                if game_log:
-                    game_log.emit("auto_pilot_mode", reason="player_dead")
-                await auto_pass_loop(session, "pilot")
-                return True, turn_state.tools_called
+        if result_data.get("game_over"):
+            # A terminal result revokes a managed seat. Another pass would hit a closed endpoint.
+            logger.info("[pilot] Game over detected from %s", fn.name)
+            if game_log:
+                game_log.emit("auto_pilot_mode", reason="game_over")
+            return True, turn_state.tools_called
+        if result_data.get("player_dead"):
+            logger.info(
+                "[pilot] Player dead detected from %s, switching to auto-pass",
+                fn.name,
+            )
+            if game_log:
+                game_log.emit("auto_pilot_mode", reason="player_dead")
+            await auto_pass_loop(session, "pilot")
+            return True, turn_state.tools_called
 
-        display_text = result_text
-        if fn.name in ("pass_priority", "get_action_choices", "choose_action"):
-            display_text, state.last_board = render_for_pilot(result_text, state.last_board, state.seen_oracle_cards)
+        display_text = result.text
+        if result_data.get("action_pending"):
             turns_since_chat = state.current_game_turn - state.last_chat_turn
             chat_budget_left = turn_state.chat_messages_this_turn < MAX_CHAT_MESSAGES_PER_TURN
-            if turns_since_chat >= 2 and display_text != result_text and chat_budget_left:
+            if turns_since_chat >= 2 and chat_budget_left:
                 display_text += (
                     f"\n\n[It's been {turns_since_chat} turns since you last "
                     f"chatted — send a message to your opponent!]"
@@ -470,12 +455,8 @@ def build_initial_message(pass_priority_result: dict) -> str:
 
 async def _prefetch_first_action(session: ClientSession) -> str:
     """Wait for the first game decision and return a descriptive initial message."""
-    result_text = await execute_tool(session, "pass_priority", {})
-    try:
-        result = json.loads(result_text)
-    except (json.JSONDecodeError, TypeError):
-        return "The game is starting. Call pass_priority to get your first decision."
-    return build_initial_message(result)
+    result = await execute_tool(session, "pass_priority", {})
+    return build_initial_message(result.data)
 
 
 async def run_pilot_loop(

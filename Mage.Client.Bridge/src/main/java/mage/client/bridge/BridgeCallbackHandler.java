@@ -110,6 +110,7 @@ public class BridgeCallbackHandler {
     private final BridgeCallbackIngress callbackIngress;
     private final BridgeMcpActionApi mcpActionApi;
     private final BridgeMcpQueryApi mcpQueryApi;
+    private final BridgeDecisionRenderer decisionRenderer = new BridgeDecisionRenderer();
     private final BridgePublishedQueryState publishedQueryState;
     private final BridgeProcessor processor;
     private final BridgeProcessorState processorState = new BridgeProcessorState();
@@ -454,8 +455,13 @@ public class BridgeCallbackHandler {
         });
     }
 
+    String renderDecision(ActionResult action, boolean resetReferences) {
+        return decisionRenderer.render(action, resetReferences);
+    }
+
     private void resetProcessorState() {
         processorState.reset();
+        decisionRenderer.reset();
         publishedQueryState.clearProjectedGameState("No game state available yet", "resetProcessorState");
         publishedQueryState.clearProjectedActionChoices("resetProcessorState");
     }

@@ -20,18 +20,21 @@ def _mock_http_response(data: dict) -> MagicMock:
 
 class TestBridgeSession:
     @patch("urllib.request.urlopen")
-    def test_call_tool_returns_text(self, mock_urlopen):
+    def test_call_tool_keeps_text_and_structured_content(self, mock_urlopen):
         tool_result = {
-            "content": [{"type": "text", "text": '{"game_seq":5}'}],
+            "content": [{"type": "text", "text": "## Decision"}],
+            "structuredContent": {"game_seq": 5},
             "isError": False,
         }
         response = {"jsonrpc": "2.0", "id": 1, "result": tool_result}
         mock_urlopen.return_value = _mock_http_response(response)
 
         bridge = BridgeSession("http://localhost:9999/mcp")
-        text = bridge.call_tool("get_game_state", {})
+        result = bridge.execute_tool("get_action_choices", {}, meta={"reset_card_references": True})
 
-        assert text == '{"game_seq":5}'
+        assert result.text == "## Decision"
+        assert result.data == {"game_seq": 5}
+        assert json.loads(mock_urlopen.call_args.args[0].data)["params"]["_meta"] == {"reset_card_references": True}
 
     @patch("urllib.request.urlopen")
     def test_list_tool_defs_returns_raw_metadata(self, mock_urlopen):
@@ -60,6 +63,7 @@ class TestBridgeSession:
     def test_call_tool_uses_explicit_timeout(self, mock_urlopen):
         tool_result = {
             "content": [{"type": "text", "text": '{"success":true}'}],
+            "structuredContent": {"success": True},
             "isError": False,
         }
         response = {"jsonrpc": "2.0", "id": 1, "result": tool_result}

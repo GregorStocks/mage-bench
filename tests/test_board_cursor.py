@@ -21,7 +21,7 @@ def test_tracker_inject_no_cursor_initially():
 
 def test_tracker_inject_after_extract():
     t = BoardCursorTracker()
-    t.extract('{"board_cursor": 5, "action_pending": true}')
+    t.extract({"board_cursor": 5, "action_pending": True})
     args: dict = {}
     t.inject("pass_priority", args)
     assert args["board_cursor"] == 5
@@ -29,7 +29,7 @@ def test_tracker_inject_after_extract():
 
 def test_tracker_inject_skips_other_tools():
     t = BoardCursorTracker()
-    t.extract('{"board_cursor": 5}')
+    t.extract({"board_cursor": 5})
     args: dict = {}
     t.inject("choose_action", args)
     assert "board_cursor" not in args
@@ -39,22 +39,16 @@ def test_tracker_inject_skips_other_tools():
 
 def test_tracker_reset():
     t = BoardCursorTracker()
-    t.extract('{"board_cursor": 5}')
+    t.extract({"board_cursor": 5})
     t.reset()
     args: dict = {}
     t.inject("pass_priority", args)
     assert "board_cursor" not in args
 
 
-def test_tracker_extract_ignores_bad_json():
-    t = BoardCursorTracker()
-    t.extract("not json")
-    assert t.cursor is None
-
-
 def test_tracker_extract_ignores_missing_field():
     t = BoardCursorTracker()
-    t.extract('{"action_pending": true}')
+    t.extract({"action_pending": True})
     assert t.cursor is None
 
 
@@ -62,7 +56,7 @@ def test_tracker_extract_ignores_missing_field():
 
 
 def _mock_tool_result(text: str) -> CallToolResult:
-    return CallToolResult(content=[TextContent(type="text", text=text)])
+    return CallToolResult(content=[TextContent(type="text", text="Player text")], structured_content=json.loads(text))
 
 
 def _make_llm_response(tool_name: str, args: str) -> MagicMock:
@@ -107,7 +101,7 @@ async def test_board_cursor_injected_into_pass_priority():
     session = MagicMock()
     tool_calls: list[tuple[str, dict]] = []
 
-    async def fake_call_tool(name: str, args: dict) -> MagicMock:
+    async def fake_call_tool(name: str, args: dict, **_kwargs) -> MagicMock:
         tool_calls.append((name, dict(args)))
         if name == "pass_priority":
             # First pass_priority returns board_cursor=5
@@ -170,7 +164,7 @@ async def test_board_cursor_injected_into_get_action_choices():
     session = MagicMock()
     tool_calls: list[tuple[str, dict]] = []
 
-    async def fake_call_tool(name: str, args: dict) -> MagicMock:
+    async def fake_call_tool(name: str, args: dict, **_kwargs) -> MagicMock:
         tool_calls.append((name, dict(args)))
         if name == "pass_priority":
             return _mock_tool_result(
@@ -220,7 +214,7 @@ async def test_board_cursor_updates_on_new_value():
     tool_calls: list[tuple[str, dict]] = []
     call_count = 0
 
-    async def fake_call_tool(name: str, args: dict) -> MagicMock:
+    async def fake_call_tool(name: str, args: dict, **_kwargs) -> MagicMock:
         nonlocal call_count
         tool_calls.append((name, dict(args)))
         call_count += 1
@@ -279,7 +273,7 @@ async def test_no_cursor_injected_for_other_tools():
 
     call_count = 0
 
-    async def fake_call_tool(name: str, args: dict) -> MagicMock:
+    async def fake_call_tool(name: str, args: dict, **_kwargs) -> MagicMock:
         nonlocal call_count
         tool_calls.append((name, dict(args)))
         call_count += 1

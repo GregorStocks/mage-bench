@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import json
-
+from magebench.pilot.pilot_bridge import ToolResult
 from tests.golden_helpers import _run_opponent_autopass
 
 
@@ -12,12 +11,12 @@ class _FakeBridge:
         self._responses = responses
         self.calls: list[tuple[str, dict]] = []
 
-    def call_tool(self, name: str, arguments: dict) -> str:
+    def execute_tool(self, name: str, arguments: dict) -> ToolResult:
         self.calls.append((name, arguments))
         assert self._responses, f"Unexpected tool call: {name}"
         expected_name, response = self._responses.pop(0)
         assert name == expected_name, f"Expected {expected_name}, got {name}"
-        return json.dumps(response)
+        return ToolResult("decision", response)
 
 
 def test_opponent_autopass_declines_playable_cards_prompt() -> None:

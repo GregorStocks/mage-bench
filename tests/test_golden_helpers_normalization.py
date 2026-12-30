@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pytest
 
-import tests.golden_helpers as golden_helpers
 from magebench.common.json5_utils import dumps_json5, loads_json5
 from magebench.game.game_export_types import (
     Choice,
@@ -13,6 +12,7 @@ from magebench.game.game_export_types import (
     StackItem,
     StackTarget,
 )
+from tests import golden_helpers
 from tests.golden_helpers import (
     _canonicalize_golden_names,
     _CapturedPilotRequest,
@@ -342,9 +342,7 @@ async def test_scripted_chat_completion_skips_assert_action_steps():
     capture = _CapturedPilotRequest()
     execution_state = _ScriptedExecutionState(
         last_tool_name="pass_priority",
-        last_result_text=(
-            '{"action_pending": true, "action_type": "GAME_GET_MULTI_AMOUNT", "response_type": "multi_amount"}'
-        ),
+        last_result={"action_pending": True, "action_type": "GAME_GET_MULTI_AMOUNT", "response_type": "multi_amount"},
     )
     completions = _ScriptedChatCompletions(
         [

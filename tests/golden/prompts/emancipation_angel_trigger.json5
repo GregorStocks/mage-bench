@@ -319,7 +319,8 @@ Call get_action_choices to see your options, then choose_action to decide.",
   Land drops remaining: 0\n\
   Message: Play instants and activated abilities\n\
   Choices (0): \n\
-  Respond: choice=yes (confirm) or choice=no (pass)",
+  Respond: choice=yes (confirm) or choice=no (pass)\n\
+  Mana pool: W=1",
     "role": "tool",
     "tool_call_id": "call_9",
   },
@@ -346,7 +347,8 @@ Call get_action_choices to see your options, then choose_action to decide.",
   Land drops remaining: 0\n\
   Message: Select a permanent you control\n\
   Choices (2): Emancipation Angel [id=p11], Plains [id=p12]\n\
-  Respond: choice=pN — must pick a target",
+  Respond: choice=pN — must pick a target\n\
+  Mana pool: W=1",
     "role": "tool",
     "tool_call_id": "call_10",
   }

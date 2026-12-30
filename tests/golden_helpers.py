@@ -28,6 +28,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import psutil
+from mcp.types import CallToolResult
 
 from magebench.analysis.blunder.blunder_analysis import build_decision_prompt
 from magebench.analysis.blunder.blunder_context import (
@@ -45,7 +46,7 @@ from magebench.game.game_log import GameLogWriter
 from magebench.game.harness_epoch import HARNESS_EPOCH
 from magebench.orchestration.game_service import Game, GameService
 from magebench.pilot.pilot import DEFAULT_MODEL, run_pilot_loop
-from magebench.pilot.pilot_bridge import mcp_tools_to_openai
+from magebench.pilot.pilot_bridge import ToolResult, mcp_tools_to_openai
 from magebench.pilot.prompts import load_prompts
 from magebench.pilot.replay import (
     _is_meta_script_step,
@@ -318,14 +319,24 @@ class BridgeSession:
         result = self._rpc("tools/list", {})
         return result["tools"]
 
-    def call_tool(self, name: str, arguments: dict | None = None, timeout: int | None = None) -> str:
-        """Call an MCP tool and return the result text (matches execute_tool() return format)."""
+    def call_tool(
+        self, name: str, arguments: dict | None = None, timeout: int | None = None, *, meta: dict | None = None
+    ) -> CallToolResult:
+        """Use the same MCP result model as the SDK connected to a live seat."""
         kwargs: dict = {"name": name, "arguments": arguments or {}}
+        if meta is not None:
+            kwargs["_meta"] = meta
         rpc_kwargs: dict = {}
         if timeout is not None:
             rpc_kwargs["timeout"] = timeout
         result = self._rpc("tools/call", kwargs, **rpc_kwargs)
-        return result["content"][0]["text"]
+        return CallToolResult.model_validate(result)
+
+    def execute_tool(
+        self, name: str, arguments: dict | None = None, *, timeout: int | None = None, meta: dict | None = None
+    ) -> ToolResult:
+        """Run the same result checks as the live pilot on synchronous scripts."""
+        return ToolResult.from_mcp(name, self.call_tool(name, arguments, timeout, meta=meta))
 
 
 def assert_seat_log(path: Path, game: Game) -> None:
@@ -378,8 +389,8 @@ def assert_observer_log(game_dir: Path) -> list[dict]:
 def _run_scripted_opponent(bridge: BridgeSession, script: list[dict]) -> None:
     """Replay only the opponent's decisions. The scenario owns logs and concession."""
 
-    async def call_tool(name: str, arguments: dict) -> str:
-        return bridge.call_tool(name, arguments)
+    async def call_tool(name: str, arguments: dict) -> ToolResult:
+        return bridge.execute_tool(name, arguments)
 
     prompts = load_prompts(REPO_ROOT / "puppeteer" / "prompts.json")
     asyncio.run(execute_replay_script(call_tool, script, prompts["default"], skip_postscript=True))
@@ -437,12 +448,12 @@ class _AsyncBridgeSession:
         self._bridge = bridge
         self._execution_state = execution_state
 
-    async def call_tool(self, name: str, arguments: dict) -> SimpleNamespace:
-        text = self._bridge.call_tool(name, arguments)
+    async def call_tool(self, name: str, arguments: dict, *, meta: dict | None = None) -> CallToolResult:
+        result = self._bridge.call_tool(name, arguments, meta=meta)
         if self._execution_state is not None:
             self._execution_state.last_tool_name = name
-            self._execution_state.last_result_text = text
-        return SimpleNamespace(content=[SimpleNamespace(text=text)])
+            self._execution_state.last_result = result.structured_content
+        return result
 
 
 @dataclasses.dataclass(frozen=True)
@@ -515,7 +526,7 @@ class _CapturedPilotRequest:
 @dataclasses.dataclass
 class _ScriptedExecutionState:
     last_tool_name: str | None = None
-    last_result_text: str | None = None
+    last_result: dict | None = None
 
 
 class _ScriptedChatCompletions:
@@ -537,7 +548,7 @@ class _ScriptedChatCompletions:
             _run_meta_script_step(
                 self._script[self._step_index],
                 last_tool_name=self._execution_state.last_tool_name if self._execution_state else None,
-                last_result_text=self._execution_state.last_result_text if self._execution_state else None,
+                last_result=self._execution_state.last_result if self._execution_state else None,
             )
             self._step_index += 1
         if self._step_index >= len(self._script):
@@ -612,8 +623,8 @@ def _run_pilot_on_bridge(
     # The scripted client stops at a decision. Concede only in that case.
     # Natural game end already revoked the player endpoint.
     if capture.post_script_messages is not None:
-        response = bridge.call_tool("concede", timeout=CONCEDE_TIMEOUT_SECONDS)
-        if not json.loads(response)["success"]:
+        response = bridge.execute_tool("concede", timeout=CONCEDE_TIMEOUT_SECONDS)
+        if not response.data["success"]:
             raise RuntimeError(f"{player_name} did not confirm game end")
 
     prompt = capture.last_messages
@@ -641,22 +652,19 @@ def _run_opponent_autopass(bridge: BridgeSession) -> None:
     the autopass opponent should decline).
     """
     while True:
-        result = bridge.call_tool("pass_priority", {"until": "end_of_turn"})
-        data = json.loads(result)
+        data = bridge.execute_tool("pass_priority", {"until": "end_of_turn"}).data
         if _is_game_over(data):
             break
         stop_reason = data.get("stop_reason")
         if stop_reason in ("non_priority_action", "combat", "playable_cards"):
             # pass_priority can't auto-handle these; use choose_action.
-            result = bridge.call_tool("choose_action", {"choice": "no"})
-            data = json.loads(result)
+            data = bridge.execute_tool("choose_action", {"choice": "no"}).data
             if _is_game_over(data):
                 break
             # Prompts that don't accept "no" (GAME_CHOOSE_ABILITY,
             # GAME_CHOOSE_CHOICE) need an index — select the first option.
             if not data.get("success") and data.get("retryable"):
-                result = bridge.call_tool("choose_action", {"choice": "0"})
-                data = json.loads(result)
+                data = bridge.execute_tool("choose_action", {"choice": "0"}).data
                 if _is_game_over(data):
                     break
 

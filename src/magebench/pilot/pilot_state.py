@@ -1,6 +1,5 @@
 """Mutable pilot loop state and board-cursor helpers."""
 
-import json
 from dataclasses import dataclass, field
 
 from magebench.pilot.pilot_rendering import build_reset_message, extract_last_reasoning
@@ -19,14 +18,10 @@ class BoardCursorTracker:
         if tool_name in _BOARD_CURSOR_TOOLS and self.cursor is not None:
             args["board_cursor"] = self.cursor
 
-    def extract(self, result_text: str) -> None:
-        """Extract board_cursor from a tool result string."""
-        try:
-            data = json.loads(result_text)
-            if isinstance(data, dict) and "board_cursor" in data:
-                self.cursor = data["board_cursor"]
-        except (json.JSONDecodeError, TypeError):
-            pass
+    def extract(self, data: dict) -> None:
+        """Track the cursor from the structured result of any action tool."""
+        if "board_cursor" in data:
+            self.cursor = data["board_cursor"]
 
     def reset(self) -> None:
         """Force full board on the next call (e.g. after context reset)."""
@@ -51,12 +46,20 @@ class PilotLoopState:
     consecutive_empty_errors: int = 0
     last_game_seq: int | None = None
     board_tracker: BoardCursorTracker = field(default_factory=BoardCursorTracker)
-    last_board: list[dict] | None = None
     current_game_turn: int = 0
     last_chat_turn: int = 0
-    seen_oracle_cards: set[str] = field(default_factory=set)
+    # The opening prefetch is never shown to the model.
+    reset_card_references: bool = True
     cache_breakpoint_idx: int | None = None
     render_counter: int = 0
+
+    def record_tool_result(self, data: dict) -> None:
+        """Track the seat's position across normal and forced tool calls."""
+        if "game_seq" in data:
+            self.last_game_seq = data["game_seq"]
+        self.board_tracker.extract(data)
+        if data.get("action_pending"):
+            self.reset_card_references = False
 
 
 @dataclass
@@ -91,7 +94,6 @@ def reset_context(
         },
     ]
     _reset_render_cache(state)
-    state.seen_oracle_cards.clear()
+    state.reset_card_references = True
     if reset_board_context:
         state.board_tracker.reset()
-        state.last_board = None

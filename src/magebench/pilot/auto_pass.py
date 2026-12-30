@@ -1,13 +1,11 @@
 """Keep passing for a pilot until the game ends or the player is eliminated."""
 
 import asyncio
-import json
 
 from mcp import ClientSession
 
 from magebench.common.log import get_logger
-from magebench.pilot.pilot_bridge import execute_tool
-from magebench.pilot.tool_error import ToolExecutionError
+from magebench.pilot.pilot_bridge import ToolExecutionError, execute_tool
 
 logger = get_logger(__name__)
 
@@ -24,7 +22,7 @@ async def auto_pass_loop(
     """A dead connection or exhausted retry budget must fail the seat."""
     consecutive_errors = 0
     for _ in range(max_iterations):
-        result = json.loads(await execute_tool(session, "pass_priority", {}))
+        result = (await execute_tool(session, "pass_priority", {})).data
         if result.get("game_over") or result.get("player_dead"):
             logger.info("[%s] Game over detected, exiting auto-pass loop", label)
             return

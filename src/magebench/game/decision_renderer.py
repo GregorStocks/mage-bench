@@ -1,13 +1,7 @@
-"""Shared decision renderer for pilot and blunder annotator.
+"""Render exported decisions for offline blunder analysis and annotation.
 
-Renders a canonical decision (from the export or built live from MCP tool
-results) into structured text for LLM consumption.
-
-Both the pilot (at game time) and annotator (at analysis time) call
-render_decision() with the same decision format but different oracle_texts
-sources:
-  - Pilot: rules extracted from bridge board payload
-  - Annotator: fetched from Scryfall cache
+The Java bridge renders live choices from the seat's own game view. Offline
+analysis also includes chosen actions, prior context, and Scryfall data.
 """
 
 from __future__ import annotations
