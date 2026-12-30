@@ -1,13 +1,11 @@
 {
   "title": "Run unrestricted agent tools in a disposable Docker sandbox per seat",
-  "description": "Run each general-purpose CLI with unattended tool approval inside its own disposable container. \
+  "description": "Have the Python runner launch each general-purpose CLI with unattended tool approval inside its own disposable container. \
 Give it a clean writable scratch directory, a reproducible toolchain, the permitted game interface and only the network access needed for its configured inference and authentication route. \
-The Java MCP server binds to host loopback. \
-Expose just the correct seat through a scoped transport. \
-Keep the host network, Docker socket, other players, XMage administration, spectator logs, repo, shared home and provider secrets out of reach of agent shell commands. \
+Expose just its assigned Java service MCP endpoint through a scoped transport. \
+Keep game administration, the live operator view, spectator logs, other players, the host network, Docker socket, repo, shared home and provider secrets out of reach of agent shell commands. \
 Isolate credentials from the workspace and exported traces. \
-Add automated tests proving a legitimate game call and local script work while cross-seat and host access fail. \
-Test enforced resource limits, cancellation, cleanup after errors and a fresh workspace on the next game.",
+Test legitimate game calls and local scripts, denial of cross-seat and host access, endpoint revocation on reuse, resource limits, cancellation, cleanup after errors and a fresh workspace on the next game.",
   "status": "open",
   "priority": 1,
   "type": "task",
@@ -18,5 +16,5 @@ Test enforced resource limits, cancellation, cleanup after errors and a fresh wo
     "orchestration",
   ],
   "created_at": "2026-12-29T15:29:07.514-08:00",
-  "updated_at": "2026-12-29T15:30:22.880-08:00",
+  "updated_at": "2026-12-29T18:02:25.866-08:00",
 }

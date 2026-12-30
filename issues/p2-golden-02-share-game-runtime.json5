@@ -1,14 +1,12 @@
 {
-  "title": "Reuse XMage processes across regular games and measure memory savings",
-  "description": "The regular orchestrator already shares a server across concurrent games in one invocation. \
-Extend the tested client reuse from golden-01 to successive regular games and measure the benefit of keeping a server and clients warm across a batch. \
-Include explicit shutdown and clean game boundaries. \
-Measure one, two and several concurrent Jumpstart duels. \
-If duplicate JVM memory still limits throughput, prototype one bridge process hosting independent player sessions with separate MCP endpoints. \
-Check static state and callback routing before adopting it. \
-Verify that simultaneous and consecutive games cannot read each other's hands, submit another seat's actions or mix logs, including after a game fails. \
-Preserve spectator exports and show wall time and memory per game against the current setup. \
-Use the measurements to choose the default.",
+  "title": "Measure whether sharing a JVM across player sessions is worthwhile",
+  "description": "After game-service-03 and game-service-05, measure cold and warm latency, process count, peak RSS and memory per game for goldens and one, two and several concurrent Jumpstart duels. \
+Use the same machine, JDK, decks and scripted play to compare with #1599 and the previous regular launcher. \
+Separate server startup, client reuse and headless observation savings. \
+If duplicate JVM memory still limits throughput, prototype independent bridge sessions in one JVM behind the same service API. \
+Audit static state, callback routing, cancellation and failure isolation. \
+Prove simultaneous and consecutive games cannot read other hands, reuse old endpoints, submit another seat's actions or mix logs, including after failure. \
+Compare identical exports and goldens and document which process layout to use by default.",
   "status": "open",
   "priority": 2,
   "type": "task",
@@ -19,5 +17,5 @@ Use the measurements to choose the default.",
     "performance",
   ],
   "created_at": "2026-12-29T15:29:07.514-08:00",
-  "updated_at": "2026-12-29T15:30:22.885-08:00",
+  "updated_at": "2026-12-29T18:02:25.867-08:00",
 }

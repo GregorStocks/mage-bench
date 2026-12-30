@@ -1,15 +1,13 @@
 {
-  "title": "Let external harnesses play through the existing per-seat bridge",
-  "description": "src/magebench/pilot/pilot.py currently spawns the bridge inside run_pilot. \
-Separate the lifetime of the seat and its MCP connection from the choice of agent loop. \
-Keep the existing Python pilot as a competitor and support a different harness in the other seat. \
-Give each runner an explicit game objective, seat, allowed game tools and lifecycle signals. \
-Make the compact board, legal choices, oracle text and response instructions from pilot_rendering.py available on equal terms. \
-Keep raw structured results for export. \
-Preserve existing priority semantics and distinguish waiting on an opponent from a stalled agent. \
-Use a scripted external client to verify initialization, a complete mixed game, cancellation, early process exit, timeouts and cleanup without paid inference. \
-Keep replay and sleepwalker working. \
-Check existing prompt and MCP goldens.",
+  "title": "Run interchangeable Python harness adapters on Java service seats",
+  "description": "After game-service-05 and game-service-06, generalize the pilot attachment into a Python runner interface for both the pilot and external CLIs. \
+Give a runner the game objective, one seat endpoint, permitted game tools and lifecycle signals. \
+The Java service owns the seat even if the agent process exits. \
+Keep the pilot as a competitor with its own context and inference policy. \
+Preserve priority semantics and distinguish waiting on an opponent from a stalled agent. \
+Use a scripted external client opposite the pilot to test initialization, a complete mixed game, cancellation, early exit, timeouts and cleanup without paid inference. \
+Compare player-visible text and raw results across harnesses. \
+Keep replay and sleepwalker working and check prompt and MCP goldens.",
   "status": "open",
   "priority": 1,
   "type": "task",
@@ -20,5 +18,5 @@ Check existing prompt and MCP goldens.",
     "mcp",
   ],
   "created_at": "2026-12-29T15:29:07.514-08:00",
-  "updated_at": "2026-12-29T15:30:22.878-08:00",
+  "updated_at": "2026-12-29T18:02:25.862-08:00",
 }

@@ -1,15 +1,14 @@
 {
   "title": "Make MAD and Monte Carlo selectable as non-LLM baselines",
-  "description": "Mage.Client's AiPuppeteerConfig.PlayerConfig already recognizes COMPUTER_MAD and COMPUTER_MONTE_CARLO. \
+  "description": "Mage.Client's AiPuppeteerConfig.PlayerConfig recognizes COMPUTER_MAD and COMPUTER_MONTE_CARLO. \
 In src/magebench/orchestration/config.py, CpuPlayer and the config parser and serializer drop the ai selection, so requesting a different AI can silently seat MAD. \
-Carry an explicit supported AI through Python config, Java table creation, game metadata, export and viewer. \
-Update the free Jumpstart config. \
-Validate names and reject unavailable choices clearly. \
-Confirm which built-in bots actually support normal duel play after the upstream sync. \
-Run a no-key MAD versus Monte Carlo duel and exercise a mixed pilot versus CPU matchup. \
-Verify the seated engines and exported winners. \
-Preserve the distinction between server-controlled players and agents with MCP decisions, reasoning and inference costs. \
-Make bot baselines selectable in season3-04 and season3-05.",
+Carry the explicit AI through Python config, the game-service-02 request, Java table creation, game metadata, export and viewer. \
+Update the free Jumpstart config and reject unsupported bots clearly. \
+Confirm duel support on XMage 1.4.64. \
+Run MAD versus Monte Carlo directly through the Java service with no API keys, harness processes or player MCP endpoints. \
+Verify both engine identities and the winner through the benchmark and exercise a mixed pilot versus CPU game with one agent endpoint. \
+Exclude CPU seats from LLM usage and trace accounting. \
+Make both baselines selectable in season3-04 and season3-05.",
   "status": "open",
   "priority": 1,
   "type": "bug",
@@ -20,5 +19,5 @@ Make bot baselines selectable in season3-04 and season3-05.",
     "baseline",
   ],
   "created_at": "2026-12-29T15:29:46.410-08:00",
-  "updated_at": "2026-12-29T15:30:22.883-08:00",
+  "updated_at": "2026-12-29T18:02:25.867-08:00",
 }

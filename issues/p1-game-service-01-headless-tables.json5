@@ -1,0 +1,24 @@
+{
+  "title": "Run XMage tables and capture game events without Swing",
+  "description": "Extract table creation, bot seating, start, observation and release from ObserverMageFrame into headless Java code. \
+Preserve match options, game log directory, chosen starting player and deterministic shuffles used by goldens. \
+ServerGameEventLogCollector already writes decision snapshots, actions and game_end to server_game_events.jsonl for export. \
+Audit the separate game_events.jsonl consumers in game_log.py, game_finalization.py and game_gz_bootstrap.py. \
+Preserve chat, summaries and any other required events through headless callbacks or existing server data. \
+Only keep a spectator connection where needed and document which source owns each event. \
+Run a CPU duel and a scripted chat game without a display, Xvfb, UI plugins, image cache, sound or FFmpeg. \
+Compare final state, hands visible to the operator, event order, chat and export against the current observer path. \
+Verify cancellation closes the logs and releases the table.",
+  "status": "open",
+  "priority": 1,
+  "type": "task",
+  "labels": [
+    "season3",
+    "game-service",
+    "java",
+    "spectator",
+    "logging",
+  ],
+  "created_at": "2026-12-29T18:02:25.857-08:00",
+  "updated_at": "2026-12-29T18:02:25.857-08:00",
+}
