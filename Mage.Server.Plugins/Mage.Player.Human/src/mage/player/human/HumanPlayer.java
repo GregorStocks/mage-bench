@@ -364,8 +364,9 @@ public class HumanPlayer extends PlayerImpl {
                     responseOpenedForAnswer = true;
                 }
                 try {
-                    // A fast reply may already have arrived between sending the prompt and waiting.
-                    if (!response.hasAnswer() && !response.hasAsyncCommand()) {
+                    // A reply or abort may arrive between sending the prompt and waiting.
+                    // Check under the same lock as abort's notifyAll so neither wakeup is lost.
+                    if (!abort && !response.hasAnswer() && !response.hasAsyncCommand()) {
                         response.wait();
                     }
                 } catch (InterruptedException ignore) {
