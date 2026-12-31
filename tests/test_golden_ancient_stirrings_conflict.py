@@ -5,7 +5,6 @@ import json
 from tests.golden_helpers import (
     DECK_ANCIENT_STIRRINGS,
     DECK_FILLER,
-    assert_observer_log,
 )
 from tests.golden_test_identities import golden_test
 
@@ -62,7 +61,7 @@ def test_ancient_stirrings_short_id_conflict(play_golden, tmp_path):
     hand = next(p["hand"] for p in state["result"]["players"] if p["name"] == pilot)
     assert any(card["id"] == chosen["id"] and card["name"] == chosen["name"] for card in hand)
 
-    events = assert_observer_log(result.game_dir)
+    events = result.observer_events
     assert concede["tool"] == "concede"
     assert concede["game_seq"] == events[-1]["game_seq"]
     final = next(event for event in reversed(events) if event["type"] == "state_snapshot")

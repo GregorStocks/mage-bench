@@ -3,7 +3,6 @@
 from tests.golden_helpers import (
     DECK_EMANCIPATION_ANGEL,
     DECK_FILLER,
-    assert_observer_log,
 )
 from tests.golden_test_identities import golden_test
 
@@ -38,6 +37,6 @@ def test_emancipation_angel_trigger(play_golden):
     )
 
     # Conceding at the choice must leave the resolving trigger on the published stack.
-    events = assert_observer_log(result.game_dir)
+    events = result.observer_events
     final = next(event for event in reversed(events) if event["type"] == "state_snapshot")
     assert [ability["source_card"] for ability in final["stack"]] == ["Emancipation Angel"]
