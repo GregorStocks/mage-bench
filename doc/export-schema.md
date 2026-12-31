@@ -23,8 +23,10 @@ A harness preset identifies the program that plays a seat. One game can run the
 same model and effort with two different harnesses.
 
 - `players[].harness` names the implementation and exact release. The built-in
-  pilot starts at release `1`. Pi records the pinned SDK version. An XMage bot
-  records its AI name and the engine release, without model or inference fields.
+  pilot starts at release `1`. Pi records the pinned SDK version. A CPU records
+  `xmage-mad` or `xmage-monte-carlo` and the XMage release. The exporter checks
+  that identity against the class in the server's `game_start` event. CPUs have
+  zero agent calls and thinking time, with no model, inference, cost or trace.
 - `competitor_key` combines the harness name and version with a SHA-256 digest of
   the canonical JSON in [competitors.py](../src/magebench/game/competitors.py).
   The digest covers model, effort, harness settings and game tools. Tool lists

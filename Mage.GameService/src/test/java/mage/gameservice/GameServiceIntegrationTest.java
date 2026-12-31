@@ -170,7 +170,9 @@ class GameServiceIntegrationTest {
     void lostBridgeFailsItsGameOnceAndLeavesAnotherSlotUsable() throws Exception {
         start(1);
         var mixed = game("interrupted", "agent");
-        mixed.getAsJsonArray("players").get(1).getAsJsonObject().addProperty("type", "cpu");
+        var cpu = mixed.getAsJsonArray("players").get(1).getAsJsonObject();
+        cpu.addProperty("type", "cpu");
+        cpu.addProperty("ai", "COMPUTER_MAD");
         var interrupted = view(control("POST", "/games", mixed, 201));
         assertThat(interrupted.status()).as(interrupted.toString()).isEqualTo("running");
         prompt(interrupted);
@@ -232,12 +234,18 @@ class GameServiceIntegrationTest {
 
     private JsonObject game(String name, String type) {
         String deck = type.equals("cpu") ? DECKS.resolve("two_savannah_lions.dck").toString() : FILLER;
-        return JSON.toJsonTree(Map.of("gameDir", work.resolve(name).toString(), "gameType", "Two Player Duel",
+        var body = JSON.toJsonTree(Map.of("gameDir", work.resolve(name).toString(), "gameType", "Two Player Duel",
                 "deckType", "Constructed - Legacy", "choosingPlayer", "Alpha", "skipInitShuffling", true,
                 "matchTimeLimit", "NONE", "matchBufferTime", "NONE", "customStartLife", 0,
                 "timeoutSeconds", 150, "players", List.of(
                         Map.of("name", "Alpha", "type", type, "deck", deck),
                         Map.of("name", "Bravo", "type", type, "deck", FILLER)))).getAsJsonObject();
+        if (type.equals("cpu")) {
+            for (var player : body.getAsJsonArray("players")) {
+                player.getAsJsonObject().addProperty("ai", "COMPUTER_MAD");
+            }
+        }
+        return body;
     }
 
     private void cpuDuel(String name) throws Exception {

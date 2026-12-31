@@ -7,7 +7,7 @@
  * In the browser this attaches to window.GameViewer.
  * In Node/Vitest it is importable as a module.
  */
-import { agentTraceHtml, failedCombatText, indexDecisions, mergeLlmEvents, runningCostsBySnapshot } from "./agent-trace.js";
+import { agentTraceHtml, cpuLabel, failedCombatText, indexDecisions, mergeLlmEvents, runningCostsBySnapshot } from "./agent-trace.js";
 
 (function (root) {
   "use strict";
@@ -699,7 +699,7 @@ import { agentTraceHtml, failedCombatText, indexDecisions, mergeLlmEvents, runni
 
       if (costsBySnapshot) {
         Object.keys(playerMeta).forEach(function (name) {
-          playerMeta[name].totalCostUsd = costsBySnapshot[index][name];
+          if (!playerMeta[name].cpu) playerMeta[name].totalCostUsd = costsBySnapshot[index][name];
         });
       }
 
@@ -1044,7 +1044,9 @@ import { agentTraceHtml, failedCombatText, indexDecisions, mergeLlmEvents, runni
     // Build player color map and meta
     (game.players || []).forEach(function (p, i) {
       playerColorMap[p.name] = i % 4;
-      if (p.model || p.total_cost_usd != null) {
+      if (p.type === "cpu") {
+        playerMeta[p.name] = { cpu: cpuLabel(p.harness), version: p.harness.version };
+      } else if (p.model || p.total_cost_usd != null) {
         playerMeta[p.name] = { model: p.model };
       }
     });

@@ -16,7 +16,7 @@ from pathlib import Path
 import httpx2
 
 from magebench.common.log import get_logger
-from magebench.game.export_game import read_game_winner
+from magebench.game.export_game import read_game_winner, verify_cpu_engines
 from magebench.game.game_log import merge_game_log
 from magebench.orchestration.config import Config
 from magebench.orchestration.game_finalization import (
@@ -102,6 +102,7 @@ def _play_game(session: GameSession, service: GameService, project_root: Path, s
             deadline = time.monotonic() + 150
             for runner in players:
                 runner.drain(deadline)
+        verify_cpu_engines(session.game_dir, {p.name: p.ai for p in session.config.cpu_players})
         winner = read_game_winner(session.game_dir)
         if winner != game.winner or (winner is not None and winner not in {p.name for p, _ in session.config.players}):
             raise RuntimeError(f"Invalid winner: service reported {game.winner!r}, server log reported {winner!r}")

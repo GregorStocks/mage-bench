@@ -17,7 +17,7 @@ from typing_extensions import TypeIs
 
 from magebench.common.json5_utils import loads_json5
 from magebench.game.agent_trace import ACTIVITIES
-from magebench.game.competitors import Harness, Inference, competitor_key
+from magebench.game.competitors import CPU_ENGINES, Harness, Inference, competitor_key
 from magebench.game.game_export_migrations import (
     CURRENT_GAME_EXPORT_VERSION,
     migrate_game_export_to_current,
@@ -1386,11 +1386,17 @@ def _validate_player(value: object, source: str) -> Player:
         assert (inference is not None) == (model is not None), f"{source}: a model requires its inference route"
         assert (player_type == "pilot") == (harness.name == "pilot"), f"{source}: incorrect pilot harness"
         assert (player_type == "cpu") == harness.name.startswith("xmage-"), f"{source}: incorrect AI harness"
-        assert player_type != "cpu" or model is None, f"{source}: built-in AI cannot use a model"
+        if player_type == "cpu":
+            assert harness.name in {engine.harness_name for engine in CPU_ENGINES.values()}, f"{source}: unknown CPU"
+            assert harness == Harness(name=harness.name, version=harness.version), f"{source}: invalid CPU settings"
+            assert model is None and tools is None and total_cost is None, f"{source}: built-in AI cannot use a model"
+            assert tool_calls_ok == tool_calls_failed == thinking_time_secs == 0, (
+                f"{source}: built-in AI has no LLM usage"
+            )
         assert key == competitor_key(harness, model, reasoning_effort, tools), f"{source}: incorrect competitor_key"
     else:
         assert inference is None and key is None, f"{source}: incomplete competitor identity"
-        assert player_type != "external", f"{source}: external seat requires a harness"
+        assert player_type not in ("external", "cpu"), f"{source}: {player_type} seat requires a harness"
     return Player(
         name=name,
         harness=harness,
@@ -1918,8 +1924,12 @@ def _validate_common_game_export(value: object, source: str) -> JsonObject:
     _require_non_negative_int(_require_key(obj, "harness_epoch", source), f"{source}.harness_epoch")
     _require_str(_require_key(obj, "youtube_url", source), f"{source}.youtube_url")
     players = _require_list(_require_key(obj, "players", source), f"{source}.players")
+    cpu_names = set()
     for index in range(len(players)):
-        players[index] = _validate_player(players[index], f"{source}.players[{index}]")
+        player = _validate_player(players[index], f"{source}.players[{index}]")
+        players[index] = player
+        if player.type == "cpu":
+            cpu_names.add(player.name)
     card_images = _require_object(_require_key(obj, "card_images", source), f"{source}.card_images")
     for name, url in card_images.items():
         _require_str(name, f"{source}.card_images key")
@@ -1937,6 +1947,10 @@ def _validate_common_game_export(value: object, source: str) -> JsonObject:
         event_obj = _require_object(llm_events[index], f"{source}.llm_events[{index}]")
         assert _is_llm_event(event_obj, f"{source}.llm_events[{index}]")
         llm_events[index] = _llm_event_from_dict(event_obj)
+    if cpu_names:
+        assert all(isinstance(e, _LlmEventBase) and e.player not in cpu_names for e in llm_events), (
+            f"{source}: built-in AI cannot have LLM events"
+        )
     game_over = _require_key(obj, "game_over", source)
     if game_over is not None:
         obj["game_over"] = _parse_game_over(game_over, f"{source}.game_over")

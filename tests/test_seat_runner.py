@@ -57,7 +57,7 @@ def test_external_config_only_sends_match_fields_and_permissions_to_java(tmp_pat
                         "tools": PLAYER.tools,
                         "decisionTimeoutSeconds": 10,
                     },
-                    {"type": "cpu", "name": "Bravo", "deck": deck},
+                    {"type": "cpu", "name": "Bravo", "ai": "COMPUTER_MAD", "deck": deck},
                 ],
             }
         )

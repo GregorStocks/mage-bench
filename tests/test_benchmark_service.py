@@ -25,10 +25,11 @@ ROOT = Path(__file__).resolve().parents[1]
 def _config(tmp_path: Path, name: str, *, agent: bool = False, export: bool = False) -> Path:
     config = tmp_path / f"{name}.json"
     players = [
-        {"name": "Alpha", "type": "cpu", "deck": "tests/decks/two_savannah_lions.dck"},
-        {"name": "Bravo", "type": "cpu", "deck": "tests/decks/filler_opponent.dck"},
+        {"name": "Alpha", "type": "cpu", "ai": "COMPUTER_MAD", "deck": "tests/decks/two_savannah_lions.dck"},
+        {"name": "Bravo", "type": "cpu", "ai": "COMPUTER_MONTE_CARLO", "deck": "tests/decks/filler_opponent.dck"},
     ]
     if agent:
+        del players[0]["ai"]
         players[0].update(type="replay", script="actions.json")
     config.write_text(
         json.dumps(
@@ -47,7 +48,12 @@ def _config(tmp_path: Path, name: str, *, agent: bool = False, export: bool = Fa
 
 
 def _close_logs(directory: Path) -> None:
-    (directory / "server_game_events.jsonl").write_text('{"type":"game_end","seq":4,"winner":"Bravo"}\n')
+    players = json.loads((directory / "config.json").read_text())["players"]
+    if players[0]["type"] == "cpu":
+        players[0]["ai_class"] = "mage.player.ai.ComputerPlayerControllableProxy"
+    players[1]["ai_class"] = "mage.player.ai.ComputerPlayerMCTS"
+    start = json.dumps({"type": "game_start", "seq": 0, "players": players})
+    (directory / "server_game_events.jsonl").write_text(start + '\n{"type":"game_end","seq":4,"winner":"Bravo"}\n')
     (directory / "game_events.jsonl").write_text('{"type":"game_over","message":"Bravo wins","seq":3}\n')
 
 
@@ -294,6 +300,7 @@ def test_setup_errors_report_every_game_without_starting_java(tmp_path, controll
     broken = _config(tmp_path, "bad")
     spec = json.loads(broken.read_text())
     spec["players"][0]["type"] = "invalid"
+    del spec["players"][0]["ai"]
     broken.write_text(json.dumps(spec))
     config = Config(config_file=missing, batch_config_files=[missing, broken], num_games=2, log_dir=tmp_path)
     result = orchestrator.run_orchestrator(config, ROOT)
@@ -302,6 +309,32 @@ def test_setup_errors_report_every_game_without_starting_java(tmp_path, controll
     assert "missing.json" in result.failures[0]
     assert "invalid" in result.failures[1]
     controller.assert_not_called()
+
+
+def test_wrong_server_engine_never_scores_or_exports(tmp_path, controller, monkeypatch):
+    config = Config(config_file=_config(tmp_path, "cpu", export=True), log_dir=tmp_path, skip_compile=True)
+
+    def http(method, url, *, json, **_kwargs):
+        if method == "POST":
+            assert [p["ai"] for p in json["players"]] == ["COMPUTER_MAD", "COMPUTER_MONTE_CARLO"]
+            return _started(Path(json["gameDir"]))
+        directory = tmp_path / url.split("/games/")[1].split("/")[0]
+        _close_logs(directory)
+        log = directory / "server_game_events.jsonl"
+        log.write_text(log.read_text().replace("ComputerPlayerMCTS", "ComputerPlayerControllableProxy"))
+        return httpx2.Response(200, json={"status": "completed", "winner": "Bravo"})
+
+    monkeypatch.setattr(httpx2, "request", http)
+    export = Mock()
+    monkeypatch.setattr(batch_coordination, "export_and_analyze", export)
+    result = orchestrator.run_orchestrator(config, ROOT)
+    assert result.exit_code == 1
+    controller.assert_called_once()
+    assert controller.call_args.kwargs["agents_per_table"] == 0
+    assert "expected CPU engines" in result.failures[0]
+    assert result.sessions[0].winner is None
+    assert not result.sessions[0].completed
+    export.assert_not_called()
 
 
 def test_conflicting_service_result_never_scores_or_exports(tmp_path, controller, monkeypatch):

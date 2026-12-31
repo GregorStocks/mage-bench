@@ -12,7 +12,7 @@ from pathlib import Path
 import fastjsonschema
 import pytest
 
-from magebench.game.competitors import Harness, Inference
+from magebench.game.competitors import Harness, Inference, competitor_key
 from magebench.game.game_export_migrations import (
     CURRENT_GAME_EXPORT_VERSION,
 )
@@ -936,7 +936,9 @@ class TestExportSchema:
         with pytest.raises(fastjsonschema.JsonSchemaValueException):
             validate(payload)
 
-    def test_v9_schema_accepts_cpu_without_model(self) -> None:
+    @pytest.mark.parametrize("engine", ["xmage-mad", "xmage-monte-carlo"])
+    def test_v9_schema_requires_a_cpu_engine_without_llm_usage(self, engine) -> None:
+        harness = Harness(name=engine, version="1.4.64")
         validate = fastjsonschema.compile(_load_schema(CURRENT_VERSION))
         payload = _minimal_export(
             CURRENT_VERSION,
@@ -946,6 +948,8 @@ class TestExportSchema:
                 {
                     "name": "Bot",
                     "type": "cpu",
+                    "harness": {"name": engine, "version": "1.4.64"},
+                    "competitor_key": competitor_key(harness, None, None, None),
                     "tool_calls_ok": 0,
                     "tool_calls_failed": 0,
                     "thinking_time_secs": 0.0,
@@ -953,6 +957,16 @@ class TestExportSchema:
             ],
         )
         validate(payload)
+        for invalid in (
+            {"total_cost_usd": 0.01},
+            {"tool_calls_ok": 1},
+            {"harness": {"name": "xmage-unknown", "version": "1.4.64"}},
+        ):
+            with pytest.raises(fastjsonschema.JsonSchemaValueException):
+                validate({**payload, "players": [{**payload["players"][0], **invalid}]})
+        del payload["players"][0]["harness"], payload["players"][0]["competitor_key"]
+        with pytest.raises(fastjsonschema.JsonSchemaValueException):
+            validate(payload)
 
     def test_is_pilot_player_narrows_pilot(self) -> None:
         player = Player(

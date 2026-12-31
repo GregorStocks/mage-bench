@@ -13,6 +13,18 @@ _SLUG = re.compile(r"[a-z0-9][a-z0-9._-]*")
 _VERSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9.+_-]*")
 
 
+@dataclass(frozen=True)
+class CpuEngine:
+    harness_name: str
+    server_class: str
+
+
+CPU_ENGINES = {
+    "COMPUTER_MAD": CpuEngine("xmage-mad", "mage.player.ai.ComputerPlayerControllableProxy"),
+    "COMPUTER_MONTE_CARLO": CpuEngine("xmage-monte-carlo", "mage.player.ai.ComputerPlayerMCTS"),
+}
+
+
 def _check_names(names: list[str] | None, field: str) -> None:
     if names is not None and (
         not isinstance(names, list)

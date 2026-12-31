@@ -21,6 +21,7 @@ from magebench.game.game_log import merge_game_log
 from magebench.orchestration import batch_coordination
 from magebench.orchestration.config import (
     Config,
+    CpuPlayer,
     ExternalPlayer,
     InferenceRoute,
     PilotPlayer,
@@ -239,6 +240,30 @@ def test_seat_runtime_sandbox(duel, containers, tmp_path, monkeypatch):
     with batch_coordination.start_player(retired, seat, REPO_ROOT, tmp_path) as runner:
         runner.drain(time.monotonic() + 20)
     assert len({config["Id"] for _, config in containers}) == 3
+
+
+@golden_test("seat_runtime_cpu")
+def test_seat_runtime_cpu(duel):
+    a, b, play, _ = duel
+    session = play(
+        "pilot_vs_cpu",
+        pilot_players=[_pilot(a, DECK_BOLT_AND_BURN)],
+        cpu_players=[CpuPlayer(b, ai="COMPUTER_MAD", deck=DECK_FILLER)],
+    )
+    assert session.completed and session.winner == a, session.failure
+    directory = session.game_dir
+    assert json.loads((directory / "manifest.json").read_text())["seats"] == [a]
+    assert list(directory.glob("seat-*-mcp.jsonl")) == [directory / "seat-0-mcp.jsonl"]
+    assert list(directory.glob("*_llm_trace.jsonl")) == [directory / f"{a}_llm_trace.jsonl"]
+    assert not (directory / f"{b}_cost.json").exists()
+    game = build_export(directory)
+    pilot, cpu = game.players
+    assert game.winner == pilot.name == a
+    assert cpu.name == b and cpu.harness.name == "xmage-mad"
+    assert cpu.model is cpu.inference is cpu.total_cost_usd is None
+    assert cpu.tool_calls_ok == cpu.tool_calls_failed == cpu.thinking_time_secs == 0
+    assert {event.player for event in game.llm_events} == {a}
+    assert {d.player for d in game.decisions} == {a}
 
 
 @golden_test("seat_runtime_mixed")

@@ -1,4 +1,5 @@
 ---
+import { cpuLabel } from "../scripts/agent-trace.js";
 import type { GameEntry } from "../utils/load-games";
 import { safeHttpUrl } from "../utils/safe-http-url";
 import "../styles/shared.css";
@@ -152,6 +153,9 @@ const youtube_url = game.youtube_url ? safeHttpUrl(game.youtube_url) : null;
                 <span class="winner-badge">WINNER</span>
               )}
               {player.timed_out && <span class="timeout-badge">TIMEOUT</span>}
+              {player.type === "cpu" && (
+                <span class="player-model-inline">({cpuLabel(player.harness)})</span>
+              )}
               {player.model && (
                 <span class="player-model-inline">({displayModelName(player.model)})</span>
               )}

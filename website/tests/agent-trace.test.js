@@ -42,6 +42,36 @@ function gameFixture() {
 }
 
 describe("agent replay", () => {
+  it.each([
+    ["xmage-mad", "XMage MAD"],
+    ["xmage-monte-carlo", "XMage Monte Carlo"],
+  ])("keeps the %s badge separate from the pilot and its running costs", (name, label) => {
+    const game = gameFixture();
+    game.players = [
+      { name: "Alice", type: "pilot", model: "test/model" },
+      { name: "Bob", type: "cpu", harness: { name, version: "1.4.64" } },
+    ];
+    for (const snapshot of game.snapshots) {
+      snapshot.players = game.players.map(p => ({
+        name: p.name, life: 20, library_size: 40, battlefield: [], hand: [], graveyard: [], exile: [],
+      }));
+    }
+    game.decisions = [];
+    game.llm_events = [{ ...response, cost_usd: 0.25 }];
+    const root = document.createElement("div");
+    const viewer = window.GameViewer.create(root, game);
+    try {
+      for (const index of [0, 2, 1]) {
+        viewer.goTo(index);
+        expect(root.querySelector(".player-cpu").textContent).toBe(label + " · 1.4.64");
+        expect([...root.querySelectorAll(".player-model")].map(el => el.textContent)).toEqual(["model"]);
+        expect([...root.querySelectorAll(".player-cost")].map(el => el.textContent)).toEqual(["$0.25"]);
+      }
+    } finally {
+      viewer.destroy();
+    }
+  });
+
   it.each(["sequence", "timestamp"])("shows only costs incurred by the selected board using %s order", (clock) => {
     const game = gameFixture();
     game.players = [{ name: "Alice", model: "a" }, { name: "Bob", model: "b" }];

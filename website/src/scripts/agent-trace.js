@@ -3,6 +3,13 @@
 /** @typedef {import('../types/game-export').Decision} Decision */
 /** @typedef {import('./game-log-helpers').MergedLlmEvent} MergedLlmEvent */
 
+/** @param {import('../types/game-export').Harness | undefined} harness */
+export function cpuLabel(harness) {
+  if (harness?.name === "xmage-mad") return "XMage MAD";
+  if (harness?.name === "xmage-monte-carlo") return "XMage Monte Carlo";
+  throw new Error(`Unknown XMage CPU harness ${harness?.name}`);
+}
+
 /**
  * Charge responses before the next board, using the same clock as the snapshots.
  * Sequence-based games already have their opening responses positioned by the timeline.

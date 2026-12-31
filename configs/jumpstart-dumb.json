@@ -6,7 +6,7 @@
   "matchBufferTime": "NONE",
   "customStartLife": 0,
   "players": [
-    {"type": "cpu", "name": "Mage 1", "deck": "random"},
-    {"type": "cpu", "name": "Mage 2", "deck": "random"}
+    {"type": "cpu", "name": "MAD", "ai": "COMPUTER_MAD", "deck": "random"},
+    {"type": "cpu", "name": "Monte Carlo", "ai": "COMPUTER_MONTE_CARLO", "deck": "random"}
   ]
 }

@@ -96,6 +96,10 @@ public class ServerGameEventLogCollector extends EmptyDataCollector {
         for (Player player : sortedPlayers) {
             Map<String, Object> p = new LinkedHashMap<>();
             p.put("name", player.getName());
+            if (player.isComputer()) {
+                // Record the implementation actually seated by the server, independent of the request.
+                p.put("ai_class", player.getClass().getName());
+            }
             players.add(p);
         }
         event.put("players", players);

@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from magebench.game.competitors import Harness, competitor_key
+from magebench.game.competitors import CPU_ENGINES, Harness, competitor_key
 from magebench.game.export_card_data import DECKLIST_RE, build_card_data
 from magebench.game.export_decisions import build_decisions
 from magebench.game.export_errors import link_errors_to_decisions, read_errors
@@ -116,6 +116,21 @@ def _game_end_winner(event: dict, events_file: Path) -> str | None:
         f"{events_file}: game_end winner must be a string or null, got {winner!r}"
     )
     return winner
+
+
+def verify_cpu_engines(game_dir: Path, cpus: dict[str, str]) -> None:
+    """Check the server's concrete player classes before scoring or exporting a CPU game."""
+    if not cpus:
+        return
+    path = game_dir / "server_game_events.jsonl"
+    with path.open() as events:
+        start = json.loads(events.readline())
+    if start.get("type") != "game_start":
+        raise GameExportError(f"{path}: missing game_start for CPU seats")
+    observed = {p["name"]: p["ai_class"] for p in start["players"] if "ai_class" in p}
+    expected = {name: CPU_ENGINES[ai].server_class for name, ai in cpus.items()}
+    if observed != expected:
+        raise GameExportError(f"{path}: expected CPU engines {expected}, server seated {observed}")
 
 
 def read_game_winner(game_dir: Path) -> str | None:
@@ -237,6 +252,8 @@ def build_export(game_dir: Path, *, tournament_id: str | None = None) -> BuiltGa
 
     snapshots, actions, game_over, winner = _read_server_events(game_dir)
 
+    cpus = {p["name"]: p["ai"] for p in meta["players"] if p["type"] == "cpu"}
+    verify_cpu_engines(game_dir, cpus)
     # Java numbers agent seats in match order, skipping built-in CPUs.
     seats = [player["name"] for player in meta["players"] if player["type"] != "cpu"]
     llm_events, player_costs, player_tools, player_tool_calls, player_thinking = read_llm_events(game_dir, seats=seats)
@@ -313,6 +330,8 @@ def build_export(game_dir: Path, *, tournament_id: str | None = None) -> BuiltGa
             entry["tools"] = p["tools"]
         elif name in player_tools:
             entry["tools"] = player_tools[name]
+        if name in cpus and p["harness"]["name"] != CPU_ENGINES[cpus[name]].harness_name:
+            raise GameExportError(f"{game_id}: incorrect CPU harness for {name}")
         if "harness" in p:
             harness = Harness.parse(p["harness"], f"{game_id}.{name}.harness")
             entry["harness"] = p["harness"]

@@ -1,5 +1,13 @@
 package mage.player.ai;
 
+import mage.cards.decks.Deck;
+import mage.constants.RangeOfInfluence;
+import mage.game.GameOptions;
+import mage.game.TwoPlayerMatch;
+import mage.game.match.MatchOptions;
+import mage.game.turn.CombatPhase;
+import mage.game.turn.DeclareAttackersStep;
+import mage.player.human.HumanPlayer;
 import mage.util.ThreadUtils;
 import org.junit.jupiter.api.Test;
 
@@ -15,6 +23,29 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class MonteCarloWorkerTest {
+    @Test
+    void aTerminalChildIsScoredWithoutResumingTheFinishedDuel() throws Exception {
+        var options = new MatchOptions("Test", "Two Player Duel", false);
+        options.setWinsNeeded(1);
+        var match = new TwoPlayerMatch(options);
+        var attacker = new HumanPlayer("Alpha", RangeOfInfluence.ALL, 0);
+        var defender = new HumanPlayer("Bravo", RangeOfInfluence.ALL, 0);
+        match.addPlayer(attacker, new Deck());
+        match.addPlayer(defender, new Deck());
+        match.startGame();
+        var game = match.getGame();
+        game.setGameOptions(new GameOptions());
+        game.getPlayers().values().forEach(p -> p.beginTurn(game));
+        game.getState().setActivePlayerId(attacker.getId());
+        game.getTurn().setPhase(new CombatPhase());
+        game.getTurn().getPhase().setStep(new DeclareAttackersStep());
+        game.getPlayer(defender.getId()).leave();
+        var node = new MCTSNode(attacker.getId(), game);
+        assertThat(node.isTerminal()).isTrue();
+        assertThat(node.simulate(attacker.getId())).isEqualTo(1);
+        assertThat(node.simulate(defender.getId())).isEqualTo(-1);
+    }
+
     @Test
     void interruptedSearchJoinsWorkersBeforeReleasingTheTree() throws Exception {
         var owner = new CompletableFuture<Thread>();
