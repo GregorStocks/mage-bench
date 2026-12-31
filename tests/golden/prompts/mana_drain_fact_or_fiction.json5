@@ -111,37 +111,12 @@ Call get_action_choices to see your options, then choose_action to decide.",
     "tool_calls": [
       {
         "function": {
-          "arguments": {},
-          "name": "pass_priority",
-        },
-        "id": "call_2",
-        "type": "function",
-      }
-    ],
-  },
-  {
-    "content": "## Decision\n\
-\n\
-[Decision 0, snapshot=0] Turn 1 () - You\n\
-  Board: TestPlayer: 20hp hand=7 lib=53 | Opponent: 20hp hand=7 lib=53\n\
-  Message: Mulligan down to 6 cards?\n\
-  Choices (0): \n\
-  Respond: choice=yes or choice=no",
-    "role": "tool",
-    "tool_call_id": "call_2",
-  },
-  {
-    "content": null,
-    "role": "assistant",
-    "tool_calls": [
-      {
-        "function": {
           "arguments": {
             "choice": "no",
           },
           "name": "choose_action",
         },
-        "id": "call_3",
+        "id": "call_2",
         "type": "function",
       }
     ],
@@ -156,33 +131,7 @@ Call get_action_choices to see your options, then choose_action to decide.",
   Choices (5): Black Lotus [id=p10, cast, {0}], Island [id=p12, land], Island [id=p13, land], Island [id=p14, land], Island [id=p15, land]\n\
   Respond: choice=pN to play, or choice=no to pass",
     "role": "tool",
-    "tool_call_id": "call_3",
-  },
-  {
-    "content": null,
-    "role": "assistant",
-    "tool_calls": [
-      {
-        "function": {
-          "arguments": {},
-          "name": "pass_priority",
-        },
-        "id": "call_4",
-        "type": "function",
-      }
-    ],
-  },
-  {
-    "content": "## Decision\n\
-\n\
-[Decision 0, snapshot=0] Turn 1 POSTCOMBAT_MAIN - TestPlayer\n\
-  Board: TestPlayer: 20hp hand=[Black Lotus, Fact or Fiction, Island, Island, Island, Island, Mana Drain] lib=53 | Opponent: 20hp hand=7 lib=53\n\
-  Land drops remaining: 1\n\
-  Message: Play spells and abilities\n\
-  Choices (5): Black Lotus [id=p10, cast, {0}], Island [id=p12, land], Island [id=p13, land], Island [id=p14, land], Island [id=p15, land]\n\
-  Respond: choice=pN to play, or choice=no to pass",
-    "role": "tool",
-    "tool_call_id": "call_4",
+    "tool_call_id": "call_2",
   },
   {
     "content": null,
@@ -195,7 +144,7 @@ Call get_action_choices to see your options, then choose_action to decide.",
           },
           "name": "choose_action",
         },
-        "id": "call_5",
+        "id": "call_3",
         "type": "function",
       }
     ],
@@ -203,46 +152,14 @@ Call get_action_choices to see your options, then choose_action to decide.",
   {
     "content": "## Decision\n\
 \n\
-[Decision 0, snapshot=0] Turn 1 POSTCOMBAT_MAIN - TestPlayer\n\
+[Decision 0, snapshot=0] Turn 1 PRECOMBAT_MAIN - TestPlayer\n\
   Board: TestPlayer: 20hp hand=[Black Lotus, Fact or Fiction, Island, Island, Island, Mana Drain] lib=53 bf=[Island] | Opponent: 20hp hand=7 lib=53\n\
   Untapped lands: 1, Land drops remaining: 0\n\
   Message: Play spells and abilities\n\
   Choices (1): Black Lotus [id=p10, cast, {0}]\n\
   Respond: choice=pN to play, or choice=no to pass",
     "role": "tool",
-    "tool_call_id": "call_5",
-  },
-  {
-    "content": null,
-    "role": "assistant",
-    "tool_calls": [
-      {
-        "function": {
-          "arguments": {},
-          "name": "pass_priority",
-        },
-        "id": "call_6",
-        "type": "function",
-      }
-    ],
-  },
-  {
-    "content": "## Card Reference\n\
-- Air Elemental {3}{U}{U} 4/4: Flying\n\
-- Divination: Draw two cards.\n\
-\n\
-## Decision\n\
-\n\
-[Decision 0, snapshot=0] Turn 2 PRECOMBAT_MAIN - TestPlayer\n\
-  Board: TestPlayer: 20hp hand=[Air Elemental, Black Lotus, Fact or Fiction, Island, Island, Island, Mana Drain] lib=52 bf=[Island] | Opponent: 20hp hand=7 lib=50 bf=[Plains] gy=[Black Lotus, Divination]\n\
-  Untapped lands: 1, Land drops remaining: 1\n\
-  Message: Play spells and abilities\n\
-  Choices (4): Black Lotus [id=p10, cast, {0}], Island [id=p13, land], Island [id=p14, land], Island [id=p15, land]\n\
-  Respond: choice=pN to play, or choice=no to pass\n\
-\n\
-[It's been 2 turns since you last chatted — send a message to your opponent!]",
-    "role": "tool",
-    "tool_call_id": "call_6",
+    "tool_call_id": "call_3",
   },
   {
     "content": null,
@@ -255,6 +172,90 @@ Call get_action_choices to see your options, then choose_action to decide.",
           },
           "name": "choose_action",
         },
+        "id": "call_4",
+        "type": "function",
+      }
+    ],
+  },
+  {
+    "content": "## Decision\n\
+\n\
+[Decision 0, snapshot=0] Turn 1 PRECOMBAT_MAIN - TestPlayer\n\
+  Board: TestPlayer: 20hp hand=[Black Lotus, Fact or Fiction, Island, Island, Island, Mana Drain] lib=53 bf=[Island] | Opponent: 20hp hand=7 lib=53\n\
+  Untapped lands: 1, Land drops remaining: 0\n\
+  Message: Choose spell or ability to play: Black Lotus\n\
+  Choices (1): Cast Black Lotus\n\
+  Respond: choice=0, choice=1, etc. (not yes/no)",
+    "role": "tool",
+    "tool_call_id": "call_4",
+  },
+  {
+    "content": null,
+    "role": "assistant",
+    "tool_calls": [
+      {
+        "function": {
+          "arguments": {
+            "choice": 0,
+          },
+          "name": "choose_action",
+        },
+        "id": "call_5",
+        "type": "function",
+      }
+    ],
+  },
+  {
+    "content": "## Decision\n\
+\n\
+[Decision 0, snapshot=0] Turn 1 PRECOMBAT_MAIN - TestPlayer\n\
+  Board: TestPlayer: 20hp hand=[Fact or Fiction, Island, Island, Island, Mana Drain] lib=53 bf=[Island] | Opponent: 20hp hand=7 lib=53\n\
+  Stack: [Black Lotus]\n\
+  Untapped lands: 1, Land drops remaining: 0\n\
+  Message: Play instants and activated abilities\n\
+  Choices (0): \n\
+  Respond: choice=yes (confirm) or choice=no (pass)",
+    "role": "tool",
+    "tool_call_id": "call_5",
+  },
+  {
+    "content": null,
+    "role": "assistant",
+    "tool_calls": [
+      {
+        "function": {
+          "arguments": {
+            "until": "end_of_turn",
+          },
+          "name": "pass_priority",
+        },
+        "id": "call_6",
+        "type": "function",
+      }
+    ],
+  },
+  {
+    "content": "## Decision\n\
+\n\
+[Decision 0, snapshot=0] Turn 1 PRECOMBAT_MAIN - TestPlayer\n\
+  Board: TestPlayer: 20hp hand=[Fact or Fiction, Island, Island, Island, Mana Drain] lib=53 bf=[Black Lotus, Island] | Opponent: 20hp hand=7 lib=52\n\
+  Stack: [Black Lotus]\n\
+  Untapped lands: 1\n\
+  Message: Play instants and activated abilities\n\
+  Choices (2): Fact or Fiction [id=p11, cast, {3}{U}], Mana Drain [id=p16, cast, {U}{U}]\n\
+  Respond: choice=pN to play, or choice=no to pass",
+    "role": "tool",
+    "tool_call_id": "call_6",
+  },
+  {
+    "content": null,
+    "role": "assistant",
+    "tool_calls": [
+      {
+        "function": {
+          "arguments": {},
+          "name": "pass_priority",
+        },
         "id": "call_7",
         "type": "function",
       }
@@ -263,14 +264,13 @@ Call get_action_choices to see your options, then choose_action to decide.",
   {
     "content": "## Decision\n\
 \n\
-[Decision 0, snapshot=0] Turn 2 PRECOMBAT_MAIN - TestPlayer\n\
-  Board: TestPlayer: 20hp hand=[Air Elemental, Black Lotus, Fact or Fiction, Island, Island, Island, Mana Drain] lib=52 bf=[Island] | Opponent: 20hp hand=7 lib=50 bf=[Plains] gy=[Black Lotus, Divination]\n\
-  Untapped lands: 1, Land drops remaining: 1\n\
-  Message: Choose spell or ability to play: Black Lotus\n\
-  Choices (1): Cast Black Lotus\n\
-  Respond: choice=0, choice=1, etc. (not yes/no)\n\
-\n\
-[It's been 2 turns since you last chatted — send a message to your opponent!]",
+[Decision 0, snapshot=0] Turn 1 PRECOMBAT_MAIN - TestPlayer\n\
+  Board: TestPlayer: 20hp hand=[Fact or Fiction, Island, Island, Island, Mana Drain] lib=53 bf=[Black Lotus, Island] | Opponent: 20hp hand=6 lib=52 gy=[Black Lotus]\n\
+  Stack: [Divination]\n\
+  Untapped lands: 1\n\
+  Message: Play instants and activated abilities\n\
+  Choices (2): Fact or Fiction [id=p11, cast, {3}{U}], Mana Drain [id=p16, cast, {U}{U}]\n\
+  Respond: choice=pN to play, or choice=no to pass",
     "role": "tool",
     "tool_call_id": "call_7",
   },
@@ -280,8 +280,10 @@ Call get_action_choices to see your options, then choose_action to decide.",
     "tool_calls": [
       {
         "function": {
-          "arguments": {},
-          "name": "pass_priority",
+          "arguments": {
+            "choice": "p16",
+          },
+          "name": "choose_action",
         },
         "id": "call_8",
         "type": "function",
@@ -291,164 +293,15 @@ Call get_action_choices to see your options, then choose_action to decide.",
   {
     "content": "## Decision\n\
 \n\
-[Decision 0, snapshot=0] Turn 2 PRECOMBAT_MAIN - You\n\
-  Board: TestPlayer: 20hp hand=7 lib=52 bf=[Island] | Opponent: 20hp hand=7 lib=50 bf=[Plains] gy=[Black Lotus, Divination]\n\
-  Untapped lands: 1, Land drops remaining: 1\n\
-  Message: Choose spell or ability to play: Black Lotus\n\
-  Choices (1): Cast Black Lotus\n\
-  Respond: choice=0, choice=1, etc. (not yes/no)\n\
-\n\
-[It's been 2 turns since you last chatted — send a message to your opponent!]",
+[Decision 0, snapshot=0] Turn 1 PRECOMBAT_MAIN - TestPlayer\n\
+  Board: TestPlayer: 20hp hand=[Fact or Fiction, Island, Island, Island] lib=53 bf=[Island (tapped)] gy=[Black Lotus] | Opponent: 20hp hand=6 lib=52 gy=[Black Lotus]\n\
+  Stack: [Mana Drain -> Divination, Divination]\n\
+  Message: Play instants and activated abilities\n\
+  Choices (0): \n\
+  Respond: choice=yes (confirm) or choice=no (pass)\n\
+  Mana pool: U=2",
     "role": "tool",
     "tool_call_id": "call_8",
-  },
-  {
-    "content": null,
-    "role": "assistant",
-    "tool_calls": [
-      {
-        "function": {
-          "arguments": {
-            "choice": 0,
-          },
-          "name": "choose_action",
-        },
-        "id": "call_9",
-        "type": "function",
-      }
-    ],
-  },
-  {
-    "content": "## Decision\n\
-\n\
-[Decision 0, snapshot=0] Turn 2 PRECOMBAT_MAIN - TestPlayer\n\
-  Board: TestPlayer: 20hp hand=[Air Elemental, Fact or Fiction, Island, Island, Island, Mana Drain] lib=52 bf=[Island] | Opponent: 20hp hand=7 lib=50 bf=[Plains] gy=[Black Lotus, Divination]\n\
-  Stack: [Black Lotus]\n\
-  Untapped lands: 1, Land drops remaining: 1\n\
-  Message: Play instants and activated abilities\n\
-  Choices (0): \n\
-  Respond: choice=yes (confirm) or choice=no (pass)\n\
-\n\
-[It's been 2 turns since you last chatted — send a message to your opponent!]",
-    "role": "tool",
-    "tool_call_id": "call_9",
-  },
-  {
-    "content": null,
-    "role": "assistant",
-    "tool_calls": [
-      {
-        "function": {
-          "arguments": {},
-          "name": "pass_priority",
-        },
-        "id": "call_10",
-        "type": "function",
-      }
-    ],
-  },
-  {
-    "content": "## Decision\n\
-\n\
-[Decision 0, snapshot=0] Turn 2 PRECOMBAT_MAIN - TestPlayer\n\
-  Board: TestPlayer: 20hp hand=[Air Elemental, Fact or Fiction, Island, Island, Island, Mana Drain] lib=52 bf=[Black Lotus, Island] | Opponent: 20hp hand=7 lib=50 bf=[Plains] gy=[Black Lotus, Divination]\n\
-  Untapped lands: 1, Land drops remaining: 1\n\
-  Message: Play spells and abilities\n\
-  Choices (4): Fact or Fiction [id=p11, cast, {3}{U}], Island [id=p13, land], Island [id=p14, land], Island [id=p15, land]\n\
-  Respond: choice=pN to play, or choice=no to pass\n\
-\n\
-[It's been 2 turns since you last chatted — send a message to your opponent!]",
-    "role": "tool",
-    "tool_call_id": "call_10",
-  },
-  {
-    "content": null,
-    "role": "assistant",
-    "tool_calls": [
-      {
-        "function": {
-          "arguments": {
-            "choice": "no",
-          },
-          "name": "choose_action",
-        },
-        "id": "call_11",
-        "type": "function",
-      }
-    ],
-  },
-  {
-    "content": "## Decision\n\
-\n\
-[Decision 0, snapshot=0] Turn 2 COMBAT - TestPlayer\n\
-  Board: TestPlayer: 20hp hand=[Air Elemental, Fact or Fiction, Island, Island, Island, Mana Drain] lib=52 bf=[Black Lotus, Island] | Opponent: 20hp hand=7 lib=50 bf=[Plains] gy=[Black Lotus, Divination]\n\
-  Untapped lands: 1\n\
-  Message: Play instants and activated abilities\n\
-  Choices (1): Fact or Fiction [id=p11, cast, {3}{U}]\n\
-  Respond: choice=pN to play, or choice=no to pass\n\
-\n\
-[It's been 2 turns since you last chatted — send a message to your opponent!]",
-    "role": "tool",
-    "tool_call_id": "call_11",
-  },
-  {
-    "content": null,
-    "role": "assistant",
-    "tool_calls": [
-      {
-        "function": {
-          "arguments": {},
-          "name": "pass_priority",
-        },
-        "id": "call_12",
-        "type": "function",
-      }
-    ],
-  },
-  {
-    "content": "## Decision\n\
-\n\
-[Decision 0, snapshot=0] Turn 2 POSTCOMBAT_MAIN - TestPlayer\n\
-  Board: TestPlayer: 20hp hand=[Air Elemental, Fact or Fiction, Island, Island, Island, Mana Drain] lib=52 bf=[Black Lotus, Island] | Opponent: 20hp hand=7 lib=50 bf=[Plains] gy=[Black Lotus, Divination]\n\
-  Untapped lands: 1, Land drops remaining: 1\n\
-  Message: Play spells and abilities\n\
-  Choices (4): Fact or Fiction [id=p11, cast, {3}{U}], Island [id=p13, land], Island [id=p14, land], Island [id=p15, land]\n\
-  Respond: choice=pN to play, or choice=no to pass\n\
-\n\
-[It's been 2 turns since you last chatted — send a message to your opponent!]",
-    "role": "tool",
-    "tool_call_id": "call_12",
-  },
-  {
-    "content": null,
-    "role": "assistant",
-    "tool_calls": [
-      {
-        "function": {
-          "arguments": {
-            "choice": 0,
-          },
-          "name": "choose_action",
-        },
-        "id": "call_13",
-        "type": "function",
-      }
-    ],
-  },
-  {
-    "content": "## Decision\n\
-\n\
-[Decision 0, snapshot=0] Turn 2 POSTCOMBAT_MAIN - TestPlayer\n\
-  Board: TestPlayer: 20hp hand=[Air Elemental, Island, Island, Island, Mana Drain] lib=52 bf=[Island (tapped)] gy=[Black Lotus] | Opponent: 20hp hand=7 lib=50 bf=[Plains] gy=[Black Lotus, Divination]\n\
-  Stack: [Fact or Fiction]\n\
-  Land drops remaining: 1\n\
-  Message: Play instants and activated abilities\n\
-  Choices (0): \n\
-  Respond: choice=yes (confirm) or choice=no (pass)\n\
-\n\
-[It's been 2 turns since you last chatted — send a message to your opponent!]",
-    "role": "tool",
-    "tool_call_id": "call_13",
   },
   {
     "content": null,
@@ -461,26 +314,29 @@ Call get_action_choices to see your options, then choose_action to decide.",
           },
           "name": "pass_priority",
         },
-        "id": "call_14",
+        "id": "call_9",
         "type": "function",
       }
     ],
   },
   {
-    "content": "## Decision\n\
+    "content": "## Card Reference\n\
+- Air Elemental {3}{U}{U} 4/4: Flying\n\
+- Divination: Draw two cards.\n\
 \n\
-[Decision 0, snapshot=0] Turn 2 POSTCOMBAT_MAIN - TestPlayer\n\
-  Board: TestPlayer: 20hp hand=[Air Elemental, Island, Island, Island, Mana Drain] lib=52 bf=[Island (tapped)] gy=[Black Lotus] | Opponent: 20hp hand=7 lib=50 bf=[Plains] gy=[Black Lotus, Divination]\n\
-  Stack: [Fact or Fiction]\n\
-  Land drops remaining: 1\n\
-  Message: Choose a pile to put into hand.\n\
-  Pile 1: [Djinn of Wishes, Island]\n\
-  Pile 2: [Mind Control, Serra Angel, Shivan Dragon]\n\
-  Respond: pile=1 or pile=2\n\
+## Decision\n\
+\n\
+[Decision 0, snapshot=0] Turn 2 PRECOMBAT_MAIN - TestPlayer\n\
+  Board: TestPlayer: 20hp hand=[Air Elemental, Fact or Fiction, Island, Island, Island] lib=52 bf=[Island] gy=[Black Lotus, Mana Drain] | Opponent: 20hp hand=6 lib=52 gy=[Black Lotus, Divination]\n\
+  Untapped lands: 1, Land drops remaining: 1\n\
+  Message: Play spells and abilities\n\
+  Choices (4): Fact or Fiction [id=p11, cast, {3}{U}], Island [id=p13, land], Island [id=p14, land], Island [id=p15, land]\n\
+  Respond: choice=pN to play, or choice=no to pass\n\
+  Mana pool: C=3\n\
 \n\
 [It's been 2 turns since you last chatted — send a message to your opponent!]",
     "role": "tool",
-    "tool_call_id": "call_14",
+    "tool_call_id": "call_9",
   },
   {
     "content": null,
@@ -489,58 +345,30 @@ Call get_action_choices to see your options, then choose_action to decide.",
       {
         "function": {
           "arguments": {
-            "until": "precombat_main",
-          },
-          "name": "pass_priority",
-        },
-        "id": "call_15",
-        "type": "function",
-      }
-    ],
-  },
-  {
-    "content": "## Decision\n\
-\n\
-[Decision 0, snapshot=0] Turn 2 POSTCOMBAT_MAIN - You\n\
-  Board: TestPlayer: 20hp hand=5 lib=52 bf=[Island (tapped)] gy=[Black Lotus] | Opponent: 20hp hand=7 lib=50 bf=[Plains] gy=[Black Lotus, Divination]\n\
-  Stack: [Fact or Fiction]\n\
-  Land drops remaining: 1\n\
-  Message: Choose a pile to put into hand.\n\
-  Pile 1: [Djinn of Wishes, Island]\n\
-  Pile 2: [Mind Control, Serra Angel, Shivan Dragon]\n\
-  Respond: pile=1 or pile=2\n\
-\n\
-[It's been 2 turns since you last chatted — send a message to your opponent!]",
-    "role": "tool",
-    "tool_call_id": "call_15",
-  },
-  {
-    "content": null,
-    "role": "assistant",
-    "tool_calls": [
-      {
-        "function": {
-          "arguments": {
-            "choice": 0,
+            "choice": "p11",
             "mana_plan": "COLORLESS",
           },
           "name": "choose_action",
         },
-        "id": "call_16",
+        "id": "call_10",
         "type": "function",
       }
     ],
   },
   {
-    "content": {
-      "error": "Integer 'pile' (1 or 2) required for GAME_CHOOSE_PILE",
-      "error_code": "missing_param",
-      "game_seq": 82,
-      "retryable": true,
-      "success": false,
-    },
+    "content": "## Decision\n\
+\n\
+[Decision 0, snapshot=0] Turn 2 PRECOMBAT_MAIN - TestPlayer\n\
+  Board: TestPlayer: 20hp hand=[Air Elemental, Island, Island, Island] lib=52 bf=[Island (tapped)] gy=[Black Lotus, Mana Drain] | Opponent: 20hp hand=6 lib=52 gy=[Black Lotus, Divination]\n\
+  Stack: [Fact or Fiction]\n\
+  Land drops remaining: 1\n\
+  Message: Play instants and activated abilities\n\
+  Choices (0): \n\
+  Respond: choice=yes (confirm) or choice=no (pass)\n\
+\n\
+[It's been 2 turns since you last chatted — send a message to your opponent!]",
     "role": "tool",
-    "tool_call_id": "call_16",
+    "tool_call_id": "call_10",
   },
   {
     "content": null,
@@ -551,7 +379,7 @@ Call get_action_choices to see your options, then choose_action to decide.",
           "arguments": {},
           "name": "pass_priority",
         },
-        "id": "call_17",
+        "id": "call_11",
         "type": "function",
       }
     ],
@@ -559,18 +387,18 @@ Call get_action_choices to see your options, then choose_action to decide.",
   {
     "content": "## Decision\n\
 \n\
-[Decision 0, snapshot=0] Turn 2 POSTCOMBAT_MAIN - You\n\
-  Board: TestPlayer: 20hp hand=5 lib=52 bf=[Island (tapped)] gy=[Black Lotus] | Opponent: 20hp hand=7 lib=50 bf=[Plains] gy=[Black Lotus, Divination]\n\
+[Decision 0, snapshot=0] Turn 2 PRECOMBAT_MAIN - TestPlayer\n\
+  Board: TestPlayer: 20hp hand=[Air Elemental, Island, Island, Island] lib=52 bf=[Island (tapped)] gy=[Black Lotus, Mana Drain] | Opponent: 20hp hand=6 lib=52 gy=[Black Lotus, Divination]\n\
   Stack: [Fact or Fiction]\n\
   Land drops remaining: 1\n\
   Message: Choose a pile to put into hand.\n\
-  Pile 1: [Djinn of Wishes, Island]\n\
-  Pile 2: [Mind Control, Serra Angel, Shivan Dragon]\n\
+  Pile 1: [Djinn of Wishes, Island, Mind Control]\n\
+  Pile 2: [Serra Angel, Shivan Dragon]\n\
   Respond: pile=1 or pile=2\n\
 \n\
 [It's been 2 turns since you last chatted — send a message to your opponent!]",
     "role": "tool",
-    "tool_call_id": "call_17",
+    "tool_call_id": "call_11",
   },
   {
     "content": null,
@@ -583,7 +411,7 @@ Call get_action_choices to see your options, then choose_action to decide.",
           },
           "name": "choose_action",
         },
-        "id": "call_18",
+        "id": "call_12",
         "type": "function",
       }
     ],
@@ -591,14 +419,14 @@ Call get_action_choices to see your options, then choose_action to decide.",
   {
     "content": "## Card Reference\n\
 - Djinn of Wishes {3}{U}{U} 4/4: Flying / {this} enters with three wish counters on it. / {2}{U}{U}, Remove a wish counter from {this}: Reveal the top card of your library. You may play that card without paying its mana cost. If you don't, exile it.\n\
-- Mind Control: Enchant creature / You control enchanted creature.\n\
+- Mind Control {3}{U}{U}: Enchant creature / You control enchanted creature.\n\
 - Serra Angel: Flying / Vigilance\n\
 - Shivan Dragon: Flying / {R}: {this} gets +1/+0 until end of turn.\n\
 \n\
 ## Decision\n\
 \n\
-[Decision 0, snapshot=0] Turn 2 POSTCOMBAT_MAIN - TestPlayer\n\
-  Board: TestPlayer: 20hp hand=[Air Elemental, Djinn of Wishes, Island, Island, Island, Island, Mana Drain] lib=47 bf=[Island (tapped)] gy=[Black Lotus, Fact or Fiction, Mind Control, Serra Angel, Shivan Dragon] | Opponent: 20hp hand=7 lib=50 bf=[Plains] gy=[Black Lotus, Divination]\n\
+[Decision 0, snapshot=0] Turn 2 PRECOMBAT_MAIN - TestPlayer\n\
+  Board: TestPlayer: 20hp hand=[Air Elemental, Djinn of Wishes, Island, Island, Island, Island, Mind Control] lib=47 bf=[Island (tapped)] gy=[Black Lotus, Fact or Fiction, Mana Drain, Serra Angel, Shivan Dragon] | Opponent: 20hp hand=6 lib=52 gy=[Black Lotus, Divination]\n\
   Land drops remaining: 1\n\
   Message: Play spells and abilities\n\
   Choices (4): Island [id=p13, land], Island [id=p14, land], Island [id=p15, land], Island [id=p32, land]\n\
@@ -606,7 +434,7 @@ Call get_action_choices to see your options, then choose_action to decide.",
 \n\
 [It's been 2 turns since you last chatted — send a message to your opponent!]",
     "role": "tool",
-    "tool_call_id": "call_18",
+    "tool_call_id": "call_12",
   },
   {
     "content": null,
@@ -617,7 +445,7 @@ Call get_action_choices to see your options, then choose_action to decide.",
           "arguments": {},
           "name": "get_game_state",
         },
-        "id": "call_19",
+        "id": "call_13",
         "type": "function",
       }
     ],
@@ -626,8 +454,8 @@ Call get_action_choices to see your options, then choose_action to decide.",
     "content": {
       "active_player": "TestPlayer",
       "available": true,
-      "game_seq": 91,
-      "phase": "Postcombat Main",
+      "game_seq": 93,
+      "phase": "Precombat Main",
       "players": [
         {
           "battlefield": [
@@ -656,11 +484,10 @@ Call get_action_choices to see your options, then choose_action to decide.",
               ]
             },
             {
-              "id": "p33",
-              "name": "Mind Control",
+              "id": "p16",
+              "name": "Mana Drain",
               "rules": [
-                "Enchant creature",
-                "You control enchanted creature.",
+                "Counter target spell. At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value.",
               ]
             },
             {
@@ -740,11 +567,12 @@ Call get_action_choices to see your options, then choose_action to decide.",
               ]
             },
             {
-              "id": "p16",
-              "mana_cost": "{U}{U}",
-              "name": "Mana Drain",
+              "id": "p33",
+              "mana_cost": "{3}{U}{U}",
+              "name": "Mind Control",
               "rules": [
-                "Counter target spell. At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value.",
+                "Enchant creature",
+                "You control enchanted creature.",
               ]
             },
           ],
@@ -756,16 +584,6 @@ Call get_action_choices to see your options, then choose_action to decide.",
           "name": "TestPlayer",
         },
         {
-          "battlefield": [
-            {
-              "id": "p5",
-              "name": "Plains",
-              "rules": [
-                "{T}: Add {W}.",
-              ],
-              "tapped": false,
-            }
-          ],
           "graveyard": [
             {
               "id": "p3",
@@ -782,21 +600,21 @@ Call get_action_choices to see your options, then choose_action to decide.",
               ]
             },
           ],
-          "hand_size": 7,
+          "hand_size": 6,
           "is_active": false,
           "is_you": false,
-          "library_size": 50,
+          "library_size": 52,
           "life": 20,
           "name": "Opponent",
         }
       ],
       "priority_player": "TestPlayer",
-      "snapshot_id": 443973200583,
+      "snapshot_id": 485098386887,
       "stack": [],
-      "step": "Postcombat Main",
+      "step": "Precombat Main",
       "turn": 2,
     },
     "role": "tool",
-    "tool_call_id": "call_19",
+    "tool_call_id": "call_13",
   }
 ]
