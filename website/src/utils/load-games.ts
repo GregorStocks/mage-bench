@@ -1,4 +1,5 @@
-// Scan all exported game files and return lightweight metadata entries.
+// Scan the archive once. Keep metadata and only the compressed assets
+// needed by replay pages that exceed the inline limit.
 //
 // Reading and parsing every game JSON5 (~375 files, 1 GB) takes 4-5 s.
 // This module caches the result on globalThis so the scan runs once per
@@ -11,10 +12,13 @@ import zlib from 'node:zlib';
 import type { GameExportV9 } from '../types/game-export';
 import { normalizeGameExport } from './normalize-game-export';
 import { parseJSON5 } from './parse-json5';
+import { replayAsset, type ReplayAsset } from './replay-data';
 import type { ReplayBlunderSummary } from './replay-metadata';
 import { buildReplayTitle, summarizeReplayBlunders } from './replay-metadata';
 
 export interface GameEntry {
+  filename: string;
+  asset: ReplayAsset | null;
   id: string;
   collection: 'season' | 'exhibition';
   timestamp: string;
@@ -34,7 +38,7 @@ export interface GameEntry {
   errors: NonNullable<GameExportV9['errors']>;
 }
 
-const CACHE_KEY = Symbol.for('mage-bench:games-metadata:v2');
+const CACHE_KEY = Symbol.for('mage-bench:games-metadata:v3');
 type BlunderSeverity = GameExportV9['annotations'][number]['severity'];
 const BLUNDER_WEIGHTS: Record<BlunderSeverity, number> = {
   questionable: 0,
@@ -98,9 +102,19 @@ function assertGameExport(data: unknown, file: string): asserts data is GameExpo
   candidate.annotations.forEach((annotation, index) => assertAnnotation(annotation, file, index));
 }
 
-export function gameDirectory(collection: GameEntry['collection']): string {
+function gameDirectory(collection: GameEntry['collection']): string {
   const root = path.join(process.cwd(), 'public', 'games');
   return collection === 'exhibition' ? path.join(root, 'exhibitions') : root;
+}
+
+// Indexing and prerendering must use the exact same export, even if both
+// compressed and plain versions exist.
+export function loadFullGame({ collection, filename }: Pick<GameEntry, 'collection' | 'filename'>): GameExportV9 {
+  const file = path.join(gameDirectory(collection), filename);
+  const raw = filename.endsWith('.gz')
+    ? zlib.gunzipSync(fs.readFileSync(file)).toString()
+    : fs.readFileSync(file, 'utf-8');
+  return normalizeGameExport(parseJSON5(raw));
 }
 
 function scanGames(collection: GameEntry['collection']): GameEntry[] {
@@ -117,17 +131,9 @@ function scanGames(collection: GameEntry['collection']): GameEntry[] {
   }
 
   for (const file of files) {
-    let data: unknown;
-    if (file.endsWith('.json5') && !file.endsWith('.json5.gz')) {
-      if (gzStems.has(file)) continue; // prefer .json5.gz
-      data = normalizeGameExport(parseJSON5(fs.readFileSync(path.join(gamesDir, file), 'utf-8')));
-    } else if (file.endsWith('.json5.gz')) {
-      const compressed = fs.readFileSync(path.join(gamesDir, file));
-      data = normalizeGameExport(parseJSON5(zlib.gunzipSync(compressed).toString()));
-    } else {
-      continue;
-    }
-
+    if (gzStems.has(file)) continue;
+    if (!file.endsWith('.json5') && !file.endsWith('.json5.gz')) continue;
+    const data = loadFullGame({ collection, filename: file });
     assertGameExport(data, file);
     invariant(collection === 'season' || data.tournament === null, `${file}: exhibitions cannot be tournament games`);
     const players = data.players;
@@ -142,6 +148,8 @@ function scanGames(collection: GameEntry['collection']): GameEntry[] {
     }
 
     const entry: GameEntry = {
+      filename: file,
+      asset: replayAsset(data),
       id: data.id,
       collection,
       timestamp: data.timestamp,

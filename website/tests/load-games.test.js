@@ -1,8 +1,9 @@
 import fs from "node:fs";
+import { gzipSync } from "node:zlib";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const CACHE_KEY = Symbol.for("mage-bench:games-metadata:v2");
+const CACHE_KEY = Symbol.for("mage-bench:games-metadata:v3");
 
 function clearGamesCache() {
   delete globalThis[CACHE_KEY];
@@ -61,6 +62,19 @@ afterEach(() => {
 });
 
 describe("loadAllGames", () => {
+  it("prerenders the same compressed export selected by the archive index", async () => {
+    const game = makeV9Export({ winner: "Bob" });
+    mockGameFiles({
+      [game.id + ".json5"]: JSON.stringify(makeV9Export()),
+      [game.id + ".json5.gz"]: gzipSync(JSON.stringify(game)),
+    });
+    const { loadAllGames, loadFullGame } = await import("../src/utils/load-games.ts");
+    const games = loadAllGames();
+    expect(games).toHaveLength(1);
+    expect(games[0].winner).toBe("Bob");
+    expect(loadFullGame(games[0])).toEqual(game);
+  });
+
   it("rejects an exhibition that would overwrite a season replay", async () => {
     mockGameFiles({ "game_20260301_120000.json5": JSON.stringify(makeV9Export()) });
     const { loadGameArchive } = await import("../src/utils/load-games.ts");
