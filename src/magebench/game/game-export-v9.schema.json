@@ -163,6 +163,55 @@
     }
   },
   "$defs": {
+    "Harness": {
+      "description": "The implementation and playing settings for a single seat.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+        "version": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9.+_-]*$" },
+        "max_output_tokens": { "type": "integer", "minimum": 1 },
+        "native_tools": { "$ref": "#/$defs/NameList" },
+        "decision_timeout_seconds": { "type": "integer", "minimum": 1 },
+        "max_interactions_per_turn": { "type": "integer", "minimum": 1 },
+        "prompt_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "NameList": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$" }
+    },
+    "Inference": {
+      "description": "Provider and actual billing mode. OpenRouter preferences do not imply an upstream was used.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "billing"],
+      "properties": {
+        "provider": { "enum": ["openrouter", "openai", "anthropic", "gemini"] },
+        "billing": { "enum": ["api", "subscription"] },
+        "service_tier": { "const": "default" },
+        "openrouter_provider": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9./_-]*$" },
+        "provider_order": { "$ref": "#/$defs/NameList" },
+        "ignore_providers": { "$ref": "#/$defs/NameList" }
+      },
+      "if": { "properties": { "provider": { "const": "openrouter" } } },
+      "then": { "properties": { "billing": { "const": "api" } } },
+      "else": {
+        "not": { "anyOf": [
+          { "required": ["openrouter_provider"] }, { "required": ["provider_order"] }, { "required": ["ignore_providers"] }
+        ] }
+      },
+      "dependencies": {
+        "service_tier": ["openrouter_provider"],
+        "openrouter_provider": {
+          "required": ["service_tier"],
+          "not": { "anyOf": [{ "required": ["provider_order"] }, { "required": ["ignore_providers"] }] }
+        }
+      }
+    },
     "Player": {
       "type": "object",
       "required": [
@@ -180,6 +229,19 @@
       "then": {
         "required": ["model"]
       },
+      "else": {
+        "if": { "properties": { "type": { "const": "external" } } },
+        "then": { "required": ["harness"] }
+      },
+      "dependencies": {
+        "harness": {
+          "required": ["competitor_key"],
+          "if": { "required": ["model"] },
+          "then": { "required": ["inference"] }
+        },
+        "competitor_key": ["harness"],
+        "inference": ["harness", "model"]
+      },
       "properties": {
         "name": {
           "type": "string"
@@ -191,6 +253,13 @@
         "model": {
           "type": "string",
           "description": "Model ID, e.g. 'anthropic/claude-opus-4-6'."
+        },
+        "harness": { "$ref": "#/$defs/Harness" },
+        "inference": { "$ref": "#/$defs/Inference" },
+        "competitor_key": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]*@[A-Za-z0-9][A-Za-z0-9.+_-]*:[0-9a-f]{64}$",
+          "description": "Stable identifier for this model, effort, harness and playing settings."
         },
         "deck_name": {
           "type": "string",

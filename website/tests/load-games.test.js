@@ -67,6 +67,30 @@ describe("loadAllGames", () => {
     expect(() => loadGameArchive()).toThrow("Duplicate replay ID: game_20260301_120000");
   });
 
+  it("retains both competitor identities and the actual route in the game index", async () => {
+    const name = "game_20261231_080407.json5.gz";
+    const file = fs.readFileSync("public/games/exhibitions/" + name);
+    mockGameFiles({ [name]: file });
+    const { loadAllGames } = await import("../src/utils/load-games.ts");
+    const [{ players }] = loadAllGames();
+    expect(players.map(p => p.harness.name)).toEqual(["pilot", "pi"]);
+    expect(new Set(players.map(p => p.competitor_key)).size).toBe(2);
+    expect(players[1].harness.version).toBe("1.12.0");
+    for (const player of players) {
+      expect(player.model).toBe("openai/gpt-5.4-nano");
+      expect(player.reasoning_effort).toBe("low");
+      expect(player.inference).toEqual({ provider: "openrouter", billing: "api", openrouter_provider: "openai", service_tier: "default" });
+    }
+  });
+
+  it("rejects an external seat that lost its identity", async () => {
+    const game = makeV9Export();
+    game.players[0].type = "external";
+    mockGameFiles({ "game_20260301_120000.json5": JSON.stringify(game) });
+    const { loadAllGames } = await import("../src/utils/load-games.ts");
+    expect(() => loadAllGames()).toThrow("player.harness");
+  });
+
   it("rejects legacy v8 exports", async () => {
     clearGamesCache();
     mockGameFiles({

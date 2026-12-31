@@ -4,12 +4,14 @@ import json
 import subprocess
 from pathlib import Path
 
+from magebench.game.game_export_types import game_export_to_jsonable
 from magebench.game.jumpstart import generate_dck, load_jumpstart_themes
 from magebench.orchestration.config import (
     PilotPlayer,
     load_presets,
     load_prompts,
     load_toolsets,
+    resolve_harness,
     resolve_preset,
 )
 from magebench.pilot.pilot import MAX_TOKENS
@@ -26,7 +28,12 @@ def write_matchup(directory: Path, image_id: str) -> Path:
     """Share the pilot's preset and the exact same 40 cards across both seats."""
     path = directory / "pi-jumpstart.json"
     pilot = PilotPlayer("Pilot", preset="gpt54n-low")
-    resolve_preset(pilot, load_presets(path), load_prompts(path), load_toolsets(path))
+    presets = load_presets(path)
+    resolve_preset(pilot, presets, load_prompts(path), load_toolsets(path))
+    pi = resolve_harness("pi", presets)
+    package = json.loads(Path("agents/pi/package.json").read_text())
+    assert pi.name == "pi" and pi.version == package["dependencies"]["@earendil-works/pi-coding-agent"]
+    assert pi.max_output_tokens == MAX_TOKENS
     assert pilot.system_prompt and pilot.model and pilot.tools and pilot.reasoning_effort
     themes = {half.theme: half for half in load_jumpstart_themes(Path.cwd())}
     deck = directory / "Goblins+Lightning.dck"
@@ -45,6 +52,7 @@ def write_matchup(directory: Path, image_id: str) -> Path:
             {
                 "type": "external",
                 "name": "PiAgent",
+                "harness": game_export_to_jsonable(pi),
                 "deck": str(deck),
                 "image": image_id,
                 "command": ["node", "/opt/pi/player.mjs", str(MAX_TOKENS)],

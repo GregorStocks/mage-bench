@@ -8,10 +8,14 @@ from pathlib import Path
 
 from magebench.common.llm_cost import DEFAULT_LLM_PROVIDER, SUPPORTED_LLM_PROVIDERS, pinned_openrouter_route
 from magebench.common.log import get_logger
+from magebench.game.competitors import Harness
 from magebench.game.jumpstart import create_random_jumpstart_deck
 from magebench.leaderboard.matchmaker import get_active_presets, get_round_robin_matchup, pick_round_robin_format
 
 logger = get_logger(__name__)
+
+# A pilot decision can include several requests and provider retries.
+BUILTIN_DECISION_SECONDS = 600
 
 
 @dataclass
@@ -112,11 +116,18 @@ class ExternalPlayer:
     decision_timeout_seconds: int
     image: str
     inference: InferenceRoute | None
+    harness: Harness
     deck: str | None = None
     deck_name: str | None = None
     deck_strategy: str | None = None
 
     def __post_init__(self) -> None:
+        if (
+            not isinstance(self.harness, Harness)
+            or self.harness.name == "pilot"
+            or self.harness.name.startswith("xmage-")
+        ):
+            raise ValueError(f"External player {self.name} requires a named external harness")
         if self.inference is not None and not isinstance(self.inference, InferenceRoute):
             raise ValueError(f"External player {self.name} requires a valid inference route or null")
         if not isinstance(self.image, str) or not re.fullmatch(
@@ -185,6 +196,17 @@ def load_models(config_file: Path | None) -> dict:
 def load_presets(config_file: Path | None) -> dict:
     """Load preset definitions from presets.json."""
     return _load_json_file("presets.json", config_file)
+
+
+def resolve_harness(value: object, presets: dict) -> Harness:
+    """Resolve a named harness independently of the model preset, or an inline pin."""
+    if isinstance(value, str):
+        if "harnesses" not in presets or value not in presets["harnesses"]:
+            raise ValueError(f"Unknown harness preset {value!r}")
+        value = presets["harnesses"][value]
+    if not isinstance(value, dict) or value.keys() - {"name", "version", "max_output_tokens", "native_tools"}:
+        raise ValueError("Expected a harness preset or public runner settings")
+    return Harness.parse(value, "harness")
 
 
 def load_prompts(config_file: Path | None) -> dict[str, str]:
@@ -643,6 +665,10 @@ class Config:
                 name = player.get("name", f"player-{i}")
                 deck = player.get("deck")  # Optional deck path
 
+                if "billing" in player or "billingMode" in player:
+                    raise ValueError("The current runners use API billing only")
+                if player_type != "external" and "harness" in player:
+                    raise ValueError("Only external players can select a different harness")
                 if player_type == "sleepwalker":
                     self.sleepwalker_players.append(SleepwalkerPlayer(name=name, deck=deck))
                 elif player_type == "pilot":
@@ -673,6 +699,8 @@ class Config:
                         "Use 'sleepwalker' for an MCP auto-player or 'pilot' for an LLM player."
                     )
                 elif player_type == "external":
+                    if "harness" not in player:
+                        raise ValueError(f"External player {name} requires a harness")
                     self.external_players.append(
                         ExternalPlayer(
                             name=name,
@@ -683,6 +711,7 @@ class Config:
                             decision_timeout_seconds=player["decisionTimeoutSeconds"],
                             image=player["image"],
                             inference=InferenceRoute.parse(player["inference"]),
+                            harness=resolve_harness(player["harness"], presets_data),
                         )
                     )
                 elif player_type == "replay":

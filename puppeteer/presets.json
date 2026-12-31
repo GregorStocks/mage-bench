@@ -1,5 +1,9 @@
 {
   "_comment": "Never remove a preset — old presets are needed to identify models in historical game data. To retire a model, set its status to 'retired', 'buggy', or 'expensive'. Active pool = presets with status 'active'.",
+  "harnesses": {
+    "pilot": {"name": "pilot", "version": "1", "max_output_tokens": 20000},
+    "pi": {"name": "pi", "version": "1.12.0", "max_output_tokens": 20000, "native_tools": ["read", "write", "edit", "bash"]}
+  },
   "presets": {
     "gem25f-medium": { "model": "google/gemini-2.5-flash", "status": "retired", "reasoning_effort": "medium", "system_prompt": "default", "toolset": "default" },
     "gem3f-medium":  { "model": "google/gemini-3-flash-preview", "status": "active", "reasoning_effort": "medium", "system_prompt": "default", "toolset": "default" },

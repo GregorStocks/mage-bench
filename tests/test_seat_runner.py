@@ -12,6 +12,7 @@ from unittest.mock import Mock
 import psutil
 import pytest
 
+from magebench.game.competitors import Harness
 from magebench.orchestration import docker_seat
 from magebench.orchestration.config import Config, ExternalPlayer, InferenceRoute, PilotPlayer
 from magebench.orchestration.game_processes import PythonRunner, RunningPlayer, start_player
@@ -20,7 +21,14 @@ from tests.fixtures.seat_client import IMAGE
 
 SEAT = Seat("Alpha", "worker", "private-endpoint")
 PLAYER = ExternalPlayer(
-    "Alpha", ["test-cli", "argument with spaces"], "Win the game", ["pass_priority"], 10, IMAGE, None
+    "Alpha",
+    ["test-cli", "argument with spaces"],
+    "Win the game",
+    ["pass_priority"],
+    10,
+    IMAGE,
+    None,
+    Harness(name="test-cli", version="1"),
 )
 
 
@@ -45,6 +53,7 @@ def test_external_config_only_sends_match_fields_and_permissions_to_java(tmp_pat
                         "objective": PLAYER.objective,
                         "image": PLAYER.image,
                         "inference": route,
+                        "harness": {"name": "test-cli", "version": "1"},
                         "tools": PLAYER.tools,
                         "decisionTimeoutSeconds": 10,
                     },

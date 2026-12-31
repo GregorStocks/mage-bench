@@ -201,7 +201,14 @@ def _check_replay(pi, game_dir, requests):
         if not call["result"].get("game_over"):
             message = requests[int(response["turn_id"])]["messages"][-1]
             assert message == {"role": "tool", "tool_call_id": call["model_call_id"], "content": call["text"]}
+    assert len({player.competitor_key for player in replay.players}) == 2
+    assert [player.harness.name for player in replay.players] == ["pilot", "pi"]
+    assert replay.players[1].harness.version == pi.harness.version
+    assert replay.players[0].harness.prompt_sha256 == replay.players[1].harness.prompt_sha256
     for player in replay.players:
+        assert player.competitor_key and player.harness.max_output_tokens == 20000
+        assert player.inference.provider == "openrouter" and player.inference.openrouter_provider == "openai"
+        assert player.inference.billing == "api"
         assert (player.model, player.reasoning_effort) == ("openai/gpt-5.4-nano", "low")
         assert set(player.tools) == set(pi.tools)
         assert player.tool_calls_ok > 10 and player.tool_calls_failed == 0

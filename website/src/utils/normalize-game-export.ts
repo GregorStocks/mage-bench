@@ -23,7 +23,25 @@ export function normalizeGameExport(data: unknown): GameExportV9 {
   const version = raw.version;
   invariant(typeof version === 'number', 'game export version must be a number');
   invariant(version === CURRENT_VERSION, `unsupported game export version ${String(version)}`);
-  arrayValue(raw.players, 'players');
+  for (const value of arrayValue(raw.players, 'players')) {
+    const player = objectValue(value, 'player');
+    if (player.type === 'external' || 'harness' in player || 'inference' in player || 'competitor_key' in player) {
+      const harness = objectValue(player.harness, 'player.harness');
+      invariant(typeof harness.name === 'string' && typeof harness.version === 'string', 'invalid harness');
+      invariant(
+        typeof player.competitor_key === 'string'
+          && player.competitor_key.startsWith(`${harness.name}@${harness.version}:`),
+        'invalid competitor_key',
+      );
+      if ('model' in player) {
+        const route = objectValue(player.inference, 'player.inference');
+        invariant(typeof route.provider === 'string', 'missing inference provider');
+        invariant(route.billing === 'api' || route.billing === 'subscription', 'invalid inference billing');
+      } else {
+        invariant(!('inference' in player), 'inference requires a model');
+      }
+    }
+  }
   arrayValue(raw.snapshots, 'snapshots');
   arrayValue(raw.actions, 'actions');
   arrayValue(raw.llm_events, 'llm_events');

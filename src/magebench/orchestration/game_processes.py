@@ -16,7 +16,14 @@ from typing import assert_never
 
 from magebench.common.llm_cost import DEFAULT_LLM_PROVIDER
 from magebench.common.log import get_logger
-from magebench.orchestration.config import AgentPlayer, ExternalPlayer, PilotPlayer, ReplayPlayer, SleepwalkerPlayer
+from magebench.orchestration.config import (
+    BUILTIN_DECISION_SECONDS,
+    AgentPlayer,
+    ExternalPlayer,
+    PilotPlayer,
+    ReplayPlayer,
+    SleepwalkerPlayer,
+)
 from magebench.orchestration.docker_seat import DockerSeat
 from magebench.orchestration.game_service import Seat, SeatStatus
 from magebench.pilot.bridge_transport import SEAT_ENDPOINT
@@ -24,8 +31,6 @@ from magebench.pilot.bridge_transport import SEAT_ENDPOINT
 logger = get_logger(__name__)
 
 _INITIALIZE_SECONDS = 60
-# A pilot decision can include several requests and provider retries.
-_BUILTIN_DECISION_SECONDS = 600
 
 
 def _pilot_args(player: PilotPlayer, project_root: Path) -> tuple[str, list[str]]:
@@ -202,7 +207,7 @@ def start_player(player: AgentPlayer, seat: Seat, project_root: Path, game_dir: 
                 assert_never(player)
             runner = PythonRunner(label, args, project_root)
             running = launch(
-                runner, assignment, game_dir / f"{player.name}_{label}.log", decision_timeout=_BUILTIN_DECISION_SECONDS
+                runner, assignment, game_dir / f"{player.name}_{label}.log", decision_timeout=BUILTIN_DECISION_SECONDS
             )
         resources.callback(running.close)
         yield running

@@ -6,6 +6,11 @@
  */
 
 /**
+ * @minItems 1
+ */
+export type NameList = [string, ...string[]];
+
+/**
  * Schema for the .json.gz game export format (version 9). Annotations are keyed by canonical decision_index.
  */
 export interface GameExportV9 {
@@ -112,6 +117,12 @@ export interface Player {
    * Model ID, e.g. 'anthropic/claude-opus-4-6'.
    */
   model?: string;
+  harness?: Harness;
+  inference?: Inference;
+  /**
+   * Stable identifier for this model, effort, harness and playing settings.
+   */
+  competitor_key?: string;
   /**
    * Display name for the deck from the deck registry.
    */
@@ -156,6 +167,29 @@ export interface Player {
    * True if this player lost by running out of time on the game timer.
    */
   timed_out?: boolean;
+}
+/**
+ * The implementation and playing settings for a single seat.
+ */
+export interface Harness {
+  name: string;
+  version: string;
+  max_output_tokens?: number;
+  native_tools?: NameList;
+  decision_timeout_seconds?: number;
+  max_interactions_per_turn?: number;
+  prompt_sha256?: string;
+}
+/**
+ * Provider and actual billing mode. OpenRouter preferences do not imply an upstream was used.
+ */
+export interface Inference {
+  provider: "openrouter" | "openai" | "anthropic" | "gemini";
+  billing: "api" | "subscription";
+  service_tier?: "default";
+  openrouter_provider?: string;
+  provider_order?: NameList;
+  ignore_providers?: NameList;
 }
 /**
  * Scryfall card metadata baked at export time for offline rendering.
