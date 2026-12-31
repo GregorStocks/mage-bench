@@ -450,6 +450,11 @@
   font-style: italic;
 }
 
+/* Restore the hidden attribute after the card and filter display rules. */
+[data-game-list-root] [hidden] {
+  display: none;
+}
+
 /* Responsive */
 @media (max-width: 500px) {
   .game-players {
