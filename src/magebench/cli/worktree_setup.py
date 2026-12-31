@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Conductor workspace setup script.
+"""Workspace setup for worktree-new and Conductor.
 
+Seeds .env from the main checkout and assigns a per-worktree website port.
 Links the XMage desktop client to the shared image directory.
 Sets up per-worktree Maven local repository to prevent cross-worktree
 artifact corruption.
@@ -36,12 +37,11 @@ def _find_main_worktree_root() -> Path | None:
     return Path(result.stdout.strip()).parent
 
 
-def _seed_m2_repo(m2_repo: Path) -> str | None:
+def _seed_m2_repo(m2_repo: Path, main_root: Path | None) -> str | None:
     """Seed the per-worktree Maven local repository via CoW reflink copy.
 
     Returns a description of the seed source, or None if no seed was used.
     """
-    main_root = _find_main_worktree_root()
     main_m2_repo = main_root / ".m2-repo" if main_root else None
     global_m2_repo = Path.home() / ".m2" / "repository"
 
@@ -86,6 +86,30 @@ def _link_client_images() -> None:
     images.symlink_to(SHARED_IMAGES, target_is_directory=True)
 
 
+def _setup_env(main_root: Path | None) -> int:
+    """Copy local settings once and keep the website port stable for this worktree."""
+    port_hash = int(hashlib.sha256(PROJECT_ROOT.name.encode()).hexdigest(), 16)
+    port = PORT_RANGE_START + (port_hash % PORT_RANGE_SIZE)
+    port_line = f"WEBSITE_PORT={port}"
+    env_file = PROJECT_ROOT / ".env"
+
+    existing_lines: list[str] = []
+    if env_file.exists():
+        existing_lines = env_file.read_text().splitlines()
+        if port_line in existing_lines:
+            return port
+    else:
+        if main_root is not None and (main_root / ".env").exists():
+            existing_lines = (main_root / ".env").read_text().splitlines()
+        # The main checkout's .env can contain API keys.
+        env_file.touch(mode=0o600, exist_ok=False)
+
+    env_lines = [line for line in existing_lines if not line.startswith("WEBSITE_PORT=")]
+    env_lines.append(port_line)
+    env_file.write_text("\n".join(env_lines) + "\n")
+    return port
+
+
 def main() -> None:
     # Create scratch directory (avoids /tmp permission issues in Claude Code)
     (PROJECT_ROOT / "tmp").mkdir(exist_ok=True)
@@ -96,11 +120,13 @@ def main() -> None:
     # Ensure shared images directory exists
     SHARED_IMAGES.mkdir(parents=True, exist_ok=True)
 
+    main_root = _find_main_worktree_root()
+
     # Per-worktree Maven local repository (prevents cross-worktree artifact corruption)
     m2_repo = PROJECT_ROOT / ".m2-repo"
     seed_source: str | None = None
     if not m2_repo.exists():
-        seed_source = _seed_m2_repo(m2_repo)
+        seed_source = _seed_m2_repo(m2_repo, main_root)
 
     # Write .mvn/maven.config so ALL Maven invocations use the per-worktree repo
     # (Maven reads this from the project root's .mvn/ dir, even from subdirectories)
@@ -110,28 +136,10 @@ def main() -> None:
         maven_config.write_text(maven_config_content)
 
     _link_client_images()
-
-    # Assign a stable, unique port for this worktree's dev server.
-    # Each worktree gets a deterministic port derived from its directory name,
-    # so multiple Claudes can run `make website` without colliding.
-    worktree_name = PROJECT_ROOT.name
-    port_hash = int(hashlib.sha256(worktree_name.encode()).hexdigest(), 16)
-    port = PORT_RANGE_START + (port_hash % PORT_RANGE_SIZE)
-
-    env_file = PROJECT_ROOT / ".env"
-    port_line = f"WEBSITE_PORT={port}"
-    existing_lines: list[str] = []
-    if env_file.exists():
-        existing_lines = env_file.read_text().splitlines()
-
-    # Skip rewrite if port is already set correctly (idempotent fast path)
-    if port_line not in existing_lines:
-        env_lines = [line for line in existing_lines if not line.startswith("WEBSITE_PORT=")]
-        env_lines.append(port_line)
-        env_file.write_text("\n".join(env_lines) + "\n")
+    port = _setup_env(main_root)
 
     print("mage-bench workspace ready.")
-    print(f"  Website port: {port} (for worktree '{worktree_name}')")
+    print(f"  Website port: {port} (for worktree '{PROJECT_ROOT.name}')")
     print(f"  Maven repo: {m2_repo} (per-worktree)")
     if seed_source:
         print(f"    Seeded from {seed_source} (CoW reflink)")

@@ -73,6 +73,8 @@ Benchmark games use structured replays. New runs skip video capture and YouTube 
 
 ## Development
 
+When `cod` creates a worktree, `worktree-new` runs `scripts/worktree-setup.py`. Setup copies the main checkout's `.env` if present and assigns the new worktree its own `WEBSITE_PORT`. Rerunning setup keeps local edits to all other settings.
+
 See `AGENTS.md` for development conventions, code isolation rules, and how to run things.
 
 Based on [XMage](https://github.com/magefree/mage).
