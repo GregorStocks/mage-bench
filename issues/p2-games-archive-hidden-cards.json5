@@ -1,0 +1,18 @@
+{
+  "title": "Respect the hidden attribute when filtering the Games archive",
+  "description": "In Chromium, open /games?season=1 and compare the filter count with the number of rendered articles. \
+The game list sets hidden on excluded cards. \
+The author display rule on .game-card overrides the browser hidden style, leaving each excluded game visible. \
+In the Pi exhibition check, 345 articles had hidden=true but display=block and nonzero height. \
+The DOM tests verify the attribute without loading the actual CSS. \
+Scope a hidden rule to the game list and verify computed visibility in a browser, including clearing the filter.",
+  "status": "open",
+  "priority": 2,
+  "type": "task",
+  "labels": [
+    "website",
+    "replay",
+  ],
+  "created_at": "2026-12-31T09:06:17-08:00",
+  "updated_at": "2026-12-31T09:06:17-08:00",
+}
