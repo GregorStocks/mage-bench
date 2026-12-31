@@ -4,7 +4,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { parseJSON5 } from "../../src/utils/parse-json5.ts";
 import { normalizeGameExport } from "../../src/utils/normalize-game-export.ts";
-import { loadLatestCompletedTournament } from "../../src/utils/season-data.ts";
+import { loadAvailableSeasons, loadLatestCompletedTournament } from "../../src/utils/season-data.ts";
 import {
   buildReplayTitle,
   formatReplayBlunderSummary,
@@ -127,6 +127,16 @@ describe("internals data endpoints", () => {
 });
 
 describe("season rankings has data", () => {
+  test.each(loadAvailableSeasons())("season %i counts only rated games in the subtitle", (season) => {
+    const { formats } = readBuiltJson(`data/benchmark-results-season-${season}.json`);
+    const ratedGames = Object.entries(formats)
+      .filter(([name, pool]) => name !== "combined" && !pool.exhibition)
+      .reduce((sum, [, pool]) => sum + pool.totalGames, 0);
+    const html = readPage(`season/${season}/rankings`);
+    expect(formats.combined.totalGames).toBe(ratedGames);
+    expect(html).toContain(`Model ratings based on ${ratedGames.toLocaleString()} rated games.`);
+  });
+
   test("rankings table has at least one model row", () => {
     const html = readPage("season/1/rankings");
     // Each model row has a data-model-id attribute
