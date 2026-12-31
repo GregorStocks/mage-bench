@@ -1,25 +1,13 @@
 ---
 name: blunder-backfill
-description: Re-annotate recent games with outdated or missing blunder analysis. Use when users ask to backfill or refresh blunder annotations.
+description: Backfill missing or outdated blunder annotations on exported games via OpenRouter (paid API). Use when asked to backfill, refresh, or re-annotate blunder annotations. Do not use for `make blunder-eval` or read-only game triage (`fast-analysis`).
 ---
 
 # Blunder Backfill
 
-Re-annotate games that have outdated or missing blunder analysis.
-
-Run the backfill script on the most recent N outdated games (default 10):
+Calls a paid OpenRouter model per decision — confirm batch size before running a large backfill. Requires `OPENROUTER_API_KEY`.
 
 ```bash
-uv run python -m magebench.analysis.toolbox.backfill_annotations [N]
+uv run python -m magebench.analysis.toolbox.backfill_annotations [N]          # default 10, newest first
+uv run python -m magebench.analysis.toolbox.backfill_annotations --game <id>  # force single game
 ```
-
-The script:
-
-- Finds games with `blunderScriptVersion` older than current (or missing annotations)
-- Processes them most-recent-first
-- Runs full per-decision Sonnet 4.5 analysis on each
-- Prints a cost breakdown per game
-
-Requires `OPENROUTER_API_KEY` environment variable.
-
-If the user specifies a number, pass it as the argument. Otherwise use the default (10).
