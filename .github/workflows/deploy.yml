@@ -39,18 +39,15 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy website/dist/ --project-name=mage-bench --branch=${{ github.head_ref || github.ref_name }}
 
-      - name: Print deployment URL
-        run: |
-          echo "Deployed to ${{ steps.deploy.outputs.deployment-url }}"
-          echo "Branch URL: https://${{ github.head_ref || github.ref_name }}.mage-bench.pages.dev"
-
       - name: Add preview link to commit status
         env:
+          DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          echo "Deployed to ${DEPLOYMENT_URL:?Cloudflare did not return a deployment URL}"
           gh api "repos/${{ github.repository }}/statuses/${{ github.sha }}" \
             --method POST \
             -f state=success \
-            -f target_url="https://${{ github.head_ref || github.ref_name }}.mage-bench.pages.dev" \
+            -f target_url="$DEPLOYMENT_URL" \
             -f description="Deployed to Cloudflare Pages" \
             -f context="Preview"
