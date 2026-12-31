@@ -7,6 +7,8 @@
  * In the browser this attaches to window.GameViewer.
  * In Node/Vitest it is importable as a module.
  */
+import { agentTraceHtml, indexDecisions, mergeLlmEvents } from "./agent-trace.js";
+
 (function (root) {
   "use strict";
 
@@ -208,48 +210,6 @@
     } catch {
       return [];
     }
-  }
-
-  function mergeLlmEvents(events) {
-    var merged = [];
-    var i = 0;
-    while (i < events.length) {
-      var e = events[i];
-      if (e.type === "llm_response") {
-        var toolResults = [];
-        var j = i + 1;
-        while (j < events.length && events[j].type === "tool_call" && events[j].player === e.player) {
-          toolResults.push(events[j]);
-          j++;
-        }
-        var mergedSeq = e.game_seq || (toolResults.length > 0 ? toolResults[0].game_seq : 0) || 0;
-        merged.push({
-          type: "llm_merged",
-          ts: e.ts,
-          game_seq: mergedSeq,
-          player: e.player,
-          reasoning: e.reasoning,
-          thinking: e.thinking,
-          tool_calls: e.tool_calls,
-          cost_usd: e.cost_usd,
-          toolResults: toolResults,
-        });
-        i = j;
-      } else if (e.type === "tool_call") {
-        merged.push({
-          type: "llm_merged",
-          ts: e.ts,
-          game_seq: e.game_seq || 0,
-          player: e.player,
-          toolResults: [e],
-        });
-        i++;
-      } else {
-        merged.push(e);
-        i++;
-      }
-    }
-    return merged;
   }
 
   // ── DOM construction ──
@@ -537,48 +497,18 @@
     function renderLlmEvent(event) {
       var type = event.type;
 
+      var trace = agentTraceHtml(event, escapeHtml);
+      if (trace) {
+        var div = document.createElement("div");
+        div.className = "llm-event llm-thought " + playerColorClass(event.player);
+        div.innerHTML = playerSpan(event.player) + trace;
+        (event.toolResults || []).forEach(function (tc) {
+          var el = renderToolResult(tc); if (el) div.appendChild(el);
+        });
+        return div;
+      }
       if (type === "llm_merged") {
-        var hasReasoning = event.reasoning && event.reasoning.trim();
-        var hasThinking = event.thinking && event.thinking.trim();
-        var hasToolResults = event.toolResults && event.toolResults.length > 0;
-
-        if (hasReasoning || hasThinking) {
-          var div = document.createElement("div");
-          div.className = "llm-event llm-thought " + playerColorClass(event.player);
-
-          var header = '<span class="thinking-badge">thinking</span>' + playerSpan(event.player);
-          var headerEl = document.createElement("div");
-          headerEl.innerHTML = header;
-          div.appendChild(headerEl);
-
-          if (hasThinking) {
-            var thinkDetails = document.createElement("details");
-            thinkDetails.className = "llm-thinking-block";
-            var thinkSummary = document.createElement("summary");
-            thinkSummary.textContent = "Thinking (" + event.thinking.length + " chars)";
-            thinkDetails.appendChild(thinkSummary);
-            var thinkPre = document.createElement("pre");
-            thinkPre.className = "llm-thinking-text";
-            thinkPre.textContent = event.thinking;
-            thinkDetails.appendChild(thinkPre);
-            div.appendChild(thinkDetails);
-          }
-
-          if (hasReasoning) {
-            var reasoningEl = document.createElement("div");
-            reasoningEl.className = "llm-reasoning";
-            reasoningEl.textContent = event.reasoning;
-            div.appendChild(reasoningEl);
-          }
-
-          if (hasToolResults) {
-            event.toolResults.forEach(function (tc) {
-              var el = renderToolResult(tc); if (el) div.appendChild(el);
-            });
-          }
-
-          return div;
-        } else if (hasToolResults) {
+        if (event.toolResults && event.toolResults.length) {
           var compactDiv = document.createElement("div");
           compactDiv.className = "llm-event llm-compact";
           var headerHtml = playerSpan(event.player);
@@ -595,8 +525,6 @@
         return null;
       }
 
-      if (type === "context_trim") return null;
-
       if (type === "system_message") {
         var systemDiv = document.createElement("div");
         systemDiv.className = "llm-event llm-system-message";
@@ -612,8 +540,6 @@
         metaText = event.player + " stalled (" + (event.turns_without_progress || 0) + " turns without progress)";
       } else if (type === "llm_error") {
         metaText = event.player + " error: " + (event.error_type || "") + " " + (event.error_message || "");
-      } else if (type === "context_reset") {
-        metaText = event.player + " context reset: " + (event.reason || "");
       } else if (type === "auto_pilot_mode") {
         metaText = event.player + " switched to auto-pilot: " + (event.reason || "");
       } else {
@@ -681,6 +607,14 @@
       return div;
     }
 
+    function syncLogHeight() {
+      var headerHeight = dom.actionList.parentElement.offsetHeight - dom.actionList.offsetHeight;
+      var targetHeight = Math.max(400, dom.gameLeft.offsetHeight - headerHeight);
+      dom.actionList.style.maxHeight = targetHeight + "px";
+      dom.actionList.style.minHeight = targetHeight + "px";
+      dom.actionList.scrollTop = dom.actionList.scrollHeight;
+    }
+
     // ── Prerendered log: show/hide entries instead of rebuilding ──
 
     function updateLogVisibility(index) {
@@ -708,15 +642,6 @@
         }
       }
 
-      // Sync height and auto-scroll
-      setTimeout(function () {
-        var leftHeight = dom.gameLeft.offsetHeight;
-        var headerHeight = dom.actionList.parentElement.offsetHeight - dom.actionList.offsetHeight;
-        var targetHeight = Math.max(400, leftHeight - headerHeight);
-        dom.actionList.style.maxHeight = targetHeight + "px";
-        dom.actionList.style.minHeight = targetHeight + "px";
-        dom.actionList.scrollTop = dom.actionList.scrollHeight;
-      }, 50);
     }
 
     function renderAnnotationMarkers(annotations, totalSnapshots) {
@@ -822,7 +747,7 @@
       R.renderStack(dom.stackSection, dom.stackCards, snap.stack, game.card_images, dom.previewEls);
 
       // Pending decisions for this snapshot
-      R.renderDecisions(dom.stackSection, snapshotDecisionMap[index] || [], playerColorMap);
+      R.renderDecisions(dom.actionList.parentElement, snapshotDecisionMap[index] || [], playerColorMap, renderDecisionTrace);
 
       // Target arrows from stack items to their targets
       R.drawTargetArrows(dom.gameLeft);
@@ -1071,17 +996,9 @@
         });
       }
 
-      // Sync game log height with left column, then auto-scroll to bottom
-      setTimeout(function () {
-        var leftHeight = dom.gameLeft.offsetHeight;
-        var headerHeight = dom.actionList.parentElement.offsetHeight - dom.actionList.offsetHeight;
-        var targetHeight = Math.max(400, leftHeight - headerHeight);
-        dom.actionList.style.maxHeight = targetHeight + "px";
-        dom.actionList.style.minHeight = targetHeight + "px";
-        dom.actionList.scrollTop = dom.actionList.scrollHeight;
-      }, 50);
-
       } // end legacy action log path
+
+      setTimeout(syncLogHeight, 50);
 
       // Update transport
       dom.slider.value = String(index);
@@ -1209,16 +1126,40 @@
       .map(Number)
       .sort(function (a, b) { return a - b; });
 
-    // Build llmEvent index -> decision reverse lookup.
-    // Stamp each llmEvent with its original index so renderToolResult can
-    // look up the decision for any tool_call it receives.
-    (game.llm_events || []).forEach(function (e, i) { e._origIdx = i; });
-    var llmEventIndexToDecision = {};
-    (game.decisions || []).forEach(function (d) {
-      (d.llm_event_indices || []).forEach(function (ei) {
-        llmEventIndexToDecision[ei] = d;
+    var llmEventIndexToDecision = prerendered ? {} : indexDecisions(game.llm_events || [], game.decisions || []);
+    // Static pages strip llm_events. Reuse their rendered, escaped fragments
+    // without embedding a second copy of the trace or the raw tool results.
+    var traceByIndex = new Map();
+    if (prerendered) {
+      dom.actionList.querySelectorAll("[data-agent-event]").forEach(function (el) {
+        traceByIndex.set(Number(el.dataset.agentEvent), el);
       });
-    });
+    }
+
+    function renderDecisionTrace(decision) {
+      var details = document.createElement("details");
+      details.className = "decision-trace";
+      var summary = document.createElement("summary");
+      summary.textContent = "Agent trace";
+      details.appendChild(summary);
+      decision.llm_event_indices.forEach(function (i) {
+        if (prerendered) {
+          var entry = traceByIndex.get(i);
+          if (entry) details.appendChild(entry.cloneNode(true));
+        } else {
+          var html = agentTraceHtml(game.llm_events[i], escapeHtml);
+          if (html) details.insertAdjacentHTML("beforeend", html);
+        }
+      });
+      if (details.childElementCount > 1) {
+        details.addEventListener("toggle", syncLogHeight, true);
+        return details;
+      }
+      var unavailable = document.createElement("span");
+      unavailable.className = "agent-unavailable";
+      unavailable.textContent = "Reasoning unavailable";
+      return unavailable;
+    }
 
     function annotationDecisionSnapshotIndex(ann) {
       var decision = (game.decisions || [])[ann.decision_index];

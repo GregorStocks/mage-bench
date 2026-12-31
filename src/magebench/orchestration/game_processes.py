@@ -17,6 +17,7 @@ from typing import Protocol, assert_never
 
 from magebench.common.llm_cost import DEFAULT_LLM_PROVIDER
 from magebench.common.log import get_logger
+from magebench.game.agent_trace import external_trace
 from magebench.orchestration.config import AgentPlayer, ExternalPlayer, PilotPlayer, ReplayPlayer, SleepwalkerPlayer
 from magebench.orchestration.game_service import Seat, SeatStatus
 from magebench.pilot.bridge_transport import SEAT_ENDPOINT
@@ -71,6 +72,7 @@ class Command:
     argv: list[str]
     cwd: Path
     env: dict[str, str] = field(repr=False)
+    pass_fds: tuple[int, ...] = ()
 
 
 class Runner(Protocol):
@@ -100,6 +102,7 @@ class ExternalRunner:
 
     command: list[str]
     directory: Path
+    trace_fd: int
 
     def prepare(self, assignment: SeatAssignment) -> Command:
         if not assignment.tools:
@@ -113,7 +116,9 @@ class ExternalRunner:
                 "MAGEBENCH_PLAYER_NAME": assignment.seat.name,
                 "MAGEBENCH_GAME_OBJECTIVE": assignment.objective,
                 "MAGEBENCH_GAME_TOOLS": json.dumps(assignment.tools),
+                "MAGEBENCH_TRACE_FD": str(self.trace_fd),
             },
+            pass_fds=(self.trace_fd,),
         )
 
 
@@ -188,6 +193,7 @@ def launch(runner: Runner, assignment: SeatAssignment, log_path: Path, *, decisi
             command.argv,
             cwd=command.cwd,
             start_new_session=True,
+            pass_fds=command.pass_fds,
             env={**command.env, SEAT_ENDPOINT: assignment.seat.endpoint},
             stdin=subprocess.DEVNULL,
             stdout=log,
@@ -203,7 +209,8 @@ def start_player(player: AgentPlayer, seat: Seat, project_root: Path, game_dir: 
     with ExitStack() as resources:
         if isinstance(player, ExternalPlayer):
             home = resources.enter_context(TemporaryDirectory(prefix="magebench-seat-"))
-            runner: Runner = ExternalRunner(player.command, Path(home))
+            trace_fd = resources.enter_context(external_trace(game_dir, seat.name, seat.endpoint))
+            runner: Runner = ExternalRunner(player.command, Path(home), trace_fd)
             assignment = SeatAssignment(seat, player.objective, tuple(player.tools))
             label = "external"
             timeout = player.decision_timeout_seconds

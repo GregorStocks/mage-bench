@@ -11,9 +11,9 @@ import {
 import {
   extractSystemMessages,
   formatToolArgs,
-  mergeLlmEvents,
   tryFormatJson,
 } from "./game-log-helpers.ts";
+import { agentTraceHtml, mergeLlmEvents } from "./agent-trace.js";
 
 export function initGoldenViewerPage(options) {
   var visualizer = options && options.root ? options.root : document.getElementById("visualizer");
@@ -225,53 +225,22 @@ export function initGoldenViewerPage(options) {
   function renderLlmEvent(event) {
     var type = event.type;
 
-    if (type === "llm_merged") {
-      var hasReasoning = event.reasoning && event.reasoning.trim();
-      var hasThinking = event.thinking && event.thinking.trim();
-      var hasToolResults = event.toolResults && event.toolResults.length > 0;
-
-      if (hasReasoning || hasThinking) {
-        var thoughtDiv = document.createElement("div");
-        thoughtDiv.className = "llm-event llm-thought " + playerColorClass(event.player);
-
-        var headerHtml = '<span class="thinking-badge">thinking</span>' + playerSpan(event.player);
-        if (event.cost_usd != null) {
-          headerHtml += '<span class="llm-cost">$' + event.cost_usd.toFixed(4) + "</span>";
-        }
-        var headerEl = document.createElement("div");
-        headerEl.innerHTML = headerHtml;
-        thoughtDiv.appendChild(headerEl);
-
-        if (hasThinking) {
-          var thinkDetails = document.createElement("details");
-          thinkDetails.className = "llm-thinking-block";
-          var thinkSummary = document.createElement("summary");
-          thinkSummary.textContent = "Thinking (" + event.thinking.length + " chars)";
-          thinkDetails.appendChild(thinkSummary);
-          var thinkPre = document.createElement("pre");
-          thinkPre.className = "llm-thinking-text";
-          thinkPre.textContent = event.thinking;
-          thinkDetails.appendChild(thinkPre);
-          thoughtDiv.appendChild(thinkDetails);
-        }
-
-        if (hasReasoning) {
-          var reasoningEl = document.createElement("div");
-          reasoningEl.className = "llm-reasoning";
-          reasoningEl.textContent = event.reasoning;
-          thoughtDiv.appendChild(reasoningEl);
-        }
-
-        if (hasToolResults) {
-          event.toolResults.forEach(function (toolCall) {
-            thoughtDiv.appendChild(renderToolResult(toolCall));
-          });
-        }
-
-        return thoughtDiv;
+    var trace = agentTraceHtml(event, escapeHtml);
+    if (trace) {
+      var thoughtDiv = document.createElement("div");
+      thoughtDiv.className = "llm-event llm-thought " + playerColorClass(event.player);
+      var header = playerSpan(event.player);
+      if (event.cost_usd != null) {
+        header += '<span class="llm-cost">$' + event.cost_usd.toFixed(4) + "</span>";
       }
-
-      if (hasToolResults) {
+      thoughtDiv.innerHTML = header + trace;
+      (event.toolResults || []).forEach(function (toolCall) {
+        thoughtDiv.appendChild(renderToolResult(toolCall));
+      });
+      return thoughtDiv;
+    }
+    if (type === "llm_merged") {
+      if (event.toolResults && event.toolResults.length) {
         var compactDiv = document.createElement("div");
         compactDiv.className = "llm-event llm-compact";
         var compactHeader = playerSpan(event.player);
@@ -286,10 +255,6 @@ export function initGoldenViewerPage(options) {
         });
         return compactDiv;
       }
-      return null;
-    }
-
-    if (type === "context_trim") {
       return null;
     }
 
@@ -311,8 +276,6 @@ export function initGoldenViewerPage(options) {
       metaDiv.textContent = event.player + " stalled (" + (event.turns_without_progress || 0) + " turns without progress)";
     } else if (type === "llm_error") {
       metaDiv.textContent = event.player + " error: " + (event.error_type || "") + " " + (event.error_message || "");
-    } else if (type === "context_reset") {
-      metaDiv.textContent = event.player + " context reset: " + (event.reason || "");
     } else if (type === "auto_pilot_mode") {
       metaDiv.textContent = event.player + " switched to auto-pilot: " + (event.reason || "");
     } else {

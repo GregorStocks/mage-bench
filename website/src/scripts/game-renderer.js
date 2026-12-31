@@ -1269,8 +1269,8 @@
 
   // ── Decision rendering ──
 
-  function renderDecisions(stackSection, decisions, playerColorMap) {
-    var existing = stackSection.querySelector(".decisions-container");
+  function renderDecisions(actionLog, decisions, playerColorMap, renderTrace) {
+    var existing = actionLog.querySelector(".decisions-container");
     if (existing) existing.remove();
     if (!decisions || decisions.length === 0) return;
 
@@ -1284,7 +1284,7 @@
       var colorClass = colorIdx != null ? PLAYER_COLORS[colorIdx] : "";
 
       var playerSpan = document.createElement("span");
-      playerSpan.className = "decision-player" + (colorClass ? " " + colorClass : "");
+      playerSpan.className = "decision-player" + (colorClass ? " action-" + colorClass : "");
       playerSpan.textContent = d.player;
 
       var msgSpan = document.createElement("span");
@@ -1293,10 +1293,11 @@
 
       el.appendChild(playerSpan);
       el.appendChild(msgSpan);
+      el.appendChild(renderTrace(d));
       container.appendChild(el);
     });
 
-    stackSection.appendChild(container);
+    actionLog.prepend(container);
   }
 
   // ── Phase/step formatting ──

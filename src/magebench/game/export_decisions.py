@@ -1,6 +1,8 @@
 """Decision construction helpers for game export construction."""
 
 import json
+from bisect import insort
+from datetime import datetime
 
 from magebench.game.game_export_types import (
     Choice,
@@ -352,11 +354,14 @@ def build_decisions(
         for i, event in enumerate(llm_events)
         if event["type"] == "llm_response" and "seq" in event
     }
+    linked_responses = {(event["player"], event["response_seq"]) for event in llm_events if "response_seq" in event}
     snapshot_indices = {snap["seq"]: i for i, snap in enumerate(snapshots) if "seq" in snap}
     decisions: list[Decision] = []
 
     for ds_idx, (event_idx, source_event) in enumerate(decision_sources):
         bridge = "mcp_seq" in source_event
+        if bridge:
+            prompt_time = datetime.fromisoformat(source_event["ts"])
         choices_result = _parse_json(source_event.get("result"))
         player = source_event["player"]
 
@@ -385,14 +390,24 @@ def build_decisions(
                 continue
 
             if bridge:
+                # Preserve intervening work without assigning a different call's
+                # response by proximity. One response can span several decisions.
+                if ev["type"] in ("agent_activity", "context_trim", "context_reset") or (
+                    ev["type"] == "llm_response" and (player, ev["seq"]) not in linked_responses
+                ):
+                    llm_event_indices.append(j)
                 if ev["type"] != "tool_call":
                     continue
-                # A response can issue several tools, even spanning prompts.
-                # Only the identified response belongs to these calls.
+                # MCP calls retain request order. A concurrent read can
+                # finish before this prompt, even on the same board.
+                if ev["tool"] != "choose_action" and datetime.fromisoformat(ev["ts"]) < prompt_time:
+                    continue
                 if "response_seq" in ev:
                     response_idx = responses[player, ev["response_seq"]]
                     if response_idx not in llm_event_indices:
-                        llm_event_indices.append(response_idx)
+                        # Work may have occurred between emission and dispatch.
+                        # Keep the source first even for a multi-prompt response.
+                        insort(llm_event_indices, response_idx, lo=1)
                 llm_event_indices.append(j)
                 if ev["tool"] != "choose_action":
                     if _is_decision_source(ev) and ev["game_seq"] != action_seq:

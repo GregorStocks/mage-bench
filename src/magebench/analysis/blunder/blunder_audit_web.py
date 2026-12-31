@@ -61,6 +61,7 @@ STATIC_FILES: dict[str, Path] = {
     "/game-renderer.js": WEBSITE_SCRIPTS / "game-renderer.js",
     "/game-renderer.css": WEBSITE_STYLES / "game-renderer.css",
     "/game-viewer.js": WEBSITE_SCRIPTS / "game-viewer.js",
+    "/agent-trace.js": WEBSITE_SCRIPTS / "agent-trace.js",
     "/game-viewer.css": WEBSITE_STYLES / "game-viewer.css",
     "/shared.css": WEBSITE_STYLES / "shared.css",
     "/cardback.jpg": WEBSITE_PUBLIC / "cardback.jpg",

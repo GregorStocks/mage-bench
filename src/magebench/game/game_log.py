@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,16 +14,61 @@ GAME_LOG_TZ = ZoneInfo("America/Los_Angeles")
 # XMage 1.4.64 dropped the final period. Archived actions can use either spelling.
 LOST_GAME_RE = re.compile(r"^(.+?) has lost the game\.?$")
 
+_PRIVATE_FIELDS = re.compile(
+    r"(?i)(?:authorization|headers|cookie|credentials|api[_-]?key|password|secret|private[_-]?key|"
+    r"^token|(?:auth|access|session|refresh|id)[_-]?token|^environment|^env)$"
+)
+# Short phrases like the card name "Bearer of Silence" are ordinary game text.
+_TOKEN = re.compile(r"(?i)\b(?:bearer\s+[\w./+=-]{10,}|sk-[\w-]{12,})")
+
+
+def _redact_record(value: object, secrets: tuple[str, ...]) -> object:
+    """Scrub structured auth fields and credentials embedded in native event text."""
+    if isinstance(value, dict):
+        return {key: _redact_record(item, secrets) for key, item in value.items() if not _PRIVATE_FIELDS.search(key)}
+    if isinstance(value, list):
+        return [_redact_record(item, secrets) for item in value]
+    if isinstance(value, str):
+        for secret in secrets:
+            value = value.replace(secret, "[redacted]")
+        return _TOKEN.sub("[redacted]", value)
+    return value
+
 
 class GameLogWriter:
     """Appends JSONL events to {player}_llm.jsonl."""
 
-    def __init__(self, game_dir: Path, player_name: str, suffix: str = "llm") -> None:
+    def __init__(self, game_dir: Path, player_name: str, suffix: str = "llm", *, secrets: tuple[str, ...] = ()) -> None:
         self._path = game_dir / f"{player_name}_{suffix}.jsonl"
         self._player = player_name
+        self._secrets = secrets
+        if any(not secret for secret in secrets):
+            raise ValueError("Empty log redaction secret")
+        self._identity = {}
+        manifest_path = game_dir / "manifest.json"
+        if manifest_path.exists():
+            manifest = json.loads(manifest_path.read_text())
+            self._identity = {"game_id": manifest["game_id"], "seat": manifest["seats"].index(player_name)}
         self._seq = 0
+        self.session = 1
         self._last_cumulative_cost_usd = 0.0
-        self._file = open(self._path, "a")
+        # A restarted pilot must not reuse response IDs or overwrite its trace.
+        if self._path.exists():
+            with self._path.open() as previous:
+                for line in previous:
+                    row = json.loads(line)
+                    if (
+                        row["player"] != player_name
+                        or row["seq"] != self._seq + 1
+                        or any(row[key] != value for key, value in self._identity.items())
+                    ):
+                        raise ValueError(f"{self._path}: invalid previous event")
+                    self._seq = row["seq"]
+                    if "agent_session" in row:
+                        self.session = max(self.session, row["agent_session"] + 1)
+                    if "cumulative_cost_usd" in row:
+                        self._last_cumulative_cost_usd = row["cumulative_cost_usd"]
+        self._file = open(self._path, "a", opener=lambda path, flags: os.open(path, flags, 0o600))
 
     def emit(self, event_type: str, **fields: object) -> int:
         """Write an event and return its seat-local sequence for correlating MCP calls."""
@@ -42,9 +88,11 @@ class GameLogWriter:
             "seq": self._seq,
             "type": event_type,
             "player": self._player,
+            **self._identity,
             **fields,
         }
-        self._file.write(json.dumps(event, separators=(",", ":")) + "\n")
+        record = _redact_record(event, self._secrets)
+        self._file.write(json.dumps(record, separators=(",", ":")) + "\n")
         self._file.flush()
         return self._seq
 

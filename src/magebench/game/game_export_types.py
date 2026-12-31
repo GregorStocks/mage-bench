@@ -16,6 +16,7 @@ from typing import ClassVar, Literal, TypeAlias, TypeGuard, TypeVar
 from typing_extensions import TypeIs
 
 from magebench.common.json5_utils import loads_json5
+from magebench.game.agent_trace import ACTIVITIES
 from magebench.game.game_export_migrations import (
     CURRENT_GAME_EXPORT_VERSION,
     migrate_game_export_to_current,
@@ -306,6 +307,7 @@ _ANNOTATION_SEVERITIES = {"questionable", "minor", "moderate", "major"}
 _LLM_EVENT_TYPES = {
     "game_start",
     "llm_response",
+    "agent_activity",
     "tool_call",
     "stall",
     "context_reset",
@@ -449,12 +451,28 @@ class GameStartEvent(_LlmEventBase):
 
 
 @dataclass(kw_only=True)
-class LlmResponseEvent(_LlmEventBase):
+class _NativeEvent(_LlmEventBase):
+    agent_session: int | None = field(default=None, metadata={_JSON_KEY_METADATA: "agent_session"})
+    agent_turn: int | None = field(default=None, metadata={_JSON_KEY_METADATA: "agent_turn"})
+    latency_ms: int | None = field(default=None, metadata={_JSON_KEY_METADATA: "latency_ms"})
+    usage: LlmUsage | None = None
+
+
+@dataclass(kw_only=True)
+class AgentActivityEvent(_NativeEvent):
+    type: Literal["agent_activity"]
+    activity: str
+
+
+@dataclass(kw_only=True)
+class LlmResponseEvent(_NativeEvent):
     type: Literal["llm_response"]
+    # The v9 "reasoning" key contains the assistant message, not provider reasoning.
     reasoning: str | None = None
     thinking: str | None = None
+    reasoning_summary: str | None = field(default=None, metadata={_JSON_KEY_METADATA: "reasoning_summary"})
+    reasoning_status: str | None = field(default=None, metadata={_JSON_KEY_METADATA: "reasoning_status"})
     tool_calls: object | None = field(default=None, metadata={_JSON_KEY_METADATA: "tool_calls"})
-    usage: LlmUsage | None = None
     cost_usd: float | None = field(default=None, metadata={_JSON_KEY_METADATA: "cost_usd"})
 
 
@@ -467,6 +485,7 @@ class ToolCallEvent(_LlmEventBase):
     latency_ms: int | None = field(default=None, metadata={_JSON_KEY_METADATA: "latency_ms"})
     mcp_seq: int | None = field(default=None, metadata={_JSON_KEY_METADATA: "mcp_seq"})
     response_seq: int | None = field(default=None, metadata={_JSON_KEY_METADATA: "response_seq"})
+    model_call_index: int | None = field(default=None, metadata={_JSON_KEY_METADATA: "model_call_index"})
 
 
 @dataclass(kw_only=True)
@@ -505,6 +524,7 @@ class AutoPilotModeEvent(_LlmEventBase):
 LlmEvent: TypeAlias = (
     GameStartEvent
     | LlmResponseEvent
+    | AgentActivityEvent
     | ToolCallEvent
     | StallEvent
     | ContextResetEvent
@@ -517,6 +537,7 @@ LlmEvent: TypeAlias = (
 _LLM_EVENT_CLASSES: dict[str, type[LlmEvent]] = {
     "game_start": GameStartEvent,
     "llm_response": LlmResponseEvent,
+    "agent_activity": AgentActivityEvent,
     "tool_call": ToolCallEvent,
     "stall": StallEvent,
     "context_reset": ContextResetEvent,
@@ -1550,6 +1571,9 @@ def _is_llm_event(value: object, source: str) -> bool:
         _require_str(_require_key(obj, "tool", source), f"{source}.tool")
         _require_object(_require_key(obj, "args", source), f"{source}.args")
         _require_str(_require_key(obj, "result", source), f"{source}.result")
+    if obj["type"] == "agent_activity":
+        activity = _require_str(_require_key(obj, "activity", source), f"{source}.activity")
+        assert activity in ACTIVITIES, f"{source}.activity: unknown agent activity"
 
     # Validate all known optional fields when present (regardless of variant,
     # so cross-variant typos like "tool": 123 on an llm_response are caught).
@@ -1561,6 +1585,11 @@ def _is_llm_event(value: object, source: str) -> bool:
         _require_optional_str(obj["reasoning"], f"{source}.reasoning")
     if "thinking" in obj:
         _require_optional_str(obj["thinking"], f"{source}.thinking")
+    if "reasoning_summary" in obj:
+        _require_str(obj["reasoning_summary"], f"{source}.reasoning_summary")
+    if "reasoning_status" in obj:
+        expected = "emitted" if obj.get("thinking") else "summary" if obj.get("reasoning_summary") else "unavailable"
+        assert obj["reasoning_status"] == expected, f"{source}.reasoning_status: expected {expected}"
     if "usage" in obj:
         assert _is_llm_usage(obj["usage"], f"{source}.usage")
     if "cost_usd" in obj:
@@ -1571,9 +1600,11 @@ def _is_llm_event(value: object, source: str) -> bool:
         _require_object(obj["args"], f"{source}.args")
     if "result" in obj:
         _require_str(obj["result"], f"{source}.result")
-    for key in ("mcp_seq", "response_seq"):
+    for key in ("mcp_seq", "response_seq", "agent_session", "agent_turn"):
         if key in obj:
             _require_positive_int(obj[key], f"{source}.{key}")
+    if "model_call_index" in obj:
+        _require_non_negative_int(obj["model_call_index"], f"{source}.model_call_index")
     if "latency_ms" in obj:
         _require_int(obj["latency_ms"], f"{source}.latency_ms")
     if "turns_without_progress" in obj:

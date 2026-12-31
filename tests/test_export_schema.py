@@ -17,6 +17,7 @@ from magebench.game.game_export_migrations import (
 )
 from magebench.game.game_export_types import (
     Action,
+    AgentActivityEvent,
     Annotation,
     AutoPilotModeEvent,
     BuiltGameExport,
@@ -310,6 +311,7 @@ class TestExportSchema:
         # intersection of required keys matches the schema's required set.
         llm_variants = [
             GameStartEvent,
+            AgentActivityEvent,
             LlmResponseEvent,
             ToolCallEvent,
             StallEvent,

@@ -4,6 +4,7 @@ import json
 import os
 import signal
 import sys
+from datetime import UTC, datetime
 from urllib.request import Request, urlopen
 
 # Same T1 lethal line in both harnesses. The pilot prefetches the opening prompt.
@@ -45,6 +46,57 @@ def call(name, arguments, **meta):
     return data
 
 
+def play_bolt():
+    """A trusted adapter with two game calls in a response and an agent restart."""
+    data = call("pass_priority", {})
+    sequence = 0
+    session = "private-session"
+
+    def emit(kind, turn, public, ids):
+        nonlocal sequence
+        sequence += 1
+        row = {
+            "ts": datetime.now(UTC).isoformat(),
+            "type": kind,
+            "session_id": session,
+            "turn_id": f"private-turn-{turn}",
+            "model_call_ids": ids,
+            "public": public,
+            "native": {"command": "private-command", "headers": {"Authorization": "private-auth"}},
+        }
+        print(json.dumps(row), file=trace, flush=True)
+        return sequence
+
+    with os.fdopen(int(os.environ["MAGEBENCH_TRACE_FD"]), "w") as trace:
+        for i, step in enumerate(MOVES):
+            if i == 0:
+                emit("shell", 1, {"latency_ms": 7}, [])
+                response = emit(
+                    "llm_response",
+                    1,
+                    {"reasoning_summary": "Choose to play first.", "usage": {"completion_tokens": 12}},
+                    ["read", "move"],
+                )
+            if i == 3:
+                emit("subagent", i, {}, [])
+                emit("compaction", i, {}, [])
+                session = "restarted-session"
+                emit("restart", i, {}, [])
+            if i > 1:
+                response = emit("llm_response", i, {"assistant_text": "Keep."} if i == 5 else {}, ["move"])
+            arguments = dict(step["arguments"])
+            if step["name"] == "pass_priority":
+                arguments["board_cursor"] = data["board_cursor"]
+            data = call(
+                step["name"],
+                arguments,
+                reset_card_references=i == 0,
+                response_seq=response,
+                model_call_id="read" if i == 0 else "move",
+            )
+    assert data["game_over"]
+
+
 def external(mode):
     assert "OPENROUTER_API_KEY" not in os.environ
     assert os.environ["MAGEBENCH_GAME_OBJECTIVE"] == "Win as " + os.environ["MAGEBENCH_PLAYER_NAME"]
@@ -56,13 +108,7 @@ def external(mode):
         if mode == "stall":
             signal.pause()
     elif mode == "bolt":
-        data = call("pass_priority", {})
-        for i, step in enumerate(MOVES):
-            arguments = dict(step["arguments"])
-            if step["name"] == "pass_priority":
-                arguments["board_cursor"] = data["board_cursor"]
-            data = call(step["name"], arguments, reset_card_references=i == 0)
-        assert data["game_over"]
+        play_bolt()
     else:
         assert mode == "pass"
         while True:

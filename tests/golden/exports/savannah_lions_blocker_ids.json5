@@ -2468,9 +2468,13 @@
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 1,
       "cost_usd": 0.0,
+      "game_seq": 1,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 3,
       "tool_calls": [
         {
@@ -2777,10 +2781,13 @@
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 2,
       "cost_usd": 0.0,
       "game_seq": 9,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 5,
       "tool_calls": [
         {
@@ -2865,10 +2872,13 @@
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 3,
       "cost_usd": 0.0,
       "game_seq": 9,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 7,
       "tool_calls": [
         {
@@ -3123,10 +3133,13 @@
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 4,
       "cost_usd": 0.0,
       "game_seq": 14,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 9,
       "tool_calls": [
         {
@@ -3671,10 +3684,13 @@
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 5,
       "cost_usd": 0.0,
       "game_seq": 34,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 11,
       "tool_calls": [
         {
@@ -3828,10 +3844,13 @@
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 6,
       "cost_usd": 0.0,
       "game_seq": 38,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 13,
       "tool_calls": [
         {
@@ -3971,10 +3990,13 @@
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 7,
       "cost_usd": 0.0,
       "game_seq": 41,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 15,
       "tool_calls": [
         {
@@ -4746,10 +4768,13 @@
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 8,
       "cost_usd": 0.0,
       "game_seq": 67,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 17,
       "tool_calls": [
         {
@@ -4920,10 +4945,13 @@
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 9,
       "cost_usd": 0.0,
       "game_seq": 68,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 19,
       "tool_calls": [
         {
@@ -5094,10 +5122,13 @@
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 10,
       "cost_usd": 0.0,
       "game_seq": 72,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 21,
       "tool_calls": [
         {
@@ -5243,10 +5274,13 @@
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 11,
       "cost_usd": 0.0,
       "game_seq": 81,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 23,
       "tool_calls": [
         {

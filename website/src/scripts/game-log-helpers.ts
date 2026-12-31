@@ -74,69 +74,19 @@ export function extractSystemMessages(toolCallEvent: { result?: string }): strin
   }
 }
 
-export interface MergedLlmEvent {
+export interface MergedLlmEvent extends Pick<LlmEvent,
+  'player' | 'seq' | 'reasoning' | 'thinking' | 'reasoning_status' | 'reasoning_summary' |
+  'agent_session' | 'agent_turn' | 'latency_ms' | 'activity' | 'usage' | 'cost_usd' |
+  'turns_without_progress' | 'error_type' | 'error_message' | 'reason'
+> {
   type: string;
   ts: string;
   game_seq: number;
-  player: string;
-  reasoning?: string | null;
-  thinking?: string | null;
-  tool_calls?: unknown;
-  cost_usd?: number;
+  maxGameSeq: number;
   toolResults?: LlmEvent[];
-  // Metadata fields preserved from non-merged events (system_message,
-  // context_reset, llm_error, stall, auto_pilot_mode, etc.)
-  turns_without_progress?: number;
-  error_type?: string;
-  error_message?: string;
-  reason?: string;
   message?: string;
-  [k: string]: unknown;
-}
-
-/** Merge consecutive llm_response + tool_call events into single blocks. */
-export function mergeLlmEvents(events: LlmEvent[]): MergedLlmEvent[] {
-  const merged: MergedLlmEvent[] = [];
-  let i = 0;
-  while (i < events.length) {
-    const e = events[i];
-    if (e.type === 'llm_response') {
-      const toolResults: LlmEvent[] = [];
-      let j = i + 1;
-      while (j < events.length && events[j].type === 'tool_call' && events[j].player === e.player) {
-        toolResults.push(events[j]);
-        j++;
-      }
-      const mergedSeq = e.game_seq || (toolResults.length > 0 ? toolResults[0].game_seq : 0) || 0;
-      merged.push({
-        type: 'llm_merged',
-        ts: e.ts || '',
-        game_seq: mergedSeq,
-        player: e.player,
-        reasoning: e.reasoning,
-        thinking: e.thinking,
-        tool_calls: e.tool_calls,
-        cost_usd: e.cost_usd,
-        toolResults,
-      });
-      i = j;
-    } else if (e.type === 'tool_call') {
-      merged.push({
-        type: 'llm_merged',
-        ts: e.ts || '',
-        game_seq: e.game_seq || 0,
-        player: e.player,
-        toolResults: [e],
-      });
-      i++;
-    } else {
-      // Pass metadata events (system_message, context_reset, etc.) through
-      // unchanged so downstream renderers keep all fields.
-      merged.push(e as unknown as MergedLlmEvent);
-      i++;
-    }
-  }
-  return merged;
+  _origIdx?: number;
+  _issuedTools?: string[];
 }
 
 /**

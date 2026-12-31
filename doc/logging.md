@@ -12,7 +12,7 @@ The runner also prints the shared `run_YYYYMMDD_HHMMSS_ffffff/` directory at sta
 
 | File pattern | Source | Contents |
 | --- | --- | --- |
-| `{name}_pilot.log` | `pilot.py` stdout | LLM reasoning, tool calls, game actions, errors |
+| `{name}_pilot.log` | `pilot.py` stdout | Assistant messages, tool calls, game actions, errors |
 | `{name}_replay.log`, `{name}_sleepwalker.log` | Python competitor output | Script progress and agent diagnostics |
 | `{name}_errors.log` | Python `_log_error()` + Java `logError()` | Errors only (written in real-time from both sides) |
 | `{name}_cost.json` | `llm_cost.py` | Cumulative LLM API cost in USD |
@@ -26,8 +26,8 @@ Machine-readable JSONL files for post-game analysis. Each line is a JSON object.
 | `game_meta.json` | `orchestrator.py` at game start | Decklists, models, system prompts, format, git info |
 | `server_game_events.jsonl` | `ServerGameEventLogCollector` | Authoritative decisions and their snapshots, actions, turn and phase changes, final state and result |
 | `game_events.jsonl` | `ObserverGameEventLogger` | Displayed actions, player chat, operator snapshots with permitted hands, game over |
-| `{name}_llm.jsonl` | `pilot.py` per player | LLM reasoning, tool calls + results, costs, errors, stalls, context trims |
-| `{name}_llm_trace.jsonl` | `pilot.py` per player | Full LLM request/response pairs (messages array + complete API response) |
+| `{name}_llm.jsonl` | Pilot or trusted adapter | Responses, agent activity, usage, costs, errors and context changes |
+| `{name}_llm_trace.jsonl` | Pilot or trusted adapter | Private request and response pairs or native events, with credentials excluded |
 | `seat-N-mcp.jsonl` | Java bridge | One record per MCP game tool call, including scripts, prefetches, failures and retries |
 | `seat-N.jsonl` | `BridgeCallbackHandler` | Raw callbacks for the zero-based agent index in `manifest.json` |
 | `game.jsonl` | `game_log.py` post-game merge | Server, observer, bridge calls and native player events in game sequence and timestamp order |
@@ -76,7 +76,8 @@ inspect the request in `{name}_llm_trace.jsonl`.
 ### Event types in {name}_llm.jsonl
 
 - `game_start` — model, system prompt, available tools, deck path
-- `llm_response` — reasoning text, tool calls, token usage, cost, cumulative cost
+- `llm_response` — assistant text, available reasoning or summaries, tool calls, timing, token usage and costs
+- `agent_activity` — shell, other tools, subagents, compaction and restarts
 - `tool_call` — tool name, arguments, full result, latency
 - `context_trim` — messages before/after count
 - `context_reset` — reason (e.g. "repeated_timeouts")
@@ -88,6 +89,38 @@ inspect the request in `{name}_llm_trace.jsonl`.
 ### Event types in {name}_llm_trace.jsonl
 
 - `llm_call` — full LLM API request (`model`, `messages`, `tools`, `tool_choice`, `max_tokens`) and response (`choices`, `usage`, `id`, `model`). Each line is a self-contained, replayable LLM call. Not included in `game.jsonl` merge.
+- `native_event` — one adapter record from the [seat trace stream](game-service.md#send-native-events).
+  Raw session, turn and call IDs, commands and results stay local.
+
+### What replay can show
+
+| Source | Stored locally | Eligible for the public replay |
+| --- | --- | --- |
+| Pilot | Request messages and tools, provider response including any opaque blocks | Assistant text, explicitly returned reasoning text and summaries, usage, costs, timing and game calls |
+| Trusted external adapter | Credential-free native events selected by the adapter | Explicitly approved game text and metrics, activity categories and game calls |
+| CLI without trace support, replay or sleepwalker | Process diagnostics and the bridge log | Game calls. Reasoning is unavailable. |
+
+Open **Agent trace** above the game log to inspect the selected decision. Each
+decision references its own seat's entries by index in `llm_events`. A single
+response can issue several calls or answer more than one prompt. Activity
+between calls remains visible even after context compaction. A context reset
+does not erase previous responses. Missing text is never inferred from tool
+calls or token counts.
+
+While a game call is blocked, agent activity uses the latest board position
+returned to that seat. A concurrent read can complete first. Its result and
+the work that preceded the pending prompt stay outside that prompt's trace,
+even when both results refer to the same board.
+
+The v9 field `reasoning` holds the assistant message (`message.content`).
+`thinking` holds emitted reasoning text. `reasoning_summary` holds a summary
+from the provider or agent. `reasoning_status` is `emitted` when text is
+available, `summary` for summary alone, and `unavailable` otherwise. The pilot
+keeps the [OpenRouter detail types](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens)
+separate even if the provider also returns a flattened string. It also reads
+plain `reasoning` and `reasoning_content` from providers without structured
+details. Signatures, encrypted blocks and private request transcripts remain
+outside the export.
 
 ### Querying with jq
 

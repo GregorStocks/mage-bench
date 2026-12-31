@@ -5257,9 +5257,13 @@ Create two 4/4 green Rhino creature tokens with trample.",
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 1,
       "cost_usd": 0.0,
+      "game_seq": 1,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 3,
       "tool_calls": [
         {
@@ -5427,10 +5431,13 @@ Create two 4/4 green Rhino creature tokens with trample.",
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 2,
       "cost_usd": 0.0,
       "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 5,
       "tool_calls": [
         {
@@ -5518,10 +5525,13 @@ Create two 4/4 green Rhino creature tokens with trample.",
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 3,
       "cost_usd": 0.0,
       "game_seq": 7,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 7,
       "tool_calls": [
         {
@@ -5842,10 +5852,13 @@ Create two 4/4 green Rhino creature tokens with trample.",
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 4,
       "cost_usd": 0.0,
       "game_seq": 13,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 9,
       "tool_calls": [
         {
@@ -6114,10 +6127,13 @@ Create two 4/4 green Rhino creature tokens with trample.",
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 5,
       "cost_usd": 0.0,
       "game_seq": 19,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 11,
       "tool_calls": [
         {
@@ -6245,10 +6261,13 @@ Create two 4/4 green Rhino creature tokens with trample.",
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 6,
       "cost_usd": 0.0,
       "game_seq": 23,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 13,
       "tool_calls": [
         {
@@ -6788,10 +6807,13 @@ Create two 4/4 green Rhino creature tokens with trample.",
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 7,
       "cost_usd": 0.0,
       "game_seq": 43,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 15,
       "tool_calls": [
         {
@@ -6984,10 +7006,13 @@ Create two 4/4 green Rhino creature tokens with trample.",
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 8,
       "cost_usd": 0.0,
       "game_seq": 50,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 17,
       "tool_calls": [
         {
@@ -7307,10 +7332,13 @@ Create two 4/4 green Rhino creature tokens with trample.",
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 9,
       "cost_usd": 0.0,
       "game_seq": 56,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 19,
       "tool_calls": [
         {
@@ -7459,10 +7487,13 @@ Create two 4/4 green Rhino creature tokens with trample.",
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 10,
       "cost_usd": 0.0,
       "game_seq": 57,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 21,
       "tool_calls": [
         {
@@ -7605,10 +7636,13 @@ Create two 4/4 green Rhino creature tokens with trample.",
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 11,
       "cost_usd": 0.0,
       "game_seq": 58,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 23,
       "tool_calls": [
         {
@@ -7745,10 +7779,13 @@ Create two 4/4 green Rhino creature tokens with trample.",
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 12,
       "cost_usd": 0.0,
       "game_seq": 62,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 25,
       "tool_calls": [
         {
@@ -8504,10 +8541,13 @@ Create two 4/4 green Rhino creature tokens with trample.",
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 13,
       "cost_usd": 0.0,
       "game_seq": 87,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 27,
       "tool_calls": [
         {
@@ -8660,10 +8700,13 @@ Create two 4/4 green Rhino creature tokens with trample.",
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 14,
       "cost_usd": 0.0,
       "game_seq": 91,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 29,
       "tool_calls": [
         {
@@ -9479,10 +9522,13 @@ Create two 4/4 green Rhino creature tokens with trample.",
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 15,
       "cost_usd": 0.0,
       "game_seq": 122,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 31,
       "tool_calls": [
         {
@@ -9650,10 +9696,13 @@ Create two 4/4 green Rhino creature tokens with trample.",
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 16,
       "cost_usd": 0.0,
       "game_seq": 126,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 33,
       "tool_calls": [
         {
@@ -10529,10 +10578,13 @@ Create two 4/4 green Rhino creature tokens with trample.",
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 17,
       "cost_usd": 0.0,
       "game_seq": 157,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 35,
       "tool_calls": [
         {
@@ -10715,10 +10767,13 @@ Create two 4/4 green Rhino creature tokens with trample.",
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 18,
       "cost_usd": 0.0,
       "game_seq": 161,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 37,
       "tool_calls": [
         {
@@ -11608,10 +11663,13 @@ Create two 4/4 green Rhino creature tokens with trample.",
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 19,
       "cost_usd": 0.0,
       "game_seq": 193,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 39,
       "tool_calls": [
         {
@@ -11796,10 +11854,13 @@ Create two 4/4 green Rhino creature tokens with trample.",
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 20,
       "cost_usd": 0.0,
       "game_seq": 195,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 41,
       "tool_calls": [
         {
@@ -12272,10 +12333,13 @@ Create two 4/4 green Rhino creature tokens with trample.",
       "type": "tool_call",
     },
     {
+      "agent_session": 1,
+      "agent_turn": 21,
       "cost_usd": 0.0,
       "game_seq": 202,
       "player": "TestPlayer",
       "reasoning": null,
+      "reasoning_status": "unavailable",
       "seq": 44,
       "tool_calls": [
         {
