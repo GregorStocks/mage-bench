@@ -12,13 +12,12 @@ from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from typing import Protocol, assert_never
+from typing import assert_never
 
 from magebench.common.llm_cost import DEFAULT_LLM_PROVIDER
 from magebench.common.log import get_logger
-from magebench.game.agent_trace import external_trace
 from magebench.orchestration.config import AgentPlayer, ExternalPlayer, PilotPlayer, ReplayPlayer, SleepwalkerPlayer
+from magebench.orchestration.docker_seat import DockerSeat
 from magebench.orchestration.game_service import Seat, SeatStatus
 from magebench.pilot.bridge_transport import SEAT_ENDPOINT
 
@@ -72,13 +71,6 @@ class Command:
     argv: list[str]
     cwd: Path
     env: dict[str, str] = field(repr=False)
-    pass_fds: tuple[int, ...] = ()
-
-
-class Runner(Protocol):
-    """An adapter prepares a competitor. The supervisor owns its process lifetime."""
-
-    def prepare(self, assignment: SeatAssignment) -> Command: ...
 
 
 @dataclass(frozen=True)
@@ -96,32 +88,6 @@ class PythonRunner:
         return Command(argv, self.project_root, {**os.environ, "PYTHONUNBUFFERED": "1"})
 
 
-@dataclass(frozen=True)
-class ExternalRunner:
-    """Run an explicit argv in a private working directory without inheriting provider credentials."""
-
-    command: list[str]
-    directory: Path
-    trace_fd: int
-
-    def prepare(self, assignment: SeatAssignment) -> Command:
-        if not assignment.tools:
-            raise ValueError("An external player requires explicit game tools")
-        return Command(
-            self.command,
-            self.directory,
-            {
-                "PATH": os.environ["PATH"],
-                "HOME": str(self.directory),
-                "MAGEBENCH_PLAYER_NAME": assignment.seat.name,
-                "MAGEBENCH_GAME_OBJECTIVE": assignment.objective,
-                "MAGEBENCH_GAME_TOOLS": json.dumps(assignment.tools),
-                "MAGEBENCH_TRACE_FD": str(self.trace_fd),
-            },
-            pass_fds=(self.trace_fd,),
-        )
-
-
 @dataclass
 class RunningPlayer:
     seat: Seat
@@ -129,6 +95,7 @@ class RunningPlayer:
     decision_timeout: int
     status: SeatStatus = field(default_factory=lambda: SeatStatus("initializing"))
     since: float = field(default_factory=time.monotonic)
+    sandbox: DockerSeat | None = field(default=None, repr=False)
     _closed: bool = field(init=False, default=False)
 
     def _check_exit(self, code: int) -> None:
@@ -141,6 +108,8 @@ class RunningPlayer:
     def check(self) -> None:
         if self._closed:
             return
+        if self.sandbox is not None:
+            self.sandbox.check()
         code = self.process.poll()
         if code is not None:
             self._check_exit(code)
@@ -174,6 +143,10 @@ class RunningPlayer:
     def close(self) -> None:
         if self._closed:
             return
+        self._closed = True
+        if self.sandbox is not None:
+            self.sandbox.close()
+            return
         # The session leader may already have exited while its CLI helpers remain.
         with suppress(ProcessLookupError):
             os.killpg(self.process.pid, signal.SIGTERM)
@@ -182,10 +155,9 @@ class RunningPlayer:
         with suppress(ProcessLookupError):
             os.killpg(self.process.pid, signal.SIGKILL)
         self.process.wait()
-        self._closed = True
 
 
-def launch(runner: Runner, assignment: SeatAssignment, log_path: Path, *, decision_timeout: int) -> RunningPlayer:
+def launch(runner: PythonRunner, assignment: SeatAssignment, log_path: Path, *, decision_timeout: int) -> RunningPlayer:
     command = runner.prepare(assignment)
     logger.info("Player %s log: %s", assignment.seat.name, log_path)
     with log_path.open("wb") as log:
@@ -193,7 +165,6 @@ def launch(runner: Runner, assignment: SeatAssignment, log_path: Path, *, decisi
             command.argv,
             cwd=command.cwd,
             start_new_session=True,
-            pass_fds=command.pass_fds,
             env={**command.env, SEAT_ENDPOINT: assignment.seat.endpoint},
             stdin=subprocess.DEVNULL,
             stdout=log,
@@ -208,12 +179,8 @@ def start_player(player: AgentPlayer, seat: Seat, project_root: Path, game_dir: 
         raise ValueError(f"Player {player.name} cannot use seat {seat.name}")
     with ExitStack() as resources:
         if isinstance(player, ExternalPlayer):
-            home = resources.enter_context(TemporaryDirectory(prefix="magebench-seat-"))
-            trace_fd = resources.enter_context(external_trace(game_dir, seat.name, seat.endpoint))
-            runner: Runner = ExternalRunner(player.command, Path(home), trace_fd)
-            assignment = SeatAssignment(seat, player.objective, tuple(player.tools))
-            label = "external"
-            timeout = player.decision_timeout_seconds
+            sandbox = DockerSeat.launch(player, seat, game_dir)
+            running = RunningPlayer(seat, sandbox.process, player.decision_timeout_seconds, sandbox=sandbox)
         else:
             if isinstance(player, PilotPlayer):
                 label = "pilot"
@@ -232,8 +199,8 @@ def start_player(player: AgentPlayer, seat: Seat, project_root: Path, game_dir: 
             else:
                 assert_never(player)
             runner = PythonRunner(label, args, project_root)
-            timeout = _BUILTIN_DECISION_SECONDS
-
-        running = launch(runner, assignment, game_dir / f"{player.name}_{label}.log", decision_timeout=timeout)
+            running = launch(
+                runner, assignment, game_dir / f"{player.name}_{label}.log", decision_timeout=_BUILTIN_DECISION_SECONDS
+            )
         resources.callback(running.close)
         yield running

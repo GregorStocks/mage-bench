@@ -1,4 +1,4 @@
-"""Seat supervision, process isolation and the trusted external player configuration."""
+"""Seat supervision, process isolation and the external player configuration."""
 
 import json
 import os
@@ -12,15 +12,20 @@ from unittest.mock import Mock
 import psutil
 import pytest
 
-from magebench.orchestration.config import Config, ExternalPlayer, PilotPlayer
-from magebench.orchestration.game_processes import RunningPlayer, start_player
+from magebench.orchestration import docker_seat
+from magebench.orchestration.config import Config, ExternalPlayer, InferenceRoute, PilotPlayer
+from magebench.orchestration.game_processes import PythonRunner, RunningPlayer, start_player
 from magebench.orchestration.game_service import Seat, SeatStatus
+from tests.fixtures.seat_client import IMAGE
 
 SEAT = Seat("Alpha", "worker", "private-endpoint")
-PLAYER = ExternalPlayer("Alpha", ["test-cli", "argument with spaces"], "Win the game", ["pass_priority"], 10)
+PLAYER = ExternalPlayer(
+    "Alpha", ["test-cli", "argument with spaces"], "Win the game", ["pass_priority"], 10, IMAGE, None
+)
 
 
-def test_external_config_only_sends_match_fields_and_permissions_to_java(tmp_path, project_root):
+@pytest.mark.parametrize("route", [None, {"provider": "openrouter", "model": "test/model"}])
+def test_external_config_only_sends_match_fields_and_permissions_to_java(tmp_path, project_root, route):
     path = tmp_path / "game.json"
     deck = "tests/decks/filler_opponent.dck"
     path.write_text(
@@ -38,6 +43,8 @@ def test_external_config_only_sends_match_fields_and_permissions_to_java(tmp_pat
                         "deck": deck,
                         "command": PLAYER.command,
                         "objective": PLAYER.objective,
+                        "image": PLAYER.image,
+                        "inference": route,
                         "tools": PLAYER.tools,
                         "decisionTimeoutSeconds": 10,
                     },
@@ -48,7 +55,7 @@ def test_external_config_only_sends_match_fields_and_permissions_to_java(tmp_pat
     )
     config = Config(config_file=path)
     config.load_config()
-    assert config.agents == [replace(PLAYER, deck=deck)]
+    assert config.agents == [replace(PLAYER, deck=deck, inference=InferenceRoute.parse(route))]
     assert config.game_request(project_root, tmp_path)["players"][0] == {
         "name": "Alpha",
         "type": "agent",
@@ -74,6 +81,10 @@ def test_pilot_requires_tools_for_prefetch_and_context_refresh(tmp_path, project
 @pytest.mark.parametrize(
     "changes",
     [
+        {"image": "python:latest"},
+        {"image": "--privileged"},
+        {"image": "host/path@sha256:invalid"},
+        {"inference": {"provider": "openrouter"}},
         {"command": "shell"},
         {"command": []},
         {"command": [""]},
@@ -88,6 +99,38 @@ def test_pilot_requires_tools_for_prefetch_and_context_refresh(tmp_path, project
 def test_reject_malformed_player_before_launch(changes):
     with pytest.raises(ValueError, match="External player Alpha"):
         replace(PLAYER, **changes)
+
+
+@pytest.mark.parametrize("volume", [False, True])
+def test_remove_the_created_container_if_start_fails(tmp_path, monkeypatch, volume):
+    seat = replace(SEAT, endpoint="http://127.0.0.1:6789/mcp/host-only")
+    docker = Mock(side_effect=["ours", '[{"Type":"volume"}]' if volume else "[]", "ours"])
+    attach = Mock(side_effect=OSError("attach failed"))
+    monkeypatch.setattr(docker_seat, "_docker", docker)
+    monkeypatch.setattr(subprocess, "Popen", attach)
+    error, message = (ValueError, "volumes") if volume else (OSError, "attach failed")
+    with pytest.raises(error, match=message), start_player(PLAYER, seat, tmp_path, tmp_path):
+        pytest.fail("started")
+    create, inspect, remove = [call.args for call in docker.call_args_list]
+    env, *args = create
+    assert set(env) == {"HOME", "PATH", "DOCKER_CONFIG"}
+    assert not Path(env["HOME"]).exists()
+    assert args[0] == "create" and args[-2:] == PLAYER.command
+    assert seat.endpoint not in str(create)
+    assert inspect[-1] == "ours"
+    assert attach.call_count == (0 if volume else 1)
+    assert remove == (env, "rm", "--force", "--volumes", "ours")
+
+
+def test_terminal_log_is_private_and_bounded(tmp_path, monkeypatch):
+    monkeypatch.setattr(docker_seat, "_MAX_OUTPUT", 8)
+    source = tmp_path / "stdout"
+    source.write_bytes(b"too many bytes")
+    log = tmp_path / "player.log"
+    with pytest.raises(ValueError, match="terminal log limit"):
+        docker_seat._save_output(source.open("rb"), log)
+    assert log.stat().st_mode & 0o077 == 0
+    assert not log.read_bytes()
 
 
 def test_supervisor_charges_only_one_pending_decision_at_a_time(monkeypatch):
@@ -131,30 +174,29 @@ def test_exit_status_and_final_trace_deadline(monkeypatch):
         RunningPlayer(SEAT, process, 10).drain(0)
 
 
-def test_private_workspace_and_process_group_cleanup(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENROUTER_API_KEY", "private-key")
-    monkeypatch.setenv("OTHER_SEAT", "other-url")
+def test_builtin_process_group_cleanup(tmp_path, monkeypatch):
     code = """
-import json, os, subprocess, sys
-assert "OPENROUTER_API_KEY" not in os.environ and "OTHER_SEAT" not in os.environ
-assert os.path.samefile(os.getcwd(), os.environ["HOME"])
-assert os.environ["MAGEBENCH_SEAT_ENDPOINT"] == "private-endpoint"
+import subprocess, sys
 child = subprocess.Popen([sys.executable, "-c", "import signal; signal.pause()"])
-print(json.dumps([os.getcwd(),child.pid]),flush=True)
+print(child.pid, flush=True)
 """
-    with start_player(replace(PLAYER, command=[sys.executable, "-c", code]), SEAT, tmp_path, tmp_path) as runner:
+    prepare = PythonRunner.prepare
+
+    def script(runner, assignment):
+        return replace(prepare(runner, assignment), argv=[sys.executable, "-c", code])
+
+    monkeypatch.setattr(PythonRunner, "prepare", script)
+    player = PilotPlayer("Alpha", deck="test", model="offline", system_prompt="Win")
+    with start_player(player, SEAT, tmp_path, tmp_path) as runner:
         assert runner.process.wait(timeout=10) == 0
-        home, pid = json.loads((tmp_path / "Alpha_external.log").read_text())
-        assert Path(home).is_dir()
-        child = psutil.Process(pid)
-        assert os.getpgid(pid) == runner.process.pid
+        child = psutil.Process(int((tmp_path / "Alpha_pilot.log").read_text()))
+        assert os.getpgid(child.pid) == runner.process.pid
         assert SEAT.endpoint not in repr(runner)
         # An eliminated CLI exited first. Reap its helpers while the table remains active.
         monkeypatch.setattr(Seat, "status", lambda _seat: SeatStatus("finished"))
         runner.check()
         child.wait(timeout=5)
         monkeypatch.setattr(os, "killpg", Mock(side_effect=AssertionError("signalled a closed group")))
-    assert not Path(home).exists()
 
 
 def test_wrong_seat_fails_before_launch(tmp_path):

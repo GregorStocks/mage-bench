@@ -1,7 +1,6 @@
 """Native trace isolation, provider fields and long-lived seat identities."""
 
 import json
-import os
 from types import SimpleNamespace
 
 import pytest
@@ -26,9 +25,9 @@ def _record(**fields):
 
 
 def _capture(directory, *records):
-    with external_trace(directory, "Alice", "seat-credential") as fd:
+    with external_trace(directory, "Alice", ("seat-credential",)) as capture:
         for record in records:
-            os.write(fd, (json.dumps(record) + "\n").encode())
+            capture(json.dumps(record))
 
 
 def test_only_explicit_game_text_and_metrics_leave_the_adapter(tmp_path):

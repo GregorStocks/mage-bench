@@ -2,6 +2,7 @@
 
 import json
 import random
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -65,20 +66,48 @@ class ReplayPlayer:
     script: str | None = None  # Path to script JSON file, relative to project root
 
 
+@dataclass(frozen=True)
+class InferenceRoute:
+    """The only chat completion route a sandbox is allowed to use."""
+
+    provider: str
+    model: str
+
+    def __post_init__(self) -> None:
+        if self.provider not in SUPPORTED_LLM_PROVIDERS or not isinstance(self.model, str) or not self.model.strip():
+            raise ValueError("Expected a supported inference provider and a nonempty model")
+
+    @classmethod
+    def parse(cls, value: object) -> "InferenceRoute | None":
+        if value is None:
+            return None
+        if not isinstance(value, dict) or value.keys() != {"provider", "model"}:
+            raise ValueError("External inference must be null or contain only provider and model")
+        return cls(value["provider"], value["model"])
+
+
 @dataclass
 class ExternalPlayer:
-    """A trusted, non-interactive CLI that drives a single agent seat."""
+    """A non-interactive CLI inside a digest-pinned seat image."""
 
     name: str
     command: list[str]
     objective: str
     tools: list[str]
     decision_timeout_seconds: int
+    image: str
+    inference: InferenceRoute | None
     deck: str | None = None
     deck_name: str | None = None
     deck_strategy: str | None = None
 
     def __post_init__(self) -> None:
+        if self.inference is not None and not isinstance(self.inference, InferenceRoute):
+            raise ValueError(f"External player {self.name} requires a valid inference route or null")
+        if not isinstance(self.image, str) or not re.fullmatch(
+            r"[a-z0-9][a-z0-9._/:-]*@sha256:[0-9a-f]{64}", self.image
+        ):
+            raise ValueError(f"External player {self.name} requires a Docker image pinned by SHA-256 digest")
         for label, values in (("command", self.command), ("tools", self.tools)):
             if not isinstance(values, list) or not values or not all(isinstance(s, str) and s.strip() for s in values):
                 raise ValueError(f"External player {self.name} requires a nonempty {label} list of strings")
@@ -629,6 +658,8 @@ class Config:
                             objective=player["objective"],
                             tools=player["tools"],
                             decision_timeout_seconds=player["decisionTimeoutSeconds"],
+                            image=player["image"],
+                            inference=InferenceRoute.parse(player["inference"]),
                         )
                     )
                 elif player_type == "replay":
