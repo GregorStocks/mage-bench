@@ -7,7 +7,7 @@
  * In the browser this attaches to window.GameViewer.
  * In Node/Vitest it is importable as a module.
  */
-import { agentTraceHtml, indexDecisions, mergeLlmEvents } from "./agent-trace.js";
+import { agentTraceHtml, failedCombatText, indexDecisions, mergeLlmEvents } from "./agent-trace.js";
 
 (function (root) {
   "use strict";
@@ -78,6 +78,10 @@ import { agentTraceHtml, indexDecisions, mergeLlmEvents } from "./agent-trace.js
     function nameOf(id) {
       var c = choiceById[id];
       return c ? (c.name || c.description || id) : id;
+    }
+
+    if (decision.action_result?.error_code === "batch_failed") {
+      return failedCombatText(decision.action_result, nameOf);
     }
 
     function nameWithStats(id) {

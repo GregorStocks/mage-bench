@@ -4,6 +4,23 @@
 /** @typedef {import('./game-log-helpers').MergedLlmEvent} MergedLlmEvent */
 
 /**
+ * A failed batch may still advance combat with some declarations applied.
+ * @param {NonNullable<Decision["action_result"]>} result
+ * @param {(id: string) => string} nameOf
+ */
+export function failedCombatText(result, nameOf) {
+  const { declared, failed } = result;
+  if (!Array.isArray(declared) || !Array.isArray(failed) || !failed.length) {
+    throw new Error("batch_failed requires declared combatants and at least one failure");
+  }
+  const applied = declared.map(({ id, blocks }) => blocks == null
+    ? "Attack with " + nameOf(id)
+    : nameOf(id) + " blocks " + nameOf(blocks));
+  const rejected = failed.map(({ id, reason }) => "Rejected " + id + " (" + reason + ")");
+  return [...applied, ...rejected].join(" · ");
+}
+
+/**
  * A choose_action result can both answer one prompt and contain the next.
  * Its label belongs to the answer. Failed retries retain their raw tool display.
  * @param {LlmEvent[]} events

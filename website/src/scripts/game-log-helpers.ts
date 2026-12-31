@@ -2,6 +2,7 @@
 // and prerender-timeline.  Deduplicated here so changes stay in sync.
 
 import type { Decision, LlmEvent } from '../types/game-export';
+import { failedCombatText } from './agent-trace.js';
 
 export function escapeHtml(str: string): string {
   return str
@@ -116,6 +117,10 @@ export function chosenDisplayText(decision: Decision): string {
   function nameOf(id: string): string {
     const c = choiceById[id];
     return c ? ((c.name || c.description || id) as string) : id;
+  }
+
+  if (decision.action_result?.error_code === 'batch_failed') {
+    return failedCombatText(decision.action_result, nameOf);
   }
 
   function nameWithStats(id: string): string {

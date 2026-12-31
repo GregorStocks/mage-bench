@@ -69,6 +69,47 @@ describe("agent replay", () => {
     expect(Object.keys(retry)).toEqual(["2"]);
   });
 
+  it.each([
+    {
+      args: { attackers: "p4" },
+      declared: [],
+      failed: [{ id: "p4", reason: "not a valid attacker" }],
+      label: "Rejected p4 (not a valid attacker)",
+    },
+    {
+      args: { blockers: "p5:p12,p25:p59" },
+      declared: [{ id: "p25", blocks: "p59" }],
+      failed: [{ id: "p5", reason: "not a valid blocker" }],
+      label: "Muxus blocks Goblin Commando · Rejected p5 (not a valid blocker)",
+    },
+  ])("shows the combat result in both replay paths for $args", ({ args, declared, failed, label }) => {
+    const game = gameFixture();
+    const result = { success: false, error_code: "batch_failed", action_pending: true, declared, failed };
+    Object.assign(game.llm_events[3], { args, result: JSON.stringify(result) });
+    Object.assign(game.decisions[0], {
+      message: args.attackers ? "Select attackers" : "Select blockers",
+      chosen: null, chosen_args: args, action_result: result,
+      choices: [{ id: "p25", name: "Muxus" }],
+      pilot_context: { incoming_attackers: [{ id: "p59", name: "Goblin Commando" }] },
+    });
+    const prerendered = document.createElement("div");
+    prerendered.innerHTML = prerenderTimeline(game).entries.join("");
+    const dynamic = document.createElement("div");
+    const viewer = window.GameViewer.create(dynamic, game);
+    try {
+      // The tool result is delivered on the next board.
+      expect(dynamic.querySelector(".decision-action-text")).toBeNull();
+      viewer.goTo(1);
+      for (const root of [prerendered, dynamic]) {
+        expect(root.querySelector(".decision-action-text").textContent).toBe(label);
+        expect(root.querySelector(".llm-tool-raw-call").textContent).toContain(Object.values(args)[0]);
+        expect(JSON.parse(root.querySelector(".llm-tool-raw pre").textContent)).toEqual(result);
+      }
+    } finally {
+      viewer.destroy();
+    }
+  });
+
   it.each(["dynamic", "prerendered"])("shows the same decision trace in the %s viewer", (mode) => {
     const game = gameFixture();
     const root = document.createElement("div");
