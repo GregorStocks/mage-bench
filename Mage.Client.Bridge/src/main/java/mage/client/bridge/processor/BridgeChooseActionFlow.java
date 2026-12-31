@@ -413,7 +413,10 @@ public final class BridgeChooseActionFlow {
             partialResult.failed = new ArrayList<>(batchFailed);
             partialResult.error = batchFailedMessage();
             partialResult.error_code = "batch_failed";
-            partialResult.retryable = true;
+        }
+        // Confirmation consumes the original prompt. An interruption also needs its own response.
+        if (!partialResult.success) {
+            partialResult.retryable = false;
         }
         batchResultFinalized = true;
     }
