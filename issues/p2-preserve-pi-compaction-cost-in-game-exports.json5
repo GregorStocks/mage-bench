@@ -1,0 +1,17 @@
+{
+  "title": "Keep the Pi compaction charge in replay events",
+  "description": "PR #1624 review found that Pi's compaction usage reaches the native event and the cumulative player cost, but read_llm_events only carries cost_usd on llm_response events. \
+This understates the replay's running costs by the price of each context summary. \
+Exercise a billed compaction between responses through external_trace, export, typed serialization and replay. \
+The seven scripted requests in test_pi_compaction should contribute $0.007 including the $0.001 compaction.",
+  "status": "open",
+  "priority": 2,
+  "type": "task",
+  "labels": [
+    "harness",
+    "pi",
+    "logging",
+  ],
+  "created_at": "2026-12-31T09:40:00-08:00",
+  "updated_at": "2026-12-31T09:40:00-08:00",
+}
