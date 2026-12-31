@@ -390,7 +390,11 @@ def _run_scripted_opponent(bridge: BridgeSession, script: list[dict]) -> None:
     """Replay only the opponent's decisions. The scenario owns logs and concession."""
 
     async def call_tool(name: str, arguments: dict) -> ToolResult:
-        return bridge.execute_tool(name, arguments)
+        result = bridge.execute_tool(name, arguments)
+        data = result.data
+        if data.get("success") is False or "error" in data or "error_code" in data:
+            raise AssertionError(f"Scripted opponent {name}({arguments!r}) failed: {data!r}")
+        return result
 
     prompts = load_prompts(REPO_ROOT / "puppeteer" / "prompts.json")
     asyncio.run(execute_replay_script(call_tool, script, prompts["default"], skip_postscript=True))

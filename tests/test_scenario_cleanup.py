@@ -49,6 +49,25 @@ def test_script_exhaustion_requires_confirmed_concession(tmp_path: Path, monkeyp
     assert not (tmp_path / "Alice_golden_prompt.json").exists()
 
 
+@pytest.mark.parametrize(
+    "failure",
+    [{"success": False}, {"error": "Index 0 is out of range"}, {"error_code": "index_out_of_range"}],
+)
+def test_scripted_opponent_stops_at_rejected_call(failure: dict) -> None:
+    bridge = create_autospec(golden.BridgeSession, instance=True)
+    bridge.execute_tool.return_value = ToolResult("Rejected", failure)
+    with pytest.raises(AssertionError, match=r"Scripted opponent choose_action.*'choice': '0'") as exc:
+        golden._run_scripted_opponent(
+            bridge,
+            [
+                {"name": "choose_action", "arguments": {"choice": "0"}},
+                {"name": "choose_action", "arguments": {"choice": "yes"}},
+            ],
+        )
+    assert repr(failure) in str(exc.value)
+    bridge.execute_tool.assert_called_once_with("choose_action", {"choice": "0"})
+
+
 class Scenario:
     def __init__(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         self.game_dir = tmp_path / "game"
