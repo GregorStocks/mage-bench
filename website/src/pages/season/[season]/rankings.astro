@@ -53,7 +53,7 @@ const tournamentSize = tournament?.size ?? 0;
 
   {hasData ? (
     <p class="subtitle" id="subtitle">
-      Model ratings based on {seasonBenchmark.totalGames.toLocaleString()} rated games.
+      Model ratings based on {formats.combined.totalGames.toLocaleString()} rated games.
       Last updated: <time>{new Date(seasonBenchmark.generatedAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</time>.
     </p>
 
