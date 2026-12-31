@@ -1,38 +1,16 @@
 ---
 name: create-pr-local
-description: Repo-specific validation and PR instructions for mage-bench.
+description: Mage-bench repo gotchas for `/create-pr` (validation, golden review, lockfile cleanup). Do not use for full issue implementation (`solve-issue-local`).
 ---
 
-# Mage-Bench: Create PR Local Instructions
+# Create PR Local
 
-This file provides repo-specific instructions for the global `/create-pr` skill.
+Supplement to global `/create-pr`.
 
-## Pre-Validation (before step 5)
-
-If the diff changes prompt rendering, bridge responses, MCP tool output, replay behavior, or exported game data, search existing goldens for the affected behavior and regenerate every stale prompt/export now. Do not assume only newly added tests need updates, and do not wait for CI to remind you.
-
-## Validation Command
-
-```bash
-make check          # Full lint + typecheck + tests
-```
-
-- Keep temporary Markdown fragments outside the worktree. `make lint-md` scans ignored `tmp/**/*.md` files too, so an extracted section can fail link checks for headings in the full document.
-- Match CI's Java 21 when validating. A newer host default (such as Java 27)
-  can make PMD fail with `Unsupported class file major version`; set `JAVA_HOME`
-  and prepend its `bin` directory to `PATH` for `make check`.
-- If you need live progress or a concrete failing sub-target, prefer `make check VERBOSE=1` over launching a second blind `make check`.
-- The quiet wrapper (`scripts/checks/quiet_check.py`) can stay silent for minutes while long subchecks run. If it looks hung, inspect the process tree (e.g. `pstree -ap <quiet_check_pid>`) to see which subcheck is active before assuming it's stuck.
-- If `make check` fails in website-related targets with `npm ERR! EEXIST` symlink errors, or `verify-schema-types` claims `website/src/types/game-export.d.ts` is stale on an otherwise clean tree, check whether parallel `npm install` runs are racing inside the website targets before assuming the generated types actually need regeneration.
-
-## Dependency Upgrades
-
-For Maven build-cache upgrades, verify that `dependency:build-classpath` preserves
-`target/classes` after compilation, then run the golden integration suite. In
-1.3.0, standalone-goal caching stages away and loses compiled outputs; the shared
-`.mvn/jvm.config` disables that feature while lifecycle caching stays enabled.
-Keep this setting out of `.mvn/maven.config`, which worktree setup generates.
-
-## Post-Validation Cleanup
-
-Check `website/package-lock.json` before pushing. `make check` / website tooling can add incidental `"peer": true` lockfile churn even when you did not intentionally change website dependencies; drop unrelated lockfile noise so the PR stays scoped.
+- If prompt rendering, bridge responses, MCP tool output, replay behavior, or export data changed, regenerate affected goldens before validating and follow [golden-test/references/pr-review.md](../golden-test/references/pr-review.md) — put the verdict in the PR description on every push.
+- Match CI's **Java 21** (`JAVA_HOME` + `PATH`) — newer defaults break PMD.
+- `make lint-md` scans `**/*.md` including `tmp/**/*.md`, and the hook blocks `/tmp/`. Keep scratch extracts non-`.md` or delete them before `make check`.
+- Use `make check VERBOSE=1` for live output; default `quiet_check` stays silent during long subchecks.
+- `npm ERR! EEXIST` or bogus stale `game-export.d.ts` on a clean tree usually means concurrent `npm install` raced.
+- For Maven build-cache upgrades, keep standalone-goal caching disabled in shared `.mvn/jvm.config` (not generated `.mvn/maven.config`) and verify `dependency:build-classpath` preserves `target/classes`.
+- Revert incidental `"peer": true` churn in `website/package-lock.json` before pushing.

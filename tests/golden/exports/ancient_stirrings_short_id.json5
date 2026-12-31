@@ -3137,13 +3137,13 @@
       "args": {
         "until": "end_of_turn",
       },
-      "game_seq": 40,
+      "game_seq": 35,
       "mcp_seq": 3,
       "player": "Opponent",
       "result": {
         "action_pending": false,
         "game_over": true,
-        "game_seq": 40,
+        "game_seq": 35,
         "stop_reason": "game_over",
       },
       "seq": 3,
@@ -3152,7 +3152,7 @@
     },
     {
       "args": {},
-      "game_seq": 40,
+      "game_seq": 35,
       "mcp_seq": 12,
       "player": "TestPlayer",
       "result": {

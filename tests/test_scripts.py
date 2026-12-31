@@ -124,6 +124,44 @@ class TestWorktreeSetup:
         ):
             yield
 
+    def test_worktree_new_hook_runs_workspace_setup(self, project_root: Path) -> None:
+        hook = project_root / "scripts" / "worktree-setup.py"
+        assert hook.is_file()
+        assert os.access(hook, os.X_OK)
+        assert hook.samefile(worktree_setup.__file__)
+
+    def test_seeds_env_from_main_with_worktree_port(self, tmp_path: Path) -> None:
+        project_root = self._setup_project(tmp_path)
+        main_root = tmp_path / "main-worktree"
+        main_root.mkdir()
+        settings = '# Local settings\nOPENROUTER_API_KEY=example\n\nEXTRA="a=b"\n'
+        source = main_root / ".env"
+        original = "WEBSITE_PORT=4321\n" + settings
+        source.write_text(original)
+
+        with self._patches(project_root, tmp_path, tmp_path / "shared-images", main_worktree_root=main_root):
+            worktree_setup.main()
+
+        env = project_root / ".env"
+        assert env.read_text() == settings + "WEBSITE_PORT=4474\n"
+        assert env.stat().st_mode & 0o077 == 0
+        assert source.read_text() == original
+
+    def test_setup_preserves_local_env_on_rerun(self, tmp_path: Path) -> None:
+        project_root = self._setup_project(tmp_path)
+        main_root = tmp_path / "main-worktree"
+        main_root.mkdir()
+        (main_root / ".env").write_text("KEY=main\n")
+
+        with self._patches(project_root, tmp_path, tmp_path / "shared-images", main_worktree_root=main_root):
+            worktree_setup.main()
+            env = project_root / ".env"
+            env.write_text("KEY=local\nWEBSITE_PORT=4321\n")
+            worktree_setup.main()
+
+        assert env.read_text() == "KEY=local\nWEBSITE_PORT=4474\n"
+        assert (main_root / ".env").read_text() == "KEY=main\n"
+
     def test_links_only_desktop_client_images_and_creates_maven_config(self, tmp_path: Path) -> None:
         project_root = self._setup_project(tmp_path)
         shared_images = tmp_path / "shared-images"
