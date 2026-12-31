@@ -1,17 +1,18 @@
 ---
 name: golden-test
-description: Write or update low-noise golden prompt tests in tests/, including minimal decks, replay scripts, and golden regeneration.
+description: Write, regenerate, or review golden gameplay tests, including replay assertions, MCP results from both seats, and large fixture diffs on GitHub.
 ---
 
 # Golden Test Workflow
 
-Use this when adding a new gameplay golden or tightening an existing one.
+Use this when adding or changing a gameplay golden. For a PR that changes
+fixtures, follow [Reviewing goldens on GitHub](references/pr-review.md).
 
 Read only what you need:
 
 - `doc/golden-prompts.md` for the full model
 - `tests/golden_helpers.py` for deck constants and `run_golden_scenario`
-- One or two nearby examples such as `test_golden_bolt_on_stack.py`, `test_golden_clone_copies_memnite.py`, or `test_golden_dark_depths_combo.py`
+- `tests/test_golden_bolt_on_stack.py` for ordered targets or `tests/test_golden_mana_drain_fact_or_fiction.py` for state before and after a cast
 
 ## Goal
 
@@ -64,11 +65,16 @@ For trace changes, run `make test-golden K=seat_runtime` and check the **Agent t
 
 ## Script Design
 
+Decide what observation would prove the scenario worked before writing the
+script. A replay can reach the end with a rejected choice, or succeed on
+every call and stop in the wrong phase.
+
 Use the standard mulligan preamble:
 
 ```python
 {"name": "pass_priority", "arguments": {}},
 {"name": "choose_action", "arguments": {"choice": "0"}},
+{"name": "assert_action", "arguments": {"action_type": "GAME_ASK", "message_contains": "Mulligan"}},
 {"name": "choose_action", "arguments": {"choice": "no"}},
 ```
 
@@ -77,6 +83,12 @@ that result with an `assert_action` step before playing a land or capturing
 the state. A further `pass_priority` can skip the decision you want. The
 pilot consumes the initial pass during prefetch and runs assertions against
 the preceding result without sending a tool call.
+
+Use `assert_action` on either seat when the previous result has a pending
+decision. Distinguish selection from confirmation with `response_type`.
+For example, check `blockers_by_attacker` before confirming the assigned
+blockers in `tests/test_golden_multi_amount_combat.py`. Choosing index 0
+again can fail even though combat ends with the expected board.
 
 Prefer `choice="pN"` for stable card/permanent selection when you know the ID.
 
@@ -107,11 +119,10 @@ Touch the minimum set of files:
 
 Mark gameplay goldens with `@golden_test("<name>")` from
 `tests.golden_test_identities`. The decorator supplies the pytest marker,
-player names and per-case directory name. The case ID must be unique and stable.
+player names and default per-case directory name. Check for an explicit
+`game_dir` when locating raw logs. The case ID must be unique and stable.
 Request the `play_golden` fixture and call it with `deck_a`, `deck_b`, `script_a`
-and optionally `script_b`. Use `check_export` to assert the intended game
-state before regeneration writes any fixtures. Its argument is the real
-`BuiltGameExport` with the original player names and sequence numbers.
+and optionally `script_b`.
 The result of `play_golden` includes the prompt, game and log directory.
 For a test of the benchmark runner itself, use the shared `game_service`
 fixture and pass it to `run_orchestrator`. The fixture reserves one table per
@@ -120,6 +131,25 @@ xdist worker. Keep the game directory under `tmp_path` and set
 See `tests/test_golden_benchmark.py` for a replay against a sleepwalker.
 
 Give helper unit tests a name outside the `test_golden_*.py` pattern.
+
+## Assertions Before Regeneration
+
+For new or edited gameplay scenarios, pass a hand-written `check_export`
+to `play_golden`. It receives a `BuiltGameExport` with original names and
+sequences before comparison or fixture writes. Assertions after
+`play_golden` returns run too late to protect regeneration.
+
+- Check both seats with `assert all(p.tool_calls_failed == 0 for p in game.players)`.
+  The callback is optional in the harness. A passing replay alone gives no
+  such guarantee. For an intentional rejection, assert the precise calls,
+  errors and counts, as in `tests/test_golden_seat_runtime.py`.
+- Anchor the expected outcome to the relevant tool result's `game_seq` or
+  the decision's `snapshot_index`. Check what matters for that scenario,
+  such as priority and phase after a yield, the ordered stack and targets,
+  or mana spent across a cast. Cleanup can concede after the capture.
+- When repairing a broken scenario, verify that the new check rejects the
+  old behavior and accepts the corrected replay. Keep literal IDs and
+  sequence numbers in the fixtures.
 
 ## Regeneration And Validation
 
@@ -164,11 +194,10 @@ For focused iteration:
 make regen-golden K=<name>
 ```
 
-Then inspect the generated prompt/export and confirm:
-
-- The intended board or stack state is present
-- There are no `invalid_choice` or similar tool errors
-- The script did not take irrelevant actions after the scenario was already established
+Inspect the changed prompts, exports and blunder decisions. Check for
+unintended actions after the scenario was established. For broad updates,
+compare every affected game using the [review guide](references/pr-review.md)
+even if the fixture diff is too large for GitHub to display.
 
 After the targeted goldens are right, run:
 

@@ -36,6 +36,7 @@ If you run targeted Ruff fixes or formatting on "changed files only", remember t
 - To inspect a stalled golden, use the printed `uv run mage-watch` command from the suite's `service.log`. The replay log can skip a change of decision maker when the board stays the same. A player tool can advance priority, so inspect the observer snapshot instead. Keep both `service.json` and `watch.json` out of test artifacts.
 
 - If your code changes prompt rendering, bridge responses, MCP tool output, replay behavior, or exported game data, proactively search existing goldens for the affected prompt fragment or behavior and regenerate every impacted golden before moving on.
+- For replay changes, use the [golden-test assertions](../golden-test/SKILL.md#assertions-before-regeneration) before regenerating. When `tests/golden/` changes, follow [Reviewing goldens on GitHub](../golden-test/references/pr-review.md) and include the verdict in each PR description.
 - If you move a canonical file or schema path, search `conftest.py` and shared test fixtures for hardcoded repo paths before relying on the full test suite.
 - If you move Python package roots, also search tests for hardcoded monkeypatch/import targets like `patch("old.module.symbol")`; they do not show up in import grep but will fail at runtime once the old module disappears.
 - If you move Python tests across roots (for example out of `puppeteer/` into top-level `tests/`), also update repo plumbing that discovers or consumes them: `Makefile` lint/test targets, `src/magebench/cli/checks/quiet_check.py` triggers, pytest config location, and any website/utilities that read golden assets by path. The file move alone is not enough to keep `make check` green.
@@ -52,7 +53,5 @@ If MCP tools, pilot logic, or priority semantics change enough to make game resu
 - [ ] Run `make check` (lint, typecheck, tests)
 - [ ] Delete the issue file and include deletion in the commit
 - [ ] Run `/simplify` to review changed code
-- [ ] Push final changes: `git push origin HEAD`
-- [ ] Finalize PR: `issue-finalize-pr --title "..." --body "..."`
-- [ ] Watch CI: `issue-watch-pr`
+- [ ] Run `submit-pr` with the claimed issue filename. Include any golden review findings in the PR body.
 ```
