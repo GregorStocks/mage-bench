@@ -1,0 +1,23 @@
+{
+  "title": "Make oversized game replays playable after the JSON5 migration",
+  "description": "Open https://mage-bench.com/games/game_20260225_174042_g2/ in Chromium. \
+The page loads the timeline but the board stays empty and shows Failed to fetch. \
+GameReplayView.astro omits #game-data and #running-costs when the stripped replay exceeds 15 million characters. \
+This is the only archived game without inline data in the December 31 build. \
+GameViewer.fetchGameData requests /games/game_20260225_174042_g2.json and then .json.gz. \
+Both returned HTML with status 200 on production, while the source is .json5.gz. \
+A large exhibition or golden test would also have a different source path from its replay URL. \
+Consider emitting the normalized, stripped JSON and running costs as a separate build asset for oversized games and passing its URL in the replay config. \
+Use one explicit source per page and keep each file within the Pages size limit. \
+Verify the historical game in a browser, including the final board, running costs and deep links. \
+Add a regression test for the non-inline path.",
+  "status": "open",
+  "priority": 2,
+  "type": "task",
+  "labels": [
+    "website",
+    "spectator",
+  ],
+  "created_at": "2026-12-31T09:18:14-08:00",
+  "updated_at": "2026-12-31T09:18:14-08:00",
+}
