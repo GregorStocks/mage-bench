@@ -49,13 +49,30 @@ def test_config_requires_explicit_match_rules(tmp_path, rule, missing):
         Config(config_file=path).load_config()
 
 
+@pytest.mark.parametrize(
+    "settings", [{}, {"ai": None}, {"ai": ""}, {"ai": "HUMAN"}, {"ai": "COMPUTER_DRAFT_BOT"}, {"ai": []}]
+)
+def test_cpu_requires_a_supported_xmage_engine(tmp_path, settings):
+    path = tmp_path / "bots.json"
+    path.write_text(json.dumps({**UNTIMED_MATCH, "players": [{"type": "cpu", **settings}]}))
+    with pytest.raises(ValueError, match="COMPUTER_MAD or COMPUTER_MONTE_CARLO"):
+        Config(config_file=path).load_config()
+
+
+def test_agent_cannot_select_an_xmage_engine(tmp_path):
+    path = tmp_path / "agent.json"
+    path.write_text(json.dumps({**UNTIMED_MATCH, "players": [{"type": "pilot", "ai": "COMPUTER_MAD"}]}))
+    with pytest.raises(ValueError, match="Only CPU"):
+        Config(config_file=path).load_config()
+
+
 def test_config_load_players_from_json():
     config_data = {
         "matchBufferTime": "NONE",
         "customStartLife": 0,
         "players": [
             {"type": "sleepwalker", "name": "spud"},
-            {"type": "cpu", "name": "skynet"},
+            {"type": "cpu", "name": "skynet", "ai": "COMPUTER_MONTE_CARLO"},
             {
                 "type": "pilot",
                 "name": "ace",
@@ -102,6 +119,7 @@ def test_config_load_players_from_json():
         assert config.sleepwalker_players[0].name == "spud"
         assert len(config.cpu_players) == 1
         assert isinstance(config.cpu_players[0], CpuPlayer)
+        assert config.cpu_players[0].ai == "COMPUTER_MONTE_CARLO"
         assert len(config.pilot_players) == 1
         assert isinstance(config.pilot_players[0], PilotPlayer)
         assert config.pilot_players[0].model == "test/model"
@@ -176,12 +194,12 @@ def test_game_request_keeps_secrets_and_pilot_options_out_of_game_service(tmp_pa
         pilot_players=[
             PilotPlayer("Alpha", deck="alpha.dck", max_interactions_per_turn=13, system_prompt="hidden pilot persona")
         ],
-        cpu_players=[CpuPlayer("Beta", deck="beta.dck")],
+        cpu_players=[CpuPlayer("Beta", ai="COMPUTER_MONTE_CARLO", deck="beta.dck")],
     )
     request = config.game_request(tmp_path, tmp_path / "game")
     assert request["players"] == [
         {"type": "pilot", "name": "Alpha", "deck": str(tmp_path / "alpha.dck"), "maxInteractionsPerTurn": 13},
-        {"type": "cpu", "name": "Beta", "deck": str(tmp_path / "beta.dck")},
+        {"type": "cpu", "name": "Beta", "ai": "COMPUTER_MONTE_CARLO", "deck": str(tmp_path / "beta.dck")},
     ]
     assert request["gameDir"] == str(tmp_path / "game")
     assert request["matchTimeLimit"] == "MIN__60"
@@ -211,7 +229,7 @@ def test_config_default_player_name():
         **UNTIMED_MATCH,
         "players": [
             {"type": "sleepwalker"},
-            {"type": "cpu"},
+            {"type": "cpu", "ai": "COMPUTER_MAD"},
         ],
     }
 
@@ -880,7 +898,7 @@ def test_resolve_random_decks_legacy_format():
         )
 
         config = Config(deck_type="Constructed - Legacy")
-        config.cpu_players = [CpuPlayer(name="cpu1", deck="random")]
+        config.cpu_players = [CpuPlayer(name="cpu1", ai="COMPUTER_MAD", deck="random")]
         config.resolve_random_decks(root)
 
         assert config.cpu_players[0].deck is not None
@@ -895,7 +913,7 @@ def test_resolve_random_decks_modern_format():
         _make_deck_registry(root, "modern", {"Burn": ["4 [M21:1] Lightning Bolt"]})
 
         config = Config(deck_type="Constructed - Modern")
-        config.cpu_players = [CpuPlayer(name="cpu1", deck="random")]
+        config.cpu_players = [CpuPlayer(name="cpu1", ai="COMPUTER_MAD", deck="random")]
         config.resolve_random_decks(root)
 
         assert config.cpu_players[0].deck.endswith(".dck")
@@ -909,7 +927,7 @@ def test_resolve_random_decks_commander_format():
         _make_deck_registry(root, "commander", {"Precon": ["1 [CMD:1] Sol Ring"]})
 
         config = Config(deck_type="Variant Magic - Commander")
-        config.cpu_players = [CpuPlayer(name="cpu1", deck="random")]
+        config.cpu_players = [CpuPlayer(name="cpu1", ai="COMPUTER_MAD", deck="random")]
         config.resolve_random_decks(root)
 
         assert config.cpu_players[0].deck.endswith(".dck")
@@ -932,8 +950,8 @@ def test_resolve_random_decks_no_duplicate_decks():
 
         config = Config(deck_type="Constructed - Legacy")
         config.cpu_players = [
-            CpuPlayer(name="cpu1", deck="random"),
-            CpuPlayer(name="cpu2", deck="random"),
+            CpuPlayer(name="cpu1", ai="COMPUTER_MAD", deck="random"),
+            CpuPlayer(name="cpu2", ai="COMPUTER_MONTE_CARLO", deck="random"),
         ]
         config.resolve_random_decks(root)
 

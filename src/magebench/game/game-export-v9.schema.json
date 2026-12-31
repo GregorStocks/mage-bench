@@ -230,8 +230,26 @@
         "required": ["model"]
       },
       "else": {
-        "if": { "properties": { "type": { "const": "external" } } },
-        "then": { "required": ["harness"] }
+        "if": { "properties": { "type": { "enum": ["external", "cpu"] } } },
+        "then": {
+          "required": ["harness"],
+          "if": { "properties": { "type": { "const": "cpu" } } },
+          "then": {
+            "properties": {
+              "harness": {
+                "properties": { "name": { "enum": ["xmage-mad", "xmage-monte-carlo"] } },
+                "maxProperties": 2
+              },
+              "model": false,
+              "reasoning_effort": false,
+              "total_cost_usd": false,
+              "tools": false,
+              "tool_calls_ok": { "const": 0 },
+              "tool_calls_failed": { "const": 0 },
+              "thinking_time_secs": { "const": 0 }
+            }
+          }
+        }
       },
       "dependencies": {
         "harness": {

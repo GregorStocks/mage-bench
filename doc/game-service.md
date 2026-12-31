@@ -6,7 +6,7 @@ The service needs Java 21. It runs without Python, a display or Xvfb.
 
 ## Run a benchmark
 
-From the checkout root, use `make run` for a free two-CPU Jumpstart duel.
+From the checkout root, use `make run` for a free Jumpstart duel between XMage MAD and Monte Carlo.
 The Python runner builds the packaged service, starts it once and shuts it down after the last game.
 To use a jar you have already built with `make build-game-service`, pass `ARGS=--skip-compile`.
 
@@ -323,11 +323,11 @@ jq -n --arg dir "$run/cpu" --arg decks "$PWD/tests/decks" '{
     skipInitShuffling: true,
     matchTimeLimit: "NONE",
     matchBufferTime: "NONE",
-    customStartLife: 0,
+    customStartLife: 3,
     timeoutSeconds: 120,
     players: [
-        {name: "Alpha", type: "cpu", deck: ($decks + "/two_savannah_lions.dck")},
-        {name: "Bravo", type: "cpu", deck: ($decks + "/filler_opponent.dck")}
+        {name: "Alpha", type: "cpu", ai: "COMPUTER_MAD", deck: ($decks + "/two_savannah_lions.dck")},
+        {name: "Bravo", type: "cpu", ai: "COMPUTER_MONTE_CARLO", deck: ($decks + "/filler_opponent.dck")}
     ]
 }' > "$run/request.json"
 control POST /games --data-binary "@$run/request.json" > "$run/created.json"
@@ -352,7 +352,9 @@ A restricted pilot needs `pass_priority` for its opening prompt and `get_game_st
 The wall-clock deadline covers setup and play. Cleanup can take additional time.
 
 Use `cpu` for a server AI or `agent` for a bridge. They can share a table.
-CPU players use XMage's standard `COMPUTER_MAD` AI unless you select another installed AI with `ai`.
+Every CPU seat requires an explicit `ai` of `COMPUTER_MAD` or `COMPUTER_MONTE_CARLO`.
+The server reports each CPU's concrete Java class in the `game_start` event.
+The benchmark checks it against the requested engine. CPU seats need no credentials or MCP endpoints.
 The existing harness seat types `bot`, `bridge`, `pilot`, `sleepwalker` and `replay` also work.
 
 ## Drive an agent

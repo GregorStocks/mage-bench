@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from xml.etree import ElementTree
 
 from magebench.common.log import get_logger
-from magebench.game.competitors import Harness, Inference
+from magebench.game.competitors import CPU_ENGINES, Harness, Inference
 from magebench.game.game_export_types import json_default
 from magebench.game.game_log import read_decklist
 from magebench.game.harness_epoch import HARNESS_EPOCH
@@ -70,7 +70,7 @@ def _seat_harness(player: PilotPlayer | ExternalPlayer | CpuPlayer, project_root
     if isinstance(player, CpuPlayer):
         version = ElementTree.parse(project_root / "pom.xml").findtext("{*}version")
         assert version, "Missing XMage version"
-        return Harness(name="xmage-mad", version=version)
+        return Harness(name=CPU_ENGINES[player.ai].harness_name, version=version)
     if isinstance(player, PilotPlayer):
         assert player.system_prompt, f"Pilot {player.name} has no system prompt"
         return replace(
@@ -103,6 +103,8 @@ def write_game_meta(game_dir: Path, config: Config, project_root: Path) -> None:
             entry["deck_strategy"] = player.deck_strategy
         if isinstance(player, (PilotPlayer, ExternalPlayer, CpuPlayer)):
             entry["harness"] = _seat_harness(player, project_root)
+        if isinstance(player, CpuPlayer):
+            entry["ai"] = player.ai
         if isinstance(player, ExternalPlayer):
             entry["tools"] = player.tools
             if player.inference is not None:

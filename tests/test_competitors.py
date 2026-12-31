@@ -47,12 +47,13 @@ def test_mixed_seat_metadata_matches_the_exhibition(tmp_path, project_root, monk
     path = write_matchup(tmp_path, IMAGE)
     config = Config(config_file=path)
     config.load_config()
-    config.cpu_players.append(CpuPlayer("Bot"))
+    config.cpu_players.append(CpuPlayer("Bot", ai="COMPUTER_MAD"))
     write_game_meta(tmp_path, config, project_root)
     raw = (tmp_path / "game_meta.json").read_text()
     assert "never-publish-me" not in raw + path.read_text()
     assert all(item not in raw for item in (IMAGE, "/opt/pi/player.mjs", '"command"', '"objective"'))
     pilot, pi, cpu = json.loads(raw)["players"]
+    assert cpu["ai"] == "COMPUTER_MAD"
     assert cpu["harness"] == {"name": "xmage-mad", "version": "1.4.64"}
     assert cpu.keys().isdisjoint(("model", "reasoning_effort", "inference"))
     game = load_raw_game_export(EXHIBITION)
@@ -133,6 +134,22 @@ def test_no_partial_external_identity(missing):
     del raw["players"][1][missing]
     with pytest.raises(AssertionError):
         require_game_export(raw)
+
+
+def test_reject_agent_trace_attributed_to_a_cpu():
+    game = load_raw_game_export(EXHIBITION)
+    harness = Harness(name="xmage-mad", version="1.4.64")
+    game["players"][0] = {
+        "name": game["players"][0]["name"],
+        "type": "cpu",
+        "harness": game_export_to_jsonable(harness),
+        "competitor_key": competitor_key(harness, None, None, None),
+        "tool_calls_ok": 0,
+        "tool_calls_failed": 0,
+        "thinking_time_secs": 0,
+    }
+    with pytest.raises(AssertionError, match="cannot have LLM events"):
+        require_game_export(game)
 
 
 def test_reject_key_for_different_effort():

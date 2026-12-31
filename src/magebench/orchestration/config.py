@@ -8,7 +8,7 @@ from pathlib import Path
 
 from magebench.common.llm_cost import DEFAULT_LLM_PROVIDER, SUPPORTED_LLM_PROVIDERS, pinned_openrouter_route
 from magebench.common.log import get_logger
-from magebench.game.competitors import Harness
+from magebench.game.competitors import CPU_ENGINES, Harness
 from magebench.game.jumpstart import create_random_jumpstart_deck
 from magebench.leaderboard.matchmaker import get_active_presets, get_round_robin_matchup, pick_round_robin_format
 
@@ -147,12 +147,17 @@ class ExternalPlayer:
 
 @dataclass
 class CpuPlayer:
-    """XMage built-in COMPUTER_MAD AI."""
+    """An explicit server-side XMage engine, with no agent process."""
 
     name: str
+    ai: str
     deck: str | None = None  # Path to .dck file, relative to project root
     deck_name: str | None = None
     deck_strategy: str | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.ai, str) or self.ai not in CPU_ENGINES:
+            raise ValueError(f"Invalid AI for {self.name}: {self.ai!r}. Expected {' or '.join(CPU_ENGINES)}")
 
 
 # Union type for all player types
@@ -667,6 +672,8 @@ class Config:
 
                 if "billing" in player or "billingMode" in player:
                     raise ValueError("The current runners use API billing only")
+                if player_type != "cpu" and "ai" in player:
+                    raise ValueError("Only CPU players can select an ai")
                 if player_type != "external" and "harness" in player:
                     raise ValueError("Only external players can select a different harness")
                 if player_type == "sleepwalker":
@@ -717,7 +724,9 @@ class Config:
                 elif player_type == "replay":
                     self.replay_players.append(ReplayPlayer(name=name, deck=deck, script=player.get("script")))
                 elif player_type == "cpu":
-                    self.cpu_players.append(CpuPlayer(name=name, deck=deck))
+                    if "ai" not in player:
+                        raise ValueError(f"CPU player {name} requires ai ({' or '.join(CPU_ENGINES)})")
+                    self.cpu_players.append(CpuPlayer(name=name, ai=player["ai"], deck=deck))
                 else:
                     raise AssertionError(f"Unknown player type {player_type!r}")
 
@@ -803,6 +812,8 @@ class Config:
                 "name": player.name,
                 "deck": str((project_root / player.deck).resolve(strict=True)),
             }
+            if isinstance(player, CpuPlayer):
+                seat["ai"] = player.ai
             if isinstance(player, PilotPlayer) and player.max_interactions_per_turn is not None:
                 seat["maxInteractionsPerTurn"] = player.max_interactions_per_turn
             if isinstance(player, (PilotPlayer, ExternalPlayer)) and player.tools is not None:

@@ -29,8 +29,10 @@ class LiveGameTest {
                 "deckType", "Constructed - Legacy", "skipInitShuffling", true,
                 "matchTimeLimit", "NONE", "matchBufferTime", "NONE", "customStartLife", 0,
                 "choosingPlayer", "Alpha", "timeoutSeconds", 60, "players", List.of(
-                        Map.of("name", "Alpha", "type", "cpu", "deck", deck.toString()),
-                        Map.of("name", "Bravo", "type", "cpu", "deck", deck.toString())))).getAsJsonObject();
+                        Map.of("name", "Alpha", "type", "cpu", "ai", "COMPUTER_MAD",
+                                "deck", deck.toString()),
+                        Map.of("name", "Bravo", "type", "cpu", "ai", "COMPUTER_MONTE_CARLO",
+                                "deck", deck.toString())))).getAsJsonObject();
     }
 
     private static CompletableFuture<JsonObject> reply(String key) {
@@ -53,12 +55,32 @@ class LiveGameTest {
     }
 
     @Test
+    void requiresAnExplicitSupportedEngineForEachCpuOnly() throws IOException {
+        var body = request();
+        var players = GameRequest.parse(body, 0).match().getPlayers();
+        assertThat(players.getFirst().getPlayerType().name()).isEqualTo("COMPUTER_MAD");
+        assertThat(players.getLast().getPlayerType().name()).isEqualTo("COMPUTER_MONTE_CARLO");
+        var seat = body.getAsJsonArray("players").get(0).getAsJsonObject();
+        seat.remove("ai");
+        assertThatThrownBy(() -> GameRequest.parse(body, 0)).hasMessageContaining("Invalid AI for Alpha");
+        for (var invalid : List.of("", "HUMAN", "other")) {
+            seat.addProperty("ai", invalid);
+            assertThatThrownBy(() -> GameRequest.parse(body, 0))
+                    .hasMessageContaining("COMPUTER_MAD or COMPUTER_MONTE_CARLO");
+        }
+        seat.addProperty("type", "agent");
+        seat.addProperty("ai", "COMPUTER_MAD");
+        assertThatThrownBy(() -> GameRequest.parse(body, 1)).hasMessageContaining("Invalid AI for Alpha");
+    }
+
+    @Test
     void toolRestrictionsMustBeValidBeforeJoiningATable() throws IOException {
         var body = request();
         var player = body.getAsJsonArray("players").get(0).getAsJsonObject();
         player.add("tools", new Gson().toJsonTree(List.of("pass_priority")));
         assertThatThrownBy(() -> GameRequest.parse(body, 1)).hasMessageContaining("Invalid game tools");
         player.addProperty("type", "agent");
+        player.remove("ai");
         for (var invalid : List.of(List.of(), List.of("join_table"), List.of("concede", "concede"))) {
             player.add("tools", new Gson().toJsonTree(invalid));
             assertThatThrownBy(() -> GameRequest.parse(body, 1)).hasMessageContaining("Invalid game tools");
@@ -75,6 +97,7 @@ class LiveGameTest {
         body.addProperty("customStartLife", 8);
         var seat = body.getAsJsonArray("players").get(0).getAsJsonObject();
         seat.addProperty("type", "pilot");
+        seat.remove("ai");
         seat.addProperty("maxInteractionsPerTurn", 12);
         var match = GameRequest.parse(body, 1);
         assertThat(match.tableOptions(10)).containsEntry("matchTimeLimit", "MIN__60")

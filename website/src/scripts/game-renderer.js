@@ -990,11 +990,16 @@
       nameEl.textContent = player.name || "?";
       header.appendChild(nameEl);
 
-      // Model + cost badges
-      if (meta.model || meta.totalCostUsd != null) {
+      // Engine or model badges
+      if (meta.cpu || meta.model || meta.totalCostUsd != null) {
         var badgeRow = document.createElement("div");
         badgeRow.className = "player-badges";
-        if (meta.model) {
+        if (meta.cpu) {
+          var cpuBadge = document.createElement("span");
+          cpuBadge.className = "player-cpu";
+          cpuBadge.textContent = meta.cpu + " · " + meta.version;
+          badgeRow.appendChild(cpuBadge);
+        } else if (meta.model) {
           var modelBadge = document.createElement("span");
           modelBadge.className = "player-model";
           // Strip provider prefix (e.g. "google/gemini-2.5-flash" -> "gemini-2.5-flash")

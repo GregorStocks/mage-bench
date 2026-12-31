@@ -19,7 +19,7 @@ import java.util.Locale;
  * Configuration for AI puppeteer games, allowing specification of player types.
  *
  * Player types:
- * - "cpu" or "bot": Computer player (uses AI field, defaults to COMPUTER_MAD)
+ * - "cpu" or "bot": Computer player (requires an explicit ai field)
  * - "sleepwalker": Headless client with MCP control (creates HUMAN slot)
  * - "pilot": LLM-powered strategic game player with MCP control (creates HUMAN slot)
  * - "replay": Headless client with scripted MCP tool calls for golden tests (creates HUMAN slot)
@@ -29,8 +29,8 @@ import java.util.Locale;
  * {
  *   "players": [
  *     {"type": "sleepwalker", "name": "Sleepy"},
- *     {"type": "cpu", "name": "Mad AI 1"},
- *     {"type": "cpu", "name": "Mad AI 2"}
+ *     {"type": "cpu", "name": "Mad AI 1", "ai": "COMPUTER_MAD"},
+ *     {"type": "cpu", "name": "Monte Carlo", "ai": "COMPUTER_MONTE_CARLO"}
  *   ]
  * }
  */
@@ -142,16 +142,14 @@ public class AiPuppeteerConfig {
                 throw new IllegalArgumentException("Unknown player type: \"" + type + "\". " +
                         "Valid types: cpu, bot, sleepwalker, pilot, replay, bridge");
             }
-            // Bot/CPU player
-            if (ai == null || ai.isEmpty()) {
+            if (PlayerType.COMPUTER_MAD.name().equals(ai)) {
                 return PlayerType.COMPUTER_MAD;
             }
-            try {
-                return PlayerType.valueOf(ai);
-            } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException("Unknown AI type: \"" + ai + "\". " +
-                        "Valid types: COMPUTER_MAD, COMPUTER_MONTE_CARLO");
+            if (PlayerType.COMPUTER_MONTE_CARLO.name().equals(ai)) {
+                return PlayerType.COMPUTER_MONTE_CARLO;
             }
+            throw new IllegalArgumentException("Invalid AI for " + name + ": " + ai
+                    + ". Expected COMPUTER_MAD or COMPUTER_MONTE_CARLO");
         }
     }
 

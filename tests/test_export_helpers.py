@@ -539,13 +539,33 @@ def test_explicit_draw_preserves_historical_link_and_has_no_first_place(tmp_path
         "deck_type": "Limited",
         "harness_epoch": 9,
         "players": [
-            {"name": "Alice", "type": "cpu", "deck_name": "Cats"},
-            {"name": "Bob", "type": "cpu", "deck_name": "Dogs"},
+            {
+                "name": "Alice",
+                "type": "cpu",
+                "ai": "COMPUTER_MAD",
+                "harness": {"name": "xmage-mad", "version": "1.4.64"},
+                "deck_name": "Cats",
+            },
+            {
+                "name": "Bob",
+                "type": "cpu",
+                "ai": "COMPUTER_MONTE_CARLO",
+                "harness": {"name": "xmage-monte-carlo", "version": "1.4.64"},
+                "deck_name": "Dogs",
+            },
         ],
         "youtube_url": "https://youtu.be/old-video",
     }
     (game / "game_meta.json").write_text(json.dumps(meta))
     events = [
+        {
+            "type": "game_start",
+            "seq": 0,
+            "players": [
+                {"name": "Alice", "ai_class": "mage.player.ai.ComputerPlayerControllableProxy"},
+                {"name": "Bob", "ai_class": "mage.player.ai.ComputerPlayerMCTS"},
+            ],
+        },
         {"type": "game_action", "message": "Bob has lost the game", "seq": 1},
         {"type": "game_action", "message": "Alice has won the game", "seq": 2},
         {"type": "game_end", "seq": 3, "winner": None},

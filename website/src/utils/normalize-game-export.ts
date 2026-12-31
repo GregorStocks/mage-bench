@@ -25,7 +25,7 @@ export function normalizeGameExport(data: unknown): GameExportV9 {
   invariant(version === CURRENT_VERSION, `unsupported game export version ${String(version)}`);
   for (const value of arrayValue(raw.players, 'players')) {
     const player = objectValue(value, 'player');
-    if (player.type === 'external' || 'harness' in player || 'inference' in player || 'competitor_key' in player) {
+    if (player.type === 'cpu' || player.type === 'external' || 'harness' in player || 'inference' in player || 'competitor_key' in player) {
       const harness = objectValue(player.harness, 'player.harness');
       invariant(typeof harness.name === 'string' && typeof harness.version === 'string', 'invalid harness');
       invariant(
@@ -33,6 +33,9 @@ export function normalizeGameExport(data: unknown): GameExportV9 {
           && player.competitor_key.startsWith(`${harness.name}@${harness.version}:`),
         'invalid competitor_key',
       );
+      if (player.type === 'cpu') {
+        invariant(!('model' in player || 'total_cost_usd' in player || 'tools' in player), 'invalid CPU usage');
+      }
       if ('model' in player) {
         const route = objectValue(player.inference, 'player.inference');
         invariant(typeof route.provider === 'string', 'missing inference provider');

@@ -131,6 +131,10 @@ public class MCTSNode {
     }
 
     public int simulate(UUID playerId) {
+        // Expansion may already have dealt lethal damage. A finished game has no active player to resume.
+        if (isTerminal()) {
+            return isWinner(playerId) ? 1 : -1;
+        }
 //        long startTime = System.nanoTime();
         Game sim = createSimulation(game, playerId);
         sim.resume();

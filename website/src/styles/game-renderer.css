@@ -138,7 +138,8 @@
   flex-wrap: wrap;
 }
 
-.player-model {
+.player-model,
+.player-cpu {
   font-size: 0.75rem;
   color: #888;
   font-family: var(--font-mono, monospace);
