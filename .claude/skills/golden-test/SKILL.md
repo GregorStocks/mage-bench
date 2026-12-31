@@ -147,6 +147,14 @@ Use the bridge log for prefetches, scripts and repeated calls. A `choose_action`
 can also supply the next prompt. Follow `llm_event_indices` to the annotated
 call when checking `golden_blunder` and remove obsolete decision files after
 an index change. Counting passes misses chained decisions and the other seat.
+
+When a script stops at a choice, distinguish the last decision from the
+concession that follows it. `play_golden` checks the final server and observer
+views before writing fixtures. Inspect `result.observer_events` for a specific
+trigger or spell. Stack IDs are shared even when one log describes an ability
+by its rules text and the other names its source card. A winner announcement
+can advance the final observer sequence past the server's `game_end`.
+
 For an epoch change, update the history and value in `src/magebench/game/harness_epoch.py` first.
 Then run `make regen-golden` without a filter so every export embeds the new epoch, and run `make leaderboard`.
 

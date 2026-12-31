@@ -10,7 +10,7 @@ from tests.golden_test_identities import golden_test
 @golden_test("emancipation_angel_trigger")
 def test_emancipation_angel_trigger(play_golden):
     """Capture the prompt when Emancipation Angel's ETB trigger asks for a target."""
-    play_golden(
+    result = play_golden(
         deck_a=DECK_EMANCIPATION_ANGEL,
         deck_b=DECK_FILLER,
         script_a=[
@@ -35,3 +35,8 @@ def test_emancipation_angel_trigger(play_golden):
             {"name": "pass_priority", "arguments": {}},
         ],
     )
+
+    # Conceding at the choice must leave the resolving trigger on the published stack.
+    events = result.observer_events
+    final = next(event for event in reversed(events) if event["type"] == "state_snapshot")
+    assert [ability["source_card"] for ability in final["stack"]] == ["Emancipation Angel"]

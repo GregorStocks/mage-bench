@@ -63,6 +63,10 @@ public class SpellStack extends ArrayDeque<StackObject> {
     }
 
     public boolean remove(StackObject object, Game game) {
+        // Abilities and spell copies leave the stack without going through ZonesHandler.
+        if (game.hasFinalState()) {
+            return false;
+        }
         for (StackObject spell : this) {
             if (spell.getId().equals(object.getId())) {
                 // remember lki of the spell and ability, see example with Unbound Flourishing 

@@ -77,6 +77,10 @@ class Scenario:
         self.cancelled = Event()
         self.status = "completed"
         self.final_seq = 7
+        self.winner: str | None = "Bob"
+        self.observed_stack = [{"id": "p23"}]
+        self.observed_library = 0
+        self.observed_graveyard: list[dict] = []
         self.service = GameService(123, "http://127.0.0.1:1234", "secret")
         monkeypatch.setattr(httpx2, "request", self.request)
         monkeypatch.setattr(golden, "_run_pilot_on_bridge", lambda *_: [{"role": "assistant"}])
@@ -133,7 +137,27 @@ class Scenario:
         return httpx2.Response(200, json={"status": self.status, "winner": None, "error": "game error"})
 
     def _write_logs(self) -> None:
-        (self.game_dir / "game_events.jsonl").write_text('{"type":"game_over","game_seq":7}\n')
+        players = [
+            {"name": name, "life": 20, "hand": [], "battlefield": [], "graveyard": []} for name in ("Alice", "Bob")
+        ]
+        server = {
+            "type": "game_end",
+            "winner": self.winner,
+            "life_totals": {"Alice": 20, "Bob": 20},
+            "state": {"players": [dict(p, library_size=0) for p in players], "stack": [{"id": "p23"}]},
+        }
+        (self.game_dir / "server_game_events.jsonl").write_text(json.dumps(server) + "\n")
+        view = {
+            "type": "state_snapshot",
+            "seq": 1,
+            "game_seq": 7,
+            "players": [dict(p, library_count=0) for p in players],
+            "stack": self.observed_stack,
+        }
+        view["players"][0].update(library_count=self.observed_library, graveyard=self.observed_graveyard)
+        message = "Game is a draw" if self.winner is None else "Player Bob is the winner"
+        end = {"type": "game_over", "seq": 2, "game_seq": 7, "message": message}
+        (self.game_dir / "game_events.jsonl").write_text(json.dumps(view) + "\n" + json.dumps(end) + "\n")
         for i in range(2):
             (self.game_dir / f"seat-{i}.jsonl").write_text(
                 '{"method":"START_GAME","gameId":"xmage"}\n{"method":"GAME_OVER","gameId":"xmage"}\n'
@@ -172,6 +196,27 @@ def test_final_player_sequence_must_match_observer(scenario: Scenario) -> None:
     with pytest.raises(AssertionError, match=r"seat-0-final\.json"):
         scenario.run()
     assert scenario.events == ["create", "await"]
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("observed_library", 4, "library"),
+        ("observed_graveyard", [{"name": "Ancient Stirrings"}], "zones"),
+        ("observed_stack", [], "stack"),
+        ("observed_stack", [{"id": "p24"}], "stack"),
+    ],
+)
+def test_final_observer_mismatch_prevents_golden_updates(scenario: Scenario, field, value, message) -> None:
+    setattr(scenario, field, value)
+    with pytest.raises(AssertionError, match=message):
+        scenario.run()
+    assert scenario.events == ["create", "await"]
+
+
+def test_observer_agrees_on_draw(scenario: Scenario) -> None:
+    scenario.winner = None
+    assert scenario.run().observer_events[-1]["message"] == "Game is a draw"
 
 
 @pytest.mark.parametrize(

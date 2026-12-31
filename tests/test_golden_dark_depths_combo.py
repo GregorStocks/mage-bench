@@ -5,7 +5,6 @@ import json
 from tests.golden_helpers import (
     DECK_DARK_DEPTHS_COMBO,
     DECK_FILLER,
-    assert_observer_log,
 )
 from tests.golden_test_identities import golden_test
 
@@ -90,7 +89,7 @@ def test_dark_depths_combo(play_golden):
     assert history["history"].count("lost 20 life") == 1
     assert terminal["game_over"] is True
     assert "player_dead" not in terminal
-    events = assert_observer_log(result.game_dir)
+    events = result.observer_events
     assert terminal["game_seq"] == final_state["game_seq"] == events[-1]["game_seq"]
 
     # The loss announcement may reach the opponent before the final callback.
