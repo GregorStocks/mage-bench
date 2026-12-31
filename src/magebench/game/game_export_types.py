@@ -462,6 +462,7 @@ class _NativeEvent(_LlmEventBase):
 class AgentActivityEvent(_NativeEvent):
     type: Literal["agent_activity"]
     activity: str
+    cost_usd: float | None = field(default=None, metadata={_JSON_KEY_METADATA: "cost_usd"})
 
 
 @dataclass(kw_only=True)

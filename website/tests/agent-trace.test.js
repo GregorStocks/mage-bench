@@ -53,10 +53,12 @@ describe("agent replay", () => {
       if (clock === "timestamp") snapshot.ts = time(snapshot.seq);
     }
     game.decisions = [];
-    game.llm_events = [["Bob", 7, 0.5], ["Alice", 6, 0.25], ["Alice", 9, 0.125]].map(([player, seq, cost]) => ({
-      type: "llm_response", player, cost_usd: cost,
-      ...(clock === "timestamp" ? { ts: time(seq) } : { game_seq: seq, ts: time(1) }),
-    }));
+    const position = seq => clock === "timestamp" ? { ts: time(seq) } : { game_seq: seq, ts: time(1) };
+    game.llm_events = [
+      { type: "llm_response", player: "Bob", cost_usd: 0.5, ...position(7) },
+      { type: "llm_response", player: "Alice", cost_usd: 0.25, ...position(6) },
+      { type: "agent_activity", activity: "compaction", player: "Alice", cost_usd: 0.125, ...position(9) },
+    ];
     const { runningCostBySnapshot } = prerenderTimeline(game);
     expect(runningCostBySnapshot).toEqual([
       { Alice: 0.25, Bob: 0 }, { Alice: 0.25, Bob: 0.5 }, { Alice: 0.375, Bob: 0.5 },

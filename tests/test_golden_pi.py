@@ -328,6 +328,7 @@ def test_pi_compaction(pi_session):
     events = pi_session("compact", chat, call)
     assert "tools" not in requests[3]
     assert events[3]["activity"] == "compaction" and events[3]["usage"]["prompt_tokens"] == 100
+    assert events[3]["cost_usd"] == pytest.approx(0.001)
     assert events[-1]["cumulative_cost_usd"] == pytest.approx(0.007)
     assert [c["response_seq"] for c in calls] == [1, 2, 3, 5, 6, 7]
     assert [c["response_seq"] for c in calls if c.get("reset_card_references")] == [5, 6]

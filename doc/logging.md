@@ -78,7 +78,7 @@ inspect the request in `{name}_llm_trace.jsonl`.
 
 - `game_start` — model, system prompt, available tools, deck path
 - `llm_response` — assistant text, available reasoning or summaries, tool calls, timing, token usage and costs
-- `agent_activity` — shell, other tools, subagents, compaction and restarts
+- `agent_activity` — shell, other tools, subagents, compaction and restarts. A billed context summary carries its usage and `cost_usd` on the compaction event. Include it once when summing replay costs.
 - `tool_call` — tool name, arguments, full result, latency
 - `context_trim` — messages before/after count
 - `context_reset` — reason (e.g. "repeated_timeouts")
