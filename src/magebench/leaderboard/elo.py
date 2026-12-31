@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from pathlib import Path
 from typing import Any
 
-from magebench.game.game_export_types import Player
+from magebench.game.game_export_types import Action, Player
 from magebench.game.game_log import LOST_GAME_RE
-from magebench.leaderboard.common import load_game_file
 
 _ELO_START = 1600
 _ELO_K = 32
@@ -29,7 +27,18 @@ def split_key(key: str) -> tuple[str, str | None]:
     return key, None
 
 
-def extract_placements(game: Mapping[str, object], games_dir: Path | None = None) -> dict[str, int]:
+def elimination_order(actions: list[Action]) -> list[str]:
+    """Keep only the elimination order needed by Elo for older exports."""
+    eliminations = []
+    for action in actions:
+        message = action.message
+        match = LOST_GAME_RE.match(message) if message else None
+        if match:
+            eliminations.append(match.group(1))
+    return eliminations
+
+
+def extract_placements(game: Mapping[str, object]) -> dict[str, int]:
     """Extract player placements from game data."""
     players_obj = game["players"]
     assert isinstance(players_obj, list), f"game {game.get('id', '<unknown>')}: players must be a list"
@@ -38,39 +47,25 @@ def extract_placements(game: Mapping[str, object], games_dir: Path | None = None
         assert isinstance(player, Player), f"game {game.get('id', '<unknown>')}: players[{index}] must be a Player"
         players.append(player)
 
-    if any(player.placement is not None for player in players):
-        existing_placements: dict[str, int] = {}
-        for player in players:
-            if player.placement is None:
-                continue
-            existing_placements[player.name] = player.placement
-        return existing_placements
+    placements = {player.name: player.placement for player in players if player.placement is not None}
+    if placements:
+        return placements
 
-    if games_dir is None:
-        return _placements_from_winner(game)
-
-    game_path = games_dir / f"{game['id']}.json5.gz"
-    if not game_path.exists():
-        game_path = games_dir / f"{game['id']}.json5"
-    if not game_path.exists():
-        return _placements_from_winner(game)
-
-    full_game = load_game_file(game_path)
-    actions = full_game.actions
-    player_names = [player.name for player in players]
     winner = game.get("winner")
     assert winner is None or isinstance(winner, str), (
         f"game {game.get('id', '<unknown>')}: winner must be a string or null"
     )
 
-    eliminations = []
-    for action in actions:
-        message = action.message
-        match = LOST_GAME_RE.match(message) if message else None
-        if match:
-            eliminations.append(match.group(1))
+    # A standalone game summary can supply just the winner. Archive entries also
+    # include the order in which players lost, even when the list is empty.
+    if "eliminations" not in game:
+        if not winner:
+            return {}
+        return {player.name: 1 if player.name == winner else 2 for player in players}
 
-    placements: dict[str, int] = {}
+    eliminations = game["eliminations"]
+    assert isinstance(eliminations, list)
+    player_names = [player.name for player in players]
     if winner:
         placements[winner] = 1
         for index, name in enumerate(reversed(eliminations)):
@@ -85,26 +80,8 @@ def extract_placements(game: Mapping[str, object], games_dir: Path | None = None
     return placements
 
 
-def _placements_from_winner(game: Mapping[str, object]) -> dict[str, int]:
-    """Minimal placement extraction using only winner field."""
-    winner = game.get("winner")
-    assert winner is None or isinstance(winner, str), (
-        f"game {game.get('id', '<unknown>')}: winner must be a string or null"
-    )
-    if not winner:
-        return {}
-    placements: dict[str, int] = {}
-    players_obj = game["players"]
-    assert isinstance(players_obj, list), f"game {game.get('id', '<unknown>')}: players must be a list"
-    for index, player in enumerate(players_obj):
-        assert isinstance(player, Player), f"game {game.get('id', '<unknown>')}: players[{index}] must be a Player"
-        placements[player.name] = 1 if player.name == winner else 2
-    return placements
-
-
 def compute_elo_ratings(
     games_index: list[dict[str, Any]],
-    games_dir: Path | None = None,
 ) -> tuple[dict[str, int], list[dict[str, Any]]]:
     """Compute Elo ratings from 1v1 game history."""
     ratings: dict[str, float] = {}
@@ -154,7 +131,7 @@ def compute_elo_ratings(
 
         before = {key: round(ratings[key]) for key in pilot_keys}
 
-        placements = extract_placements(game, games_dir)
+        placements = extract_placements(game)
         has_placements = any(pilot.name in placements for pilot in pilots)
 
         if has_placements and len(pilots) == 2:

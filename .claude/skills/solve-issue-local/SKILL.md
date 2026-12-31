@@ -10,6 +10,7 @@ Supplement to global `/solve-issue`.
 - Match CI's **Java 21** and a **Node 22** patch supported by Astro (check `npm version --json`, not just `node --version`).
 - Don't run `make check` concurrently with `make test-golden` or a live game in the same worktree (Maven overwrites `target/classes` mid-run).
 - For `Mage.GameService` changes, also verify the packaged example in [doc/game-service.md](../../../doc/game-service.md) after `make build-game-service`.
+- Without a TTY, `make website` can exit successfully with Astro running in the background. Check `cd website && npx astro dev status` and use `npx astro dev stop` there to clean up a server you started just for testing.
 - For stalled goldens, inspect observer snapshots with the `uv run mage-watch` command printed in `service.log` (keep `service.json` and `watch.json` out of artifacts).
 - If prompt/bridge/MCP/replay/export behavior changed, regenerate affected goldens, pass `check_export`, and include the [golden-test/references/pr-review.md](../golden-test/references/pr-review.md) verdict in the PR body.
 - Revert incidental `"peer": true` churn in `website/package-lock.json`, delete the claimed issue file in the commit, run `/simplify`, and pass the issue filename to `submit-pr`.

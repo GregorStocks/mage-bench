@@ -2,6 +2,9 @@
 
 import json
 
+import pytest
+
+import magebench.leaderboard.common as common
 import magebench.leaderboard.website_data as website_data
 
 
@@ -31,49 +34,33 @@ def test_generate_all_website_data_copies_season_before_generating_outputs(tmp_p
     season_json.parent.mkdir(parents=True)
     season_json.write_text(json.dumps({"current_season": 3}))
 
-    calls: list[tuple[str, object]] = []
+    glob_game_files = common.glob_game_files
 
-    def fake_generate_leaderboard_file(
-        games_dir_arg,
-        data_dir_arg,
-        models_json_arg,
-        *,
-        current_season=None,
-    ):
-        assert json.loads((data_dir_arg / "season.json").read_text()) == {"current_season": 3}
-        calls.append(("leaderboard", current_season))
-        assert games_dir_arg == games_dir
-        assert data_dir_arg == data_dir
-        assert models_json_arg == models_json
-        return data_dir_arg / "benchmark-results.json"
+    def check_season(directory):
+        assert json.loads((data_dir / "season.json").read_text()) == {"current_season": 3}
+        return glob_game_files(directory)
 
-    def fake_generate_model_stats(games_dir_arg, data_dir_arg, models_json_arg):
-        calls.append(("model_stats", games_dir_arg, data_dir_arg, models_json_arg))
-        return data_dir_arg / "model-stats.json"
+    monkeypatch.setattr(common, "glob_game_files", check_season)
+    website_data.generate_all_website_data(games_dir, data_dir, models_json, season_json)
 
-    def fake_generate_internals_data(games_dir_arg, data_dir_arg, models_json_arg):
-        calls.append(("internals", games_dir_arg, data_dir_arg, models_json_arg))
-        return data_dir_arg / "internals-data.json"
+    public_data = games_dir.parent / "data"
+    assert json.loads((public_data / "benchmark-results-season-3.json").read_text())["totalGames"] == 0
+    assert json.loads((data_dir / "benchmark-results.json").read_text())["availableSeasons"] == [3]
+    assert json.loads((data_dir / "model-stats.json").read_text())["models"] == {}
+    assert json.loads((data_dir / "internals-data.json").read_text())["games"] == []
+    assert json.loads((data_dir / "blunder-internals.json").read_text())["runs"] == []
 
-    def fake_generate_blunder_stats(data_dir_arg):
-        calls.append(("blunder", data_dir_arg))
-        return data_dir_arg / "blunder-internals.json"
 
-    monkeypatch.setattr(website_data, "generate_leaderboard_file", fake_generate_leaderboard_file)
-    monkeypatch.setattr(website_data, "generate_model_stats", fake_generate_model_stats)
-    monkeypatch.setattr(website_data, "generate_internals_data", fake_generate_internals_data)
-    monkeypatch.setattr(website_data, "generate_blunder_stats", fake_generate_blunder_stats)
+def test_generate_all_website_data_reports_invalid_export(tmp_path):
+    games_dir = tmp_path / "games"
+    games_dir.mkdir()
+    (games_dir / "game_invalid.json5").write_text('{"version": 9}')
+    models_json = tmp_path / "models.json"
+    models_json.write_text(json.dumps({"models": []}))
+    season_json = tmp_path / "season.json"
+    season_json.write_text(json.dumps({"current_season": 2}))
+    data_dir = tmp_path / "src" / "data"
 
-    website_data.generate_all_website_data(
-        games_dir=games_dir,
-        data_dir=data_dir,
-        models_json=models_json,
-        season_json=season_json,
-    )
-
-    assert calls == [
-        ("leaderboard", 3),
-        ("model_stats", games_dir, data_dir, models_json),
-        ("internals", games_dir, data_dir, models_json),
-        ("blunder", data_dir),
-    ]
+    with pytest.raises(AssertionError, match=r"game_invalid\.json5"):
+        website_data.generate_all_website_data(games_dir, data_dir, models_json, season_json)
+    assert not (data_dir / "benchmark-results.json").exists()

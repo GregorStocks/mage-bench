@@ -6,12 +6,10 @@ import json
 import shutil
 from pathlib import Path
 
-from magebench.leaderboard.leaderboard import generate_leaderboard_file
-from magebench.leaderboard.stats import (
-    generate_blunder_stats,
-    generate_internals_data,
-    generate_model_stats,
-)
+from magebench.leaderboard.common import collect_games
+from magebench.leaderboard.leaderboard import Leaderboard
+from magebench.leaderboard.registry import load_inactive_statuses, load_model_registry
+from magebench.leaderboard.stats import InternalsData, ModelStats, generate_blunder_stats
 
 _ROOT = Path(__file__).resolve().parent.parent.parent.parent
 WEBSITE_GAMES_DIR = _ROOT / "website" / "public" / "games"
@@ -40,12 +38,13 @@ def generate_all_website_data(
     """Regenerate all website data: leaderboard, model stats, internals, blunder stats."""
     copy_season_data(data_dir=data_dir, season_json=season_json)
     season_data = json.loads(season_json.read_text())
-    generate_leaderboard_file(
-        games_dir,
-        data_dir,
-        models_json,
-        current_season=season_data["current_season"],
-    )
-    generate_model_stats(games_dir, data_dir, models_json)
-    generate_internals_data(games_dir, data_dir, models_json)
+    registry = load_model_registry(models_json)
+    leaderboard = Leaderboard(registry, load_inactive_statuses(models_json.parent / "presets.json"))
+    models = ModelStats(registry)
+    internals = InternalsData(registry)
+    collect_games(games_dir, leaderboard.add_game, models.add_game, internals.add_game)
+
+    leaderboard.write(data_dir, games_dir.parent / "data", season_data["current_season"])
+    models.write(data_dir)
+    internals.write(data_dir)
     generate_blunder_stats(data_dir)

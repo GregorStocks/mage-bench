@@ -1,0 +1,19 @@
+{
+  "title": "Exclude Commander exhibitions from the rated game count on season rankings",
+  "description": "The subtitle in website/src/pages/season/[season]/rankings.astro labels seasonBenchmark.totalGames as rated. \
+That total includes Commander exhibitions. \
+On /season/1/rankings the subtitle says 208 rated games but Combined shows 174, and Commander has 34 exhibitions. \
+Season 0 similarly shows 117 instead of 108. \
+Use the rated pool count for this label. \
+Preserve the overall historical totals, exhibition tab and Elo results. \
+Test the rendered pages both with and without exhibitions.",
+  "status": "open",
+  "priority": 2,
+  "type": "task",
+  "labels": [
+    "website",
+    "leaderboard",
+  ],
+  "created_at": "2026-12-31T12:17:33.321382-08:00",
+  "updated_at": "2026-12-31T12:17:33.321382-08:00",
+}
