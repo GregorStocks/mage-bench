@@ -82,7 +82,17 @@ uv run python -m magebench.cli --config tmp/pi-duel/pi-jumpstart.json
 
 The config sets `skipPostGamePrompts` to keep the game local and skip paid annotation.
 Check the printed game directory for the winner, both cost files and [trace logs](logging.md#what-replay-can-show).
-Pi reports SDK costs, which can include estimates. Check OpenRouter for actual charges.
+The pilot estimates cost at the full input rate. Pi reports SDK costs, which can also include estimates.
+Check OpenRouter for actual charges.
+
+One live trial lasted 21 turns. OpenRouter billed **$0.1742** across both seats.
+Pi used more input tokens but paid less because it had more cache hits.
+Cache reuse and game length can vary, so keep the spending limit in place.
+
+| Seat | Responses | Input tokens | Cached input | Output tokens | Billed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Pi | 93 | 1,377,041 | 93.2% | 5,843 | $0.0517 |
+| Pilot | 85 | 724,023 | 21.9% | 4,960 | $0.1225 |
 
 ### Run an external CLI in Docker
 

@@ -73,6 +73,8 @@ When comparing a standalone client to a pilot, match the actual tool arguments i
 
 For trace changes, run `make test-golden K=seat_runtime` and check the **Agent trace** panel on a prerendered replay too. The static page strips `llm_events` from its inline game data. A passing test with the full export alone can miss broken links on the website. When previewing a pre-annotation fixture locally, supply the published game's `annotations` array (empty for an unannotated test game).
 
+If both seats finish but the service keeps waiting, compare the server's `game_end` in `server_game_events.jsonl` with the observer's `game_over` in `game_events.jsonl`. Check the server log for `owner_0 disconnected due connection problems`. Short goldens can miss an idle observer. For a local check, delay a scripted model reply for over 210 seconds with the game and decision timeouts set higher, then verify both terminal events and reuse the same table slot. Keep the long delay out of CI.
+
 ## Script Design
 
 Use the standard mulligan preamble:
