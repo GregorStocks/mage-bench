@@ -86,8 +86,15 @@ def test_multi_amount_combat(play_golden):
             # Block with both Savannah Lions against Grizzly Bears.
             {"name": "choose_action", "arguments": {"choice": "0"}},
             {"name": "choose_action", "arguments": {"choice": "0"}},
-            {"name": "choose_action", "arguments": {"choice": "0"}},
-            {"name": "choose_action", "arguments": {"choice": "0"}},
+            {
+                "name": "assert_action",
+                "arguments": {
+                    "action_type": "GAME_SELECT",
+                    "response_type": "boolean",
+                    "message_contains": "Select blockers",
+                    "blockers_by_attacker": {"p16": ["p8", "p9"]},
+                },
+            },
             {"name": "choose_action", "arguments": {"choice": "yes"}},
             # Stay alive until P1's script finishes.
             {"name": "pass_priority", "arguments": {}},

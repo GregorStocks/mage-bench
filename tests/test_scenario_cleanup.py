@@ -49,6 +49,25 @@ def test_script_exhaustion_requires_confirmed_concession(tmp_path: Path, monkeyp
     assert not (tmp_path / "Alice_golden_prompt.json").exists()
 
 
+@pytest.mark.parametrize(
+    "failure",
+    [{"success": False}, {"error": "Index 0 is out of range"}, {"error_code": "index_out_of_range"}],
+)
+def test_scripted_opponent_stops_at_rejected_call(failure: dict) -> None:
+    bridge = create_autospec(golden.BridgeSession, instance=True)
+    bridge.execute_tool.return_value = ToolResult("Rejected", failure)
+    with pytest.raises(AssertionError, match=r"Scripted opponent choose_action.*'choice': '0'") as exc:
+        golden._run_scripted_opponent(
+            bridge,
+            [
+                {"name": "choose_action", "arguments": {"choice": "0"}},
+                {"name": "choose_action", "arguments": {"choice": "yes"}},
+            ],
+        )
+    assert repr(failure) in str(exc.value)
+    bridge.execute_tool.assert_called_once_with("choose_action", {"choice": "0"})
+
+
 class Scenario:
     def __init__(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         self.game_dir = tmp_path / "game"
@@ -122,9 +141,9 @@ class Scenario:
             final = {"state": {"game_seq": self.final_seq}}
             (self.game_dir / f"seat-{i}-final.json").write_text(json.dumps(final))
 
-    def run(self) -> golden.GoldenResult:
+    def run(self, *, check_export=None) -> golden.GoldenResult:
         return golden.run_golden_scenario(
-            self.service, self.identity, self.game_dir, deck_a="a", deck_b="b", script_a=[]
+            self.service, self.identity, self.game_dir, deck_a="a", deck_b="b", script_a=[], check_export=check_export
         )
 
 
@@ -137,6 +156,15 @@ def test_service_releases_before_comparisons(scenario: Scenario, capsys: pytest.
     assert scenario.run().prompt == [{"role": "assistant"}]
     assert "Watch game: uv run mage-watch '/table one' game" in capsys.readouterr().out
     assert scenario.events == ["create", "await", "compare", "export"]
+
+
+def test_invalid_replay_cannot_update_any_golden(scenario: Scenario) -> None:
+    def check_export(_game):
+        raise AssertionError("wrong decision")
+
+    with pytest.raises(AssertionError, match="wrong decision"):
+        scenario.run(check_export=check_export)
+    assert scenario.events == ["create", "await"]
 
 
 def test_final_player_sequence_must_match_observer(scenario: Scenario) -> None:

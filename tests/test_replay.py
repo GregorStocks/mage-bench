@@ -72,6 +72,37 @@ async def test_execute_replay_script_assert_action_raises_on_mismatch():
 
 
 @pytest.mark.asyncio
+async def test_replay_checks_blocker_assignments_before_confirmation():
+    result = ToolResult(
+        "Select blockers",
+        {
+            "action_pending": True,
+            "response_type": "boolean",
+            "combat": [
+                {"blocked": True, "attackers": [{"id": "p16"}], "blockers": [{"id": "p9"}]},
+                {"blocked": True, "attackers": [{"id": "p17"}], "blockers": [{"id": "p8"}]},
+            ],
+        },
+    )
+    call_tool = AsyncMock(return_value=result)
+    with pytest.raises(AssertionError, match=r"expected blockers_by_attacker=.*got .*'p17'"):
+        await execute_replay_script(
+            call_tool,
+            [
+                {"name": "choose_action", "arguments": {"choice": "0"}},
+                {
+                    "name": "assert_action",
+                    "arguments": {"response_type": "boolean", "blockers_by_attacker": {"p16": ["p8", "p9"]}},
+                },
+                {"name": "choose_action", "arguments": {"choice": "yes"}},
+            ],
+            system_prompt="System prompt",
+            skip_postscript=True,
+        )
+    call_tool.assert_awaited_once_with("choose_action", {"choice": "0"})
+
+
+@pytest.mark.asyncio
 async def test_execute_replay_script_requires_arguments() -> None:
     async def fake_call_tool(_name: str, _arguments: dict) -> ToolResult:
         raise AssertionError("should not be called")

@@ -21,7 +21,7 @@ import time
 import urllib.error
 import urllib.request
 from collections import defaultdict
-from collections.abc import Generator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
@@ -395,7 +395,11 @@ def _run_scripted_opponent(bridge: BridgeSession, script: list[dict]) -> None:
     """Replay only the opponent's decisions. The scenario owns logs and concession."""
 
     async def call_tool(name: str, arguments: dict) -> ToolResult:
-        return bridge.execute_tool(name, arguments)
+        result = bridge.execute_tool(name, arguments)
+        data = result.data
+        if data.get("success") is False or "error" in data or "error_code" in data:
+            raise AssertionError(f"Scripted opponent {name}({arguments!r}) failed: {data!r}")
+        return result
 
     prompts = load_prompts(REPO_ROOT / "puppeteer" / "prompts.json")
     asyncio.run(execute_replay_script(call_tool, script, prompts["default"], skip_postscript=True))
@@ -416,9 +420,8 @@ def _pilot_script_from_replay_script(script: list[dict]) -> list[dict]:
     ``_prefetch_first_action()``, so prompt goldens must drop that first
     scripted step to match production history exactly.
     """
-    tool_steps = [step for step in script if not _is_meta_script_step(step)]
-    assert tool_steps, "Golden pilot script must contain at least the initial pass_priority"
-    first = tool_steps[0]
+    assert script, "Golden pilot script must contain at least the initial pass_priority"
+    first = script[0]
     assert first.get("name") == "pass_priority", (
         "Golden pilot scripts must start with pass_priority so production prefetch can consume the opening decision."
     )
@@ -426,7 +429,9 @@ def _pilot_script_from_replay_script(script: list[dict]) -> list[dict]:
         "Golden pilot scripts must start with pass_priority({}) because the real "
         "pilot prefetch does not send arguments."
     )
-    return tool_steps[1:]
+    # The scripted client validates assert_action against the preceding
+    # result, including the prefetch, without issuing an extra tool call.
+    return script[1:]
 
 
 def _build_openai_tools_for_pilot(bridge: BridgeSession) -> list[dict]:
@@ -712,6 +717,7 @@ def run_golden_scenario(
     deck_b: str,
     script_a: list[dict],
     script_b: list[dict] | None = None,
+    check_export: Callable[[BuiltGameExport], None] | None = None,
 ) -> GoldenResult:
     """Run the production pilot and a replay or auto-passing opponent on a fresh service game."""
     golden_name = identity.case_id
@@ -757,11 +763,15 @@ def run_golden_scenario(
         seat_b.login: "Opponent",
     }
 
-    with timed_phase(golden_name, "prompt_compare"):
-        assert_golden_prompt(golden_name, prompt_a, name_map=canonical_name_map)
-
     with timed_phase(golden_name, "export_build"):
         export_data = build_export(game_dir)
+
+    # Check the actual game before update mode can bless a broken replay.
+    if check_export is not None:
+        check_export(export_data)
+
+    with timed_phase(golden_name, "prompt_compare"):
+        assert_golden_prompt(golden_name, prompt_a, name_map=canonical_name_map)
 
     with timed_phase(golden_name, "export_compare"):
         assert_golden_export(golden_name, export_data, name_map=canonical_name_map)

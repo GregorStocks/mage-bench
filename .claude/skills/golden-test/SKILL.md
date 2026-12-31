@@ -69,9 +69,14 @@ Use the standard mulligan preamble:
 ```python
 {"name": "pass_priority", "arguments": {}},
 {"name": "choose_action", "arguments": {"choice": "0"}},
-{"name": "pass_priority", "arguments": {}},
 {"name": "choose_action", "arguments": {"choice": "no"}},
 ```
+
+Keeping the opening hand already returns the first playable decision. Check
+that result with an `assert_action` step before playing a land or capturing
+the state. A further `pass_priority` can skip the decision you want. The
+pilot consumes the initial pass during prefetch and runs assertions against
+the preceding result without sending a tool call.
 
 Prefer `choice="pN"` for stable card/permanent selection when you know the ID.
 
@@ -104,7 +109,10 @@ Mark gameplay goldens with `@golden_test("<name>")` from
 `tests.golden_test_identities`. The decorator supplies the pytest marker,
 player names and per-case directory name. The case ID must be unique and stable.
 Request the `play_golden` fixture and call it with `deck_a`, `deck_b`, `script_a`
-and optionally `script_b`. Its result includes the prompt, game and log directory.
+and optionally `script_b`. Use `check_export` to assert the intended game
+state before regeneration writes any fixtures. Its argument is the real
+`BuiltGameExport` with the original player names and sequence numbers.
+The result of `play_golden` includes the prompt, game and log directory.
 For a test of the benchmark runner itself, use the shared `game_service`
 fixture and pass it to `run_orchestrator`. The fixture reserves one table per
 xdist worker. Keep the game directory under `tmp_path` and set
