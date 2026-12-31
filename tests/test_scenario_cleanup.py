@@ -122,9 +122,9 @@ class Scenario:
             final = {"state": {"game_seq": self.final_seq}}
             (self.game_dir / f"seat-{i}-final.json").write_text(json.dumps(final))
 
-    def run(self) -> golden.GoldenResult:
+    def run(self, *, check_export=None) -> golden.GoldenResult:
         return golden.run_golden_scenario(
-            self.service, self.identity, self.game_dir, deck_a="a", deck_b="b", script_a=[]
+            self.service, self.identity, self.game_dir, deck_a="a", deck_b="b", script_a=[], check_export=check_export
         )
 
 
@@ -137,6 +137,15 @@ def test_service_releases_before_comparisons(scenario: Scenario, capsys: pytest.
     assert scenario.run().prompt == [{"role": "assistant"}]
     assert "Watch game: uv run mage-watch '/table one' game" in capsys.readouterr().out
     assert scenario.events == ["create", "await", "compare", "export"]
+
+
+def test_invalid_replay_cannot_update_any_golden(scenario: Scenario) -> None:
+    def check_export(_game):
+        raise AssertionError("wrong decision")
+
+    with pytest.raises(AssertionError, match="wrong decision"):
+        scenario.run(check_export=check_export)
+    assert scenario.events == ["create", "await"]
 
 
 def test_final_player_sequence_must_match_observer(scenario: Scenario) -> None:

@@ -21,7 +21,7 @@ import time
 import urllib.error
 import urllib.request
 from collections import defaultdict
-from collections.abc import Generator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
@@ -707,6 +707,7 @@ def run_golden_scenario(
     deck_b: str,
     script_a: list[dict],
     script_b: list[dict] | None = None,
+    check_export: Callable[[BuiltGameExport], None] | None = None,
 ) -> GoldenResult:
     """Run the production pilot and a replay or auto-passing opponent on a fresh service game."""
     golden_name = identity.case_id
@@ -752,11 +753,15 @@ def run_golden_scenario(
         seat_b.login: "Opponent",
     }
 
-    with timed_phase(golden_name, "prompt_compare"):
-        assert_golden_prompt(golden_name, prompt_a, name_map=canonical_name_map)
-
     with timed_phase(golden_name, "export_build"):
         export_data = build_export(game_dir)
+
+    # Check the actual game before update mode can bless a broken replay.
+    if check_export is not None:
+        check_export(export_data)
+
+    with timed_phase(golden_name, "prompt_compare"):
+        assert_golden_prompt(golden_name, prompt_a, name_map=canonical_name_map)
 
     with timed_phase(golden_name, "export_compare"):
         assert_golden_export(golden_name, export_data, name_map=canonical_name_map)
