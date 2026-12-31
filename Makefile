@@ -236,6 +236,10 @@ test-java:
 build-game-service:
 	$(MVN_LOCKED) -q -pl Mage.GameService -am -Dmaven.test.skip=true -T 1C package
 
+.PHONY: pi-duel-config
+pi-duel-config:
+	uv run python -m magebench.cli.pi_duel
+
 # Analyze a game for blunders using Opus 4.6 via OpenRouter
 # Usage: make blunders GAME=game_20260214_185313_g1
 #        make blunders GAME=website/public/games/game_20260214_185313_g1.json.gz

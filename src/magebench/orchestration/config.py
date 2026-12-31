@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from magebench.common.llm_cost import DEFAULT_LLM_PROVIDER, SUPPORTED_LLM_PROVIDERS
+from magebench.common.llm_cost import DEFAULT_LLM_PROVIDER, SUPPORTED_LLM_PROVIDERS, pinned_openrouter_route
 from magebench.common.log import get_logger
 from magebench.game.jumpstart import create_random_jumpstart_deck
 from magebench.leaderboard.matchmaker import get_active_presets, get_round_robin_matchup, pick_round_robin_format
@@ -53,6 +53,7 @@ class PilotPlayer:
     ignore_providers: list[str] | None = None  # OpenRouter providers to exclude (from models.json)
     provider_order: list[str] | None = None  # OpenRouter providers to prefer, in order (from models.json)
     cache_control: dict | None = None  # Prompt cache_control config (from models.json)
+    openrouter_provider: str | None = None  # Pin a comparison to one upstream
 
 
 @dataclass
@@ -72,18 +73,32 @@ class InferenceRoute:
 
     provider: str
     model: str
+    openrouter_provider: str | None = None
+    reasoning_effort: str | None = None
 
     def __post_init__(self) -> None:
         if self.provider not in SUPPORTED_LLM_PROVIDERS or not isinstance(self.model, str) or not self.model.strip():
             raise ValueError("Expected a supported inference provider and a nonempty model")
+        if self.provider != "openrouter" and (
+            self.openrouter_provider is not None or self.reasoning_effort is not None
+        ):
+            raise ValueError("openrouterProvider and reasoningEffort require OpenRouter inference")
+        if self.openrouter_provider is not None:
+            pinned_openrouter_route(self.openrouter_provider)
+        if self.reasoning_effort is not None and self.reasoning_effort not in ("low", "medium", "high"):
+            raise ValueError("Expected low, medium or high inference reasoningEffort")
 
     @classmethod
     def parse(cls, value: object) -> "InferenceRoute | None":
         if value is None:
             return None
-        if not isinstance(value, dict) or value.keys() != {"provider", "model"}:
-            raise ValueError("External inference must be null or contain only provider and model")
-        return cls(value["provider"], value["model"])
+        required = {"provider", "model"}
+        allowed = required | {"openrouterProvider", "reasoningEffort"}
+        if not isinstance(value, dict) or not required <= value.keys() <= allowed or None in value.values():
+            raise ValueError(
+                "External inference requires provider, model and optional openrouterProvider or reasoningEffort"
+            )
+        return cls(value["provider"], value["model"], value.get("openrouterProvider"), value.get("reasoningEffort"))
 
 
 @dataclass
@@ -105,7 +120,7 @@ class ExternalPlayer:
         if self.inference is not None and not isinstance(self.inference, InferenceRoute):
             raise ValueError(f"External player {self.name} requires a valid inference route or null")
         if not isinstance(self.image, str) or not re.fullmatch(
-            r"[a-z0-9][a-z0-9._/:-]*@sha256:[0-9a-f]{64}", self.image
+            r"(?:[a-z0-9][a-z0-9._/:-]*@)?sha256:[0-9a-f]{64}", self.image
         ):
             raise ValueError(f"External player {self.name} requires a Docker image pinned by SHA-256 digest")
         for label, values in (("command", self.command), ("tools", self.tools)):
@@ -379,6 +394,11 @@ def _resolve_randoms(
             if player.cache_control is None and "cache_control" in model_entry:
                 player.cache_control = model_entry["cache_control"]
 
+            if player.openrouter_provider is not None:
+                if player.provider != "openrouter" or player.ignore_providers or player.provider_order:
+                    raise ValueError("openrouterProvider requires OpenRouter without other provider preferences")
+                pinned_openrouter_route(player.openrouter_provider)
+
             if player.provider != DEFAULT_LLM_PROVIDER:
                 assert player.ignore_providers is None, (
                     f"ignore_providers requires provider={DEFAULT_LLM_PROVIDER!r}, got {player.provider!r}"
@@ -633,11 +653,14 @@ class Config:
                     assert provider in SUPPORTED_LLM_PROVIDERS, (
                         f"Unknown player provider {provider!r}. Supported providers: {SUPPORTED_LLM_PROVIDERS}"
                     )
+                    if "openrouterProvider" in player and player["openrouterProvider"] is None:
+                        raise ValueError("openrouterProvider cannot be null")
                     p = PilotPlayer(
                         name=name,
                         deck=deck,
                         preset=player.get("preset"),
                         provider=provider,
+                        openrouter_provider=player.get("openrouterProvider"),
                         personality=player.get("personality"),
                         tools=player.get("tools"),
                         max_interactions_per_turn=player.get("maxInteractionsPerTurn"),

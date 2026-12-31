@@ -9,10 +9,13 @@ Keep each scenario minimal (fast mana, 0-mana bodies, `pass_priority(until=...)`
 
 ## Rules
 
-- Shuffling is disabled: cards 1–7 of each 60-card `.dck` are the opening hand; short IDs are assigned alphabetically starting at `p3` (`p1`/`p2` are players).
+- Shuffling is disabled. Cards 1–7 form the opening hand in a 60-card Constructed or 40-card Jumpstart deck. Short IDs start at `p3` in alphabetical order (`p1`/`p2` are players).
+- For generated matchups, keep an ordered `.dck` in `tests/decks/` and compare its card counts with the generated deck. The service loads sets before fixtures run.
 - Pass a hand-written `check_export` to `play_golden` (post-return assertions run too late to guard regeneration). Assert `all(p.tool_calls_failed == 0 for p in game.players)` unless testing an intentional rejection.
 - Strip XMage HTML handle noise at the source boundary, never by redacting goldens.
 - Never weaken scripts to dodge nondeterminism — use `investigate-golden-flake`.
+- Give timestamped duel exports a stable scenario ID before `assert_golden_export`. Keep private logs, workspace contents and opaque reasoning out of fixtures.
+- Check external-agent traces in the built `/golden/<name>` replay. Its inline data omits `llm_events` after prerendering.
 - When `tests/golden/` changes in a PR, follow [references/pr-review.md](references/pr-review.md) and put the verdict in the PR description.
 
 ## Commands
@@ -28,4 +31,8 @@ make test                     # run separately from make test-golden
 
 If MCP tools, pilot logic, or priority semantics change comparability, bump `HARNESS_EPOCH` in `src/magebench/game/harness_epoch.py` before running `make regen-golden` and `make leaderboard`.
 
-`make test-golden K=seat_runtime` requires local Docker (no host mounts).
+`make test-golden K=seat_runtime` and `make test-golden K=test_golden_pi` require local Docker (no host mounts). Mark scripted protocol tests with `@golden_test` and build images in fixtures so `make test` works without Docker.
+
+For an offline Scryfall cache miss, reuse the retained game directory with `build_export`, `MAGEBENCH_SCRYFALL_OFFLINE=0` and `MAGEBENCH_SCRYFALL_CACHE="$PWD/tests/golden/scryfall-cache.json"`. Review additions and verify offline.
+
+If both seats finish but the service waits, compare the server's `game_end` with the observer's `game_over`. To test idle expiry locally, hold a scripted response for over 210 seconds with longer game and decision timeouts, then reuse the table.

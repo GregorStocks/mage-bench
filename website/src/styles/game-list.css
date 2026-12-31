@@ -17,6 +17,7 @@
 
 .season-filter {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
   margin-bottom: 1rem;
@@ -448,6 +449,11 @@
   color: var(--text-muted);
   font-size: 0.75rem;
   font-style: italic;
+}
+
+/* Restore the hidden attribute after the card and filter display rules. */
+[data-game-list-root] [hidden] {
+  display: none;
 }
 
 /* Responsive */

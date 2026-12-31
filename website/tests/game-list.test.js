@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 
 await import("../src/scripts/game-list.js");
 
@@ -46,6 +47,26 @@ describe("GameList", () => {
 
     window.history.replaceState({}, "", "/games?format=commander");
     globalThis.fetch = vi.fn(async () => ({ ok: false }));
+  });
+
+  it("lists exhibitions separately from numbered seasons", () => {
+    const styles = document.createElement("style");
+    styles.textContent = readFileSync("src/styles/game-list.css", "utf8");
+    document.body.appendChild(styles);
+    window.history.replaceState({}, "", "/games");
+    const cards = document.querySelectorAll(".game-card");
+    cards[1].dataset.season = "exhibition";
+    GameList.init({ showSeasonFilter: true });
+    const exhibitions = document.querySelector('#season-filter [data-season="exhibition"]');
+    expect(exhibitions.textContent).toContain("Exhibitions");
+    exhibitions.click();
+    expect(getComputedStyle(cards[0]).display).toBe("none");
+    expect(getComputedStyle(cards[1]).display).not.toBe("none");
+    expect(window.location.search).toBe("?season=exhibition");
+    expect(document.querySelector("#filter-bar").textContent).toContain("Exhibitions");
+    document.querySelector('#season-filter [data-season="1"]').click();
+    expect(getComputedStyle(cards[0]).display).not.toBe("none");
+    expect(getComputedStyle(cards[1]).display).toBe("none");
   });
 
   it("filters pre-rendered cards while preserving replay links", async () => {

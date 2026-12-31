@@ -42,6 +42,45 @@ function gameFixture() {
 }
 
 describe("agent replay", () => {
+  it.each(["sequence", "timestamp"])("shows only costs incurred by the selected board using %s order", (clock) => {
+    const game = gameFixture();
+    game.players = [{ name: "Alice", model: "a" }, { name: "Bob", model: "b" }];
+    const time = n => `2026-12-31T08:00:0${n}Z`;
+    for (const snapshot of game.snapshots) {
+      snapshot.players = game.players.map(p => ({
+        name: p.name, life: 20, library_size: 40, battlefield: [], hand: [], graveyard: [], exile: [],
+      }));
+      if (clock === "timestamp") snapshot.ts = time(snapshot.seq);
+    }
+    game.decisions = [];
+    const position = seq => clock === "timestamp" ? { ts: time(seq) } : { game_seq: seq, ts: time(1) };
+    game.llm_events = [
+      { type: "llm_response", player: "Bob", cost_usd: 0.5, ...position(7) },
+      { type: "llm_response", player: "Alice", cost_usd: 0.25, ...position(6) },
+      { type: "agent_activity", activity: "compaction", player: "Alice", cost_usd: 0.125, ...position(9) },
+    ];
+    const { runningCostBySnapshot } = prerenderTimeline(game);
+    expect(runningCostBySnapshot).toEqual([
+      { Alice: 0.25, Bob: 0 }, { Alice: 0.25, Bob: 0.5 }, { Alice: 0.375, Bob: 0.5 },
+    ]);
+    for (const precomputed of [false, true]) {
+      const root = document.createElement("div");
+      const viewer = window.GameViewer.create(root,
+        precomputed ? { ...game, llm_events: [] } : game,
+        precomputed ? { runningCostBySnapshot } : {});
+      const costs = () => [...root.querySelectorAll(".player-cost")].map(el => el.textContent);
+      try {
+        expect(costs()).toEqual(["$0.25", "$0.00"]);
+        viewer.goTo(2);
+        expect(costs()).toEqual(["$0.38", "$0.50"]);
+        viewer.goTo(1);
+        expect(costs()).toEqual(["$0.25", "$0.50"]);
+      } finally {
+        viewer.destroy();
+      }
+    }
+  });
+
   it("links by seat and response, preserves multiple calls and never reveals a later board early", () => {
     const later = { ...call, mcp_seq: 4, game_seq: 7 };
     const unlinked = { ...call, mcp_seq: 5, response_seq: undefined };
@@ -67,6 +106,47 @@ describe("agent replay", () => {
     expect(byCall[8]).toBe(game.decisions[1]);
     const retry = indexDecisions([game.llm_events[0], call, call], [{ llm_event_indices: [0, 1, 2] }]);
     expect(Object.keys(retry)).toEqual(["2"]);
+  });
+
+  it.each([
+    {
+      args: { attackers: "p4" },
+      declared: [],
+      failed: [{ id: "p4", reason: "not a valid attacker" }],
+      label: "Rejected p4 (not a valid attacker)",
+    },
+    {
+      args: { blockers: "p5:p12,p25:p59" },
+      declared: [{ id: "p25", blocks: "p59" }],
+      failed: [{ id: "p5", reason: "not a valid blocker" }],
+      label: "Muxus blocks Goblin Commando · Rejected p5 (not a valid blocker)",
+    },
+  ])("shows the combat result in both replay paths for $args", ({ args, declared, failed, label }) => {
+    const game = gameFixture();
+    const result = { success: false, error_code: "batch_failed", action_pending: true, declared, failed };
+    Object.assign(game.llm_events[3], { args, result: JSON.stringify(result) });
+    Object.assign(game.decisions[0], {
+      message: args.attackers ? "Select attackers" : "Select blockers",
+      chosen: null, chosen_args: args, action_result: result,
+      choices: [{ id: "p25", name: "Muxus" }],
+      pilot_context: { incoming_attackers: [{ id: "p59", name: "Goblin Commando" }] },
+    });
+    const prerendered = document.createElement("div");
+    prerendered.innerHTML = prerenderTimeline(game).entries.join("");
+    const dynamic = document.createElement("div");
+    const viewer = window.GameViewer.create(dynamic, game);
+    try {
+      // The tool result is delivered on the next board.
+      expect(dynamic.querySelector(".decision-action-text")).toBeNull();
+      viewer.goTo(1);
+      for (const root of [prerendered, dynamic]) {
+        expect(root.querySelector(".decision-action-text").textContent).toBe(label);
+        expect(root.querySelector(".llm-tool-raw-call").textContent).toContain(Object.values(args)[0]);
+        expect(JSON.parse(root.querySelector(".llm-tool-raw pre").textContent)).toEqual(result);
+      }
+    } finally {
+      viewer.destroy();
+    }
   });
 
   it.each(["dynamic", "prerendered"])("shows the same decision trace in the %s viewer", (mode) => {

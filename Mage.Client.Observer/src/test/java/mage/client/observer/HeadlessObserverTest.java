@@ -13,6 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 
 import static mage.interfaces.callback.ClientCallbackMethod.*;
 import static org.junit.Assert.*;
@@ -20,6 +22,36 @@ import static org.junit.Assert.*;
 public class HeadlessObserverTest {
     @Rule
     public TemporaryFolder folder = new TemporaryFolder();
+
+    @Test
+    public void pingsUntilTheLifetimePipeCloses() throws Exception {
+        var stopped = new CompletableFuture<Void>();
+        var session = new SessionImpl(null) {
+            int pings;
+
+            @Override public void ping() {
+                if (++pings == 2) {
+                    stopped.complete(null);
+                }
+            }
+        };
+        HeadlessObserver.awaitShutdown(session, stopped, 0);
+        assertEquals(2, session.pings);
+    }
+
+    @Test
+    public void disconnectDuringPingFailsTheObserver() {
+        var stopped = new CompletableFuture<Void>();
+        var failure = new IllegalStateException("Observer disconnected from XMage");
+        var session = new SessionImpl(null) {
+            @Override public void ping() {
+                assertTrue(stopped.completeExceptionally(failure));
+            }
+        };
+        var thrown = assertThrows(ExecutionException.class,
+                () -> HeadlessObserver.awaitShutdown(session, stopped, 0));
+        assertSame(failure, thrown.getCause());
+    }
 
     @Test
     public void terminalCallbackCannotOvertakeAnEarlierBatchOrStartTheNextTable() {

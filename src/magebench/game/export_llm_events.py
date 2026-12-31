@@ -266,7 +266,7 @@ def read_llm_events(
             game_seq = raw.get("game_seq")
 
             if event_type in ("llm_response", "agent_activity"):
-                for key in ("agent_session", "agent_turn", "latency_ms"):
+                for key in ("agent_session", "agent_turn", "latency_ms", "cost_usd"):
                     if key in raw:
                         exported[key] = raw[key]
                 if "usage" in raw:
@@ -296,8 +296,6 @@ def read_llm_events(
                     exported["reasoning_status"] = "emitted"
                 if raw.get("tool_calls"):
                     exported["tool_calls"] = raw["tool_calls"]
-                if "cost_usd" in raw:
-                    exported["cost_usd"] = raw["cost_usd"]
             elif event_type == "agent_activity":
                 exported["activity"] = raw["activity"]
             elif event_type == "context_trim":

@@ -84,6 +84,8 @@ def test_pilot_requires_tools_for_prefetch_and_context_refresh(tmp_path, project
         {"image": "python:latest"},
         {"image": "--privileged"},
         {"image": "host/path@sha256:invalid"},
+        {"image": "sha256:" + "a" * 63},
+        {"image": "sha256:" + "z" * 64},
         {"inference": {"provider": "openrouter"}},
         {"command": "shell"},
         {"command": []},

@@ -7,6 +7,7 @@ import pytest
 
 from magebench.game.agent_trace import external_trace
 from magebench.game.export_llm_events import read_llm_events
+from magebench.game.game_export_types import AgentActivityEvent, _llm_event_from_dict, game_export_to_jsonable
 from magebench.game.game_log import GameLogWriter, merge_game_log
 from magebench.pilot.pilot import _reasoning_fields
 
@@ -97,6 +98,12 @@ def test_only_explicit_game_text_and_metrics_leave_the_adapter(tmp_path):
         {"public": {"usage": {"prompt_tokens": True}}},
         {"public": {"usage": {"output": "sensitive"}}},
         {"public": {"latency_ms": -1}},
+        {"public": {"cost_usd": -1}},
+        {"public": {"cost_usd": True}},
+        {"public": {"cost_usd": "private"}},
+        {"public": {"cost_usd": float("inf")}},
+        {"public": {"cost_usd": float("nan")}},
+        {"type": "shell", "public": {"cost_usd": 0}},
         {"model_call_ids": ["repeated", "repeated"]},
         {"ts": "2026-01-01T08:00:01"},
         {"session_id": ""},
@@ -109,10 +116,31 @@ def test_reject_malformed_trace_without_forwarding_its_payload(tmp_path, invalid
     assert len((tmp_path / "Alice_llm.jsonl").read_text().splitlines()) == 1
 
 
+@pytest.mark.parametrize("charge", [0, 0.5])
+def test_compaction_cost_survives_capture_and_replay_export(tmp_path, charge):
+    (tmp_path / "seat-0-mcp.jsonl").write_text("")
+    _capture(
+        tmp_path,
+        _record(public={"cost_usd": 0.25}),
+        _record(type="compaction", public={"cost_usd": charge, "usage": {"prompt_tokens": 100}}),
+        _record(public={"cost_usd": 0.125}),
+    )
+
+    events, costs, _, _, _ = read_llm_events(tmp_path, seats=["Alice"])
+    assert [event["cost_usd"] for event in events] == [0.25, charge, 0.125]
+    assert sum(event["cost_usd"] for event in events) == costs["Alice"] == 0.375 + charge
+    compaction = _llm_event_from_dict(events[1])
+    assert isinstance(compaction, AgentActivityEvent) and compaction.activity == "compaction"
+    assert compaction.cost_usd == charge
+    assert game_export_to_jsonable(compaction) == events[1]
+
+
 def test_reopened_external_stream_continues_session_numbers(tmp_path):
-    _capture(tmp_path, _record(), _record(type="restart", session_id="second"))
-    _capture(tmp_path, _record(), _record(turn_id="another-turn"))
+    _capture(tmp_path, _record(public={"cost_usd": 0.25}), _record(type="restart", session_id="second"))
+    _capture(tmp_path, _record(public={"cost_usd": 0}), _record(turn_id="another-turn", public={"cost_usd": 0.5}))
     events = [json.loads(line) for line in (tmp_path / "Alice_llm.jsonl").read_text().splitlines()]
+    assert events[-1]["cumulative_cost_usd"] == 0.75
+    assert json.loads((tmp_path / "Alice_cost.json").read_text()) == {"cost_usd": 0.75}
     assert [(e["seq"], e["agent_session"], e["agent_turn"]) for e in events] == [
         (1, 1, 1),
         (2, 2, 1),

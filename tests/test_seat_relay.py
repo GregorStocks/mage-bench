@@ -52,11 +52,37 @@ def test_mcp_is_pinned_to_the_supplied_seat_and_tools(monkeypatch):
         {"provider": "openrouter", "key": KEY, "model": "test"},
         {"provider": "http://other", "model": "x"},
         {"provider": "openrouter", "model": ""},
+        {"provider": "openrouter", "model": "test", "openrouterProvider": None},
+        {"provider": "openai", "model": "test", "openrouterProvider": "other"},
+        {"provider": "openai", "model": "test", "reasoningEffort": "low"},
+        {"provider": "openrouter", "model": "test", "reasoningEffort": "invalid"},
     ],
 )
 def test_inference_route_has_no_arbitrary_destinations_or_credentials(value):
     with pytest.raises(ValueError, match="inference"):
         InferenceRoute.parse(value)
+
+
+def test_pinned_route_forbids_changes_to_effort_provider_and_tier(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", KEY)
+    inference = replace(ROUTE, openrouter_provider="openai", reasoning_effort="low")
+    relay = SeatRelay.prepare(SEAT, replace(PLAYER, inference=inference))
+    body = {"model": ROUTE.model, "messages": []}
+    assert relay.request("chat", body) is None
+    body["reasoning"] = {"effort": "low"}
+    for override in (
+        {"reasoning": {"effort": "high"}},
+        {"reasoning_effort": "high"},
+        {"provider": {"order": ["other"]}},
+        {"service_tier": "flex"},
+    ):
+        assert relay.request("chat", {**body, **override}) is None
+    request = relay.request("chat", body)
+    assert json.loads(request.content) == {
+        **body,
+        "provider": {"order": ["openai"], "allow_fallbacks": False},
+        "service_tier": "default",
+    }
 
 
 def test_chat_uses_the_configured_model_and_host_authentication(monkeypatch):

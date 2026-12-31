@@ -2,12 +2,29 @@ from __future__ import annotations
 
 import pytest
 
+from tests import conftest
 from tests.golden_test_identities import (
     GoldenTestIdentity,
     get_golden_test_identity,
     golden_test,
     validate_golden_test_identities,
 )
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_golden_without_game_service_requires_opt_in(monkeypatch, request, enabled) -> None:
+    if enabled:
+        monkeypatch.setenv("GOLDEN_INTEGRATION", "1")
+    else:
+        monkeypatch.delenv("GOLDEN_INTEGRATION", raising=False)
+
+    @golden_test("scripted_peers")
+    def scripted() -> None:
+        pass
+
+    item = pytest.Function.from_parent(request.node.parent, name="scripted", callobj=scripted)
+    conftest.pytest_collection_modifyitems(request.config, [item])
+    assert (item.get_closest_marker("skip") is None) == enabled
 
 
 def test_golden_test_attaches_identity() -> None:

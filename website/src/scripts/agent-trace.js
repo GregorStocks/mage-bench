@@ -4,6 +4,57 @@
 /** @typedef {import('./game-log-helpers').MergedLlmEvent} MergedLlmEvent */
 
 /**
+ * Charge responses before the next board, using the same clock as the snapshots.
+ * Sequence-based games already have their opening responses positioned by the timeline.
+ * @param {import('../types/game-export').Snapshot[]} snapshots
+ * @param {LlmEvent[]} events
+ * @returns {Record<string, number>[]}
+ */
+export function runningCostsBySnapshot(snapshots, events) {
+  const timestamped = snapshots[0]?.ts != null;
+  const charges = [];
+  /** @type {Record<string, number>} */
+  const totals = Object.create(null);
+  for (const event of events) {
+    if (event.cost_usd == null) continue;
+    const at = timestamped ? event.ts : event.game_seq;
+    if (at == null) throw new Error("Missing replay position for charge to " + event.player);
+    charges.push({ at, player: event.player, cost: event.cost_usd });
+    totals[event.player] = 0;
+  }
+  charges.sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
+
+  let cursor = 0;
+  return snapshots.map((_, index) => {
+    const next = snapshots[index + 1];
+    const cutoff = timestamped ? next?.ts : next?.seq;
+    if (next && cutoff == null) throw new Error("Missing replay position for snapshot " + (index + 1));
+    while (cursor < charges.length && (cutoff == null || charges[cursor].at < cutoff)) {
+      const charge = charges[cursor++];
+      totals[charge.player] += charge.cost;
+    }
+    return { ...totals };
+  });
+}
+
+/**
+ * A failed batch may still advance combat with some declarations applied.
+ * @param {NonNullable<Decision["action_result"]>} result
+ * @param {(id: string) => string} nameOf
+ */
+export function failedCombatText(result, nameOf) {
+  const { declared, failed } = result;
+  if (!Array.isArray(declared) || !Array.isArray(failed) || !failed.length) {
+    throw new Error("batch_failed requires declared combatants and at least one failure");
+  }
+  const applied = declared.map(({ id, blocks }) => blocks == null
+    ? "Attack with " + nameOf(id)
+    : nameOf(id) + " blocks " + nameOf(blocks));
+  const rejected = failed.map(({ id, reason }) => "Rejected " + id + " (" + reason + ")");
+  return [...applied, ...rejected].join(" · ");
+}
+
+/**
  * A choose_action result can both answer one prompt and contain the next.
  * Its label belongs to the answer. Failed retries retain their raw tool display.
  * @param {LlmEvent[]} events

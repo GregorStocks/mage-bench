@@ -61,6 +61,12 @@ afterEach(() => {
 });
 
 describe("loadAllGames", () => {
+  it("rejects an exhibition that would overwrite a season replay", async () => {
+    mockGameFiles({ "game_20260301_120000.json5": JSON.stringify(makeV9Export()) });
+    const { loadGameArchive } = await import("../src/utils/load-games.ts");
+    expect(() => loadGameArchive()).toThrow("Duplicate replay ID: game_20260301_120000");
+  });
+
   it("rejects legacy v8 exports", async () => {
     clearGamesCache();
     mockGameFiles({

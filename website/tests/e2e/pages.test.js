@@ -150,6 +150,51 @@ describe("benchmark-results excluded games count is consistent", () => {
 });
 
 describe("game pages", () => {
+  test("the paid Pi exhibition is replayable outside the season and has no rating or blunder score", () => {
+    const id = "game_20261231_080407";
+    const archive = readPage("games");
+    const position = archive.indexOf(`data-game-id="${id}"`);
+    expect(position).toBeGreaterThan(0);
+    const card = archive.slice(archive.lastIndexOf("<article", position), archive.indexOf("</article>", position));
+    expect(card).toContain(`href="/games/${id}"`);
+    expect(card).toContain('data-season="exhibition"');
+    expect(card).toContain("Jumpstart (Exhibition)");
+    expect(card).not.toContain("data-rating-key");
+    expect(card).not.toContain("Blunder Index");
+    expect(card).toContain("Total cost: $0.17");
+    expect(readPage("season/2/games")).not.toContain(id);
+    const html = readPage(`games/${id}`);
+    expect(html).toContain('data-spectator-mode="replay"');
+    expect(html).toContain("Exhibition · Unrated");
+    const costs = JSON.parse(html.match(/id="running-costs"[^>]*>([^<]+)<\/script>/)[1]);
+    expect(costs).toHaveLength(375);
+    expect(costs[0].Pilot).toBe(0);
+    expect(costs[0].PiAgent).toBeCloseTo(0.00076882, 8);
+    expect(costs.at(-1).Pilot).toBeCloseTo(0.12252716, 8);
+    expect(costs.at(-1).PiAgent).toBeCloseTo(0.05166683, 8);
+    expect(html).toContain("Rejected p4 (not a valid attacker)");
+    expect(html).toContain("Muxus, Goblin Grandee blocks Goblin Commando · Rejected p5 (not a valid blocker)");
+    expect(html).toContain("PiAgent</span> wins the game!");
+  });
+
+  test("the scripted Pi duel uses the standard replay from Internals and stays out of Games", () => {
+    expect(readPage("internals")).toContain('href="/golden/pi_jumpstart"');
+    expect(readPage("games")).not.toContain("pi_jumpstart");
+    const html = readPage("golden/pi_jumpstart");
+    expect(html).toContain('data-spectator-mode="replay"');
+    expect(html).toContain("Scripted duel");
+    expect(html).not.toContain('id="running-costs"');
+    expect(html).toContain("Check the opening decision.");
+    expect(html).toContain("Shell · Session 1");
+    expect(html).toContain("MCP #2 choose_action");
+    expect(html).toContain("Keep the hand.");
+    expect(html).toContain("&quot;game_over&quot;: true");
+    expect(html).toContain("PiAgent</span> wins the game!");
+    expect(html).not.toContain("[object Object]");
+    expect(html).not.toContain("private-");
+    expect(readPage("golden/initial_decision")).toContain('data-spectator-mode="golden"');
+  });
+
   test("at least one game page exists", () => {
     const gamesDir = path.join(distDir, "games");
     const entries = fs.readdirSync(gamesDir, { withFileTypes: true });

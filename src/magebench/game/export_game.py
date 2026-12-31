@@ -308,7 +308,9 @@ def build_export(game_dir: Path, *, tournament_id: str | None = None) -> BuiltGa
             entry["total_cost_usd"] = round(player_costs[name], 4)
         if name in placements:
             entry["placement"] = placements[name]
-        if name in player_tools:
+        if "tools" in p:
+            entry["tools"] = p["tools"]
+        elif name in player_tools:
             entry["tools"] = player_tools[name]
         if name in timed_out_players:
             entry["timed_out"] = True

@@ -78,7 +78,7 @@ inspect the request in `{name}_llm_trace.jsonl`.
 
 - `game_start` — model, system prompt, available tools, deck path
 - `llm_response` — assistant text, available reasoning or summaries, tool calls, timing, token usage and costs
-- `agent_activity` — shell, other tools, subagents, compaction and restarts
+- `agent_activity` — shell, other tools, subagents, compaction and restarts. A billed context summary carries its usage and `cost_usd` on the compaction event. Include it once when summing replay costs.
 - `tool_call` — tool name, arguments, full result, latency
 - `context_trim` — messages before/after count
 - `context_reset` — reason (e.g. "repeated_timeouts")
@@ -99,6 +99,7 @@ inspect the request in `{name}_llm_trace.jsonl`.
 | Source | Stored locally | Eligible for the public replay |
 | --- | --- | --- |
 | Pilot | Request messages and tools, provider response including any opaque blocks | Assistant text, explicitly returned reasoning text and summaries, usage, costs, timing and game calls |
+| [Pi](game-service.md#play-pi-against-the-pilot) | Native assistant, local tool and compaction events, including opaque replay metadata | Assistant text, visible reasoning and summaries, usage, costs, timing, activity categories and game calls |
 | Trusted external adapter | Credential-free native events selected by the adapter | Explicitly approved game text and metrics, activity categories and game calls |
 | CLI without trace support, replay or sleepwalker | Process diagnostics and the bridge log | Game calls. Reasoning is unavailable. |
 

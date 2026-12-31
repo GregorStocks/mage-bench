@@ -15,14 +15,18 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 
 /** One XMage connection owns tables, receives spectator callbacks and never opens a desktop. */
 final class HeadlessObserver implements MageClient {
     private static final Logger LOGGER = Logger.getLogger(HeadlessObserver.class);
     private static final MageVersion VERSION = new MageVersion(HeadlessObserver.class);
+    private static final int PING_INTERVAL_SECONDS = 20; // Same cadence as the bridge and desktop clients.
 
     private final ObserverHealthServer server;
     private final Session session;
@@ -44,13 +48,27 @@ final class HeadlessObserver implements MageClient {
                 LOGGER.info(String.format(Locale.ROOT, "Client start up time: %.3f seconds",
                         (System.nanoTime() - startNanos) / 1e9));
                 Thread.ofPlatform().daemon().name("Observer-Stdin").start(client::readLifetimePipe);
-                client.stopped.get();
+                awaitShutdown(client.session, client.stopped, PING_INTERVAL_SECONDS);
             } finally {
                 try {
                     server.finishCurrentTable();
                 } finally {
                     client.session.connectStop(false, false);
                 }
+            }
+        }
+    }
+
+    // Receiving spectator callbacks does not renew the XMage session. Keep the
+    // connection alive throughout long games and while waiting for the next table.
+    static void awaitShutdown(Session session, CompletableFuture<Void> stopped, int pingSeconds)
+            throws InterruptedException, ExecutionException {
+        while (true) {
+            try {
+                stopped.get(pingSeconds, TimeUnit.SECONDS);
+                return;
+            } catch (TimeoutException elapsed) {
+                session.ping();
             }
         }
     }

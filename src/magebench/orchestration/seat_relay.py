@@ -12,7 +12,7 @@ from pathlib import Path
 
 import httpx2
 
-from magebench.common.llm_cost import llm_base_url, required_api_key_env
+from magebench.common.llm_cost import llm_base_url, pinned_openrouter_route, required_api_key_env
 from magebench.game.agent_trace import external_trace
 from magebench.orchestration.config import ExternalPlayer
 from magebench.orchestration.game_service import Seat
@@ -89,6 +89,12 @@ class SeatRelay:
                 return None
             if not isinstance(body.get("messages"), list):
                 return None
+            if inference.reasoning_effort is not None and (
+                "reasoning_effort" in body or body.get("reasoning") != {"effort": inference.reasoning_effort}
+            ):
+                return None
+            if inference.openrouter_provider is not None:
+                body = {**body, **pinned_openrouter_route(inference.openrouter_provider)}
             if "tools" in body and (
                 not isinstance(body["tools"], list)
                 or any(not isinstance(t, dict) or t.get("type") != "function" for t in body["tools"])

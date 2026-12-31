@@ -53,6 +53,11 @@ def _create_args(player: ExternalPlayer) -> list[str]:
     ]
     if player.inference is not None:
         args.append(f"--env=MAGEBENCH_MODEL={player.inference.model}")
+        if player.inference.reasoning_effort is not None:
+            args.append(f"--env=MAGEBENCH_REASONING_EFFORT={player.inference.reasoning_effort}")
+    # Locally built images use the immutable ID from docker build --iidfile.
+    if player.image.startswith("sha256:"):
+        args.append("--pull=never")
     return [*args, "--entrypoint=python3", player.image, "-I", "-c", _ENTRYPOINT.read_text(), *player.command]
 
 

@@ -14,7 +14,9 @@ import {
 } from '../utils/replay-metadata';
 
 interface Props {
-  game: GameEntry;
+  game: Pick<GameEntry, 'replayTitle' | 'replayBlunderSummary' | 'blunder_script_version'> & {
+    collection: GameEntry['collection'] | 'golden';
+  };
   fullGame: GameExportV9;
   prerendered: PrerenderResult;
   minBlunderVersion: number;
@@ -24,7 +26,7 @@ interface Props {
 const { game, fullGame, prerendered, minBlunderVersion, auditMode } = Astro.props as Props;
 const configJson = JSON.stringify({ auditMode }).replace(/</g, '\\u003c');
 
-const youtube_url = game.youtube_url ? safeHttpUrl(game.youtube_url) : null;
+const youtube_url = fullGame.youtube_url ? safeHttpUrl(fullGame.youtube_url) : null;
 const blunderSummary = game.replayBlunderSummary
   ? formatReplayBlunderSummary(game.replayBlunderSummary)
   : null;
@@ -73,20 +75,24 @@ const runningCostsJson = JSON.stringify(runningCostBySnapshot).replace(/</g, '\\
           )}
         </div>
       )}
-      {game.errors.length > 0 && (
+      {fullGame.errors && fullGame.errors.length > 0 && (
         <details id="error-summary">
-          <summary>{game.errors.length} critical error{game.errors.length === 1 ? '' : 's'}</summary>
+          <summary>{fullGame.errors.length} critical error{fullGame.errors.length === 1 ? '' : 's'}</summary>
           <ul class="error-list">
-            {game.errors.map((error) => (
+            {fullGame.errors.map((error) => (
               <li>[{error.ts || '?'}] [{error.source || '?'}] {error.player || '?'}: {error.message || '?'}</li>
             ))}
           </ul>
         </details>
       )}
-      <div id="season-info">Season {game.season}</div>
+      <div id="season-info">
+        {game.collection === 'season' && `Season ${fullGame.season}`}
+        {game.collection === 'exhibition' && 'Exhibition · Unrated'}
+        {game.collection === 'golden' && 'Golden test'}
+      </div>
     </div>
 
-    {game.season === 0 && (
+    {game.collection === 'season' && fullGame.season === 0 && (
       <div id="season-banner">
         This is a Season 0 game. MCP tools and priority semantics have changed since this
         game was played, so its results are excluded from Season 1 ratings.
@@ -154,12 +160,7 @@ const runningCostsJson = JSON.stringify(runningCostBySnapshot).replace(/</g, '\\
 
 <script is:inline type="application/json" id="game-replay-config" set:html={configJson}></script>
 {inlineGameData && <script is:inline type="application/json" id="game-data" set:html={gameDataJson}></script>}
-{inlineGameData && <script is:inline type="application/json" id="running-costs" set:html={runningCostsJson}></script>}
-<script>
-  import { initSpectatorPage } from "../scripts/init-spectator-page.js";
-
-  void initSpectatorPage();
-</script>
+{inlineGameData && game.collection !== 'golden' && <script is:inline type="application/json" id="running-costs" set:html={runningCostsJson}></script>}
 
 <style>
   :global(main.wide:has(#visualizer)) {

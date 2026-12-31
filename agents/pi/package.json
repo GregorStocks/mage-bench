@@ -1,0 +1,9 @@
+{
+  "name": "magebench-pi",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@earendil-works/pi-ai": "1.12.0",
+    "@earendil-works/pi-coding-agent": "1.12.0"
+  }
+}

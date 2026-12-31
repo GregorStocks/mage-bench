@@ -19,6 +19,7 @@ from magebench.common.llm_cost import (
     get_model_price,
     llm_base_url,
     load_prices,
+    pinned_openrouter_route,
     required_api_key_env,
     write_cost_file,
 )
@@ -502,6 +503,7 @@ async def run_pilot_loop(
     ignore_providers: list[str] | None = None,
     provider_order: list[str] | None = None,
     cache_control: dict | None = None,
+    openrouter_provider: str | None = None,
 ) -> None:
     """Run the LLM-driven game-playing loop."""
     try:
@@ -541,7 +543,9 @@ async def run_pilot_loop(
             extra_body: dict = {}
             if reasoning_effort:
                 extra_body["reasoning"] = {"effort": reasoning_effort}
-            if ignore_providers or provider_order:
+            if openrouter_provider is not None:
+                extra_body.update(pinned_openrouter_route(openrouter_provider))
+            elif ignore_providers or provider_order:
                 provider_cfg: dict = {}
                 if ignore_providers:
                     provider_cfg["ignore"] = ignore_providers
@@ -777,8 +781,11 @@ async def run_pilot(
     ignore_providers: list[str] | None = None,
     provider_order: list[str] | None = None,
     cache_control: dict | None = None,
+    openrouter_provider: str | None = None,
 ) -> None:
     """Run the pilot client."""
+    if openrouter_provider is not None and (provider != "openrouter" or ignore_providers or provider_order):
+        raise ValueError("--openrouter-provider requires OpenRouter without other provider preferences")
     base_url = llm_base_url(provider)
     logger.info("[pilot] Starting for %s", username)
     logger.info("[pilot] Model: %s", model)
@@ -856,6 +863,7 @@ async def run_pilot(
                     reasoning_effort=reasoning_effort,
                     ignore_providers=ignore_providers,
                     provider_order=provider_order,
+                    openrouter_provider=openrouter_provider,
                     cache_control=cache_control,
                 )
         finally:
@@ -875,6 +883,7 @@ def main() -> int:
     parser.add_argument("--api-key", default="", help="API key (prefer provider-specific env vars)")
     parser.add_argument("--model", default=DEFAULT_MODEL, help=f"LLM model (default: {DEFAULT_MODEL})")
     parser.add_argument("--provider", choices=SUPPORTED_LLM_PROVIDERS, default=DEFAULT_LLM_PROVIDER)
+    parser.add_argument("--openrouter-provider", help="Restrict inference to one OpenRouter upstream")
     parser.add_argument("--system-prompt", default="", help="Custom system prompt")
     parser.add_argument("--game-dir", type=Path, help="Game directory for cost file output")
     parser.add_argument(
@@ -945,6 +954,7 @@ def main() -> int:
                 tools=pilot_tools,
                 ignore_providers=ignore_providers,
                 provider_order=provider_order,
+                openrouter_provider=args.openrouter_provider,
                 cache_control=cache_control,
             )
         )
