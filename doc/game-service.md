@@ -56,7 +56,11 @@ The first command runs the [Pi SDK](https://github.com/earendil-works/pi/blob/ma
 and the production pilot against XMage with scripted model responses. Docker downloads the pinned
 images and npm dependencies on the first build. The test fixes the draw order and exercises the
 real MCP endpoints, session, shell, workspace, trace export and blunder decision extraction.
-The scripted outcome says nothing about playing strength.
+Open [the scripted duel](https://mage-bench.com/golden/pi_jumpstart) under **Internals → Golden tests**
+to watch the exported game in the standard replay viewer. Expand the first two agent traces
+to inspect the shell step, the mulligan and the associated MCP calls. CI compares the full
+replay against a fresh run. The replies and usage numbers are scripted, so the result
+doesn't measure playing strength or cost.
 
 The second command builds the same [Pi 1.12.0 adapter](../agents/pi/player.mjs) and writes
 `tmp/pi-duel/pi-jumpstart.json` and its deck. Both seats use the same 40-card Goblins + Lightning

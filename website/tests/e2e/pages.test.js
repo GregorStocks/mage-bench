@@ -150,6 +150,23 @@ describe("benchmark-results excluded games count is consistent", () => {
 });
 
 describe("game pages", () => {
+  test("the scripted Pi duel uses the standard replay from Internals and stays out of Games", () => {
+    expect(readPage("internals")).toContain('href="/golden/pi_jumpstart"');
+    expect(readPage("games")).not.toContain("pi_jumpstart");
+    const html = readPage("golden/pi_jumpstart");
+    expect(html).toContain('data-spectator-mode="replay"');
+    expect(html).toContain("Scripted duel");
+    expect(html).toContain("Check the opening decision.");
+    expect(html).toContain("Shell · Session 1");
+    expect(html).toContain("MCP #2 choose_action");
+    expect(html).toContain("Keep the hand.");
+    expect(html).toContain("&quot;game_over&quot;: true");
+    expect(html).toContain("PiAgent</span> wins the game!");
+    expect(html).not.toContain("[object Object]");
+    expect(html).not.toContain("private-");
+    expect(readPage("golden/initial_decision")).toContain('data-spectator-mode="golden"');
+  });
+
   test("at least one game page exists", () => {
     const gamesDir = path.join(distDir, "games");
     const entries = fs.readdirSync(gamesDir, { withFileTypes: true });

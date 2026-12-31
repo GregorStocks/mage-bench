@@ -17,8 +17,10 @@ from magebench.orchestration.config import Config
 from magebench.orchestration.game_processes import PythonRunner, start_player
 from magebench.orchestration.game_service import Seat
 from magebench.orchestration.orchestrator import run_orchestrator
-from tests.golden_helpers import REPO_ROOT, extract_blunder_decisions
+from tests.golden_helpers import REPO_ROOT, assert_golden_export, assert_observer_log, extract_blunder_decisions
 from tests.golden_test_identities import golden_test
+
+DUEL = "pi_jumpstart"
 
 
 @pytest.fixture(scope="session")
@@ -95,7 +97,7 @@ def _rows(path):
     return [json.loads(line) for line in path.read_text().splitlines()]
 
 
-@golden_test("pi_jumpstart")
+@golden_test(DUEL)
 def test_pi_jumpstart(game_service, tmp_path, pi_image, monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "offline-only")
     path = write_matchup(tmp_path, pi_image)
@@ -170,19 +172,35 @@ def _check_requests(pilot, pi, pilot_requests, requests):
     assert requests[3]["messages"][-2]["content"] == "private-plan"
 
 
+def _check_recorded_calls(replay, game_dir, seat):
+    calls = _rows(game_dir / f"seat-{seat}-mcp.jsonl")
+    player = replay.players[seat].name
+    events = [e for e in replay.llm_events if e.type == "tool_call" and e.player == player]
+    assert calls[-1]["result"]["game_over"]
+    for call, event in zip(calls, events, strict=True):
+        assert call["type"] == "tool_call" and call["player"] == player
+        assert (event.mcp_seq, event.game_seq) == (call["seq"], call["game_seq"])
+        assert (event.tool, event.args) == (call["tool"], call["arguments"])
+        assert json.loads(event.result) == call["result"]
+    return calls
+
+
 def _check_replay(pi, game_dir, requests):
-    calls = _rows(game_dir / "seat-1-mcp.jsonl")
+    # An expired observer can miss the end even when the server and both seats finish.
+    assert_observer_log(game_dir)
+    replay = build_export(game_dir)
+    assert replay.winner == pi.name and replay.deck_type == "Limited"
+    assert not replay.errors
+    _check_recorded_calls(replay, game_dir, 0)
+    calls = _check_recorded_calls(replay, game_dir, 1)
     native = _rows(game_dir / "PiAgent_llm_trace.jsonl")
     assert len({r["record"]["session_id"] for r in native}) == 1
-    assert calls[-1]["result"]["game_over"]
     for call in calls:
         response = native[call["response_seq"] - 1]["record"]
         assert call["model_call_id"] in response["model_call_ids"]
         if not call["result"].get("game_over"):
             message = requests[int(response["turn_id"])]["messages"][-1]
             assert message == {"role": "tool", "tool_call_id": call["model_call_id"], "content": call["text"]}
-    replay = build_export(game_dir)
-    assert replay.winner == pi.name and replay.deck_type == "Limited"
     for player in replay.players:
         assert (player.model, player.reasoning_effort) == ("openai/gpt-5.4-nano", "low")
         assert set(player.tools) == set(pi.tools)
@@ -208,6 +226,8 @@ def _check_replay(pi, game_dir, requests):
     decisions = extract_blunder_decisions(replay, game_dir)
     assert len(decisions) == len(replay.decisions) > 20
     assert {d.player for d in decisions if d.message.startswith("Mulligan")} == {p.name for p in replay.players}
+    # The orchestrator names the log directory after the wall-clock start time.
+    assert_golden_export(DUEL, replace(replay, id=DUEL))
 
 
 @pytest.fixture

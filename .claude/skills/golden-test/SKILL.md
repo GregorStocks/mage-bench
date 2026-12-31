@@ -185,6 +185,10 @@ Run `make test-golden` separately from `make check`. CI has a dedicated golden j
 
 `make test-golden K=seat_runtime` needs a local Docker Engine. External CLI fixtures run inside the pinned image with no host mounts. Use `python3` from the image and pass fixture source as an argument as in `tests/test_golden_seat_runtime.py`. Host paths and `sys.executable` from the checkout are unavailable there.
 
+For complete external-agent duels with timestamp-named log directories, give the export a stable
+scenario ID before `assert_golden_export`. Check the standard replay under **Internals → Golden tests**
+at `/golden/<name>`. Keep raw session logs, workspace contents and opaque reasoning out of the fixture.
+
 ## Failure Triage
 
 If regeneration fails:

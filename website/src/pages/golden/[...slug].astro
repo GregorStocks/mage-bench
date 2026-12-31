@@ -1,5 +1,10 @@
 ---
 import Base from '../../layouts/Base.astro';
+import GameReplayView from '../../components/GameReplayView.astro';
+import { normalizeGameExport } from '../../utils/normalize-game-export';
+import { prerenderTimeline } from '../../utils/prerender-timeline';
+import { buildReplayTitle } from '../../utils/replay-metadata';
+import { loadBenchmarkResults } from '../../utils/season-data';
 import '../../styles/game-renderer.css';
 import '../../styles/game-viewer.css';
 import '../../styles/game-header.css';
@@ -27,7 +32,7 @@ const { slug } = Astro.params;
 
 // Load export data
 const exportFile = path.join(exportsDir, slug + '.json5');
-const exportData: unknown = parseJSON5(fs.readFileSync(exportFile, 'utf-8'));
+const exportData = normalizeGameExport(parseJSON5(fs.readFileSync(exportFile, 'utf-8')));
 
 interface PromptMessage {
   role: string;
@@ -67,9 +72,27 @@ const fixture = fs.existsSync(promptFile)
   : { gameState: null, passPriority: null };
 
 const scenarioTitle = slug.replace(/_/g, ' ');
+// External agents play a complete scripted duel, including the terminal response.
+const duel = exportData.players.some(player => player.type === 'external') ? exportData : null;
+if (duel) {
+  // Golden comparisons expand serialized tool results for stable key ordering.
+  for (const event of duel.llm_events) {
+    if (event.type === 'tool_call') event.result = JSON.stringify(event.result);
+  }
+}
+const title = duel ? `Scripted duel · ${buildReplayTitle(duel.players)}` : `Golden: ${scenarioTitle}`;
 ---
 
-<Base title={`Golden: ${scenarioTitle}`} wide>
+<Base title={title} wide>
+  {duel ? (
+    <GameReplayView
+      game={{ replayTitle: title, replayBlunderSummary: null }}
+      fullGame={duel}
+      prerendered={prerenderTimeline(duel)}
+      minBlunderVersion={loadBenchmarkResults().minBlunderVersion}
+      auditMode={false}
+    />
+  ) : (
   <div id="visualizer"
     data-spectator-mode="golden"
     data-game={JSON.stringify(exportData)}
@@ -164,6 +187,7 @@ const scenarioTitle = slug.replace(/_/g, ' ');
       </div>
     </div>
   </div>
+  )}
 </Base>
 
 <style>
