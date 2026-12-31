@@ -8,18 +8,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import magebench.leaderboard.common as _common
 import magebench.leaderboard.elo as _elo
 import magebench.leaderboard.formats as _formats
 import magebench.leaderboard.registry as _registry
-from magebench.leaderboard.common import (
-    glob_game_files as _glob_game_files,
-)
-from magebench.leaderboard.common import (
-    load_game_file as _load_game_file,
-)
-from magebench.leaderboard.common import (
-    write_if_changed as _write_if_changed,
-)
+from magebench.game.game_export_types import GameExport
 
 # Severity weights for blunder index. Higher weight = worse blunder.
 # Questionable moves are excluded; they're tracked but do not count.
@@ -127,11 +120,10 @@ def compute_thinking_time(llm_events: list[dict]) -> dict[str, float]:
 def generate_leaderboard(
     games_index: list[dict[str, Any]],
     model_registry: dict[str, str],
-    games_dir: Path | None = None,
 ) -> tuple[dict[str, Any], dict[str, dict[str, dict[str, int]]]]:
     """Aggregate game results into leaderboard data."""
     scored_games = [game for game in games_index if game.get("winner") and not game.get("tournament")]
-    final_ratings, per_game = _elo.compute_elo_ratings(scored_games, games_dir)
+    final_ratings, per_game = _elo.compute_elo_ratings(scored_games)
 
     ratings_by_game: dict[str, dict[str, dict[str, int]]] = {}
     for game_entry in per_game:
@@ -324,7 +316,6 @@ def generate_exhibition_leaderboard(
 def generate_all_leaderboards(
     games_index: list[dict[str, Any]],
     model_registry: dict[str, str],
-    games_dir: Path | None = None,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, dict[str, int]]]]:
     """Generate per-format leaderboards plus a combined view."""
     games_by_format: dict[str, list[dict[str, Any]]] = {fmt: [] for fmt in _formats.FORMAT_POOLS}
@@ -337,7 +328,7 @@ def generate_all_leaderboards(
     ratings_by_game: dict[str, dict[str, dict[str, int]]] = {}
 
     for game_format in _formats.RATED_POOLS:
-        results, ratings = generate_leaderboard(games_by_format[game_format], model_registry, games_dir)
+        results, ratings = generate_leaderboard(games_by_format[game_format], model_registry)
         format_results[game_format] = results
         ratings_by_game.update(ratings)
 
@@ -345,58 +336,62 @@ def generate_all_leaderboards(
         format_results[game_format] = generate_exhibition_leaderboard(games_by_format[game_format], model_registry)
 
     rated_games = [game for game_format in _formats.RATED_POOLS for game in games_by_format[game_format]]
-    combined_results, _ = generate_leaderboard(rated_games, model_registry, games_dir)
+    combined_results, _ = generate_leaderboard(rated_games, model_registry)
     format_results["combined"] = combined_results
 
     return format_results, ratings_by_game
 
 
-def generate_leaderboard_file(
-    games_dir: Path,
-    data_dir: Path,
-    models_json: Path,
-    current_season: int | None = None,
-) -> Path:
-    """Generate leaderboard files from game data."""
-    games_index: list[dict[str, Any]] = []
-    for game_path in _glob_game_files(games_dir):
-        game_export = _load_game_file(game_path)
-        game_entry: dict[str, Any] = {
-            "id": game_export.id,
-            "timestamp": game_export.timestamp,
-            "game_type": game_export.game_type,
-            "deck_type": game_export.deck_type,
-            "total_turns": game_export.total_turns,
-            "winner": game_export.winner,
-            "players": game_export.players,
-            "harness_epoch": game_export.harness_epoch,
-            "season": game_export.season,
+@dataclass(frozen=True, slots=True)
+class _AnnotationScore:
+    """Only the fields used in scoring. Discard prose and model reasoning."""
+
+    type: str
+    player: str
+    severity: str
+
+
+class Leaderboard:
+    """Keep compact game records for the chronological and per-season rating passes."""
+
+    def __init__(self, model_registry: dict[str, str], inactive_statuses: dict[str, str] | None) -> None:
+        self.model_registry = model_registry
+        self.inactive_statuses = inactive_statuses
+        self.games_index: list[dict[str, Any]] = []
+
+    def add_game(self, game: GameExport) -> None:
+        entry: dict[str, Any] = {
+            "id": game.id,
+            "timestamp": game.timestamp,
+            "deck_type": game.deck_type,
+            "total_turns": game.total_turns,
+            "winner": game.winner,
+            "players": game.players,
+            "season": game.season,
+            "tournament": game.tournament,
+            "annotations": [_AnnotationScore(a.type, a.player, a.severity) for a in game.annotations],
         }
-        if game_export.annotations is not None:
-            game_entry["annotations"] = game_export.annotations
-        if game_export.tournament:
-            game_entry["tournament"] = True
-        games_index.append(game_entry)
+        if not any(player.placement is not None for player in game.players):
+            entry["eliminations"] = _elo.elimination_order(game.actions)
+        self.games_index.append(entry)
 
-    model_registry = _registry.load_model_registry(models_json)
-    inactive_statuses = _registry.load_inactive_statuses(models_json.parent / "presets.json")
-
-    def _mark_inactive(format_results: dict[str, Any]) -> None:
-        if inactive_statuses is None:
+    def _mark_inactive(self, format_results: dict[str, Any]) -> None:
+        if self.inactive_statuses is None:
             return
         for format_data in format_results.values():
             for model in format_data["models"]:
                 model_id = model["modelId"]
                 effort = model.get("reasoningEffort")
                 key = _elo.player_key(model_id, effort)
-                if key in inactive_statuses:
-                    model["inactive"] = inactive_statuses[key]
+                if key in self.inactive_statuses:
+                    model["inactive"] = self.inactive_statuses[key]
 
     def _build_output(
+        self,
         season_games: list[dict[str, Any]],
     ) -> tuple[dict[str, Any], dict[str, Any]]:
-        format_results, ratings = generate_all_leaderboards(season_games, model_registry, games_dir)
-        _mark_inactive(format_results)
+        format_results, ratings = generate_all_leaderboards(season_games, self.model_registry)
+        self._mark_inactive(format_results)
         combined_pool = format_results["combined"]
         total_games = sum(
             format_results[game_format]["totalGames"]
@@ -411,39 +406,54 @@ def generate_leaderboard_file(
             "minBlunderVersion": MIN_BLUNDER_VERSION,
         }, ratings
 
-    games_by_season: dict[int, list[dict[str, Any]]] = {}
-    for game_entry in games_index:
-        games_by_season.setdefault(game_entry["season"], []).append(game_entry)
+    def write(self, data_dir: Path, public_data_dir: Path, current_season: int | None) -> Path:
+        games_by_season: dict[int, list[dict[str, Any]]] = {}
+        for game_entry in self.games_index:
+            games_by_season.setdefault(game_entry["season"], []).append(game_entry)
 
-    data_dir.mkdir(parents=True, exist_ok=True)
-    all_ratings: dict[str, Any] = {}
-    available_seasons: list[int] = sorted(games_by_season.keys())
-    if current_season is not None and current_season not in available_seasons:
-        available_seasons.append(current_season)
-        available_seasons.sort()
+        data_dir.mkdir(parents=True, exist_ok=True)
+        all_ratings: dict[str, Any] = {}
+        available_seasons: list[int] = sorted(games_by_season.keys())
+        if current_season is not None and current_season not in available_seasons:
+            available_seasons.append(current_season)
+            available_seasons.sort()
 
-    public_data_dir = games_dir.parent / "data"
-    public_data_dir.mkdir(parents=True, exist_ok=True)
+        public_data_dir.mkdir(parents=True, exist_ok=True)
 
-    for season_num in available_seasons:
-        season_games = games_by_season.get(season_num)
-        season_output, season_ratings = _build_output(season_games if season_games is not None else [])
-        season_output["availableSeasons"] = available_seasons
-        season_path = public_data_dir / f"benchmark-results-season-{season_num}.json"
-        _write_if_changed(season_path, json.dumps(season_output, indent=2) + "\n")
-        all_ratings.update(season_ratings)
+        for season_num in available_seasons:
+            season_games = games_by_season.get(season_num)
+            season_output, season_ratings = self._build_output(season_games if season_games is not None else [])
+            season_output["availableSeasons"] = available_seasons
+            season_path = public_data_dir / f"benchmark-results-season-{season_num}.json"
+            _common.write_if_changed(season_path, json.dumps(season_output, indent=2) + "\n")
+            all_ratings.update(season_ratings)
 
-    rated_seasons = [season for season in available_seasons if season >= 1]
-    if len(rated_seasons) == 1 and rated_seasons[0] in games_by_season:
-        output, ratings_by_game = _build_output(games_by_season[rated_seasons[0]])
-    else:
-        output, ratings_by_game = _build_output([game for game in games_index if game["season"] >= 1])
-    all_ratings.update(ratings_by_game)
-    output["availableSeasons"] = available_seasons
-    output_path = data_dir / "benchmark-results.json"
-    _write_if_changed(output_path, json.dumps(output, indent=2) + "\n")
+        rated_seasons = [season for season in available_seasons if season >= 1]
+        if len(rated_seasons) == 1 and rated_seasons[0] in games_by_season:
+            output, ratings_by_game = self._build_output(games_by_season[rated_seasons[0]])
+        else:
+            output, ratings_by_game = self._build_output([game for game in self.games_index if game["season"] >= 1])
+        all_ratings.update(ratings_by_game)
+        output["availableSeasons"] = available_seasons
+        output_path = data_dir / "benchmark-results.json"
+        _common.write_if_changed(output_path, json.dumps(output, indent=2) + "\n")
 
-    ratings_path = public_data_dir / "ratings.json"
-    _write_if_changed(ratings_path, json.dumps(all_ratings, indent=2) + "\n")
+        ratings_path = public_data_dir / "ratings.json"
+        _common.write_if_changed(ratings_path, json.dumps(all_ratings, indent=2) + "\n")
 
-    return output_path
+        return output_path
+
+
+def generate_leaderboard_file(
+    games_dir: Path,
+    data_dir: Path,
+    models_json: Path,
+    current_season: int | None = None,
+) -> Path:
+    """Generate just the leaderboards and ratings."""
+    leaderboard = Leaderboard(
+        _registry.load_model_registry(models_json),
+        _registry.load_inactive_statuses(models_json.parent / "presets.json"),
+    )
+    _common.collect_games(games_dir, leaderboard.add_game)
+    return leaderboard.write(data_dir, games_dir.parent / "data", current_season)

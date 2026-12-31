@@ -4,10 +4,12 @@ import dataclasses
 import gzip
 import json
 import tempfile
+import weakref
 from pathlib import Path
 
 import pytest
 
+import magebench.leaderboard.common as leaderboard_common
 import magebench.leaderboard.elo as leaderboard_elo
 import magebench.leaderboard.leaderboard as leaderboard_module
 from magebench.game.game_export_types import Annotation, Player, json_default
@@ -31,6 +33,7 @@ from magebench.leaderboard.registry import (
     load_model_registry,
 )
 from magebench.leaderboard.stats import generate_internals_data, generate_model_stats
+from magebench.leaderboard.website_data import generate_all_website_data
 
 
 class _PlayerEncoder(json.JSONEncoder):
@@ -234,7 +237,7 @@ def test_extract_placements_no_winner():
 
 @pytest.mark.parametrize("punctuation", ["", "."])
 def test_extract_placements_from_game_file(punctuation: str):
-    """Falls back to reading full game JSON for elimination order."""
+    """The compact index preserves elimination order with either XMage spelling."""
     with tempfile.TemporaryDirectory() as tmpdir:
         games_dir = Path(tmpdir)
         game = _make_game(
@@ -249,7 +252,9 @@ def test_extract_placements_from_game_file(punctuation: str):
         ]
         (games_dir / "g1.json5.gz").write_bytes(_dump(game))
 
-        result = extract_placements(game, games_dir)
+        leaderboard = leaderboard_module.Leaderboard({}, None)
+        leaderboard.add_game(leaderboard_common.load_game_file(games_dir / "g1.json5.gz"))
+        result = extract_placements(leaderboard.games_index[0])
         assert result == {"Alice": 1, "Bob": 2, "Carol": 3}
 
 
@@ -736,6 +741,76 @@ def test_generate_leaderboard_missing_tool_calls():
 
 
 # --- generate_leaderboard_file ---
+
+
+def test_website_data_parses_each_export_once_and_releases_traces(tmp_path, monkeypatch):
+    games_dir = tmp_path / "public" / "games"
+    games_dir.mkdir(parents=True)
+    data_dir = tmp_path / "src" / "data"
+    models_json = tmp_path / "models.json"
+    models_json.write_text(json.dumps({"models": [{"id": "a/x", "name": "Alpha"}]}))
+    season_json = tmp_path / "season.json"
+    season_json.write_text(json.dumps({"current_season": 2}))
+
+    # These older games have no placement fields. Elo needs their elimination order
+    # in both the per-season and all-season tables.
+    for num, (winner, loser) in enumerate([("Alice", "Bob"), ("Bob", "Alice")], start=1):
+        stamp = f"20260101_00000{num}"
+        game = _make_game(
+            f"game_{stamp}",
+            stamp,
+            winner,
+            [_pilot("Alice", "a/x"), _pilot("Bob", "b/y")],
+            season=num,
+            deck_type="Limited",
+            harness_epoch=10,
+        )
+        game["actions"] = [{"seq": 10, "message": f"{loser} has lost the game."}]
+        game["annotations"] = [_blunder("Alice", "major")]
+        game["llm_events"] = [
+            {"ts": f"2026-01-01T00:00:0{second}", "player": player, "type": "llm_response"}
+            for second, player in [(0, "Alice"), (2, "Bob"), (7, "Alice")]
+        ]
+        path = games_dir / f"game_{stamp}.json5"
+        if num == 1:
+            path.write_text("superseded by gzip")
+            path.with_suffix(".json5.gz").write_bytes(_dump(game))
+        else:
+            path.write_text(json.dumps(game, cls=_PlayerEncoder))
+
+    parsed = []
+    previous = []
+    parse = leaderboard_common.parse_game_export
+
+    def track_parse(raw, *, source):
+        assert all(ref() is None for ref in previous)
+        export = parse(raw, source=source)
+        parsed.append(source)
+        previous[:] = [weakref.ref(obj) for obj in (export.actions[0], export.llm_events[0], export.annotations[0])]
+        return export
+
+    monkeypatch.setattr(leaderboard_common, "parse_game_export", track_parse)
+    generate_all_website_data(games_dir, data_dir, models_json, season_json)
+
+    assert parsed == ["game_20260101_000001.json5.gz", "game_20260101_000002.json5"]
+    assert all(ref() is None for ref in previous)
+    combined = json.loads((data_dir / "benchmark-results.json").read_text())
+    assert combined["totalGames"] == 2
+    assert combined["availableSeasons"] == [1, 2]
+    alpha = next(m for m in combined["models"] if m["modelName"] == "Alpha")
+    assert alpha["blunderScore"] == 0.4
+    ratings = json.loads((games_dir.parent / "data" / "ratings.json").read_text())
+    assert ratings["game_20260101_000001"]["a/x"] == {"before": 1600, "after": 1616}
+    assert ratings["game_20260101_000002"]["a/x"]["before"] == 1616
+
+    # Model latency counts adjacent events across seats. Internals tracks each seat separately.
+    models = json.loads((data_dir / "model-stats.json").read_text())["models"]
+    assert models["a/x"]["modelName"] == "Alpha"
+    assert models["a/x"]["epochs"]["10"]["successfulResponses"] == 4
+    assert models["a/x"]["epochs"]["10"]["latencyP50"] == 2.0
+    internals = json.loads((data_dir / "internals-data.json").read_text())["games"]
+    assert [g["id"] for g in internals] == list(ratings)
+    assert [g["players"][0]["latencyP50"] for g in internals] == [7.0, 7.0]
 
 
 def test_generate_leaderboard_file_integration():

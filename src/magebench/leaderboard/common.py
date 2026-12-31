@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gzip
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 from magebench.game.game_export_types import GameExport, parse_game_export
@@ -38,3 +39,13 @@ def glob_game_files(games_dir: Path) -> list[Path]:
     gz_stems = {path.name.removesuffix(".gz") for path in gz_files}
     json5_files = [path for path in games_dir.glob("game_*.json5") if path.name not in gz_stems]
     return sorted(gz_files | set(json5_files))
+
+
+def collect_games(games_dir: Path, *consumers: Callable[[GameExport], None]) -> None:
+    """Feed each validated export to all reports before loading the next one."""
+    for path in glob_game_files(games_dir):
+        game = load_game_file(path)
+        for consume in consumers:
+            consume(game)
+        # Don't keep the previous game's snapshots and traces alive during the next parse.
+        del game

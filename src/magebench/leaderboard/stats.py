@@ -10,15 +10,12 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from magebench.game.game_export_types import (
+    GameExport,
     LlmErrorEvent,
     LlmResponseEvent,
     is_pilot_player,
 )
-from magebench.leaderboard.common import (
-    glob_game_files,
-    load_game_file,
-    write_if_changed,
-)
+from magebench.leaderboard.common import collect_games, write_if_changed
 from magebench.leaderboard.elo import player_key, split_key
 from magebench.leaderboard.formats import derive_format
 from magebench.leaderboard.registry import (
@@ -56,16 +53,15 @@ def _parse_game_timestamp(raw_ts: str | None) -> str:
     return dt.strftime("%Y-%m-%dT%H:%M:%S")
 
 
-def generate_model_stats(games_dir: Path, data_dir: Path, models_json: Path) -> Path:
-    """Generate per-model operational stats from game data."""
-    model_registry = load_model_registry(models_json)
+class ModelStats:
+    """Accumulate per-model and epoch totals and latency samples across games."""
 
-    buckets: dict[tuple[str, int], dict[str, Any]] = {}
-    latencies: dict[tuple[str, int], list[float]] = {}
-    model_meta: dict[str, dict[str, str]] = {}
+    def __init__(self, model_registry: dict[str, str]) -> None:
+        self.model_registry = model_registry
+        self.buckets: dict[tuple[str, int], dict[str, Any]] = {}
+        self.latencies: dict[tuple[str, int], list[float]] = {}
 
-    for gz_path in glob_game_files(games_dir):
-        game = load_game_file(gz_path)
+    def add_game(self, game: GameExport) -> None:
         epoch = game.harness_epoch
         winner = game.winner
 
@@ -76,12 +72,9 @@ def generate_model_stats(games_dir: Path, data_dir: Path, models_json: Path) -> 
             key = player_key(player.model, player.reasoning_effort)
             name_to_key[player.name] = key
 
-            if key not in model_meta:
-                model_meta[key] = _build_model_metadata(key, model_registry)
-
             bucket_key = (key, epoch)
-            if bucket_key not in buckets:
-                buckets[bucket_key] = {
+            if bucket_key not in self.buckets:
+                self.buckets[bucket_key] = {
                     "gamesPlayed": 0,
                     "wins": 0,
                     "timerTimeoutLosses": 0,
@@ -98,7 +91,7 @@ def generate_model_stats(games_dir: Path, data_dir: Path, models_json: Path) -> 
                     "contextResets": 0,
                 }
 
-            bucket = buckets[bucket_key]
+            bucket = self.buckets[bucket_key]
             bucket["gamesPlayed"] += 1
             if winner == player.name:
                 bucket["wins"] += 1
@@ -115,9 +108,9 @@ def generate_model_stats(games_dir: Path, data_dir: Path, models_json: Path) -> 
                 continue
             key = name_to_key[player_name]
             bucket_key = (key, epoch)
-            if bucket_key not in buckets:
+            if bucket_key not in self.buckets:
                 continue
-            bucket = buckets[bucket_key]
+            bucket = self.buckets[bucket_key]
 
             if isinstance(event, LlmResponseEvent):
                 bucket["successfulResponses"] += 1
@@ -149,51 +142,59 @@ def generate_model_stats(games_dir: Path, data_dir: Path, models_json: Path) -> 
             gap = (dt_b - dt_a).total_seconds()
             if gap > 0:
                 key = name_to_key[player_name]
-                latencies.setdefault((key, epoch), []).append(gap)
+                self.latencies.setdefault((key, epoch), []).append(gap)
 
-    for bucket_key, durations in latencies.items():
-        if bucket_key not in buckets:
-            continue
-        bucket = buckets[bucket_key]
-        durations.sort()
-        count = len(durations)
-        bucket["latencyP50"] = round(durations[count // 2], 1) if count > 0 else 0.0
-        p95_index = min(math.ceil(count * 0.95) - 1, count - 1)
-        bucket["latencyP95"] = round(durations[p95_index], 1) if count > 0 else 0.0
-        bucket["latencySamples"] = count
+    def write(self, data_dir: Path) -> Path:
+        for bucket_key, durations in self.latencies.items():
+            if bucket_key not in self.buckets:
+                continue
+            bucket = self.buckets[bucket_key]
+            durations.sort()
+            count = len(durations)
+            bucket["latencyP50"] = round(durations[count // 2], 1) if count > 0 else 0.0
+            p95_index = min(math.ceil(count * 0.95) - 1, count - 1)
+            bucket["latencyP95"] = round(durations[p95_index], 1) if count > 0 else 0.0
+            bucket["latencySamples"] = count
 
-    for bucket in buckets.values():
-        bucket.setdefault("latencyP50", 0.0)
-        bucket.setdefault("latencyP95", 0.0)
-        bucket.setdefault("latencySamples", 0)
+        for bucket in self.buckets.values():
+            bucket.setdefault("latencyP50", 0.0)
+            bucket.setdefault("latencyP95", 0.0)
+            bucket.setdefault("latencySamples", 0)
 
-    models_out: dict[str, Any] = {}
-    for (key, epoch), bucket in buckets.items():
-        if key not in models_out:
-            models_out[key] = {**model_meta[key], "epochs": {}}
-        bucket["totalCostUsd"] = round(bucket["totalCostUsd"], 4)
-        bucket["totalThinkingTimeSecs"] = round(bucket["totalThinkingTimeSecs"], 1)
-        models_out[key]["epochs"][str(epoch)] = bucket
+        models_out: dict[str, Any] = {}
+        for (key, epoch), bucket in self.buckets.items():
+            if key not in models_out:
+                models_out[key] = {**_build_model_metadata(key, self.model_registry), "epochs": {}}
+            bucket["totalCostUsd"] = round(bucket["totalCostUsd"], 4)
+            bucket["totalThinkingTimeSecs"] = round(bucket["totalThinkingTimeSecs"], 1)
+            models_out[key]["epochs"][str(epoch)] = bucket
 
-    output: dict[str, Any] = {
-        "generatedAt": datetime.now(UTC).isoformat(),
-        "models": dict(sorted(models_out.items())),
-    }
+        output: dict[str, Any] = {
+            "generatedAt": datetime.now(UTC).isoformat(),
+            "models": dict(sorted(models_out.items())),
+        }
 
-    data_dir.mkdir(parents=True, exist_ok=True)
-    output_path = data_dir / "model-stats.json"
-    write_if_changed(output_path, json.dumps(output, indent=2) + "\n")
-    return output_path
+        data_dir.mkdir(parents=True, exist_ok=True)
+        output_path = data_dir / "model-stats.json"
+        write_if_changed(output_path, json.dumps(output, indent=2) + "\n")
+        return output_path
 
 
-def generate_internals_data(games_dir: Path, data_dir: Path, models_json: Path) -> Path:
-    """Generate per-game per-player data points for internals trend charts."""
-    model_registry = load_model_registry(models_json)
+def generate_model_stats(games_dir: Path, data_dir: Path, models_json: Path) -> Path:
+    """Generate just the per-model operational stats."""
+    stats = ModelStats(load_model_registry(models_json))
+    collect_games(games_dir, stats.add_game)
+    return stats.write(data_dir)
 
-    games_out: list[dict[str, Any]] = []
 
-    for gz_path in glob_game_files(games_dir):
-        game = load_game_file(gz_path)
+class InternalsData:
+    """Collect per-game per-player points for the internals trend charts."""
+
+    def __init__(self, model_registry: dict[str, str]) -> None:
+        self.model_registry = model_registry
+        self.games: list[dict[str, Any]] = []
+
+    def add_game(self, game: GameExport) -> None:
         winner = game.winner
 
         name_to_key: dict[str, str] = {}
@@ -269,7 +270,7 @@ def generate_internals_data(games_dir: Path, data_dir: Path, models_json: Path) 
             player_records.append(
                 {
                     "key": key,
-                    "modelName": _build_model_metadata(key, model_registry)["modelName"],
+                    "modelName": _build_model_metadata(key, self.model_registry)["modelName"],
                     "won": winner == player.name,
                     "timedOut": bool(player.timed_out),
                     "costUsd": round(player.total_cost_usd or 0.0, 4),
@@ -288,7 +289,7 @@ def generate_internals_data(games_dir: Path, data_dir: Path, models_json: Path) 
                 }
             )
 
-        games_out.append(
+        self.games.append(
             {
                 "id": game.id,
                 "ts": _parse_game_timestamp(game.timestamp),
@@ -298,17 +299,25 @@ def generate_internals_data(games_dir: Path, data_dir: Path, models_json: Path) 
             }
         )
 
-    games_out.sort(key=lambda game: game["ts"])
+    def write(self, data_dir: Path) -> Path:
+        self.games.sort(key=lambda game: game["ts"])
 
-    output: dict[str, Any] = {
-        "generatedAt": datetime.now(UTC).isoformat(),
-        "games": games_out,
-    }
+        output: dict[str, Any] = {
+            "generatedAt": datetime.now(UTC).isoformat(),
+            "games": self.games,
+        }
 
-    data_dir.mkdir(parents=True, exist_ok=True)
-    output_path = data_dir / "internals-data.json"
-    write_if_changed(output_path, json.dumps(output, indent=2) + "\n")
-    return output_path
+        data_dir.mkdir(parents=True, exist_ok=True)
+        output_path = data_dir / "internals-data.json"
+        write_if_changed(output_path, json.dumps(output, indent=2) + "\n")
+        return output_path
+
+
+def generate_internals_data(games_dir: Path, data_dir: Path, models_json: Path) -> Path:
+    """Generate just the internals trend charts."""
+    stats = InternalsData(load_model_registry(models_json))
+    collect_games(games_dir, stats.add_game)
+    return stats.write(data_dir)
 
 
 def generate_blunder_stats(data_dir: Path) -> Path:
