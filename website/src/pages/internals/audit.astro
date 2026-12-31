@@ -4,7 +4,7 @@ import '../../styles/shared.css';
 import { loadGameArchive } from '../../utils/load-games';
 import { loadReviewQueue } from '../../utils/review-queue';
 
-const { groups, missingGames, missingDecisions } = loadReviewQueue(loadGameArchive());
+const groups = loadReviewQueue(loadGameArchive());
 const queue = [...groups.values()].filter(group => group.pending.length + group.reviewed.length > 0);
 const pending = queue.reduce((sum, group) => sum + group.pending.length, 0);
 const reviewed = queue.reduce((sum, group) => sum + group.reviewed.length, 0);
@@ -25,11 +25,6 @@ const reviewed = queue.reduce((sum, group) => sum + group.reviewed.length, 0);
       </select>
       <span id="review-results" role="status"></span>
     </div>
-    {(missingGames > 0 || missingDecisions > 0) && (
-      <p class="unavailable">
-        {missingGames + missingDecisions} entries unavailable · {missingGames} refer to missing games and {missingDecisions} to missing decisions.
-      </p>
-    )}
     <div id="review-games">
       {queue.map(group => (
         <details data-game={group.id} data-pending={JSON.stringify(group.pending)} data-reviewed={JSON.stringify(group.reviewed)}>
@@ -105,8 +100,8 @@ const reviewed = queue.reduce((sum, group) => sum + group.reviewed.length, 0);
   }
   input { flex: 1; min-width: 12rem; }
   select { max-width: 100%; }
-  .count, #review-results, .unavailable { color: var(--text-secondary); font-size: 0.82rem; }
-  .unavailable, #review-empty { margin: 1rem 0; }
+  .count, #review-results { color: var(--text-secondary); font-size: 0.82rem; }
+  #review-empty { margin: 1rem 0; }
   details { border-top: 1px solid var(--border-default); }
   summary { display: flex; align-items: center; gap: 0.65rem; cursor: pointer; padding: 0.9rem 0.25rem; }
   summary::before { content: '›'; font-size: 1.3rem; color: var(--accent-primary); }

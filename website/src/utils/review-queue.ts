@@ -21,18 +21,13 @@ export function loadReviewQueue(games: Replay[], directory = labelsDir) {
     groups.set(game.id, { id: game.id, title: game.replayTitle, pending: [], reviewed: [] });
   }
 
-  let missingGames = 0;
-  let missingDecisions = 0;
   for (const file of fs.readdirSync(directory)) {
     if (!file.endsWith('.json')) continue;
     const id = path.basename(file, '.json');
     const entries: unknown = JSON.parse(fs.readFileSync(path.join(directory, file), 'utf-8'));
     if (!Array.isArray(entries)) throw new Error(`${file}: expected a list of review candidates`);
     const game = byId.get(id);
-    if (!game) {
-      missingGames += entries.length;
-      continue;
-    }
+    if (!game) throw new Error(`${file}: missing game export`);
     if (game.decisionCount === undefined) throw new Error(`${id}: review queue requires decisions`);
     const group = groups.get(id)!;
     const seen = new Set<number>();
@@ -47,8 +42,7 @@ export function loadReviewQueue(games: Replay[], directory = labelsDir) {
       }
       seen.add(index);
       if (index >= game.decisionCount) {
-        missingDecisions++;
-        continue;
+        throw new Error(`${file}: decision ${index} out of range (${game.decisionCount} decisions)`);
       }
       if (verdict == null) group.pending.push(index);
       else if (verdict === 'blunder' || verdict === 'not_blunder' || verdict === 'questionable') group.reviewed.push(index);
@@ -57,5 +51,5 @@ export function loadReviewQueue(games: Replay[], directory = labelsDir) {
     group.pending.sort((a, b) => a - b);
     group.reviewed.sort((a, b) => a - b);
   }
-  return { groups, missingGames, missingDecisions };
+  return groups;
 }

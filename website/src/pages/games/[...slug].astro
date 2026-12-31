@@ -16,7 +16,7 @@ interface Props {
 
 export function getStaticPaths() {
   const archive = loadGameArchive();
-  const { groups } = loadReviewQueue(archive);
+  const groups = loadReviewQueue(archive);
   return archive.map((game) => ({
     params: { slug: game.id },
     props: { game, pending: groups.get(game.id)!.pending },

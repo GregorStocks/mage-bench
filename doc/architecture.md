@@ -93,7 +93,7 @@ Choose **Internals → Blunder Analysis → Review decisions** to browse the que
 
 Choose a verdict to add it to the current game's batch. You can edit the notes, change your verdict or remove an entry. Use **Export decisions → Copy to clipboard** before leaving the replay. On a plain HTTP LAN address, copy the selected text with Ctrl+C or ⌘C.
 
-The replay keeps the batch in page memory. It never sends verdicts to a server or runs a new model call. The JSON groups entries by game ID and uses the same fields as `load_ground_truth()`, including the recorded annotation version. Each export contains only your selections. The static queue reads the checked-in candidates at build time and exposes decision numbers and review status without publishing human verdicts or notes.
+The replay keeps the batch in page memory. It never sends verdicts to a server or runs a new model call. The JSON groups entries by game ID and uses the same fields as `load_ground_truth()`, including the recorded annotation version. Each export contains only your selections. The static queue reads the checked-in candidates at build time and exposes decision numbers and review status without publishing human verdicts or notes. The build rejects references to missing games or decisions. When replacing an export, verify each reviewed action against its original events before updating any decision numbers.
 
 ## Harness Epochs
 

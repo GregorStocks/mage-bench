@@ -1,6 +1,6 @@
 {
   "title": "Expand human blunder labels and freeze a held-out evaluation set",
-  "description": "The ground_truth directory currently has 8,587 candidates but just 45 human verdicts across 13 games. \
+  "description": "The ground_truth directory currently has 8,539 candidates but just 45 human verdicts across 13 games. \
 After correcting migrated decision indices, the saved v33 baseline covers 33 of 37 decisive plays. \
 It detected 8 of 17 confirmed blunders and flagged 3 of 16 sound plays in that overlap. \
 Four decisive plays lack baseline predictions and 8 verdicts are ambiguous. \
