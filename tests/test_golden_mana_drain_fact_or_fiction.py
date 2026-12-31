@@ -1,84 +1,89 @@
 """Golden prompt test: Mana Drain into Fact or Fiction."""
 
-from tests.golden_helpers import (
-    DECK_BLACK_LOTUS_DIVINATION,
-    DECK_MANA_DRAIN_FOF,
-)
+from magebench.game.game_export_types import BuiltGameExport
+from tests.golden_helpers import DECK_BLACK_LOTUS_DIVINATION, DECK_MANA_DRAIN_FOF
 from tests.golden_test_identities import golden_test
+
+
+def _check_mana_drain(game: BuiltGameExport) -> None:
+    pilot, opponent = game.players
+    assert pilot.tool_calls_failed == opponent.tool_calls_failed == 0
+    (counter,) = [a for a in game.actions if a.message == "Divination is countered by Mana Drain"]
+    opponent_main = next(s for s in game.snapshots if s.active_player == opponent.name and s.phase == "PRECOMBAT_MAIN")
+    assert opponent_main.seq < counter.seq
+
+    # Inspect the decisions on either side of the cast. The only other
+    # mana source is the Island, which must pay the blue pip.
+    assert game.decisions is not None
+    cast_args = {"choice": "p11", "mana_plan": "COLORLESS"}
+    (decision,) = [d for d in game.decisions if d.chosen_args == cast_args]
+    assert decision.player == pilot.name
+    before = game.snapshots[decision.snapshot_index]
+    assert counter.seq < before.seq == decision.action_seq
+    assert before.turn == opponent_main.turn + 1
+    assert before.phase == "PRECOMBAT_MAIN"
+    assert before.active_player == before.priority_player == pilot.name
+    ready = next(player for player in before.players if player.name == pilot.name)
+    assert ready.mana_pool == {"C": 3}
+    (island,) = ready.battlefield
+    assert island.name == "Island" and island.tapped is False
+
+    assert decision.action_result is not None
+    assert decision.action_result["mana_plan_set"] is True
+    after = next(s for s in game.snapshots if s.seq == decision.action_result["game_seq"])
+    assert after.seq > before.seq and after.turn == before.turn
+    (spell,) = after.stack
+    assert spell.name == "Fact or Fiction"
+    paid = next(player for player in after.players if player.name == pilot.name)
+    assert paid.mana_pool is None
+    (tapped,) = paid.battlefield
+    assert tapped.id == island.id and tapped.tapped is True
+
+    (pile,) = [d for d in game.decisions if d.action_type == "GAME_CHOOSE_PILE"]
+    assert pile.player == pilot.name and pile.chosen_args == {"pile": 1}
 
 
 @golden_test("mana_drain_fact_or_fiction")
 def test_mana_drain_into_fact_or_fiction(play_golden):
-    """Mana Drain counters a Black Lotus-powered Divination, then casts Fact or Fiction.
-
-    Script:
-    - P1: Island, Black Lotus
-    - P2: Black Lotus, cast Divination
-    - P1: Mana Drain it
-    - P1: cast Fact or Fiction with Mana Drain mana next turn
-    - P2: split piles 3/2
-    - P1: choose the 3-card pile
-    """
+    """Counter Divination, spend the three colorless mana and take the three-card pile."""
     play_golden(
         deck_a=DECK_MANA_DRAIN_FOF,
         deck_b=DECK_BLACK_LOTUS_DIVINATION,
+        check_export=_check_mana_drain,
         script_a=[
-            # Choose TestPlayer as starting player and keep opening hand.
             {"name": "pass_priority", "arguments": {}},
             {"name": "choose_action", "arguments": {"choice": "0"}},
-            {"name": "pass_priority", "arguments": {}},
             {"name": "choose_action", "arguments": {"choice": "no"}},
-            # Opening hand (alphabetical): Black Lotus=p10, Fact or Fiction=p11,
-            # Island=p12..p15, Mana Drain=p16.
-            #
-            # Play Island and Black Lotus so Mana Drain is live on turn 1.
-            {"name": "pass_priority", "arguments": {}},
+            # T1: Play Island, cast Black Lotus and confirm its spell ability.
             {"name": "choose_action", "arguments": {"choice": "p12"}},
-            {"name": "pass_priority", "arguments": {}},
             {"name": "choose_action", "arguments": {"choice": "p10"}},
-            {"name": "pass_priority", "arguments": {}},
             {"name": "choose_action", "arguments": {"choice": "0"}},
-            # Move through our combat step, then stop when the opponent casts
-            # Divination and Mana Drain becomes playable.
+            # Let the opponent's Lotus resolve, then respond to Divination.
+            {"name": "pass_priority", "arguments": {"until": "end_of_turn"}},
             {"name": "pass_priority", "arguments": {}},
-            {"name": "choose_action", "arguments": {"choice": "no"}},
-            {"name": "pass_priority", "arguments": {}},
-            {"name": "choose_action", "arguments": {"choice": "0"}},
-            # Skip to our next precombat main (Mana Drain mana available).
+            {"name": "choose_action", "arguments": {"choice": "p16"}},
+            # T2: The delayed trigger resolves before the first playable decision.
             {"name": "pass_priority", "arguments": {"until": "my_turn"}},
-            {"name": "pass_priority", "arguments": {"until": "precombat_main"}},
-            # Cast Fact or Fiction using Mana Drain mana.
-            {
-                "name": "choose_action",
-                "arguments": {"choice": "0", "mana_plan": "COLORLESS"},
-            },
-            # Choose the 3-card pile.
+            {"name": "choose_action", "arguments": {"choice": "p11", "mana_plan": "COLORLESS"}},
             {"name": "pass_priority", "arguments": {}},
             {"name": "choose_action", "arguments": {"pile": 1}},
             {"name": "get_game_state", "arguments": {}},
         ],
         script_b=[
-            # Keep opening hand. Opponent hand (alphabetical):
-            # Black Lotus=p3, Divination=p4, Plains=p5..p9.
             {"name": "pass_priority", "arguments": {}},
             {"name": "choose_action", "arguments": {"choice": "no"}},
-            # Turn 1: cast Black Lotus, then Divination off the Lotus mana.
+            # T1: Confirm Black Lotus, let it resolve and cast Divination.
             {"name": "pass_priority", "arguments": {}},
             {"name": "choose_action", "arguments": {"choice": "p3"}},
-            {"name": "pass_priority", "arguments": {}},
             {"name": "choose_action", "arguments": {"choice": "0"}},
             {"name": "pass_priority", "arguments": {}},
             {"name": "choose_action", "arguments": {"choice": "p4"}},
-            # Split piles 3/2 for Fact or Fiction (pick three cards for pile 1, then done).
+            # Pass through Mana Drain and its delayed trigger, then split 3/2.
+            {"name": "pass_priority", "arguments": {"until": "end_of_turn"}},
             {"name": "pass_priority", "arguments": {}},
             {"name": "choose_action", "arguments": {"choice": "0"}},
-            {"name": "pass_priority", "arguments": {}},
             {"name": "choose_action", "arguments": {"choice": "0"}},
-            {"name": "pass_priority", "arguments": {}},
             {"name": "choose_action", "arguments": {"choice": "0"}},
-            {"name": "pass_priority", "arguments": {}},
             {"name": "choose_action", "arguments": {"choice": "no"}},
-            # Stay alive until game ends.
-            {"name": "pass_priority", "arguments": {}},
         ],
     )
