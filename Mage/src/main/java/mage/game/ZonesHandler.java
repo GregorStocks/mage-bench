@@ -454,7 +454,7 @@ public final class ZonesHandler {
     private static boolean maybeRemoveFromSourceZone(ZoneChangeInfo info, Game game, Ability source) {
         // Conceding at a choice can end the game inside a resolving effect.
         // Its remaining moves must not repopulate the zones cleared by leave().
-        if (game.hasEnded()) {
+        if (game.hasFinalState()) {
             return false;
         }
         ZoneChangeEvent event = info.event;

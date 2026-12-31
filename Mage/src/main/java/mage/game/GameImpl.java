@@ -2029,7 +2029,7 @@ public abstract class GameImpl implements Game {
             throw e;
         } finally {
             // A concession during resolution already published the final stack.
-            if (top != null && !hasEnded()) {
+            if (top != null && !hasFinalState()) {
                 state.getStack().remove(top, this); // seems partly redundant because move card from stack to grave is already done and the stack removed
                 if (!wasError) {
                     checkInfiniteLoop(top.getSourceId());

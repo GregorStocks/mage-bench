@@ -370,13 +370,18 @@ def assert_observer_log(game_dir: Path) -> list[dict]:
     assert server_end["type"] == "game_end"
     assert server_end["winner"] in events[-1]["message"]
     assert server_end["life_totals"] == {p["name"]: p["life"] for p in final_view["players"]}
+    # Stack objects have shared IDs, even when the two logs describe a trigger differently.
+    observed_stack = [obj["id"] for obj in final_view["stack"]]
+    expected_stack = [obj["id"] for obj in server_end["state"]["stack"]]
+    assert observed_stack == expected_stack, (observed_stack, expected_stack)
 
     # The server and observer can assign different IDs to interchangeable
     # copies of a card. Compare each seat's zones, preserving multiplicity.
-    def zones(player: dict) -> tuple[list[str], list[tuple[str, bool]]]:
+    def zones(player: dict) -> tuple[list[str], list[str], list[tuple[str, bool]]]:
         hand = sorted(card["name"] for card in player["hand"])
+        graveyard = sorted(card["name"] for card in player["graveyard"])
         board = sorted((card["name"], card["tapped"]) for card in player["battlefield"])
-        return hand, board
+        return hand, graveyard, board
 
     authoritative = {p["name"]: p for p in server_end["state"]["players"]}
     for player in final_view["players"]:

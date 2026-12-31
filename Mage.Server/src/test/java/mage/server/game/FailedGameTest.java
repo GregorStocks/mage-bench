@@ -1,12 +1,19 @@
 package mage.server.game;
 
+import mage.abilities.common.EntersBattlefieldTriggeredAbility;
+import mage.abilities.effects.common.GainLifeEffect;
+import mage.cards.CardSetInfo;
+import mage.cards.basiclands.Island;
 import mage.cards.decks.Deck;
 import mage.collectors.services.ServerGameEventLogCollector;
 import mage.constants.RangeOfInfluence;
+import mage.constants.Rarity;
+import mage.constants.Zone;
 import mage.game.Game;
 import mage.game.GameOptions;
 import mage.game.TwoPlayerMatch;
 import mage.game.match.MatchOptions;
+import mage.game.stack.StackAbility;
 import mage.player.human.HumanPlayer;
 import mage.util.ThreadUtils;
 import org.junit.jupiter.api.Test;
@@ -24,6 +31,41 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class FailedGameTest {
+
+    @Test
+    void interruptedResolutionCannotChangeFinalZonesOrStack() throws Exception {
+        TwoPlayerMatch match = new TwoPlayerMatch(new MatchOptions("Test", "Two Player Duel", false));
+        var alice = new HumanPlayer("Alice", RangeOfInfluence.ALL, 0);
+        var deck = new Deck();
+        deck.getCards().add(new Island(alice.getId(), new CardSetInfo("Island", "10E", "368", Rarity.LAND)));
+        match.addPlayer(alice, deck);
+        match.addPlayer(new HumanPlayer("Bob", RangeOfInfluence.ALL, 0), new Deck());
+        match.startGame();
+        Game game = match.getGame();
+        game.setGameOptions(new GameOptions());
+
+        // An effect retains the card while the player chooses its position.
+        var card = alice.getLibrary().getFromTop(game);
+        assertThat(card.moveToZone(Zone.LIBRARY, null, game, false)).isTrue();
+        var trigger = new StackAbility(new EntersBattlefieldTriggeredAbility(new GainLifeEffect(1)), alice.getId());
+        game.getStack().push(game, trigger);
+        alice.leave();
+        game.end();
+
+        assertThat(card.moveToZone(Zone.LIBRARY, null, game, false)).isFalse();
+        assertThat(card.moveToZone(Zone.GRAVEYARD, null, game, false)).isFalse();
+        assertThat(alice.getLibrary().size()).isZero();
+        assertThat(alice.getGraveyard()).isEmpty();
+        assertThat(game.getStack().remove(trigger, game)).isFalse();
+        assertThat(game.getStack()).containsExactly(trigger);
+
+        // AI combat evaluation still drains its private stack after finding a winner.
+        Game simulation = game.createSimulationForAI();
+        assertThat(simulation.hasEnded()).isTrue();
+        assertThat(simulation.getStack().remove(simulation.getStack().peek(), simulation)).isTrue();
+        assertThat(simulation.getStack()).isEmpty();
+        assertThat(game.getStack()).containsExactly(trigger);
+    }
 
     @Test
     void cancellationDuringStartingPlayerCallbackDoesNotMissTheWakeup() throws Exception {
