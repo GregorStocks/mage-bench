@@ -11,6 +11,11 @@ This file provides repo-specific instructions for the global `/create-pr` skill.
 
 If the diff changes prompt rendering, bridge responses, MCP tool output, replay behavior, or exported game data, search existing goldens for the affected behavior and regenerate every stale prompt/export now. Do not assume only newly added tests need updates, and do not wait for CI to remind you.
 
+For gameplay scenarios, use the [golden-test assertions](../golden-test/SKILL.md#assertions-before-regeneration)
+before regenerating. When `tests/golden/` changes, follow
+[Reviewing goldens on GitHub](../golden-test/references/pr-review.md).
+Carry the verdict into the PR description on each `submit-pr` iteration.
+
 ## Validation Command
 
 ```bash
