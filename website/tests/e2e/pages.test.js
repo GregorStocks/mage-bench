@@ -1,10 +1,11 @@
 import { test, expect, describe } from "vitest";
+import { Window } from "happy-dom";
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { parseJSON5 } from "../../src/utils/parse-json5.ts";
 import { normalizeGameExport } from "../../src/utils/normalize-game-export.ts";
-import { loadAvailableSeasons, loadLatestCompletedTournament } from "../../src/utils/season-data.ts";
+import { loadAvailableSeasons, loadLatestCompletedTournament, loadSeasonState } from "../../src/utils/season-data.ts";
 import {
   buildReplayTitle,
   formatReplayBlunderSummary,
@@ -64,6 +65,32 @@ describe("top-level pages load with expected content", () => {
     const html = readPage("/");
     expect(html).toContain("mage-bench");
     expect(html).toContain("LLMs play Magic");
+  });
+
+  test("home page counts and top five follow the active season, even before its first game", () => {
+    const { currentSeason } = loadSeasonState();
+    const season = readBuiltJson(`data/benchmark-results-season-${currentSeason}.json`);
+    const formats = Object.entries(season.formats).filter(([name, pool]) => name !== "combined" && pool.totalGames > 0);
+    const models = new Set(formats.flatMap(([, pool]) => pool.models.map(m => m.modelId).filter(id => id != null)));
+    const home = new Window().document.createElement("div");
+    home.innerHTML = readPage("/");
+
+    expect(home.querySelector(".stats-qualifier").textContent).toBe(`Season ${currentSeason}`);
+    expect([...home.querySelectorAll(".stat-number")].map(el => el.textContent)).toEqual(
+      [season.totalGames, models.size, formats.length].map(String),
+    );
+    const leaders = season.formats.combined.models.slice(0, 5);
+    const link = home.querySelector(".leaderboard-preview a");
+    if (leaders.length === 0) {
+      expect(home.querySelector(".leaderboard-preview")).toBeNull();
+    } else {
+      expect(link.getAttribute("href")).toBe(`/season/${currentSeason}/rankings`);
+    }
+    const rows = [...home.querySelectorAll(".mini-row")].map(row => [
+      row.querySelector(".mini-name").textContent,
+      row.querySelector(".mini-rating").textContent,
+    ]);
+    expect(rows).toEqual(leaders.map(model => [model.modelName, String(model.rating)]));
   });
 
   test("home page championship banner follows current season data", () => {
@@ -134,7 +161,9 @@ describe("season rankings has data", () => {
       .reduce((sum, [, pool]) => sum + pool.totalGames, 0);
     const html = readPage(`season/${season}/rankings`);
     expect(formats.combined.totalGames).toBe(ratedGames);
-    expect(html).toContain(`Model ratings based on ${ratedGames.toLocaleString()} rated games.`);
+    const versioned = Object.values(formats).some(pool => pool.models.some(m => m.competitorKey));
+    const subject = versioned ? "Competitor" : "Model";
+    expect(html).toContain(`${subject} ratings based on ${ratedGames.toLocaleString()} rated games.`);
   });
 
   test("rankings table has at least one model row", () => {
