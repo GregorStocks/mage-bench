@@ -1,0 +1,17 @@
+{
+  "title": "Distinguish scenario edits from harness changes in epoch checks",
+  "description": "TestGoldenEpochCoherence in tests/weird/test_convention_harness_epoch.py compares with local master. \
+With master at 6d1edfc633 and a worktree based on b0e79841ad, that diff includes the previous two epoch bumps and all 15 exports even for a single replay edit. \
+Against an up-to-date base the same check requires an epoch bump for any modified existing export, including a fix to the scripted moves alone. \
+Compare git diff --stat from each merge base against tests/golden/exports and src/magebench/game/harness_epoch.py. \
+Use the intended base consistently and test both scenario-only updates and breaking harness changes. \
+Keep the full regeneration requirement for an epoch bump.",
+  "status": "open",
+  "priority": 3,
+  "type": "bug",
+  "labels": [
+    "testing",
+  ],
+  "created_at": "2026-12-31T06:58:09-08:00",
+  "updated_at": "2026-12-31T06:58:09-08:00",
+}

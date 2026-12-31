@@ -1,58 +1,54 @@
 """Golden prompt test: two Lightning Bolts on the stack."""
 
-from tests.golden_helpers import (
-    DECK_BOLT_AND_BURN,
-    DECK_FILLER,
-)
+from magebench.game.game_export_types import BuiltGameExport, StackTarget
+from tests.golden_helpers import DECK_BOLT_AND_BURN, DECK_FILLER
 from tests.golden_test_identities import golden_test
+
+
+def _check_bolts(game: BuiltGameExport) -> None:
+    pilot, opponent = game.players
+    assert pilot.tool_calls_failed == opponent.tool_calls_failed == 0
+    (state,) = [event for event in game.llm_events if event.type == "tool_call" and event.tool == "get_game_state"]
+    snapshot = next(s for s in game.snapshots if s.seq == state.game_seq)
+    assert snapshot.active_player == snapshot.priority_player == pilot.name
+    assert snapshot.phase == "POSTCOMBAT_MAIN"
+    board = next(player.battlefield for player in snapshot.players if player.name == pilot.name)
+    (memnite,) = [card for card in board if card.name == "Memnite"]
+    assert memnite.id == "p13"
+
+    top, bottom = snapshot.stack
+    assert top.name == bottom.name == "Lightning Bolt"
+    assert top.targets == [StackTarget(name="Memnite", id=memnite.id)]
+    assert bottom.targets == [StackTarget(name=opponent.name, id="p1")]
 
 
 @golden_test("bolt_on_stack")
 def test_bolt_on_stack(play_golden):
-    """Two Lightning Bolts on the stack, one targeting Memnite, one targeting Opponent.
-
-    Script: choose starting player, keep hand, T1 play Mountain + cast Memnite,
-    T2 play Badlands, skip attack, then cast two Lightning Bolts chained via
-    choose_action (no pass_priority between casts) so both remain on the stack.
-    """
+    """Put a Bolt targeting Memnite above one targeting the opponent."""
     play_golden(
         deck_a=DECK_BOLT_AND_BURN,
         deck_b=DECK_FILLER,
+        check_export=_check_bolts,
         script_a=[
-            # Choose TestPlayer as starting player, keep hand.
             {"name": "pass_priority", "arguments": {}},
             {"name": "choose_action", "arguments": {"choice": "0"}},
-            {"name": "pass_priority", "arguments": {}},
             {"name": "choose_action", "arguments": {"choice": "no"}},
-            # T1: Play Mountain (Opponent's 7 Mountains = p3-p9; TestPlayer's hand
-            # alphabetical: Badlands=p10, LB=p11, LB=p12, Memnite=p13, Mountain=p14,
-            # Plateau=p15, Taiga=p16).
-            {"name": "pass_priority", "arguments": {}},
+            # T1: Play Mountain and immediately select Memnite. Its single
+            # cast ability needs confirmation before we can yield the turn.
             {"name": "choose_action", "arguments": {"choice": "p14"}},
-            # T1: Cast Memnite (0 mana).
-            {"name": "pass_priority", "arguments": {}},
             {"name": "choose_action", "arguments": {"choice": "p13"}},
-            # T1: Pass with Lightning Bolt castable (save for T2 when we have 2 R sources).
-            {"name": "pass_priority", "arguments": {}},
-            {"name": "choose_action", "arguments": {"choice": "no"}},
-            # T2: Play Badlands for second R source.
-            {"name": "pass_priority", "arguments": {}},
-            {"name": "choose_action", "arguments": {"choice": "p10"}},
-            # T2: Declare attackers — skip (Memnite could attack but we decline).
-            {"name": "pass_priority", "arguments": {}},
-            {"name": "choose_action", "arguments": {"choice": "no"}},
-            # T2 Postcombat Main: cast Lightning Bolt #1.
-            {"name": "pass_priority", "arguments": {}},
-            {
-                "name": "choose_action",
-                "arguments": {"choice": "0"},
-                "golden_blunder": True,
-            },
-            # Target Opponent (chained choose_action, no pass_priority to avoid auto-pass resolving the bolt).
-            {"name": "choose_action", "arguments": {"choice": "1"}},
-            # Cast Lightning Bolt #2 while #1 is still on the stack.
             {"name": "choose_action", "arguments": {"choice": "0"}},
-            # Target Memnite.
+            {"name": "pass_priority", "arguments": {"until": "end_of_turn"}},
+            {"name": "pass_priority", "arguments": {"until": "my_turn"}},
+            # T2: Play Badlands and leave Memnite out of combat.
+            {"name": "choose_action", "arguments": {"choice": "p10"}},
+            {"name": "pass_priority", "arguments": {"until": "declare_attackers"}},
+            {"name": "choose_action", "arguments": {"choice": "no"}},
+            {"name": "pass_priority", "arguments": {"until": "postcombat_main"}},
+            # Keep priority between casts. Memnite changes the target indexes.
+            {"name": "choose_action", "arguments": {"choice": "p11"}, "golden_blunder": True},
+            {"name": "choose_action", "arguments": {"choice": "p1"}},
+            {"name": "choose_action", "arguments": {"choice": "p12"}},
             {"name": "choose_action", "arguments": {"choice": "p13"}},
             {"name": "get_game_state", "arguments": {}},
         ],
