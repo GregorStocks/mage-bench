@@ -68,7 +68,7 @@ def _run_meta_script_step(step: dict, *, last_tool_name: str | None, last_result
         )
 
     arguments = _script_arguments(step)
-    allowed = set(_ASSERT_ACTION_FIELDS) | {"message_contains"}
+    allowed = set(_ASSERT_ACTION_FIELDS) | {"message_contains", "blockers_by_attacker"}
     unknown = sorted(set(arguments) - allowed)
     if unknown:
         raise AssertionError(f"assert_action got unsupported arguments: {', '.join(unknown)}")
@@ -86,6 +86,20 @@ def _run_meta_script_step(step: dict, *, last_tool_name: str | None, last_result
         if not isinstance(message, str) or expected not in message:
             raise AssertionError(
                 f"assert_action after {last_tool_name or '?'} expected message containing {expected!r}, got {message!r}"
+            )
+
+    if "blockers_by_attacker" in arguments:
+        expected = arguments["blockers_by_attacker"]
+        actual = {
+            attacker["id"]: [blocker["id"] for blocker in group["blockers"]]
+            for group in data["combat"]
+            if group["blocked"]
+            for attacker in group["attackers"]
+        }
+        if actual != expected:
+            raise AssertionError(
+                f"assert_action after {last_tool_name or '?'} expected blockers_by_attacker={expected!r}, "
+                f"got {actual!r}"
             )
 
 

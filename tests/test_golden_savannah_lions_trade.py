@@ -55,9 +55,17 @@ def test_savannah_lions_trade(play_golden):
             {"name": "choose_action", "arguments": {"choice": "0"}},
             # Wait for P1's T2 attack -> declare blockers.
             {"name": "pass_priority", "arguments": {}},
-            # Declare lone Savannah Lions blocker against lone attacker using indexes.
+            # The only blocker is assigned to the only attacker immediately.
             {"name": "choose_action", "arguments": {"choice": "0"}},
-            {"name": "choose_action", "arguments": {"choice": "0"}},
+            {
+                "name": "assert_action",
+                "arguments": {
+                    "action_type": "GAME_SELECT",
+                    "response_type": "boolean",
+                    "message_contains": "Select blockers",
+                    "blockers_by_attacker": {"p16": ["p9"]},
+                },
+            },
             {"name": "choose_action", "arguments": {"choice": "yes"}},
             # Stay alive until P1's script finishes.
             {"name": "pass_priority", "arguments": {}},
