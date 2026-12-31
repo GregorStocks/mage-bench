@@ -315,5 +315,104 @@
       "  Respond: pile=1 or pile=2",
       "  Mana pool: U=2"
     ]
+  },
+  {
+    "tool": "choose_action",
+    "arguments": {"attackers": "p4"},
+    "result": {
+      "action_pending": true,
+      "game_seq": 48,
+      "action_taken": "batch_attack",
+      "success": false,
+      "declared": [],
+      "failed": [{"id": "p4", "reason": "not a valid attacker"}],
+      "error": "p4: not a valid attacker",
+      "error_code": "batch_failed",
+      "retryable": false,
+      "context": "T5 Combat/Declare Attackers (Alice)",
+      "action_type": "GAME_SELECT",
+      "response_type": "boolean",
+      "respond_with": "choice=yes (confirm) or choice=no (pass)",
+      "message": "Play instants and activated abilities",
+      "board": [{"name": "Alice", "is_you": true, "life": 18, "library_size": 46}]
+    },
+    "text": [
+      "## Combat result",
+      "No attackers declared.",
+      "Rejected p4 (not a valid attacker).",
+      "Do not retry this batch.",
+      "",
+      "## Decision",
+      "",
+      "[Decision 0, snapshot=0] Turn 5 COMBAT - Alice",
+      "  Board: Alice: 18hp hand=0 lib=46",
+      "  Message: Play instants and activated abilities",
+      "  Choices (0): ",
+      "  Respond: choice=yes (confirm) or choice=no (pass)"
+    ]
+  },
+  {
+    "tool": "choose_action",
+    "arguments": {"blockers": "p5:p12,p25:p59"},
+    "result": {
+      "action_pending": true,
+      "game_seq": 49,
+      "action_taken": "batch_block",
+      "success": false,
+      "declared": [{"id": "p25", "blocks": "p59"}],
+      "failed": [{"id": "p5", "reason": "not a valid blocker"}],
+      "error": "p5: not a valid blocker",
+      "error_code": "batch_failed",
+      "retryable": false,
+      "context": "T5 Combat/Declare Blockers (Bob)",
+      "action_type": "GAME_SELECT",
+      "response_type": "boolean",
+      "respond_with": "choice=yes (confirm) or choice=no (pass)",
+      "message": "Play instants and activated abilities",
+      "board": [{"name": "Alice", "is_you": true, "life": 18, "library_size": 46}]
+    },
+    "text": [
+      "## Combat result",
+      "p25 blocks p59.",
+      "Rejected p5 (not a valid blocker).",
+      "Do not retry this batch.",
+      "",
+      "## Decision",
+      "",
+      "[Decision 0, snapshot=0] Turn 5 COMBAT - Alice",
+      "  Board: Alice: 18hp hand=0 lib=46",
+      "  Message: Play instants and activated abilities",
+      "  Choices (0): ",
+      "  Respond: choice=yes (confirm) or choice=no (pass)"
+    ]
+  },
+  {
+    "tool": "choose_action",
+    "arguments": {"attackers": "p6"},
+    "result": {
+      "action_pending": true,
+      "game_seq": 50,
+      "action_taken": "batch_attack",
+      "success": true,
+      "declared": [{"id": "p6"}],
+      "context": "T5 Combat/Declare Attackers (Alice)",
+      "action_type": "GAME_SELECT",
+      "response_type": "boolean",
+      "respond_with": "choice=yes (confirm) or choice=no (pass)",
+      "message": "Play instants and activated abilities",
+      "board": [{"name": "Alice", "is_you": true, "life": 18, "library_size": 46}]
+    },
+    "text": [
+      "## Combat result",
+      "p6 attacks.",
+      "",
+      "## Decision",
+      "",
+      "[Decision 0, snapshot=0] Turn 5 COMBAT - Alice",
+      "  Board: Alice: 18hp hand=0 lib=46",
+      "  Message: Play instants and activated abilities",
+      "  Choices (0): ",
+      "  Respond: choice=yes (confirm) or choice=no (pass)"
+    ]
   }
 ]

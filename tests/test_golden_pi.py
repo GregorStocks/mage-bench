@@ -201,6 +201,13 @@ def _check_replay(pi, game_dir, requests):
         if not call["result"].get("game_over"):
             message = requests[int(response["turn_id"])]["messages"][-1]
             assert message == {"role": "tool", "tool_call_id": call["model_call_id"], "content": call["text"]}
+    attacks = [
+        c for c in calls if c["result"].get("action_taken") == "batch_attack" and c["result"].get("action_pending")
+    ]
+    assert attacks
+    for attack in attacks:
+        assert attack["result"]["declared"] == [{"id": "all"}]
+        assert attack["text"].startswith("## Combat result\nDeclared all eligible attackers.\n\n## ")
     assert len({player.competitor_key for player in replay.players}) == 2
     assert [player.harness.name for player in replay.players] == ["pilot", "pi"]
     assert replay.players[1].harness.version == pi.harness.version

@@ -1813,8 +1813,9 @@ class BridgeCallbackHandlerTest {
         }
     }
 
-    @Test
-    void batchChooseActionBlockersHandlesTargetPromptAndReturnsNextDecision() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void batchChooseActionBlockersHandlesTargetPromptAndReturnsNextDecision(boolean includeInvalid) throws Exception {
         BridgeMageClient client = new BridgeMageClient("TestPlayer");
         BridgeCallbackHandler handler = client.getCallbackHandler();
 
@@ -1830,6 +1831,7 @@ class BridgeCallbackHandlerTest {
 
         registerShortId(handler, blockerUuid, "p5");
         registerShortId(handler, attackerUuid, "p1");
+        registerShortId(handler, UUID.randomUUID(), "p9");
 
         var combatOptions = new LinkedHashMap<String, Serializable>();
         combatOptions.put("possibleBlockers", new ArrayList<>(List.of(blockerUuid)));
@@ -1896,13 +1898,20 @@ class BridgeCallbackHandlerTest {
             48
         ));
 
+        String[] blockers = includeInvalid ? new String[]{"p9:p1", "p5:p1"} : new String[]{"p5:p1"};
         ChooseActionTool.Result result = handler.chooseAction(
-            null, null, null, null, null, null, null, null, null, null, new String[]{"p5:p1"}
+            null, null, null, null, null, null, null, null, null, null, blockers
         );
 
         assertThat(sendPlayerUuidCalls.get()).isEqualTo(2);
         assertThat(sendPlayerBooleanCalls.get()).isEqualTo(1);
-        assertThat(result.success).isTrue();
+        assertThat(result.success).isEqualTo(!includeInvalid);
+        if (includeInvalid) {
+            assertThat(result.failed).containsExactly(Map.of("id", "p9", "reason", "not a valid blocker"));
+            assertThat(result.error_code).isEqualTo("batch_failed");
+            assertThat(result.error).isEqualTo("p9: not a valid blocker");
+            assertThat(result.retryable).isFalse();
+        }
         assertThat(result.action_taken).isEqualTo("batch_block");
         assertThat(result.declared).containsExactly(Map.of("id", "p5", "blocks", "p1"));
         assertThat(result.action_pending).isTrue();
@@ -2119,6 +2128,7 @@ class BridgeCallbackHandlerTest {
             assertThat(sendPlayerBooleanCalls.get()).isZero();
             assertThat(result.success).isFalse();
             assertThat(result.interrupted).isTrue();
+            assertThat(result.retryable).isFalse();
             assertThat(result.action_taken).isEqualTo("batch_block");
             assertThat(result.declared).containsExactly(Map.of("id", "p5", "blocks", "p1"));
         } finally {

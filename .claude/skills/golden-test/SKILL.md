@@ -15,6 +15,7 @@ Keep each scenario minimal (fast mana, 0-mana bodies, `pass_priority(until=...)`
 - Strip XMage HTML handle noise at the source boundary, never by redacting goldens.
 - Never weaken scripts to dodge nondeterminism — use `investigate-golden-flake`.
 - Give timestamped duel exports a stable scenario ID before `assert_golden_export`. Keep private logs, workspace contents and opaque reasoning out of fixtures.
+- Compare `seat-*-mcp.jsonl` `text` with the next model request and `result` with the exported tool call. The pilot can append a chat reminder to the text. The shared `tests/fixtures/player_decisions.json` tests suppress reminders for byte-for-byte checks.
 - Check external-agent traces in the built `/golden/<name>` replay. Its inline data omits `llm_events` after prerendering.
 - When `tests/golden/` changes in a PR, follow [references/pr-review.md](references/pr-review.md) and put the verdict in the PR description.
 

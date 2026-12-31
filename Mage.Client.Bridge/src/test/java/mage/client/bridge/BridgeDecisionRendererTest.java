@@ -99,6 +99,22 @@ class BridgeDecisionRendererTest {
     }
 
     @Test
+    void separatesInterruptedBlocksFromTheNextDecision() {
+        var result = new ChooseActionTool.Result();
+        result.action_pending = true;
+        result.action_taken = "batch_block";
+        result.success = false;
+        result.interrupted = true;
+        result.retryable = false;
+        result.declared = List.of(Map.of("id", "p5", "blocks", "p1"));
+        result.message = "Pick triggered ability";
+
+        assertThat(new BridgeDecisionRenderer().render(result, false))
+            .startsWith("## Combat result\np5 blocks p1.\nBatch interrupted.\nDo not retry this batch.\n\n## Decision\n")
+            .contains("Message: Pick triggered ability");
+    }
+
+    @Test
     void rejectsInvalidMetadataBeforeExecutingTheTool() {
         var client = new BridgeMageClient("Alice");
         try {

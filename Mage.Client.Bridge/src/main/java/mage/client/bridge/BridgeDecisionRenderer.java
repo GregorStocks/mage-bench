@@ -1,6 +1,7 @@
 package mage.client.bridge;
 
 import mage.client.bridge.tools.ActionResult;
+import mage.client.bridge.tools.ChooseActionTool;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -38,6 +39,9 @@ final class BridgeDecisionRenderer {
         var board = fullBoard ? action.board : lastBoard;
         var references = BridgeBoardText.newReferences(board, resetReferences ? Set.of() : seenCards);
         var lines = new ArrayList<String>();
+        if (action instanceof ChooseActionTool.Result result && result.declared != null) {
+            addCombatResult(lines, result);
+        }
         if (!references.isEmpty()) {
             lines.add("## Card Reference");
             lines.addAll(references.values());
@@ -72,6 +76,29 @@ final class BridgeDecisionRenderer {
         if (resetReferences) seenCards.clear();
         seenCards.addAll(references.keySet());
         return String.join("\n", lines);
+    }
+
+    private static void addCombatResult(List<String> lines, ChooseActionTool.Result result) {
+        lines.add("## Combat result");
+        if (result.declared.isEmpty()) {
+            lines.add("batch_attack".equals(result.action_taken) ? "No attackers declared." : "No blocks declared.");
+        }
+        for (var declaration : result.declared) {
+            var id = declaration.get("id");
+            if (declaration.containsKey("blocks")) {
+                lines.add(id + " blocks " + declaration.get("blocks") + ".");
+            } else {
+                lines.add("all".equals(id) ? "Declared all eligible attackers." : id + " attacks.");
+            }
+        }
+        if (result.failed != null) {
+            for (var failure : result.failed) {
+                lines.add("Rejected " + failure.get("id") + " (" + failure.get("reason") + ").");
+            }
+        }
+        if (Boolean.TRUE.equals(result.interrupted)) lines.add("Batch interrupted.");
+        if (Boolean.FALSE.equals(result.retryable)) lines.add("Do not retry this batch.");
+        lines.add("");
     }
 
     private static String turnPhase(String context) {
