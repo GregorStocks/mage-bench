@@ -3,13 +3,10 @@
 from __future__ import annotations
 
 import json
-import os
-from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import TextIO
 
 from magebench.game.game_log import GAME_LOG_TZ, GameLogWriter
 
@@ -73,15 +70,20 @@ def _project(event: dict) -> dict:
     return fields
 
 
-def _capture(stream: TextIO, game_dir: Path, player: str, endpoint: str) -> None:
+@contextmanager
+def external_trace(game_dir: Path, player: str, secrets: tuple[str, ...]) -> Iterator[Callable[[str], None]]:
+    """Consume only this seat's trace frames, in the order supplied by the adapter."""
     sessions: dict[str, int] = {}
     turns: dict[int | None, dict[str, int]] = {}
+    line_number = 0
     with (
-        stream,
-        GameLogWriter(game_dir, player, suffix="llm_trace", secrets=(endpoint,)) as trace,
-        GameLogWriter(game_dir, player, secrets=(endpoint,)) as log,
+        GameLogWriter(game_dir, player, suffix="llm_trace", secrets=secrets) as trace,
+        GameLogWriter(game_dir, player, secrets=secrets) as log,
     ):
-        for line_number, line in enumerate(stream, 1):
+
+        def capture(line: str) -> None:
+            nonlocal line_number
+            line_number += 1
             try:
                 record = json.loads(line)
                 fields = _project(record)
@@ -94,18 +96,7 @@ def _capture(stream: TextIO, game_dir: Path, player: str, endpoint: str) -> None
                     fields["agent_turn"] = session_turns.setdefault(turn, len(session_turns) + 1)
                 trace.emit("native_event", record=record)
                 log.emit("agent_activity" if "activity" in fields else "llm_response", **fields)
-            except (KeyError, TypeError, ValueError) as exc:
-                raise ValueError(f"Invalid native trace for {player} at line {line_number}") from exc
+            except (KeyError, TypeError, ValueError):
+                raise ValueError(f"Invalid native trace for {player} at line {line_number}") from None
 
-
-@contextmanager
-def external_trace(game_dir: Path, player: str, endpoint: str) -> Iterator[int]:
-    """One write-only pipe per seat. Drain it after the supervisor closes the process group."""
-    read_fd, write_fd = os.pipe()
-    with os.fdopen(read_fd, encoding="utf-8") as reader, ThreadPoolExecutor(max_workers=1) as pool:
-        capture = pool.submit(_capture, reader, game_dir, player, endpoint)
-        try:
-            yield write_fd
-        finally:
-            os.close(write_fd)
-            capture.result()
+        yield capture

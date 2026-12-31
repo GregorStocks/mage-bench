@@ -162,6 +162,8 @@ make test
 
 Run `make test-golden` separately from `make check`. CI has a dedicated golden job.
 
+`make test-golden K=seat_runtime` needs a local Docker Engine. External CLI fixtures run inside the pinned image with no host mounts. Use `python3` from the image and pass fixture source as an argument as in `tests/test_golden_seat_runtime.py`. Host paths and `sys.executable` from the checkout are unavailable there.
+
 ## Failure Triage
 
 If regeneration fails:

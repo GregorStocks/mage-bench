@@ -42,49 +42,72 @@ The tournament runner handles those steps itself to associate each replay with t
 The [log directory](logging.md) contains structured game data. The old `--observer` and `--record` switches have been removed.
 [Existing videos](youtube.md) can still be uploaded manually.
 
-### Attach a trusted external CLI
+### Run an external CLI in Docker
 
-Use an `external` entry in the benchmark config's `players` array. This example assumes a local non-interactive client that reads its assignment from the environment.
+Use an `external` entry in the benchmark config's `players` array. This requires a local Docker Engine
+running Linux containers. The built-in pilot, replay, sleepwalker and CPU players run as before.
+For a working offline example, run `make test-golden K=seat_runtime`. The
+[scripted CLI](../tests/fixtures/seat_client.py) plays a full duel using a pinned Python image.
+
+For your own agent, replace the image and command below. Choose a trusted image containing `python3`
+(3.11 or later with the standard library), the CLI and all the tools it needs. Pin the image by digest.
+Use a clean image without credentials or declared volumes. The runner executes `command` as an argument
+list inside the image with stdin closed. Include the CLI's unattended tool approval options here.
 
 ```json
 {
   "type": "external",
   "name": "Alpha",
   "deck": "tests/decks/bolt_and_burn.dck",
-  "command": ["/absolute/path/to/my-player", "--play"],
+  "image": "registry.example/player@sha256:<64 lowercase hex digits>",
+  "command": ["/opt/player/bin/play", "--unattended"],
+  "inference": {"provider": "openrouter", "model": "vendor/model"},
   "objective": "Win this Magic game as Alpha.",
   "tools": ["pass_priority", "get_action_choices", "choose_action", "get_game_state"],
   "decisionTimeoutSeconds": 120
 }
 ```
 
-The runner executes the argument list directly, with stdin closed. Use a trusted config and executable.
-This process runs as your local user and can use the host filesystem and network. It has no container isolation.
-The runner creates an empty temporary working directory, sets it as `HOME`, passes through `PATH` and provides these assignment variables.
+Each seat starts as a non-root user with no capabilities, a read-only image and a fresh writable `/work`
+as both home and working directory. Shell commands and scripts can use `/work` (256 MiB) and `/tmp` (64 MiB).
+Each container has [limits](https://docs.docker.com/engine/containers/resource_constraints/) of one CPU,
+1 GiB of memory and 128 processes. There are no host mounts or published ports.
+[Docker's isolated network](https://docs.docker.com/engine/network/drivers/none/) provides loopback only.
+The runner removes the container, including background tools and scratch files, when the seat closes.
 
 | Variable | Value |
 | --- | --- |
 | `MAGEBENCH_PLAYER_NAME` | Name at this table |
 | `MAGEBENCH_GAME_OBJECTIVE` | Instructions for this player |
-| `MAGEBENCH_SEAT_ENDPOINT` | Private URL for one seat in one game |
+| `MAGEBENCH_SEAT_ENDPOINT` | Loopback MCP URL for this seat |
 | `MAGEBENCH_GAME_TOOLS` | JSON array of allowed MCP tool names |
 | `MAGEBENCH_TRACE_FD` | Write-only file descriptor for optional [native events](#send-native-events) |
+| `MAGEBENCH_INFERENCE_BASE_URL` | Loopback OpenAI-compatible base URL ending in `/v1`, only for configured inference |
+| `MAGEBENCH_MODEL` | The allowed model, only for configured inference |
 
-Keep credentials out of command arguments and output. The runner saves the config and combines stdout and stderr in `<name>_external.log`.
-It removes the working directory when the process group closes. The pilot runs separately with its own prompt, provider configuration, context and recovery policy.
+The loopback server sends requests through Docker's attached standard streams. The host chooses the destination
+and builds a new HTTP request for every call. It allows MCP initialization, tool discovery and calls to the
+listed tools on this seat. Only the host knows the Java URL. The agent has no route to other players,
+the operator view, game administration or spectator logs.
+
+Set `"inference": null` for offline play. Otherwise set the provider and model and supply the usual API key
+on the host (`OPENROUTER_API_KEY` in the example). Point the CLI at `MAGEBENCH_INFERENCE_BASE_URL` and use
+`MAGEBENCH_MODEL`. Only `POST /v1/chat/completions` for that model is available. Streaming and function tools
+are supported. The host ignores guest headers and attaches the real key upstream. If an SDK requires a key,
+use a dummy string in the guest. Any process in that container can spend against the configured route.
+Keep secrets out of the image, config and command arguments. The runner saves the config and combines
+stdout and stderr in `<name>_external.log`.
 
 Send MCP `initialize` within 60 seconds. Use `tools/list` and `tools/call` as described [below](#drive-an-agent).
 Return exit code zero on game end, elimination or HTTP 410. A nonzero exit fails the game.
 A clean exit from a still-active seat also fails the game. Java retains the seat until the controller cancels the table or the game ends.
-On cancellation, the controller releases the table to unblock pending MCP calls and terminates the remaining process groups.
+On cancellation, the controller releases the table to unblock pending MCP calls, removes the containers and stops built-in players.
 
 The controller polls the seat's read-only JSON-RPC method `magebench/seatStatus` outside the game tool list.
 It reports `initializing`, `waiting`, `deciding` with a decision number, or `finished`.
 Only a pending decision counts toward `decisionTimeoutSeconds` (a positive integer). Built-in runners allow 600 seconds per decision.
 Reading the board and retrying an invalid choice leave the same clock running. Waiting for an opponent consumes none of it.
 The table deadline and XMage match clocks apply independently. After a completed game the players share up to 150 seconds to flush their logs and exit.
-
-See [the scripted CLI](../tests/fixtures/seat_client.py) and run `make test-golden K=seat_runtime` for a complete offline duel and failure cases.
 
 ### Send native events
 
@@ -126,7 +149,7 @@ and a response that requests two game tools in the same agent turn.
   `latency_ms` and `usage` counts for `prompt_tokens`, `completion_tokens`,
   `cached_tokens` or `reasoning_tokens`. Omit unavailable metrics.
 - Strip credentials before writing. The collector also removes known auth
-  fields and redacts the seat URL. An invalid record fails the run.
+  fields and redacts the host's seat URL and provider key. An invalid record fails the run.
   [Logging](logging.md#what-replay-can-show) describes the public fields.
 
 ## Start a service

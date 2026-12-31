@@ -1,4 +1,4 @@
-"""Scripted seat client. Its external mode runs outside the checkout with only the standard library."""
+"""Scripted CLI running in the Docker seat with only the standard library."""
 
 import json
 import os
@@ -6,6 +6,8 @@ import signal
 import sys
 from datetime import UTC, datetime
 from urllib.request import Request, urlopen
+
+IMAGE = "python:3.13.18-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7"
 
 # Same T1 lethal line in both harnesses. The pilot prefetches the opening prompt.
 MOVES = [
@@ -103,10 +105,12 @@ def external(mode):
     rpc("initialize", {})
     tools = {tool["name"] for tool in rpc("tools/list", {})["tools"]}
     assert tools == set(json.loads(os.environ["MAGEBENCH_GAME_TOOLS"]))
-    if mode in {"exit", "stall"}:
+    if mode in {"exit", "stall", "bad-trace"}:
         assert call("pass_priority", {})["action_pending"]
         if mode == "stall":
             signal.pause()
+        if mode == "bad-trace":
+            os.write(int(os.environ["MAGEBENCH_TRACE_FD"]), b"\xff\n")
     elif mode == "bolt":
         play_bolt()
     else:

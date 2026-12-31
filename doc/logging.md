@@ -13,6 +13,7 @@ The runner also prints the shared `run_YYYYMMDD_HHMMSS_ffffff/` directory at sta
 | File pattern | Source | Contents |
 | --- | --- | --- |
 | `{name}_pilot.log` | `pilot.py` stdout | Assistant messages, tool calls, game actions, errors |
+| `{name}_external.log` | Containerized CLI stdout and stderr | Private diagnostics. Excluded from exports. Exceeding 32 MiB fails the seat. |
 | `{name}_replay.log`, `{name}_sleepwalker.log` | Python competitor output | Script progress and agent diagnostics |
 | `{name}_errors.log` | Python `_log_error()` + Java `logError()` | Errors only (written in real-time from both sides) |
 | `{name}_cost.json` | `llm_cost.py` | Cumulative LLM API cost in USD |
@@ -90,6 +91,7 @@ inspect the request in `{name}_llm_trace.jsonl`.
 
 - `llm_call` — full LLM API request (`model`, `messages`, `tools`, `tool_choice`, `max_tokens`) and response (`choices`, `usage`, `id`, `model`). Each line is a self-contained, replayable LLM call. Not included in `game.jsonl` merge.
 - `native_event` — one adapter record from the [seat trace stream](game-service.md#send-native-events).
+  Each external seat may send up to 128 MiB of framed trace data per game.
   Raw session, turn and call IDs, commands and results stay local.
 
 ### What replay can show

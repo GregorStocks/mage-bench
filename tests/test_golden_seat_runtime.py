@@ -1,11 +1,15 @@
 """Run real seat subprocesses with only the pilot's provider replaced."""
 
 import json
+import subprocess
 import sys
 import threading
+import time
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 
+import httpx2
 import pytest
 
 from magebench.analysis.blunder.blunder_analysis import build_decision_prompt
@@ -14,8 +18,16 @@ from magebench.game.export_game import build_export
 from magebench.game.game_export_types import game_export_to_jsonable
 from magebench.game.game_log import merge_game_log
 from magebench.orchestration import batch_coordination
-from magebench.orchestration.config import Config, ExternalPlayer, PilotPlayer, ReplayPlayer, SleepwalkerPlayer
+from magebench.orchestration.config import (
+    Config,
+    ExternalPlayer,
+    InferenceRoute,
+    PilotPlayer,
+    ReplayPlayer,
+    SleepwalkerPlayer,
+)
 from magebench.orchestration.game_processes import PythonRunner, RunningPlayer
+from tests.fixtures.seat_client import IMAGE
 from tests.golden_helpers import DECK_BOLT_AND_BURN, DECK_FILLER, REPO_ROOT, extract_blunder_decisions
 from tests.golden_test_identities import get_golden_test_identity, golden_test
 
@@ -29,7 +41,14 @@ def _pilot(name, deck):
 
 def _external(name, mode, deck):
     return ExternalPlayer(
-        name, [sys.executable, str(CLIENT), mode], f"Win as {name}", TOOLS, 1 if mode == "stall" else 20, deck
+        name=name,
+        command=["python3", "-c", CLIENT.read_text(), mode],
+        objective=f"Win as {name}",
+        tools=TOOLS,
+        decision_timeout_seconds=1 if mode == "stall" else 20,
+        image=IMAGE,
+        inference=None,
+        deck=deck,
     )
 
 
@@ -135,6 +154,91 @@ def _blunder_prompts(game, directory, overview):
     ]
 
 
+@pytest.fixture
+def containers(monkeypatch):
+    """Keep a record of only this test's seats, including those cancelled mid-call."""
+    launched = []
+    start_player = batch_coordination.start_player
+
+    @contextmanager
+    def observe(*args):
+        with start_player(*args) as runner:
+            if runner.sandbox is not None:
+                inspect = subprocess.check_output(["docker", "inspect", runner.sandbox.container_id])
+                launched.append((runner.seat, json.loads(inspect)[0]))
+            yield runner
+
+    monkeypatch.setattr(batch_coordination, "start_player", observe)
+    yield launched
+    assert launched
+    remaining = subprocess.check_output(
+        ["docker", "ps", "--all", "--quiet", "--no-trunc", "--filter=label=magebench.seat"], text=True
+    ).splitlines()
+    assert not set(remaining).intersection(config["Id"] for _, config in launched)
+
+
+@golden_test("seat_runtime_sandbox")
+def test_seat_runtime_sandbox(duel, containers, tmp_path, monkeypatch):
+    a, b, play, _ = duel
+    key = "host-only-inference-key"
+    monkeypatch.setenv("OPENROUTER_API_KEY", key)
+    monkeypatch.setenv("OTHER_SEAT", "not-the-player")
+    monkeypatch.setenv("OPERATOR_SECRET", "private-operator")
+    target = tmp_path / "spectator.log"
+    target.write_text("private-spectator")
+    send = httpx2.AsyncHTTPTransport.handle_async_request
+    inference = []
+
+    async def offline(transport, request):
+        if request.url.host == "127.0.0.1":
+            assert "authorization" not in request.headers
+            return await send(transport, request)
+        assert str(request.url) == "https://openrouter.ai/api/v1/chat/completions"
+        assert request.headers["authorization"] == f"Bearer {key}"
+        assert "x-guest" not in request.headers
+        inference.append(json.loads(request.content))
+        return httpx2.Response(
+            200, headers={"Content-Type": "text/event-stream"}, text="data: hello\n\ndata: [DONE]\n\n"
+        )
+
+    monkeypatch.setattr(httpx2.AsyncHTTPTransport, "handle_async_request", offline)
+    probe = CLIENT.with_name("seat_probe.py").read_text()
+
+    def command(mode):
+        return ["python3", "-c", probe + "\n" + CLIENT.read_text(), mode, str(target)]
+
+    first = replace(
+        _external(a, "bolt", DECK_BOLT_AND_BURN),
+        command=command("bolt"),
+        inference=InferenceRoute("openrouter", "test/script"),
+    )
+    second = replace(_external(b, "pass", DECK_FILLER), command=command("pass"))
+    session = play("isolated", external_players=[first, second])
+    assert session.completed and session.winner == a, session.failure
+    assert [r["model"] for r in inference] == ["test/script"]
+    (seat, first_config), (opponent, second_config) = containers
+    assert first_config["Id"] != second_config["Id"]
+    for config in (first_config, second_config):
+        assert all(secret not in json.dumps(config) for secret in (seat.endpoint, opponent.endpoint, key))
+        host = config["HostConfig"]
+        assert host["NetworkMode"] == "none" and not host["Binds"] and not host["Privileged"]
+        assert host["ReadonlyRootfs"] and host["PidsLimit"] == 128
+        assert host["Memory"] == host["MemorySwap"] == 1024**3
+        assert host["NanoCpus"] == 1_000_000_000
+    for player in (a, b):
+        for suffix in ("external.log", "llm.jsonl", "llm_trace.jsonl"):
+            log = (session.game_dir / f"{player}_{suffix}").read_text()
+            assert all(secret not in log for secret in (seat.endpoint, opponent.endpoint, key, "private-spectator"))
+    assert key not in json.dumps(game_export_to_jsonable(build_export(session.game_dir)))
+
+    # Reopen the same seat after release. The old URL must return 410 even
+    # through a fresh relay, and the guest must start with an empty workspace.
+    retired = replace(first, command=command("revoked"), inference=None)
+    with batch_coordination.start_player(retired, seat, REPO_ROOT, tmp_path) as runner:
+        runner.drain(time.monotonic() + 20)
+    assert len({config["Id"] for _, config in containers}) == 3
+
+
 @golden_test("seat_runtime_mixed")
 def test_seat_runtime_mixed(duel):
     a, b, play, _ = duel
@@ -202,7 +306,7 @@ def test_seat_runtime_mixed(duel):
 
 
 @golden_test("seat_runtime_cancel")
-def test_seat_runtime_cancel(duel, game_service, monkeypatch):
+def test_seat_runtime_cancel(duel, game_service, monkeypatch, containers):
     a, b, play, stop = duel
     cancel = type(game_service).cancel
     active = []
@@ -214,11 +318,18 @@ def test_seat_runtime_cancel(duel, game_service, monkeypatch):
         assert all(s.status().phase == "finished" for s in game.seats)
 
     monkeypatch.setattr(type(game_service), "cancel", observe_cancellation)
-    for mode, error in [("exit", "exited before seat completion"), ("stall", "stalled on decision")]:
+    failures = [
+        ("exit", "exited before seat completion"),
+        ("stall", "stalled on decision"),
+        ("bad-trace", "exited with code 1"),
+    ]
+    for mode, error in failures:
         session = play(
             mode, pilot_players=[_pilot(b, DECK_FILLER)], external_players=[_external(a, mode, DECK_BOLT_AND_BURN)]
         )
         assert not session.completed and error in session.failure, session.failure
+        if mode == "bad-trace":
+            assert "UnicodeDecodeError" in (session.game_dir / f"{a}_external.log").read_text()
         assert game_service._request("GET", f"/games/{session.game_id}", 5)["status"] == "cancelled"
     # Stop a live decision as the operator would. Cancellation releases the
     # blocked pilot and the runner must reap both processes before returning.
@@ -240,7 +351,8 @@ def test_seat_runtime_cancel(duel, game_service, monkeypatch):
     assert "Run interrupted" in interrupted.failure
     assert set(processes) == {a, b}
     assert all(process.returncode is not None for process in processes.values())
-    assert [status.phase for status in active] == ["deciding"] * 3
+    assert [status.phase for status in active] == ["deciding"] * (len(failures) + 1)
+    assert len(containers) == len(failures) + 1
 
 
 @golden_test("seat_runtime_replay")
