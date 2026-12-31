@@ -23,6 +23,7 @@ export interface GameEntry {
   collection: 'season' | 'exhibition';
   timestamp: string;
   total_turns: number;
+  decisionCount?: number;
   winner: string | null;
   players: GameExportV9['players'];
   responses: Record<string, { ms: number; samples: number }>;
@@ -38,7 +39,7 @@ export interface GameEntry {
   errors: NonNullable<GameExportV9['errors']>;
 }
 
-const CACHE_KEY = Symbol.for('mage-bench:games-metadata:v3');
+const CACHE_KEY = Symbol.for('mage-bench:games-metadata:v4');
 type BlunderSeverity = GameExportV9['annotations'][number]['severity'];
 const BLUNDER_WEIGHTS: Record<BlunderSeverity, number> = {
   questionable: 0,
@@ -137,6 +138,10 @@ function scanGames(collection: GameEntry['collection']): GameEntry[] {
     assertGameExport(data, file);
     invariant(collection === 'season' || data.tournament === null, `${file}: exhibitions cannot be tournament games`);
     const players = data.players;
+    // Canonical decision indices are array positions. Validate once while the archive is open.
+    if (data.decisions?.some((decision, i) => decision.index !== i)) {
+      throw new Error(`${file}: decisions are out of order`);
+    }
 
     // Use measured response times only. The gap between events includes the other seat's turn.
     const responses = Object.create(null) as GameEntry['responses'];
@@ -154,6 +159,7 @@ function scanGames(collection: GameEntry['collection']): GameEntry[] {
       collection,
       timestamp: data.timestamp,
       total_turns: data.total_turns,
+      decisionCount: data.decisions?.length,
       winner: data.winner,
       players,
       responses,

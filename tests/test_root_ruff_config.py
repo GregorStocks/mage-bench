@@ -8,8 +8,6 @@ import pytest
 
 _PLC0415_TARGET_PATTERNS = (
     "src/magebench/analysis/blunder/blunder_analysis.py",
-    "src/magebench/analysis/blunder/blunder_audit.py",
-    "src/magebench/analysis/blunder/blunder_audit_web.py",
     "src/magebench/analysis/blunder/blunder_eval.py",
     "src/magebench/analysis/blunder/blunder_promote.py",
     "src/magebench/analysis/blunder/blunder_seed.py",
@@ -21,8 +19,6 @@ _PLC0415_TARGET_PATTERNS = (
 
 _PLC0415_TARGET_PATHS = (
     "src/magebench/analysis/blunder/blunder_analysis.py",
-    "src/magebench/analysis/blunder/blunder_audit.py",
-    "src/magebench/analysis/blunder/blunder_audit_web.py",
     "src/magebench/analysis/blunder/blunder_eval.py",
     "src/magebench/analysis/blunder/blunder_promote.py",
     "src/magebench/analysis/blunder/blunder_seed.py",
@@ -159,11 +155,6 @@ def test_root_ruff_config_catches_boolean_traps(
         ),
         (
             "src/magebench/analysis/blunder/blunder_analysis.py",
-            "def f(arg):\n    return 1\n",
-            ["ARG001"],
-        ),
-        (
-            "src/magebench/analysis/blunder/blunder_audit.py",
             "def f(arg):\n    return 1\n",
             ["ARG001"],
         ),

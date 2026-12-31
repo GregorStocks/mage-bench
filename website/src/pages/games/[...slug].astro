@@ -4,23 +4,26 @@ import GameReplayView from '../../components/GameReplayView.astro';
 import type { GameEntry } from '../../utils/load-games';
 import { loadFullGame, loadGameArchive } from '../../utils/load-games';
 import { prerenderTimeline } from '../../utils/prerender-timeline';
+import { loadReviewQueue } from '../../utils/review-queue';
 import { loadBenchmarkResults } from '../../utils/season-data';
 
 const minBlunderVersion = loadBenchmarkResults().minBlunderVersion;
-const auditMode = !!process.env.AUDIT_API_PORT;
 
 interface Props {
   game: GameEntry;
+  pending: number[];
 }
 
 export function getStaticPaths() {
-  return loadGameArchive().map((game) => ({
+  const archive = loadGameArchive();
+  const { groups } = loadReviewQueue(archive);
+  return archive.map((game) => ({
     params: { slug: game.id },
-    props: { game },
+    props: { game, pending: groups.get(game.id)!.pending },
   }));
 }
 
-const { game } = Astro.props as Props;
+const { game, pending } = Astro.props as Props;
 
 // Load full game JSON and prerender the action log at build time
 const fullGame = loadFullGame(game);
@@ -33,7 +36,7 @@ const prerendered = prerenderTimeline(fullGame);
     fullGame={fullGame}
     prerendered={prerendered}
     minBlunderVersion={minBlunderVersion}
-    auditMode={auditMode}
+    pending={pending}
   />
 </Base>
 

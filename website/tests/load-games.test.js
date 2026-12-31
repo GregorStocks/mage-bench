@@ -3,7 +3,7 @@ import { gzipSync } from "node:zlib";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const CACHE_KEY = Symbol.for("mage-bench:games-metadata:v3");
+const CACHE_KEY = Symbol.for("mage-bench:games-metadata:v4");
 
 function clearGamesCache() {
   delete globalThis[CACHE_KEY];

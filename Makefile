@@ -252,20 +252,6 @@ blunders:
 blunder-seed:
 	uv run python -m magebench.cli.analysis.blunder_seed
 
-.PHONY: blunder-audit
-blunder-audit:
-	uv run python -m magebench.cli.analysis.blunder_audit $(ARGS)
-
-AUDIT_API_PORT ?= $(shell expr $(WEBSITE_PORT) + 100)
-AUDIT_BIND_HOST ?= 0.0.0.0
-
-.PHONY: blunder-audit-web
-blunder-audit-web: leaderboard
-	@echo "  Audit API bind: $(AUDIT_BIND_HOST):$(AUDIT_API_PORT)"
-	@uv run python -m magebench.cli.analysis.blunder_audit_web --port $(AUDIT_API_PORT) --bind-host $(AUDIT_BIND_HOST) $(ARGS) &
-	@sleep 1
-	AUDIT_API_PORT=$(AUDIT_API_PORT) $(MAKE) website
-
 .PHONY: blunder-baseline
 blunder-baseline:
 	uv run python -m magebench.cli.analysis.blunder_baseline

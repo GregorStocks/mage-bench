@@ -316,26 +316,6 @@ def make_seed_entry(decision_index: int) -> dict:
     return {"decision_index": decision_index}
 
 
-def make_audited_entry(
-    decision_index: int,
-    *,
-    annotation_version: int,
-    annotation_severity: str | None,
-    annotation_description: str | None,
-    verdict: str,
-    human_notes: str | None,
-) -> dict:
-    """Create a fully audited ground truth entry."""
-    return {
-        "decision_index": decision_index,
-        "annotation_version": annotation_version,
-        "annotation_severity": annotation_severity,
-        "annotation_description": annotation_description,
-        "verdict": verdict,
-        "human_notes": human_notes,
-    }
-
-
 # --- Aftermath / reverse mapping ---
 
 
@@ -396,46 +376,6 @@ def lookup_annotation_for_decision(
         if ann_idx == idx:
             return ann
     return None
-
-
-def chosen_display(decision: DecisionLike) -> str:
-    """Human-readable name of what was chosen in a decision."""
-    chosen = decision.get("chosen")
-    choices = decision.get("choices")
-    if choices is not None:
-        assert isinstance(choices, list), f"choices must be a list, got {choices!r}"
-    else:
-        choices = []
-    if isinstance(chosen, bool):
-        return str(chosen)
-    if isinstance(chosen, int) and 0 <= chosen < len(choices):
-        c = choices[chosen]
-        if isinstance(c, dict):
-            name = c.get("name")
-            if name is not None:
-                assert isinstance(name, str), f"choice name must be a string, got {name!r}"
-                if name:
-                    return name
-            description = c.get("description")
-            if description is not None:
-                assert isinstance(description, str), f"choice description must be a string, got {description!r}"
-            if description:
-                return description
-        return f"option_{chosen}"
-    if chosen is not None:
-        return str(chosen)
-    # Batch/text decisions store the response in chosen_args, not chosen
-    chosen_args = decision.get("chosen_args")
-    if not chosen_args:
-        return "?"
-    assert isinstance(chosen_args, dict), f"chosen_args must be an object when present, got {chosen_args!r}"
-    if chosen_args.get("attackers"):
-        return f"Attack with: {chosen_args['attackers']}"
-    if chosen_args.get("blockers"):
-        return f"Block with: {chosen_args['blockers']}"
-    if chosen_args.get("text"):
-        return f"Text: {chosen_args['text']}"
-    return "?"
 
 
 def merge_into_ground_truth(

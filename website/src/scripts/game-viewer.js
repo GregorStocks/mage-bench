@@ -1315,12 +1315,6 @@ import { agentTraceHtml, cpuLabel, failedCombatText, harnessLabel, indexDecision
       getCurrentIndex: function () { return currentIndex; },
       getSnapshotCount: function () { return game.snapshots.length; },
       getPlayerColorMap: function () { return playerColorMap; },
-      getNearestDecisionSnapshot: function (snapIdx) {
-        for (var i = decisionSnapshotIndices.length - 1; i >= 0; i--) {
-          if (decisionSnapshotIndices[i] < snapIdx) return decisionSnapshotIndices[i];
-        }
-        return null;
-      },
       destroy: destroy,
     };
   }

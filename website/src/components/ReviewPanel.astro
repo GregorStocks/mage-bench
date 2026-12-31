@@ -1,0 +1,62 @@
+---
+import '../styles/audit-panel.css';
+---
+
+<section id="review-panel" class="surface-card" aria-label="Review decisions" hidden>
+  <div class="review-toolbar">
+    <label for="review-decision">Decision</label>
+    <select id="review-decision">
+      <option value="" disabled selected>Choose a decision</option>
+    </select>
+    <button id="review-current" type="button" title="Find decisions at this board (M)">At this board</button>
+    <button id="review-prev" type="button" title="Previous unreviewed decision (K)">← Prev</button>
+    <button id="review-next" type="button" title="Next unreviewed decision (J)">Next →</button>
+    <span id="review-remaining"></span>
+    <a href="/internals/audit/">Review queue</a>
+  </div>
+
+  <div id="review-location" role="status"></div>
+  <div id="review-matches"></div>
+  <div id="review-form" hidden>
+    <div class="review-play">
+      <strong id="review-message"></strong>
+      <div id="review-chosen"></div>
+      <div class="review-boards">
+        <button id="review-before" type="button" title="Show the board before the play"></button>
+        <button id="review-after" type="button" title="Show the board after the play"></button>
+      </div>
+      <details>
+        <summary>Hand before the play</summary>
+        <p id="review-hand"></p>
+      </details>
+      <details id="review-analysis">
+        <summary>Existing analysis</summary>
+        <div id="review-annotations"></div>
+      </details>
+    </div>
+    <div class="review-input">
+      <div class="review-verdicts" role="group" aria-label="Your verdict">
+        <button type="button" data-verdict="blunder" aria-pressed="false" title="Blunder (B)">Blunder</button>
+        <button type="button" data-verdict="not_blunder" aria-pressed="false" title="Not a blunder (N)">Not a blunder</button>
+        <button type="button" data-verdict="questionable" aria-pressed="false" title="Questionable (?)">Questionable</button>
+        <button id="review-remove" type="button" disabled>Remove</button>
+      </div>
+      <textarea id="review-notes" autocomplete="off" rows="2" aria-label="Notes for this verdict" placeholder="Choose a verdict to add notes (optional)" disabled></textarea>
+    </div>
+  </div>
+  <div class="review-footer">
+    <span>Verdicts stay on this page. Copy them before leaving.</span>
+    <span id="review-status" role="status"></span>
+    <button type="button" id="review-export" disabled>Export decisions (0)</button>
+  </div>
+  <dialog id="review-dialog" aria-labelledby="review-export-title">
+    <h2 id="review-export-title">Export decisions</h2>
+    <p>Copy your verdicts and notes for this game along with the recorded analysis.</p>
+    <textarea id="review-json" autocomplete="off" rows="12" aria-label="Decision JSON" readonly spellcheck="false"></textarea>
+    <p id="review-copy-status" role="status"></p>
+    <form method="dialog">
+      <button type="button" id="review-copy">Copy to clipboard</button>
+      <button>Close</button>
+    </form>
+  </dialog>
+</section>

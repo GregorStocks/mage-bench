@@ -1,4 +1,3 @@
-// Also served directly by the standalone audit viewer (no TypeScript build).
 /** @typedef {import('../types/game-export').LlmEvent & {_origIdx?: number, _issuedTools?: string[]}} LlmEvent */
 /** @typedef {import('../types/game-export').Decision} Decision */
 /** @typedef {import('./game-log-helpers').MergedLlmEvent} MergedLlmEvent */

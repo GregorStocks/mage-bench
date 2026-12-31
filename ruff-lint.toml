@@ -66,7 +66,6 @@ max-line-length = 120
 "src/magebench/pilot/pilot.py" = ["N815"]  # inputSchema — MCP protocol field name
 "src/magebench/game/game_export_types.py" = ["ANN401", "N815", "RUF022", "SIM108", "TID251", "UP035"]
 "src/magebench/cli/add_missing_jumpstart_themes.py" = ["ERA001"]  # deck-variant section labels
-"src/magebench/analysis/blunder/blunder_audit.py" = ["B904"]
 "src/magebench/analysis/blunder/blunder_eval.py" = ["I001", "TID251"]
 "src/magebench/analysis/blunder/blunder_eval_common.py" = ["I001"]
 "src/magebench/analysis/blunder/extract_decisions.py" = ["I001"]

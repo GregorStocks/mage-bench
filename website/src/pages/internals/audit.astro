@@ -1,0 +1,119 @@
+---
+import Base from '../../layouts/Base.astro';
+import '../../styles/shared.css';
+import { loadGameArchive } from '../../utils/load-games';
+import { loadReviewQueue } from '../../utils/review-queue';
+
+const { groups, missingGames, missingDecisions } = loadReviewQueue(loadGameArchive());
+const queue = [...groups.values()].filter(group => group.pending.length + group.reviewed.length > 0);
+const pending = queue.reduce((sum, group) => sum + group.pending.length, 0);
+const reviewed = queue.reduce((sum, group) => sum + group.reviewed.length, 0);
+---
+
+<Base title="Review decisions">
+  <a class="back-link" href="/internals/?tab=blunder">← Blunder analysis</a>
+  <h1 class="page-title">Review decisions</h1>
+  <p class="subtitle">Open a decision in the replay, add your verdicts, then copy them before leaving the game.</p>
+
+  <section class="queue" aria-label="Review queue">
+    <div class="controls">
+      <input id="review-search" type="search" placeholder="Find a player or game ID" aria-label="Find a player or game ID" />
+      <select id="review-filter" aria-label="Review status">
+        <option value="pending">Unreviewed ({pending.toLocaleString('en-US')})</option>
+        <option value="reviewed">Reviewed ({reviewed.toLocaleString('en-US')})</option>
+        <option value="all">All decisions in queue</option>
+      </select>
+      <span id="review-results" role="status"></span>
+    </div>
+    {(missingGames > 0 || missingDecisions > 0) && (
+      <p class="unavailable">
+        {missingGames + missingDecisions} entries unavailable · {missingGames} refer to missing games and {missingDecisions} to missing decisions.
+      </p>
+    )}
+    <div id="review-games">
+      {queue.map(group => (
+        <details data-game={group.id} data-pending={JSON.stringify(group.pending)} data-reviewed={JSON.stringify(group.reviewed)}>
+          <summary>
+            <span class="match"><strong>{group.title}</strong><small>{group.id}</small></span>
+            <span class="count"></span>
+          </summary>
+          <div class="links"></div>
+        </details>
+      ))}
+    </div>
+    <p id="review-empty" hidden>No games match these filters.</p>
+  </section>
+</Base>
+
+<script>
+  import { getRequiredElement } from '../../scripts/internals/dom';
+
+  const search = getRequiredElement<HTMLInputElement>(document, '#review-search');
+  const filter = getRequiredElement<HTMLSelectElement>(document, '#review-filter');
+  const results = getRequiredElement<HTMLElement>(document, '#review-results');
+  const empty = getRequiredElement<HTMLElement>(document, '#review-empty');
+  const games = [...document.querySelectorAll<HTMLDetailsElement>('#review-games details')].map(row => {
+    const { game, pending, reviewed } = row.dataset;
+    if (!game || !pending || !reviewed) throw new Error('Incomplete review queue');
+    const remaining: number[] = JSON.parse(pending);
+    const done: number[] = JSON.parse(reviewed);
+    const choices: Record<string, number[]> = {
+      pending: remaining, reviewed: done, all: [...remaining, ...done].sort((a, b) => a - b),
+    };
+    const links = getRequiredElement<HTMLElement>(row, '.links');
+    const count = getRequiredElement<HTMLElement>(row, '.count');
+    const name = getRequiredElement<HTMLElement>(row, '.match').textContent.toLowerCase();
+    const updateLinks = () => {
+      links.replaceChildren();
+      if (!row.open) return;
+      for (const index of choices[filter.value]) {
+        const link = document.createElement('a');
+        link.href = `/games/${game}/?d=${index}`;
+        link.textContent = '#' + index;
+        links.append(link);
+      }
+    };
+    row.addEventListener('toggle', updateLinks);
+    return (query: string) => {
+      const length = choices[filter.value].length;
+      row.hidden = length === 0 || !name.includes(query);
+      count.textContent = length + (length === 1 ? ' decision' : ' decisions');
+      if (row.open) updateLinks();
+      return !row.hidden;
+    };
+  });
+
+  function refresh() {
+    const query = search.value.trim().toLowerCase();
+    const count = games.filter(apply => apply(query)).length;
+    results.textContent = count + (count === 1 ? ' game' : ' games');
+    empty.hidden = count !== 0;
+  }
+  search.addEventListener('input', refresh);
+  filter.addEventListener('change', refresh);
+  refresh();
+</script>
+
+<style>
+  h1 { color: var(--accent-primary); margin-bottom: 0.4rem; }
+  .queue { margin-top: 1.5rem; }
+  .controls, .links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+  .controls { margin-bottom: 0.75rem; }
+  input, select, .links :global(a) {
+    background: var(--bg-elevated); border: 1px solid var(--border-default); border-radius: 6px;
+    color: var(--text-primary); padding: 0.5rem 0.75rem; font: inherit; font-size: 0.85rem;
+  }
+  input { flex: 1; min-width: 12rem; }
+  select { max-width: 100%; }
+  .count, #review-results, .unavailable { color: var(--text-secondary); font-size: 0.82rem; }
+  .unavailable, #review-empty { margin: 1rem 0; }
+  details { border-top: 1px solid var(--border-default); }
+  summary { display: flex; align-items: center; gap: 0.65rem; cursor: pointer; padding: 0.9rem 0.25rem; }
+  summary::before { content: '›'; font-size: 1.3rem; color: var(--accent-primary); }
+  details[open] summary::before { transform: rotate(90deg); }
+  .match { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.92rem; }
+  small { display: block; color: var(--text-muted); font-family: var(--font-mono); margin-top: 0.25rem; }
+  .links { padding: 0 0 1rem 1.4rem; }
+  .links :global(a) { font-family: var(--font-mono); text-decoration: none; }
+  .links :global(a:hover), summary:hover strong { color: var(--accent-primary); }
+</style>

@@ -8,13 +8,11 @@ import pytest
 
 import magebench.analysis.blunder.blunder_eval_common as blunder_eval_common
 from magebench.analysis.blunder.blunder_eval_common import (
-    chosen_display,
     compute_aftermath_index,
     decision_index,
     game_path_for_id,
     load_game_ground_truth,
     lookup_annotation_for_decision,
-    make_audited_entry,
     make_seed_entry,
     merge_into_ground_truth,
     play_key,
@@ -311,7 +309,7 @@ class TestReverseMapAnnotations:
             )
 
 
-# --- chosen_display ---
+# --- decision_index ---
 
 
 class TestDecisionIndex:
@@ -322,39 +320,6 @@ class TestDecisionIndex:
         assert decision_index({"decision_index": 7}) == 7
 
 
-class TestChosenDisplay:
-    def test_index_choice(self) -> None:
-        d = {"chosen": 1, "choices": [{"name": "A"}, {"name": "B"}]}
-        assert chosen_display(d) == "B"
-
-    def test_boolean_choice(self) -> None:
-        d = {"chosen": False, "choices": []}
-        assert chosen_display(d) == "False"
-
-    def test_none_choice_no_args(self) -> None:
-        d = {"chosen": None, "choices": []}
-        assert chosen_display(d) == "?"
-
-    def test_none_choice_with_attackers_camel(self) -> None:
-        d = {"chosen": None, "choices": [], "chosen_args": {"attackers": "p5,p12"}}
-        assert chosen_display(d) == "Attack with: p5,p12"
-
-    def test_none_choice_with_blockers(self) -> None:
-        d = {"chosen": None, "choices": [], "chosen_args": {"blockers": "p3:p64"}}
-        assert chosen_display(d) == "Block with: p3:p64"
-
-    def test_none_choice_with_text(self) -> None:
-        d = {"chosen": None, "choices": [], "chosen_args": {"text": "Green"}}
-        assert chosen_display(d) == "Text: Green"
-
-    def test_out_of_range(self) -> None:
-        d = {"chosen": 99, "choices": [{"name": "A"}]}
-        assert chosen_display(d) == "99"
-
-
-# --- make_seed_entry / make_audited_entry ---
-
-
 class TestEntryConstructors:
     def test_seed_entry(self) -> None:
         entry = make_seed_entry(14)
@@ -363,35 +328,6 @@ class TestEntryConstructors:
     def test_seed_entry_only_has_decision_index(self) -> None:
         entry = make_seed_entry(0)
         assert list(entry.keys()) == ["decision_index"]
-
-    def test_audited_entry(self) -> None:
-        entry = make_audited_entry(
-            5,
-            annotation_version=15,
-            annotation_severity="moderate",
-            annotation_description="Bad attack",
-            verdict="blunder",
-            human_notes="agreed",
-        )
-        assert entry["decision_index"] == 5
-        assert entry["annotation_version"] == 15
-        assert entry["annotation_severity"] == "moderate"
-        assert entry["annotation_description"] == "Bad attack"
-        assert entry["verdict"] == "blunder"
-        assert entry["human_notes"] == "agreed"
-
-    def test_audited_entry_no_annotation(self) -> None:
-        entry = make_audited_entry(
-            3,
-            annotation_version=15,
-            annotation_severity=None,
-            annotation_description=None,
-            verdict="blunder",
-            human_notes=None,
-        )
-        assert entry["annotation_severity"] is None
-        assert entry["annotation_description"] is None
-        assert entry["verdict"] == "blunder"
 
 
 # --- lookup_annotation_for_decision ---
@@ -498,17 +434,9 @@ class TestMergeIntoGroundTruth:
     def test_merge_preserves_existing(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr("magebench.analysis.blunder.blunder_eval_common.GROUND_TRUTH_DIR", tmp_path)
 
-        # Create existing audited entry
-        existing = [
-            make_audited_entry(
-                0,
-                annotation_version=15,
-                annotation_severity="minor",
-                annotation_description="test",
-                verdict="blunder",
-                human_notes=None,
-            )
-        ]
+        # The same fixture is verified against the replay's clipboard export in Vitest.
+        batch = json.loads((Path(__file__).parent / "fixtures" / "blunder_review.json").read_text())
+        existing = batch[VALID_GAME_ID]
         save_game_ground_truth(VALID_GAME_ID, existing)
 
         # Try to merge an entry with the same decision_index
@@ -520,10 +448,8 @@ class TestMergeIntoGroundTruth:
         assert added == 1  # Only decision_index=1 was new
 
         loaded = load_game_ground_truth(VALID_GAME_ID)
-        assert len(loaded) == 2
-        # Existing entry preserved
-        existing_entry = next(e for e in loaded if e["decision_index"] == 0)
-        assert existing_entry["verdict"] == "blunder"
+        assert loaded == [existing[0], {"decision_index": 1}, existing[1]]
+        assert blunder_eval_common.load_ground_truth() == {VALID_GAME_ID: loaded}
 
     def test_merge_deduplicates_new(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr("magebench.analysis.blunder.blunder_eval_common.GROUND_TRUTH_DIR", tmp_path)

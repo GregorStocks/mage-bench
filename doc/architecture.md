@@ -85,7 +85,15 @@ For each decision, the pipeline renders the full board context via `render_decis
 - **Moderate**: Real mistake with meaningful consequences (wasted card, missed significant line)
 - **Major**: Game-losing or near it (threw away win, missed lethal)
 
-Each annotation includes the severity, a description of what went wrong, what the player did, and what they should have done. Results appear in the game viewer and feed into the blunder index on the leaderboard (see `/scoring` on the website for the formula). The analysis script has its own version counter (currently v31) separate from the harness epoch.
+Each annotation includes the severity, a description of what went wrong, what the player did, and what they should have done. Results appear in the game viewer and feed into the blunder index on the leaderboard (see `/scoring` on the website for the formula). The analysis script tracks its own version separately from the harness epoch.
+
+### Reviewing a decision
+
+Choose **Internals → Blunder Analysis → Review decisions** to browse the queue, or select **Review decisions** on a game replay. A link such as `/games/game_20260327_070751_g2/?d=101` opens decision 101. **Before** and **After** move the board without changing the selected decision. **At this board** lists decisions at the current snapshot.
+
+Choose a verdict to add it to the current game's batch. You can edit the notes, change your verdict or remove an entry. Use **Export decisions → Copy to clipboard** before leaving the replay. On a plain HTTP LAN address, copy the selected text with Ctrl+C or ⌘C.
+
+The replay keeps the batch in page memory. It never sends verdicts to a server or runs a new model call. The JSON groups entries by game ID and uses the same fields as `load_ground_truth()`, including the recorded annotation version. Each export contains only your selections. The static queue reads the checked-in candidates at build time and exposes decision numbers and review status without publishing human verdicts or notes.
 
 ## Harness Epochs
 
