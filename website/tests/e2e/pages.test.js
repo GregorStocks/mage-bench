@@ -166,6 +166,12 @@ describe("game pages", () => {
     const html = readPage(`games/${id}`);
     expect(html).toContain('data-spectator-mode="replay"');
     expect(html).toContain("Exhibition · Unrated");
+    const costs = JSON.parse(html.match(/id="running-costs"[^>]*>([^<]+)<\/script>/)[1]);
+    expect(costs).toHaveLength(375);
+    expect(costs[0].Pilot).toBe(0);
+    expect(costs[0].PiAgent).toBeCloseTo(0.00076882, 8);
+    expect(costs.at(-1).Pilot).toBeCloseTo(0.12252716, 8);
+    expect(costs.at(-1).PiAgent).toBeCloseTo(0.05166683, 8);
     expect(html).toContain("Rejected p4 (not a valid attacker)");
     expect(html).toContain("Muxus, Goblin Grandee blocks Goblin Commando · Rejected p5 (not a valid blocker)");
     expect(html).toContain("PiAgent</span> wins the game!");
@@ -177,6 +183,7 @@ describe("game pages", () => {
     const html = readPage("golden/pi_jumpstart");
     expect(html).toContain('data-spectator-mode="replay"');
     expect(html).toContain("Scripted duel");
+    expect(html).not.toContain('id="running-costs"');
     expect(html).toContain("Check the opening decision.");
     expect(html).toContain("Shell · Session 1");
     expect(html).toContain("MCP #2 choose_action");

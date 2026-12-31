@@ -7,7 +7,7 @@
  * In the browser this attaches to window.GameViewer.
  * In Node/Vitest it is importable as a module.
  */
-import { agentTraceHtml, failedCombatText, indexDecisions, mergeLlmEvents } from "./agent-trace.js";
+import { agentTraceHtml, failedCombatText, indexDecisions, mergeLlmEvents, runningCostsBySnapshot } from "./agent-trace.js";
 
 (function (root) {
   "use strict";
@@ -350,7 +350,6 @@ import { agentTraceHtml, failedCombatText, indexDecisions, mergeLlmEvents } from
     options = options || {};
     var initialSnapshot = options.initialSnapshot || 0;
     var onSnapshotChange = options.onSnapshotChange || null;
-    var precomputedCosts = options.runningCostBySnapshot || null;
 
     // Detect prerendered DOM (built at SSR time) vs fresh construction
     var prerendered = container.querySelector("#action-list[data-prerendered]") != null;
@@ -698,29 +697,9 @@ import { agentTraceHtml, failedCombatText, indexDecisions, mergeLlmEvents } from
       var prevSnap = index > 0 ? game.snapshots[index - 1] : null;
       var diffs = R.computeDiff(prevSnap, snap);
 
-      // Compute running cost up to current snapshot
-      if (precomputedCosts && precomputedCosts[index]) {
-        // Use precomputed costs (actions/llm_events stripped from inline JSON)
-        var runningCost = precomputedCosts[index];
-        (game.players || []).forEach(function (p) {
-          if (playerMeta[p.name]) {
-            playerMeta[p.name].total_cost_usd = runningCost[p.name] || 0;
-          }
-        });
-      } else if (game.llm_events && game.llm_events.length > 0) {
-        var costNextSnap = index < game.snapshots.length - 1 ? game.snapshots[index + 1] : null;
-        var costCutoffTs = costNextSnap ? (costNextSnap.ts || "") : "";
-        var runningCostLegacy = {};
-        game.llm_events.forEach(function (e) {
-          if (costCutoffTs && e.ts >= costCutoffTs) return;
-          if (e.cost_usd && e.player) {
-            runningCostLegacy[e.player] = (runningCostLegacy[e.player] || 0) + e.cost_usd;
-          }
-        });
-        (game.players || []).forEach(function (p) {
-          if (playerMeta[p.name]) {
-            playerMeta[p.name].total_cost_usd = runningCostLegacy[p.name] || 0;
-          }
+      if (costsBySnapshot) {
+        Object.keys(playerMeta).forEach(function (name) {
+          playerMeta[name].totalCostUsd = costsBySnapshot[index][name];
         });
       }
 
@@ -1057,11 +1036,16 @@ import { agentTraceHtml, failedCombatText, indexDecisions, mergeLlmEvents } from
       });
     }
 
+    // Static pages strip the events after computing the same costs at build time.
+    var costsBySnapshot = game.llm_events?.length
+      ? runningCostsBySnapshot(game.snapshots, game.llm_events)
+      : options.runningCostBySnapshot;
+
     // Build player color map and meta
     (game.players || []).forEach(function (p, i) {
       playerColorMap[p.name] = i % 4;
       if (p.model || p.total_cost_usd != null) {
-        playerMeta[p.name] = { model: p.model, total_cost_usd: 0 };
+        playerMeta[p.name] = { model: p.model };
       }
     });
 

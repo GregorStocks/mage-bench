@@ -160,7 +160,7 @@ const runningCostsJson = JSON.stringify(runningCostBySnapshot).replace(/</g, '\\
 
 <script is:inline type="application/json" id="game-replay-config" set:html={configJson}></script>
 {inlineGameData && <script is:inline type="application/json" id="game-data" set:html={gameDataJson}></script>}
-{inlineGameData && <script is:inline type="application/json" id="running-costs" set:html={runningCostsJson}></script>}
+{inlineGameData && game.collection !== 'golden' && <script is:inline type="application/json" id="running-costs" set:html={runningCostsJson}></script>}
 
 <style>
   :global(main.wide:has(#visualizer)) {

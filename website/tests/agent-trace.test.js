@@ -42,6 +42,43 @@ function gameFixture() {
 }
 
 describe("agent replay", () => {
+  it.each(["sequence", "timestamp"])("shows only costs incurred by the selected board using %s order", (clock) => {
+    const game = gameFixture();
+    game.players = [{ name: "Alice", model: "a" }, { name: "Bob", model: "b" }];
+    const time = n => `2026-12-31T08:00:0${n}Z`;
+    for (const snapshot of game.snapshots) {
+      snapshot.players = game.players.map(p => ({
+        name: p.name, life: 20, library_size: 40, battlefield: [], hand: [], graveyard: [], exile: [],
+      }));
+      if (clock === "timestamp") snapshot.ts = time(snapshot.seq);
+    }
+    game.decisions = [];
+    game.llm_events = [["Bob", 7, 0.5], ["Alice", 6, 0.25], ["Alice", 9, 0.125]].map(([player, seq, cost]) => ({
+      type: "llm_response", player, cost_usd: cost,
+      ...(clock === "timestamp" ? { ts: time(seq) } : { game_seq: seq, ts: time(1) }),
+    }));
+    const { runningCostBySnapshot } = prerenderTimeline(game);
+    expect(runningCostBySnapshot).toEqual([
+      { Alice: 0.25, Bob: 0 }, { Alice: 0.25, Bob: 0.5 }, { Alice: 0.375, Bob: 0.5 },
+    ]);
+    for (const precomputed of [false, true]) {
+      const root = document.createElement("div");
+      const viewer = window.GameViewer.create(root,
+        precomputed ? { ...game, llm_events: [] } : game,
+        precomputed ? { runningCostBySnapshot } : {});
+      const costs = () => [...root.querySelectorAll(".player-cost")].map(el => el.textContent);
+      try {
+        expect(costs()).toEqual(["$0.25", "$0.00"]);
+        viewer.goTo(2);
+        expect(costs()).toEqual(["$0.38", "$0.50"]);
+        viewer.goTo(1);
+        expect(costs()).toEqual(["$0.25", "$0.50"]);
+      } finally {
+        viewer.destroy();
+      }
+    }
+  });
+
   it("links by seat and response, preserves multiple calls and never reveals a later board early", () => {
     const later = { ...call, mcp_seq: 4, game_seq: 7 };
     const unlinked = { ...call, mcp_seq: 5, response_seq: undefined };
