@@ -106,8 +106,6 @@ def pytest_configure_node(node) -> None:
 
 @pytest.fixture(scope="session")
 def game_service(pytestconfig: pytest.Config) -> GameService:
-    if not os.environ.get("GOLDEN_INTEGRATION"):
-        pytest.skip("Golden integration tests: run with 'make test-golden'")
     return pytestconfig.stash[_GAME_SERVICE]
 
 
@@ -201,6 +199,9 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     for item in items:
         if item.get_closest_marker("golden") is None:
             continue
+        # Some integration tests run Docker with scripted peers and never request game_service.
+        if not os.environ.get("GOLDEN_INTEGRATION"):
+            item.add_marker(pytest.mark.skip(reason="Golden integration tests: run with 'make test-golden'"))
         golden_cases.append((item.nodeid, get_golden_test_identity(getattr(item, "obj", None))))
     validate_golden_test_identities(golden_cases)
 

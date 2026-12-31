@@ -132,6 +132,10 @@ xdist worker. Keep the game directory under `tmp_path` and set
 `skipPostGamePrompts` so the test never publishes to the real website.
 See `tests/test_golden_benchmark.py` for a replay against a sleepwalker.
 
+Use `@golden_test` for Docker protocol tests even when both peers are scripted.
+Ordinary `make test` collects these tests and skips them before fixture setup.
+Keep image builds in fixtures so collection works with Docker unavailable.
+
 Give helper unit tests a name outside the `test_golden_*.py` pattern.
 
 ## Regeneration And Validation
