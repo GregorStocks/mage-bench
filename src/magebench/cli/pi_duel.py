@@ -6,12 +6,9 @@ from pathlib import Path
 
 from magebench.game.game_export_types import game_export_to_jsonable
 from magebench.game.jumpstart import generate_dck, load_jumpstart_themes
+from magebench.game.presets import load_presets, load_prompts, load_toolsets, resolve_harness
 from magebench.orchestration.config import (
     PilotPlayer,
-    load_presets,
-    load_prompts,
-    load_toolsets,
-    resolve_harness,
     resolve_preset,
 )
 from magebench.pilot.pilot import MAX_TOKENS
@@ -27,10 +24,11 @@ def build_image(directory: Path) -> str:
 def write_matchup(directory: Path, image_id: str) -> Path:
     """Share the pilot's preset and the exact same 40 cards across both seats."""
     path = directory / "pi-jumpstart.json"
-    pilot = PilotPlayer("Pilot", preset="gpt54n-low")
     presets = load_presets(path)
+    comparison = presets["comparisons"]["gpt54n-low-pi"]
+    pilot = PilotPlayer("Pilot", preset=comparison["preset"])
     resolve_preset(pilot, presets, load_prompts(path), load_toolsets(path))
-    pi = resolve_harness("pi", presets)
+    pi = resolve_harness(comparison["harness"], presets)
     package = json.loads(Path("agents/pi/package.json").read_text())
     assert pi.name == "pi" and pi.version == package["dependencies"]["@earendil-works/pi-coding-agent"]
     assert pi.max_output_tokens == MAX_TOKENS
@@ -58,7 +56,7 @@ def write_matchup(directory: Path, image_id: str) -> Path:
                 "command": ["node", "/opt/pi/player.mjs", str(MAX_TOKENS)],
                 "objective": pilot.system_prompt,
                 "tools": pilot.tools,
-                "decisionTimeoutSeconds": 600,
+                "decisionTimeoutSeconds": comparison["decision_timeout_seconds"],
                 "inference": {**route, "model": pilot.model, "reasoningEffort": pilot.reasoning_effort},
             },
         ],

@@ -10,15 +10,12 @@ from pathlib import Path
 import pytest
 
 import magebench.leaderboard.common as leaderboard_common
-import magebench.leaderboard.elo as leaderboard_elo
 import magebench.leaderboard.leaderboard as leaderboard_module
 from magebench.game.game_export_types import Annotation, Player, json_default
 from magebench.game.harness_epoch import HARNESS_EPOCH
 from magebench.leaderboard.elo import (
     compute_elo_ratings,
     extract_placements,
-    player_key,
-    split_key,
 )
 from magebench.leaderboard.formats import derive_format
 from magebench.leaderboard.leaderboard import (
@@ -30,6 +27,7 @@ from magebench.leaderboard.leaderboard import (
 from magebench.leaderboard.registry import (
     capitalize_provider,
     derive_display_name,
+    historical_key,
     load_model_registry,
 )
 from magebench.leaderboard.stats import generate_internals_data, generate_model_stats
@@ -189,8 +187,6 @@ def test_leaderboard_module_keeps_owner_helpers_out_of_its_public_namespace():
     assert not hasattr(leaderboard_module, "generate_model_stats")
     assert not hasattr(leaderboard_module, "generate_internals_data")
     assert not hasattr(leaderboard_module, "generate_blunder_stats")
-    assert leaderboard_elo.player_key is player_key
-    assert leaderboard_elo.split_key is split_key
 
 
 # --- extract_placements ---
@@ -584,7 +580,7 @@ def test_generate_leaderboard_missing_cost():
         games,
         {},
     )
-    assert result["models"][0]["avgApiCost"] == 0.0
+    assert result["models"][0]["avgApiCost"] is None
 
 
 def test_generate_leaderboard_avg_cost():
@@ -1131,30 +1127,19 @@ def test_generate_leaderboard_file_has_formats_key():
         assert result["formats"]["legacy"]["totalGames"] == 1
 
 
-# --- player_key / split_key ---
+# --- Historical pilot identity ---
 
 
 def test_player_key_without_effort():
-    assert player_key("a/x") == "a/x"
+    assert historical_key("a/x") == "a/x"
 
 
 def test_player_key_with_effort():
-    assert player_key("a/x", "medium") == "a/x::medium"
+    assert historical_key("a/x", "medium") == "a/x::medium"
 
 
 def test_player_key_with_none_effort():
-    assert player_key("a/x", None) == "a/x"
-
-
-def test_split_key_without_effort():
-    assert split_key("a/x") == ("a/x", None)
-
-
-def test_split_key_with_effort():
-    assert split_key("a/x::medium") == ("a/x", "medium")
-
-
-# --- reasoning effort in leaderboard ---
+    assert historical_key("a/x", None) == "a/x"
 
 
 def test_generate_leaderboard_splits_by_reasoning_effort():

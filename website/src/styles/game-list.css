@@ -329,6 +329,7 @@
 }
 
 .player-name {
+  flex-wrap: wrap;
   font-weight: 600;
   font-size: 0.95rem;
   margin-bottom: 0.15rem;

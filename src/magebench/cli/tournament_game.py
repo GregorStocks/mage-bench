@@ -19,13 +19,13 @@ from pathlib import Path
 
 from magebench.common.log import setup_logging
 from magebench.game.export_game import GameExportError
+from magebench.game.presets import load_models, load_personalities
+from magebench.leaderboard.registry import load_competitors
 from magebench.leaderboard.website_data import generate_all_website_data
 from magebench.orchestration.batch_coordination import MAX_TABLES
 from magebench.orchestration.config import (
     Config,
     generate_player_name,
-    load_models,
-    load_personalities,
 )
 from magebench.orchestration.game_service import GameService
 from magebench.orchestration.orchestrator import OrchestratorRunResult, benchmark_service, run_orchestrator
@@ -76,6 +76,14 @@ def load_tournament(
     assert tournament_path.exists(), f"Tournament file not found: {tournament_path}"
     tournament = json.loads(tournament_path.read_text())
     assert isinstance(tournament, dict), f"{tournament_path}: expected JSON object"
+    pinned = [entrant for entrant in tournament["entrants"] if "competitor_key" in entrant]
+    if pinned:
+        roster = load_competitors(_ROOT / "puppeteer/presets.json")
+        for entrant in pinned:
+            seat = roster[entrant["preset"]]
+            assert seat.harness.name == "pilot" and seat.key == entrant["competitor_key"], (
+                f"Seed {entrant['seed']} no longer matches the qualified pilot configuration"
+            )
     return tournament, tournament_path
 
 

@@ -1,8 +1,12 @@
 ---
+import HeadToHead from '../../../components/HeadToHead.astro';
+import { historicalPilot, standingsKey } from '../../../utils/competitors';
+import type { BenchmarkModel } from '../../../utils/season-data';
 import Base from '../../../layouts/Base.astro';
 import SeasonNav from '../../../components/SeasonNav.astro';
 import {
   buildAllSeasonStaticPaths,
+  loadSeasonGameEntries,
   parseRequiredSeasonParam,
 } from '../../../utils/season-pages';
 import {
@@ -45,7 +49,22 @@ const hasData = seasonBenchmark.models.length > 0 || Object.keys(formats).length
 const tournament = seasonHasTournament(seasonNum) ? loadTournament(seasonNum) : null;
 const hasTournament = tournament != null;
 const hasDraft = !!tournament?.draft;
-const tournamentSize = tournament?.size ?? 0;
+const seeds = new Map(tournament?.entrants.map(entrant => [
+  entrant.competitor_key ?? historicalPilot(entrant.model, entrant.reasoning_effort ?? undefined),
+  entrant.seed,
+]));
+const entries = [...formats.combined.models, ...formats.commander.models];
+const hasVersions = entries.some(row => row.competitorKey);
+const modelIds = [...new Set(entries.flatMap(row => row.modelId === null ? [] : [row.modelId]))].sort();
+const harness = (row: BenchmarkModel) => row.harnessName
+  ? `${row.harnessName} ${row.harnessVersion}` : 'Pilot (historical)';
+const harnesses = [...new Set(entries.map(harness))].sort();
+
+function gamesLink(model: BenchmarkModel, format: string) {
+  const query = new URLSearchParams({ competitor: standingsKey(model), standings: "1" });
+  if (format !== 'combined') query.set('format', format);
+  return `/season/${seasonNum}/games?${query}`;
+}
 ---
 
 <Base title={`Season ${seasonNum} Regular Season Rankings`} wide>
@@ -53,7 +72,7 @@ const tournamentSize = tournament?.size ?? 0;
 
   {hasData ? (
     <p class="subtitle" id="subtitle">
-      Model ratings based on {formats.combined.totalGames.toLocaleString()} rated games.
+      {hasVersions ? 'Competitor' : 'Model'} ratings based on {formats.combined.totalGames.toLocaleString()} rated games.
       Last updated: <time>{new Date(seasonBenchmark.generatedAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</time>.
     </p>
 
@@ -66,20 +85,38 @@ const tournamentSize = tournament?.size ?? 0;
       ))}
     </div>
 
-    <p class="scoring-link"><a href="/scoring">How scoring works</a></p>
+    <HeadToHead games={loadSeasonGameEntries(seasonNum)} standings={formats.combined.models} />
+
+    <div class="standings-controls">
+      {hasVersions && <>
+        <label>Model
+          <select id="filter-model">
+            <option value="">All models and AI</option>
+            {modelIds.map(id => <option value={id}>{id}</option>)}
+          </select>
+        </label>
+        <label>Harness
+          <select id="filter-harness">
+            <option value="">All harnesses</option>
+            {harnesses.map(name => <option value={name}>{name}</option>)}
+          </select>
+        </label>
+      </>}
+      <a class="scoring-link" href="/scoring">How scoring works</a>
+    </div>
 
     <div class="table-wrap">
       <table id="leaderboard-table" class="format-combined">
         <thead>
           <tr>
             <th class="rank-col">#</th>
-            <th data-sort="modelName" data-type="string">Model Name</th>
+            <th data-sort="modelName" data-type="string">Competitor</th>
             <th data-sort="provider" data-type="string">Provider</th>
             <th data-sort="rating" data-type="number" data-col="rating" class="sorted desc">Rating <span class="sort-arrow">&#9660;</span></th>
             <th data-sort="blunderScore" data-type="number">Blunder Index</th>
-            <th data-sort="gamesPlayed" data-type="number">Games Played</th>
+            <th data-sort="gamesPlayed" data-type="number" title="Each seat counts once, including two seats running the same configuration">Appearances</th>
             <th data-sort="winRate" data-type="number" class="col-winrate">Win Rate</th>
-            <th data-sort="avgApiCost" data-type="number">Avg Cost</th>
+            <th data-sort="avgApiCost" data-type="number">Avg API cost</th>
           </tr>
         </thead>
         {activeFormats.map((format) => {
@@ -88,6 +125,9 @@ const tournamentSize = tournament?.size ?? 0;
           <tbody data-format={format} data-exhibition={isExhibition ? 'true' : undefined} style={format !== 'combined' ? 'display: none;' : ''}>
             {formats[format].models.map((model, i) => (
               <tr
+                data-competitor={standingsKey(model)}
+                data-model-name={model.modelName}
+                data-harness={harness(model)}
                 data-model-id={model.modelId}
                 data-reasoning-effort={model.reasoningEffort || ''}
                 data-provider={model.provider}
@@ -100,13 +140,25 @@ const tournamentSize = tournament?.size ?? 0;
                 class:list={[{ inactive: model.inactive }]}
               >
                 <td class="rank-cell">{i + 1}</td>
-                <td class="model-name">{model.modelName}{model.inactive && <span class="inactive-label"> ({model.inactive})</span>}</td>
+                <td class="model-name" title={standingsKey(model)}>
+                  {model.modelName}
+                  {model.competitorKey && formats[format].models.some(other => other !== model && other.modelName === model.modelName) &&
+                    <small> · {model.competitorKey.slice(-8)}</small>}
+                  {model.inactive && <span class="inactive-label"> ({model.inactive})</span>}
+                  {format === 'combined' && seeds.has(standingsKey(model)) &&
+                    <a class="seed" href={`/season/${seasonNum}/player/${seeds.get(standingsKey(model))}`}>Seed {seeds.get(standingsKey(model))}</a>}
+                </td>
                 <td>{model.provider}</td>
                 <td class="num" data-col="rating">{model.rating != null ? model.rating : '\u2014'}</td>
                 <td class="num"><span class={`blunder-val ${model.blunderScore < 0.3 ? 'blunder-good' : model.blunderScore < 0.8 ? 'blunder-ok' : 'blunder-bad'}`}>{model.blunderScore.toFixed(2)}</span></td>
-                <td class="num"><a class="games-link" href={`/season/${seasonNum}/games?model=${encodeURIComponent(model.modelId)}${model.reasoningEffort ? '&effort=' + encodeURIComponent(model.reasoningEffort) : ''}`}>{model.gamesPlayed}</a></td>
+                <td class="num"><a class="games-link" href={gamesLink(model, format)}>{model.gamesPlayed}</a></td>
                 <td class="num col-winrate">{(model.winRate * 100).toFixed(1)}%</td>
-                <td class="num">${model.avgApiCost.toFixed(2)}</td>
+                <td class="num">
+                  {model.avgApiCost == null ? '—' : `$${model.avgApiCost.toFixed(2)}`}
+                  {model.apiCostSamples != null && model.apiCostSamples > 0 && model.apiCostSamples !== model.gamesPlayed &&
+                    <small> (n={model.apiCostSamples})</small>}
+                  {!!model.subscriptionGames && <small class="subscription">{model.subscriptionGames} subscription</small>}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -116,33 +168,20 @@ const tournamentSize = tournament?.size ?? 0;
     </div>
 
     <p class="no-results" id="no-results" style="display: none;">
-      No models match your filters.
+      No competitors match your filters.
     </p>
   ) : (
     <p class="empty-state">No games have been played yet. Check back soon!</p>
   )}
 </Base>
 
-<script define:vars={{ seasonNum, tournamentSize }}>
-  window.__seasonNum = seasonNum;
-  window.__tournamentSize = tournamentSize;
-</script>
-
 <script>
+  import { initHeadToHead } from '../../../scripts/head-to-head';
   import {
     parseRankingsSortState,
     syncRankingsSortStateToUrl,
   } from '../../../utils/rankings-sort-state';
 
-  declare global {
-    interface Window {
-      __seasonNum: number;
-      __tournamentSize: number;
-    }
-  }
-
-  const seasonNum = window.__seasonNum;
-  const tournamentSize = window.__tournamentSize;
   const table = document.getElementById('leaderboard-table');
   if (!(table instanceof HTMLTableElement)) {
     // No data yet, nothing to make interactive
@@ -161,6 +200,11 @@ const tournamentSize = tournament?.size ?? 0;
   }
   const noResultsElement = noResults;
   const formatTabs = document.getElementById('format-tabs');
+  const modelFilter = document.querySelector<HTMLSelectElement>('#filter-model');
+  const harnessFilter = document.querySelector<HTMLSelectElement>('#filter-harness');
+  const compare = initHeadToHead(document.querySelector<HTMLDetailsElement>('#head-to-head')!);
+  modelFilter?.addEventListener('change', applyFilters);
+  harnessFilter?.addEventListener('change', applyFilters);
 
   let activeFormat = 'combined';
   let suppressUrlSync = false;
@@ -219,20 +263,6 @@ const tournamentSize = tournament?.size ?? 0;
     };
   }
 
-  function updateGamesLinks() {
-    tableElement.querySelectorAll('tr[data-model-id]').forEach((row) => {
-      const el = row as HTMLElement;
-      const modelId = el.dataset.modelId!;
-      const effort = el.dataset.reasoningEffort;
-      const link = el.querySelector('a.games-link') as HTMLAnchorElement | null;
-      if (!link) return;
-      const params = new URLSearchParams({ model: modelId });
-      if (effort) params.set('effort', effort);
-      if (activeFormat !== 'combined') params.set('format', activeFormat);
-      link.href = `/season/${seasonNum}/games?` + params.toString();
-    });
-  }
-
   function syncStateToUrl() {
     if (suppressUrlSync) return;
     const url = new URL(window.location.href);
@@ -283,7 +313,7 @@ const tournamentSize = tournament?.size ?? 0;
       applyActiveSort(sortedHeader, sortedHeader.classList.contains('asc'));
     }
 
-    updateGamesLinks();
+    compare(activeFormat);
     applyFilters();
     syncStateToUrl();
   }
@@ -300,7 +330,7 @@ const tournamentSize = tournament?.size ?? 0;
   function sortTable(column: string, type: string, ascending: boolean) {
     const tbody = getActiveTbody();
     if (!tbody) return;
-    const rows = Array.from(tbody.querySelectorAll('tr:not(.cutoff-row)'));
+    const rows = Array.from(tbody.querySelectorAll('tr'));
 
     rows.sort((a, b) => {
       const elA = a as HTMLElement;
@@ -309,8 +339,11 @@ const tournamentSize = tournament?.size ?? 0;
       let valB: string | number;
 
       if (type === 'number') {
-        valA = parseFloat(elA.dataset[column] ?? '0');
-        valB = parseFloat(elB.dataset[column] ?? '0');
+        if (elA.dataset[column] == null || elB.dataset[column] == null) {
+          return Number(elA.dataset[column] == null) - Number(elB.dataset[column] == null);
+        }
+        valA = Number(elA.dataset[column]);
+        valB = Number(elB.dataset[column]);
       } else {
         valA = (elA.dataset[column] ?? '').toLowerCase();
         valB = (elB.dataset[column] ?? '').toLowerCase();
@@ -342,13 +375,14 @@ const tournamentSize = tournament?.size ?? 0;
   function applyFilters() {
     const tbody = getActiveTbody();
     if (!tbody) return;
-    const rows = tbody.querySelectorAll('tr:not(.cutoff-row)');
-
-    rows.forEach(row => {
-      (row as HTMLElement).style.display = '';
+    let visible = 0;
+    tbody.querySelectorAll('tr').forEach(row => {
+      const hide = (modelFilter?.value && row.dataset.modelId !== modelFilter.value)
+        || (harnessFilter?.value && row.dataset.harness !== harnessFilter.value);
+      row.style.display = hide ? 'none' : '';
+      if (!hide) visible++;
     });
-
-    noResultsElement.style.display = rows.length === 0 ? '' : 'none';
+    noResultsElement.style.display = visible ? 'none' : '';
     updateRanks();
   }
 
@@ -358,12 +392,6 @@ const tournamentSize = tournament?.size ?? 0;
     const showRankingDecorations = isCanonicalSortActive();
     tableElement.classList.toggle('canonical-sort', showRankingDecorations);
     let rank = 1;
-    const showCutoff = showRankingDecorations && tournamentSize > 0 && activeFormat === 'combined';
-
-    // Remove any existing cutoff row
-    tbody.querySelector('.cutoff-row')?.remove();
-
-    let cutoffAfter: HTMLElement | null = null;
     tbody.querySelectorAll('tr').forEach(row => {
       const el = row as HTMLElement;
       const rankCell = el.querySelector('.rank-cell');
@@ -377,18 +405,8 @@ const tournamentSize = tournament?.size ?? 0;
         rankCell.textContent = String(r);
         el.dataset.rank = String(r);
         el.classList.toggle('stripe', r % 2 === 0);
-        if (showCutoff && r === tournamentSize) {
-          cutoffAfter = el;
-        }
       }
     });
-
-    if (cutoffAfter) {
-      const cutoffRow = document.createElement('tr');
-      cutoffRow.className = 'cutoff-row';
-      cutoffRow.innerHTML = '<td colspan="8"><div class="cutoff-inner"><span class="cutoff-line"></span><span class="cutoff-label">Top 16 — Championship Qualified</span><span class="cutoff-line"></span></div></td>';
-      (cutoffAfter as HTMLElement).after(cutoffRow);
-    }
   }
 
   // On page load, apply format params
@@ -410,7 +428,7 @@ const tournamentSize = tournament?.size ?? 0;
         throw new Error(`Missing sort header for ${sortState.column}`);
       }
       applyActiveSort(sortHeader, sortState.ascending);
-      updateGamesLinks();
+      compare(activeFormat);
       applyFilters();
     } finally {
       suppressUrlSync = false;
@@ -438,19 +456,31 @@ const tournamentSize = tournament?.size ?? 0;
     border-color: var(--accent-secondary);
   }
 
-  .scoring-link {
-    margin-bottom: 1.5rem;
+  .standings-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.8rem 1.25rem;
+    color: var(--text-secondary);
+    margin: 1rem 0;
     font-size: 0.9rem;
   }
 
-  .scoring-link a {
-    color: var(--text-secondary);
-    text-decoration: none;
+  .standings-controls label { max-width: 100%; }
+  .standings-controls select {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: 5px;
+    padding: 0.4rem;
+    max-width: min(18rem, 68vw);
+    color: var(--text-primary);
+    margin-left: 0.4rem;
+    font: inherit;
   }
-
-  .scoring-link a:hover {
-    color: var(--accent-primary);
-  }
+  .scoring-link { color: var(--text-secondary); }
+  .scoring-link:hover, .seed { color: var(--accent-primary); }
+  .seed { margin-left: 0.6rem; font-size: 0.76rem; white-space: nowrap; }
+  .subscription { display: block; color: var(--text-secondary); }
 
   .table-wrap {
     overflow-x: auto;
@@ -575,41 +605,6 @@ const tournamentSize = tournament?.size ?? 0;
   }
 
   table.canonical-sort tbody tr[data-rank="3"] .rank-cell { color: var(--medal-bronze); }
-
-  /* Championship cutoff divider */
-  .cutoff-row td {
-    padding: 0 !important;
-    border-bottom: none !important;
-    background: none !important;
-  }
-
-  .cutoff-row:hover {
-    background: none !important;
-    box-shadow: none !important;
-  }
-
-  .cutoff-inner {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    padding: 0.6rem 0;
-  }
-
-  .cutoff-line {
-    flex: 1;
-    height: 1px;
-    background: var(--accent-primary);
-    opacity: 0.4;
-  }
-
-  .cutoff-label {
-    font-size: 0.7rem;
-    font-weight: 700;
-    color: var(--accent-primary);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
 
   tbody tr {
     transition: background 0.15s, box-shadow 0.15s;

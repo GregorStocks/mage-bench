@@ -42,10 +42,9 @@ from magebench.game.draft_history import (
     assert_current_draft_history_version,
 )
 from magebench.game.jumpstart import HalfDeck, generate_dck, load_jumpstart_themes
+from magebench.game.presets import load_personalities, load_toolsets
 from magebench.orchestration.config import (
     PilotPlayer,
-    load_personalities,
-    load_toolsets,
     resolve_preset,
 )
 from magebench.pilot.prompts import load_prompts

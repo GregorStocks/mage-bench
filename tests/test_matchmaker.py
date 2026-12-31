@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 
 from magebench.leaderboard.matchmaker import (
-    _build_key_to_preset,
     _build_matchup_matrix,
     _load_games_index,
+    _pool,
     get_round_robin_matchup,
     pick_round_robin_format,
 )
@@ -20,7 +20,16 @@ def _write_presets(path: Path, presets: dict) -> None:
     """Write presets.json — all presets get status='active' unless already set."""
     for p in presets.values():
         p.setdefault("status", "active")
-    path.write_text(json.dumps({"presets": presets}))
+        p.update(system_prompt="default", toolset="default")
+    path.write_text(
+        json.dumps(
+            {
+                "presets": presets,
+                "harnesses": {"pilot": {"name": "pilot", "version": "1"}},
+                "comparisons": {},
+            }
+        )
+    )
 
 
 def _write_models(path: Path, models: list[dict]) -> None:
@@ -172,8 +181,8 @@ class TestBuildKeyToPreset:
                 "c-none": {"model": "vendor/model-c"},
             },
         )
-        result = _build_key_to_preset(presets_path)
-        assert result == {
+        result = _pool(presets_path, None)[1]
+        assert {k: name for k, name in result.items() if not k.startswith("pilot@")} == {
             "vendor/model-a::medium": "a-medium",
             "vendor/model-b::low": "b-low",
             "vendor/model-c": "c-none",
@@ -192,7 +201,7 @@ class TestBuildKeyToPreset:
                 },
             },
         )
-        result = _build_key_to_preset(presets_path)
+        result = _pool(presets_path, None)[1]
         assert "v/a::medium" in result
         assert "v/b::medium" not in result
 
@@ -208,7 +217,7 @@ class TestBuildMatchupMatrix:
 
     def test_counts_1v1_pairs(self, tmp_path: Path) -> None:
         _games_dir, presets_path, _models_path, _season_path = _setup_fixtures(tmp_path)
-        key_to_preset = _build_key_to_preset(presets_path)
+        key_to_preset = _pool(presets_path, None)[1]
 
         games = [
             _make_1v1_game("g1", "2026-01-01T00:00:00Z", "P1", "v/alpha", "v/beta"),
@@ -222,7 +231,7 @@ class TestBuildMatchupMatrix:
 
     def test_counts_commander_pairs(self, tmp_path: Path) -> None:
         _games_dir, presets_path, _models_path, _season_path = _setup_fixtures(tmp_path, n=4)
-        key_to_preset = _build_key_to_preset(presets_path)
+        key_to_preset = _pool(presets_path, None)[1]
 
         models = [
             ("v/alpha", "medium"),
@@ -239,7 +248,7 @@ class TestBuildMatchupMatrix:
 
     def test_ignores_non_active_players(self, tmp_path: Path) -> None:
         _games_dir, presets_path, _models_path, _season_path = _setup_fixtures(tmp_path)
-        key_to_preset = _build_key_to_preset(presets_path)
+        key_to_preset = _pool(presets_path, None)[1]
 
         # "v/unknown" is not in the active pool
         game = _make_1v1_game("g1", "2026-01-01T00:00:00Z", "P1", "v/alpha", "v/unknown")

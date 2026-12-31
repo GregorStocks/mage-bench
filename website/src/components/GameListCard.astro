@@ -1,11 +1,12 @@
 ---
-import { cpuLabel } from "../scripts/agent-trace.js";
+import { FORMAT_DISPLAY, formatKeyForDeckType, playerLabel, playerKey, measuredCost } from "../utils/competitors";
 import type { GameEntry } from "../utils/load-games";
 import { safeHttpUrl } from "../utils/safe-http-url";
 import "../styles/shared.css";
 
 interface Props {
   game: GameEntry;
+  ratings?: Record<string, { before: number; after: number }>;
   minBlunderVersion: number;
   showSeasonBadge: boolean;
   showBlunderScores?: boolean;
@@ -13,31 +14,11 @@ interface Props {
 
 const {
   game,
+  ratings,
   minBlunderVersion,
   showSeasonBadge,
   showBlunderScores = true,
 } = Astro.props;
-
-const DECK_TYPE_FORMATS: Record<string, string> = {
-  "Constructed - Standard": "standard",
-  "Constructed - Modern": "modern",
-  "Constructed - Legacy": "legacy",
-  "Variant Magic - Freeform Commander": "commander",
-  "Variant Magic - Commander": "commander",
-  "Limited": "jumpstart",
-};
-
-const FORMAT_DISPLAY: Record<string, string> = {
-  standard: "Standard",
-  modern: "Modern",
-  legacy: "Legacy",
-  commander: "Commander (Exhibition)",
-  jumpstart: "Jumpstart",
-};
-
-function getGameFormat(deck_type: string): string {
-  return DECK_TYPE_FORMATS[deck_type] || "commander";
-}
 
 function formatGameTimestamp(timestamp: string): string {
   if (timestamp.length < 13) {
@@ -64,40 +45,28 @@ function formatGameTimestamp(timestamp: string): string {
   })}`;
 }
 
-function displayModelName(model: string): string {
-  const slash = model.indexOf("/");
-  return slash === -1 ? model : model.substring(slash + 1);
-}
-
-const formatKey = getGameFormat(game.deck_type);
-const formatLabel = FORMAT_DISPLAY[formatKey] || "Commander";
+const formatKey = formatKeyForDeckType(game.deck_type);
+const formatLabel = FORMAT_DISPLAY[formatKey];
 const dateStr = formatGameTimestamp(game.timestamp) || game.id;
 const isCommander = formatKey === "commander";
 const exhibition = game.collection === "exhibition";
 
-const modelEntries = Array.from(
-  new Map(
-    (game.players || [])
-      .filter((player) => !!player.model)
-      .map((player) => {
-        const effort = player.reasoning_effort || "";
-        return [`${player.model}::${effort}`, { model: player.model!, effort }];
-      }),
-  ).values(),
-);
-
+const modelEntries = game.players.flatMap((player) => {
+  const key = playerKey(player);
+  if (!key) return [];
+  return [{ key, label: playerLabel(player), model: player.model, effort: player.reasoning_effort }];
+});
 const modelEntriesJson = JSON.stringify(modelEntries);
-const hasCost = (game.players || []).some((player) => player.total_cost_usd != null);
-const totalCost = (game.players || []).reduce(
-  (sum, player) => sum + (player.total_cost_usd ?? 0),
-  0,
-);
+const costs = game.players.map(measuredCost).filter(cost => cost !== null);
+const totalCost = costs.reduce((sum, cost) => sum + cost, 0);
+const hasSubscription = game.players.some(player => player.inference?.billing === 'subscription');
 const youtube_url = game.youtube_url ? safeHttpUrl(game.youtube_url) : null;
 ---
 
 <article
   class="game-card surface-card"
   data-format={formatKey}
+  data-scored={!exhibition && !game.tournament && game.winner ? "1" : "0"}
   data-season={exhibition ? "exhibition" : String(game.season)}
   data-model-entries={modelEntriesJson}
   data-game-id={game.id}
@@ -120,9 +89,12 @@ const youtube_url = game.youtube_url ? safeHttpUrl(game.youtube_url) : null;
 
     <div class="game-players">
       {(game.players || []).map((player) => {
-        const ratingKey = !exhibition && player.model
-          ? `${player.model}${player.reasoning_effort ? `::${player.reasoning_effort}` : ""}`
-          : null;
+        const ratingKey = !exhibition && !game.tournament && !isCommander && game.winner ? playerKey(player) : null;
+        const rating = ratingKey ? ratings?.[ratingKey] : null;
+        if (ratingKey && (!rating || !Number.isInteger(rating.before) || !Number.isInteger(rating.after))) {
+          throw new Error(`Missing rating for ${game.id} / ${ratingKey}`);
+        }
+        const cost = measuredCost(player);
         const playerScore = (game.blunderScoreByPlayer || {})[player.name];
         const isOldAnalysis =
           !game.blunder_script_version || game.blunder_script_version < minBlunderVersion;
@@ -153,19 +125,20 @@ const youtube_url = game.youtube_url ? safeHttpUrl(game.youtube_url) : null;
                 <span class="winner-badge">WINNER</span>
               )}
               {player.timed_out && <span class="timeout-badge">TIMEOUT</span>}
-              {player.type === "cpu" && (
-                <span class="player-model-inline">({cpuLabel(player.harness)})</span>
-              )}
-              {player.model && (
-                <span class="player-model-inline">({displayModelName(player.model)})</span>
+              {(player.type === "cpu" || player.model) && (
+                <span class="player-model-inline" title={player.competitor_key}>{playerLabel(player)}</span>
               )}
             </div>
 
             <div class="player-commander">{player.deck_name || player.commander || ""}</div>
 
-            {player.total_cost_usd != null && (
-              <div class="player-cost">${player.total_cost_usd.toFixed(2)}</div>
+            {rating && (
+              <div title={`${formatLabel} Elo`} class:list={["player-rating", {
+                "rating-up": rating.after > rating.before, "rating-down": rating.after < rating.before,
+              }]}>{rating.before} → {rating.after}</div>
             )}
+            {player.inference?.billing === "subscription" && <div class="player-cost">Subscription</div>}
+            {cost != null && <div class="player-cost">${cost.toFixed(2)}</div>}
 
             {showBlunderScores && playerScore != null && (
               <div
@@ -197,7 +170,7 @@ const youtube_url = game.youtube_url ? safeHttpUrl(game.youtube_url) : null;
       })}
     </div>
 
-    {hasCost && <div class="game-footer">Total cost: ${totalCost.toFixed(2)}</div>}
+    {costs.length > 0 && <div class="game-footer">{hasSubscription ? "Measured API cost" : "Total cost"}: ${totalCost.toFixed(2)}</div>}
   </a>
 
   {youtube_url && (

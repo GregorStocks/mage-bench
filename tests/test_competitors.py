@@ -11,8 +11,9 @@ from magebench.cli.pi_duel import write_matchup
 from magebench.game.competitors import Harness, Inference, competitor_key
 from magebench.game.game_export_types import game_export_to_jsonable, require_game_export
 from magebench.game.game_exports import load_raw_game_export
+from magebench.game.presets import load_presets, resolve_harness
 from magebench.leaderboard.matchmaker import _load_games_index
-from magebench.orchestration.config import Config, CpuPlayer, load_presets, resolve_harness
+from magebench.orchestration.config import Config, CpuPlayer
 from magebench.orchestration.game_finalization import write_game_meta
 from magebench.pilot.pilot import MAX_TOKENS
 

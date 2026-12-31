@@ -44,11 +44,11 @@ const { dataUrl } = Astro.props as Props;
           <th data-sort="contextResets" data-type="number" title="Total context window resets across all games">Resets</th>
           <th data-sort="avgPromptTokens" data-type="number" title="Average prompt tokens per API response">Avg Prompt</th>
           <th data-sort="avgCompletionTokens" data-type="number" title="Average completion tokens per API response">Avg Compl</th>
-          <th data-sort="avgCost" data-type="number" title="Average API cost per game in USD">Avg Cost</th>
+          <th data-sort="avgCost" data-type="number" title="Average of measured API charges per game in USD">Avg API cost</th>
           <th data-sort="cacheRate" data-type="number" title="Percentage of prompt tokens served from cache">Cache%</th>
           <th data-sort="reasoningPct" data-type="number" title="Percentage of completion tokens that were reasoning/thinking tokens">Reasoning%</th>
-          <th data-sort="latencyP50" data-type="number" title="Median response latency in seconds">p50 (s)</th>
-          <th data-sort="latencyP95" data-type="number" title="95th percentile response latency in seconds">p95 (s)</th>
+          <th data-sort="latencyP50" data-type="number" title="Median response latency in seconds. Historical pilots use gaps between events">p50 (s)</th>
+          <th data-sort="latencyP95" data-type="number" title="95th percentile response latency in seconds. Historical pilots use gaps between events">p95 (s)</th>
         </tr>
       </thead>
       <tbody id="stats-body">

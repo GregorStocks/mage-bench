@@ -37,7 +37,7 @@ same model and effort with two different harnesses.
 - Bump the pilot release when a change to its decision logic warrants a separate
   rating. Changing the runner version or any keyed setting creates a distinct
   competitor. Shared evaluation rules still use the game-level `harness_epoch`.
-  This metadata change leaves the existing Elo and matchmaking inputs alone.
+  [Ratings and matchmaking](seasons.md#competitors) use the recorded key without reconstructing it from a seat name.
 - `inference` records the API provider and billing mode separately. A pinned
   OpenRouter route includes the upstream and service tier. Preference and
   exclusion lists only describe routing constraints. They do not identify

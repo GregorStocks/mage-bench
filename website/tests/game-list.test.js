@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
 await import("../src/scripts/game-list.js");
@@ -19,7 +19,7 @@ describe("GameList", () => {
             data-game-id="game_test_123"
             data-format="jumpstart"
             data-season="1"
-            data-model-entries='[{"model":"openai/gpt-5","effort":"medium"}]'
+            data-model-entries='[{"key":"openai/gpt-5::medium","label":"gpt-5 (medium)","model":"openai/gpt-5","effort":"medium"}]'
           >
             <a href="/games/game_test_123" class="game-card-main">
               <div class="game-players">
@@ -32,7 +32,7 @@ describe("GameList", () => {
             data-game-id="game_test_456"
             data-format="commander"
             data-season="0"
-            data-model-entries='[{"model":"anthropic/claude-opus","effort":""}]'
+            data-model-entries='[{"key":"anthropic/claude-opus","label":"claude-opus","model":"anthropic/claude-opus"}]'
           >
             <a href="/games/game_test_456" class="game-card-main">
               <div class="game-players">
@@ -46,7 +46,46 @@ describe("GameList", () => {
     `;
 
     window.history.replaceState({}, "", "/games?format=commander");
-    globalThis.fetch = vi.fn(async () => ({ ok: false }));
+  });
+
+  it("keeps same-model harnesses separate when filtering the archive", () => {
+    window.history.replaceState({}, "", "/games");
+    const cards = document.querySelectorAll(".game-card");
+    cards[0].dataset.modelEntries = JSON.stringify([{ key: "pilot@1:a", model: "v/x", label: "X · Pilot 1" }]);
+    cards[1].dataset.modelEntries = JSON.stringify([{ key: "pi@2:b", model: "v/x", label: "X · Pi 2" }]);
+    GameList.init({ showSeasonFilter: true });
+    const buttons = [...document.querySelectorAll(".model-tab")];
+    expect(buttons).toHaveLength(2);
+    buttons.find(btn => btn.textContent.includes("Pi 2")).click();
+    expect(new URLSearchParams(window.location.search).get("competitor")).toBe("pi@2:b");
+    expect(cards[0].hidden).toBe(true);
+    expect(cards[1].hidden).toBe(false);
+    expect(document.querySelector("#filter-bar").textContent).toContain("X · Pi 2");
+    document.querySelector(".filter-chip-remove").click();
+    expect(cards[0].hidden).toBe(false);
+  });
+
+  it("links standings to the counted seats, keeping incomplete games and Commander out of the combined pool", () => {
+    const cards = document.querySelectorAll(".game-card");
+    const entry = { key: "pi@1:b", label: "Pi 1" };
+    for (const card of cards) {
+      card.dataset.scored = "1";
+      card.dataset.modelEntries = JSON.stringify([entry]);
+    }
+    cards[1].dataset.modelEntries = JSON.stringify([entry, entry]);
+    const incomplete = cards[0].cloneNode(true);
+    incomplete.dataset.scored = "0";
+    incomplete.dataset.gameId = "partial";
+    document.getElementById("games-list").appendChild(incomplete);
+    window.history.replaceState({}, "", "/games?competitor=pi%401%3Ab&standings=1");
+    GameList.init({ showSeasonFilter: true });
+    expect(cards[0].hidden).toBe(false);
+    expect(incomplete.hidden).toBe(true);
+    expect(cards[1].hidden).toBe(true);
+    document.querySelector('[data-format="commander"].format-tab').click();
+    expect(cards[1].hidden).toBe(false);
+    expect(cards[0].hidden).toBe(true);
+    expect(document.querySelector('.filter-count').textContent).toBe('2 appearances in 1 game');
   });
 
   it("lists exhibitions separately from numbered seasons", () => {
@@ -69,12 +108,10 @@ describe("GameList", () => {
     expect(getComputedStyle(cards[1]).display).toBe("none");
   });
 
-  it("filters pre-rendered cards while preserving replay links", async () => {
+  it("filters pre-rendered cards while preserving replay links", () => {
     GameList.init({ showSeasonFilter: true });
 
-    await vi.waitFor(() => {
-      expect(document.querySelector("#format-tabs .format-tab.active")).not.toBeNull();
-    });
+    expect(document.querySelector("#format-tabs .format-tab.active")).not.toBeNull();
 
     const cards = Array.from(document.querySelectorAll(".game-card"));
     const links = Array.from(document.querySelectorAll(".game-card-main"));

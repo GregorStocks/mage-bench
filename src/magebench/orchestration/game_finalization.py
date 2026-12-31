@@ -2,29 +2,30 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import shlex
 import subprocess
 from collections import Counter
-from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
-from xml.etree import ElementTree
 
 from magebench.common.log import get_logger
-from magebench.game.competitors import CPU_ENGINES, Harness, Inference
+from magebench.game.competitors import Harness, Inference
 from magebench.game.game_export_types import json_default
 from magebench.game.game_log import read_decklist
 from magebench.game.harness_epoch import HARNESS_EPOCH
-from magebench.orchestration.config import (
+from magebench.game.presets import (
     BUILTIN_DECISION_SECONDS,
+    configured_harness,
+    cpu_harness,
+    load_presets,
+    resolve_harness,
+)
+from magebench.orchestration.config import (
     Config,
     CpuPlayer,
     ExternalPlayer,
     PilotPlayer,
-    load_presets,
-    resolve_harness,
 )
 
 if TYPE_CHECKING:
@@ -68,22 +69,16 @@ def write_error_log(game_dir: Path) -> None:
 
 def _seat_harness(player: PilotPlayer | ExternalPlayer | CpuPlayer, project_root: Path) -> Harness:
     if isinstance(player, CpuPlayer):
-        version = ElementTree.parse(project_root / "pom.xml").findtext("{*}version")
-        assert version, "Missing XMage version"
-        return Harness(name=CPU_ENGINES[player.ai].harness_name, version=version)
+        return cpu_harness(player.ai, project_root)
     if isinstance(player, PilotPlayer):
         assert player.system_prompt, f"Pilot {player.name} has no system prompt"
-        return replace(
+        return configured_harness(
             resolve_harness("pilot", load_presets(project_root / "puppeteer/presets.json")),
-            decision_timeout_seconds=BUILTIN_DECISION_SECONDS,
-            max_interactions_per_turn=player.max_interactions_per_turn,
-            prompt_sha256=hashlib.sha256(player.system_prompt.encode()).hexdigest(),
+            player.system_prompt,
+            BUILTIN_DECISION_SECONDS,
+            player.max_interactions_per_turn,
         )
-    return replace(
-        player.harness,
-        decision_timeout_seconds=player.decision_timeout_seconds,
-        prompt_sha256=hashlib.sha256(player.objective.encode()).hexdigest(),
-    )
+    return configured_harness(player.harness, player.objective, player.decision_timeout_seconds)
 
 
 def write_game_meta(game_dir: Path, config: Config, project_root: Path) -> None:

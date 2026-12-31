@@ -2,7 +2,7 @@ import fs from "node:fs";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const CACHE_KEY = Symbol.for("mage-bench:games-metadata");
+const CACHE_KEY = Symbol.for("mage-bench:games-metadata:v2");
 
 function clearGamesCache() {
   delete globalThis[CACHE_KEY];
@@ -72,7 +72,9 @@ describe("loadAllGames", () => {
     const file = fs.readFileSync("public/games/exhibitions/" + name);
     mockGameFiles({ [name]: file });
     const { loadAllGames } = await import("../src/utils/load-games.ts");
-    const [{ players }] = loadAllGames();
+    const [{ players, responses }] = loadAllGames();
+    expect(responses.Pilot.samples).toBe(85);
+    expect(responses.PiAgent.samples).toBe(93);
     expect(players.map(p => p.harness.name)).toEqual(["pilot", "pi"]);
     expect(new Set(players.map(p => p.competitor_key)).size).toBe(2);
     expect(players[1].harness.version).toBe("1.12.0");

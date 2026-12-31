@@ -2,6 +2,10 @@
   "title": "Retire Season 2 and open the rated Season 3 Jumpstart field",
   "description": "After the unrated season3-05 comparison, finalize the roster, version pins, eligible baselines, budget and rating rules for Season 3. data/season.json currently says Season 2 regular-season. doc/seasons.md normally advances only after a championship. \
 Support an explicit retirement path for Season 2 without fabricating a champion or bracket. \
+Exercise the full website build. \
+In an isolated regular-season 3 fixture, website/src/utils/season-data.ts getLatestCompletedChampionSeason assumes the previous season had a championship. \
+The homepage aborts loading nonexistent data/tournaments/season-2.json. \
+Resolve the last actual champion from the explicit retirement history. \
 Preserve historical records, exports and access to earlier seasons. \
 Test the transition on fixtures, including invalid and repeated transitions, preseason exclusion and normal championship flow. \
 Review whether shared harness changes require a HARNESS_EPOCH bump and follow the repo migration procedure. \
@@ -18,5 +22,5 @@ Verify the first rated results land only in the intended season and combined sta
     "jumpstart",
   ],
   "created_at": "2026-12-29T15:30:09.781-08:00",
-  "updated_at": "2026-12-29T15:30:22.891-08:00",
+  "updated_at": "2026-12-31T13:12:52.867865-08:00",
 }

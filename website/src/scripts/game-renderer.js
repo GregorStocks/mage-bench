@@ -997,7 +997,7 @@
         if (meta.cpu) {
           var cpuBadge = document.createElement("span");
           cpuBadge.className = "player-cpu";
-          cpuBadge.textContent = meta.cpu + " · " + meta.version;
+          cpuBadge.textContent = meta.cpu + " · " + meta.version + " (AI)";
           badgeRow.appendChild(cpuBadge);
         } else if (meta.model) {
           var modelBadge = document.createElement("span");
@@ -1006,8 +1006,15 @@
           var modelName = meta.model;
           var slashIdx = modelName.indexOf("/");
           if (slashIdx !== -1) modelName = modelName.substring(slashIdx + 1);
+          if (meta.effort) modelName += " (" + meta.effort + ")";
           modelBadge.textContent = modelName;
           badgeRow.appendChild(modelBadge);
+          if (meta.harness) {
+            var runner = document.createElement("span");
+            runner.className = "player-harness";
+            runner.textContent = meta.harness + (meta.subscription ? " · Subscription" : "");
+            badgeRow.appendChild(runner);
+          }
         }
         if (meta.totalCostUsd != null) {
           var costBadge = document.createElement("span");

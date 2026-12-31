@@ -10,6 +10,11 @@ export function cpuLabel(harness) {
   throw new Error(`Unknown XMage CPU harness ${harness?.name}`);
 }
 
+/** @param {import('../types/game-export').Harness} harness */
+export function harnessLabel(harness) {
+  return harness.name.charAt(0).toUpperCase() + harness.name.slice(1) + " " + harness.version;
+}
+
 /**
  * Charge responses before the next board, using the same clock as the snapshots.
  * Sequence-based games already have their opening responses positioned by the timeline.

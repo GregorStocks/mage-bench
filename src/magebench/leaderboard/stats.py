@@ -13,34 +13,25 @@ from magebench.game.game_export_types import (
     GameExport,
     LlmErrorEvent,
     LlmResponseEvent,
-    is_pilot_player,
+    Player,
 )
 from magebench.leaderboard.common import collect_games, write_if_changed
-from magebench.leaderboard.elo import player_key, split_key
 from magebench.leaderboard.formats import derive_format
 from magebench.leaderboard.registry import (
-    capitalize_provider,
-    derive_display_name,
+    api_cost,
+    competitor_metadata,
     load_model_registry,
+    rating_key,
 )
 
 _GAME_TIMESTAMP_TZ = ZoneInfo("America/Los_Angeles")
 
 
-def _build_model_metadata(key: str, model_registry: dict[str, str]) -> dict[str, str]:
-    model_id, effort = split_key(key)
-    display_name = model_registry.get(model_id) or derive_display_name(model_id)
-    if effort:
-        display_name = f"{display_name} ({effort})"
-    provider_slug = model_id.split("/", 1)[0]
-    metadata: dict[str, str] = {
-        "modelId": model_id,
-        "modelName": display_name,
-        "provider": capitalize_provider(provider_slug),
+def _model_keys(players: list[Player]) -> dict[str, str]:
+    """Only seats that used a model contribute to inference statistics."""
+    return {
+        player.name: key for player in players if player.model is not None and (key := rating_key(player)) is not None
     }
-    if effort:
-        metadata["reasoningEffort"] = effort
-    return metadata
 
 
 def _parse_game_timestamp(raw_ts: str | None) -> str:
@@ -58,6 +49,7 @@ class ModelStats:
 
     def __init__(self, model_registry: dict[str, str]) -> None:
         self.model_registry = model_registry
+        self.metadata: dict[str, dict[str, Any]] = {}
         self.buckets: dict[tuple[str, int], dict[str, Any]] = {}
         self.latencies: dict[tuple[str, int], list[float]] = {}
 
@@ -65,12 +57,14 @@ class ModelStats:
         epoch = game.harness_epoch
         winner = game.winner
 
-        name_to_key: dict[str, str] = {}
+        name_to_key = _model_keys(game.players)
+        versioned = {p.name for p in game.players if p.competitor_key is not None}
         for player in game.players:
-            if not is_pilot_player(player):
+            if player.name not in name_to_key:
                 continue
-            key = player_key(player.model, player.reasoning_effort)
-            name_to_key[player.name] = key
+            key = name_to_key[player.name]
+            if key not in self.metadata:
+                self.metadata[key] = competitor_metadata(player, self.model_registry)
 
             bucket_key = (key, epoch)
             if bucket_key not in self.buckets:
@@ -97,7 +91,15 @@ class ModelStats:
                 bucket["wins"] += 1
             if player.timed_out:
                 bucket["timerTimeoutLosses"] += 1
-            bucket["totalCostUsd"] += player.total_cost_usd or 0.0
+            cost = api_cost(player)
+            if cost is not None:
+                bucket["totalCostUsd"] += cost
+            if player.competitor_key is not None:
+                assert player.inference is not None
+                bucket["apiCostSamples"] = bucket.get("apiCostSamples", 0) + int(cost is not None)
+                bucket["subscriptionGames"] = bucket.get("subscriptionGames", 0) + int(
+                    player.inference.billing == "subscription"
+                )
             bucket["totalToolCallsOk"] += player.tool_calls_ok
             bucket["totalToolCallsFailed"] += player.tool_calls_failed
             bucket["totalThinkingTimeSecs"] += player.thinking_time_secs
@@ -108,12 +110,12 @@ class ModelStats:
                 continue
             key = name_to_key[player_name]
             bucket_key = (key, epoch)
-            if bucket_key not in self.buckets:
-                continue
             bucket = self.buckets[bucket_key]
 
             if isinstance(event, LlmResponseEvent):
                 bucket["successfulResponses"] += 1
+                if player_name in versioned and event.latency_ms is not None:
+                    self.latencies.setdefault(bucket_key, []).append(event.latency_ms / 1000)
                 usage = event.usage
                 if usage is not None:
                     bucket["totalPromptTokens"] += usage.prompt_tokens or 0
@@ -126,9 +128,10 @@ class ModelStats:
             elif event.type == "context_reset":
                 bucket["contextResets"] += 1
 
+        # Historical pilots have only event timestamps. Preserve their published gap metric.
         for index in range(len(game.llm_events) - 1):
             player_name = game.llm_events[index].player
-            if player_name not in name_to_key:
+            if player_name not in name_to_key or player_name in versioned:
                 continue
             ts_a = game.llm_events[index].ts
             ts_b = game.llm_events[index + 1].ts
@@ -146,8 +149,6 @@ class ModelStats:
 
     def write(self, data_dir: Path) -> Path:
         for bucket_key, durations in self.latencies.items():
-            if bucket_key not in self.buckets:
-                continue
             bucket = self.buckets[bucket_key]
             durations.sort()
             count = len(durations)
@@ -164,7 +165,7 @@ class ModelStats:
         models_out: dict[str, Any] = {}
         for (key, epoch), bucket in self.buckets.items():
             if key not in models_out:
-                models_out[key] = {**_build_model_metadata(key, self.model_registry), "epochs": {}}
+                models_out[key] = {**self.metadata[key], "epochs": {}}
             bucket["totalCostUsd"] = round(bucket["totalCostUsd"], 4)
             bucket["totalThinkingTimeSecs"] = round(bucket["totalThinkingTimeSecs"], 1)
             models_out[key]["epochs"][str(epoch)] = bucket
@@ -197,11 +198,8 @@ class InternalsData:
     def add_game(self, game: GameExport) -> None:
         winner = game.winner
 
-        name_to_key: dict[str, str] = {}
-        for player in game.players:
-            if not is_pilot_player(player):
-                continue
-            name_to_key[player.name] = player_key(player.model, player.reasoning_effort)
+        name_to_key = _model_keys(game.players)
+        versioned = {p.name for p in game.players if p.competitor_key is not None}
 
         player_responses: dict[str, int] = {}
         player_timeouts: dict[str, int] = {}
@@ -244,6 +242,11 @@ class InternalsData:
             elif event.type == "context_reset":
                 player_context_resets[player_name] = player_context_resets.get(player_name, 0) + 1
 
+            if player_name in versioned:
+                if isinstance(event, LlmResponseEvent) and event.latency_ms is not None:
+                    player_latencies.setdefault(player_name, []).append(event.latency_ms / 1000)
+                continue
+
             event_ts = event.ts
             if event_ts:
                 try:
@@ -258,9 +261,10 @@ class InternalsData:
 
         player_records: list[dict[str, Any]] = []
         for player in game.players:
-            if not is_pilot_player(player):
+            if player.name not in name_to_key:
                 continue
-            key = player_key(player.model, player.reasoning_effort)
+            key = name_to_key[player.name]
+            cost = api_cost(player)
             durations = player_latencies.get(player.name)
             if durations is not None:
                 durations.sort()
@@ -270,10 +274,15 @@ class InternalsData:
             player_records.append(
                 {
                     "key": key,
-                    "modelName": _build_model_metadata(key, self.model_registry)["modelName"],
+                    "modelName": competitor_metadata(player, self.model_registry)["modelName"],
+                    **(
+                        {"modelId": player.model, "billing": player.inference.billing}
+                        if player.inference is not None
+                        else {}
+                    ),
                     "won": winner == player.name,
                     "timedOut": bool(player.timed_out),
-                    "costUsd": round(player.total_cost_usd or 0.0, 4),
+                    "costUsd": round(cost, 4) if cost is not None else None,
                     "promptTokens": player_prompt_tokens.get(player.name, 0),
                     "completionTokens": player_completion_tokens.get(player.name, 0),
                     "cachedTokens": player_cached_tokens.get(player.name, 0),

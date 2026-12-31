@@ -16,8 +16,8 @@ from typing import assert_never
 
 from magebench.common.llm_cost import DEFAULT_LLM_PROVIDER
 from magebench.common.log import get_logger
+from magebench.game.presets import BUILTIN_DECISION_SECONDS
 from magebench.orchestration.config import (
-    BUILTIN_DECISION_SECONDS,
     AgentPlayer,
     ExternalPlayer,
     PilotPlayer,
