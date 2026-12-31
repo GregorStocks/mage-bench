@@ -38,11 +38,22 @@ Golden decks are deterministic. The first 7 cards are the opening hand because s
 
 Rules:
 
-- Exactly 60 cards
+- Use 60 cards for Constructed or 40 for a Jumpstart Limited duel
 - Put every setup piece needed for the scenario in the first 7 cards unless the draw itself matters
 - Put reveal targets, later draws, or pile-split cards immediately after the opening hand
 - Pad the rest with basics unless a later specific draw is required
 - Use real set codes and collector numbers from existing decks or `Mage.Sets`
+
+The shared service loads sets before the tests run. `extract_golden_set_codes`
+in `tests/conftest.py` scans `tests/decks/*.dck` and two legacy sample decks.
+For a generated matchup, keep an ordered fixture in `tests/decks/` and compare its
+card counts with the generated deck before playing. A deck created only in the
+test's temporary directory can fail to load a set.
+
+If a completed game hits an offline Scryfall cache miss, reuse the retained
+game directory. Run `build_export` on it with `MAGEBENCH_SCRYFALL_OFFLINE=0`
+and `MAGEBENCH_SCRYFALL_CACHE="$PWD/tests/golden/scryfall-cache.json"`, review
+the added card and token entries, then run the golden normally offline.
 
 If you know the mechanic but not the exact cards, use `card-finder` before
 inventing a deck from memory. Start with

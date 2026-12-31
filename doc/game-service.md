@@ -42,6 +42,48 @@ The tournament runner handles those steps itself to associate each replay with t
 The [log directory](logging.md) contains structured game data. The old `--observer` and `--record` switches have been removed.
 [Existing videos](youtube.md) can still be uploaded manually.
 
+### Play Pi against the pilot
+
+From the checkout root, use Java 21, uv and a local Docker Engine running Linux containers.
+These commands make **no paid calls** and require no API key.
+
+```sh
+make test-golden K=test_golden_pi
+make pi-duel-config
+```
+
+The first command runs the [Pi SDK](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/sdk.md)
+and the production pilot against XMage with scripted model responses. Docker downloads the pinned
+images and npm dependencies on the first build. The test fixes the draw order and exercises the
+real MCP endpoints, session, shell, workspace, trace export and blunder decision extraction.
+The scripted outcome says nothing about playing strength.
+
+The second command builds the same [Pi 1.12.0 adapter](../agents/pi/player.mjs) and writes
+`tmp/pi-duel/pi-jumpstart.json` and its deck. Both seats use the same 40-card Goblins + Lightning
+Jumpstart list, the `gpt54n-low` game instructions and seven game tools. Both request
+`openai/gpt-5.4-nano` through OpenRouter with OpenAI as the only upstream, standard tier,
+low reasoning effort and a 20,000-token output limit. The live game uses normal shuffling.
+The pilot prefetches the opening decision. Pi gets a prompt to call `pass_priority` and
+adds its model and working directory to the shared instructions. Its single session also
+has `bash`, `read`, `edit` and `write`. After Pi compacts context, the adapter requests fresh
+card references until it receives a decision. Only the MCP text goes back to Pi as the game tool result.
+
+**Live play spends OpenRouter credits for both seats.** For one trial, budget $2 combined.
+At [Nano's rates](https://openrouter.ai/openai/gpt-5.4-nano) of $0.20 per million input tokens
+and $1.25 per million output tokens, the 50 most recent two-pilot Limited duels through
+`game_20260327_070751_g2` would have cost a median $0.57 and a maximum $1.30 without cache discounts.
+Pi may use more context. The runner records costs but does not enforce a dollar limit.
+Before running, set `OPENROUTER_API_KEY` on the host to a dedicated key with an approved
+[credit limit](https://openrouter.ai/docs/api/reference/limits). A limit can end the game early.
+
+```sh
+uv run python -m magebench.cli --config tmp/pi-duel/pi-jumpstart.json
+```
+
+The config sets `skipPostGamePrompts` to keep the game local and skip paid annotation.
+Check the printed game directory for the winner, both cost files and [trace logs](logging.md#what-replay-can-show).
+Pi reports SDK costs, which can include estimates. Check OpenRouter for actual charges.
+
 ### Run an external CLI in Docker
 
 Use an `external` entry in the benchmark config's `players` array. This requires a local Docker Engine
@@ -51,6 +93,7 @@ For a working offline example, run `make test-golden K=seat_runtime`. The
 
 For your own agent, replace the image and command below. Choose a trusted image containing `python3`
 (3.11 or later with the standard library), the CLI and all the tools it needs. Pin the image by digest.
+For a local build, the full `sha256:…` image ID from `docker build --iidfile` also works. The runner never pulls an ID.
 Use a clean image without credentials or declared volumes. The runner executes `command` as an argument
 list inside the image with stdin closed. Include the CLI's unattended tool approval options here.
 
@@ -84,6 +127,7 @@ The runner removes the container, including background tools and scratch files, 
 | `MAGEBENCH_TRACE_FD` | Write-only file descriptor for optional [native events](#send-native-events) |
 | `MAGEBENCH_INFERENCE_BASE_URL` | Loopback OpenAI-compatible base URL ending in `/v1`, only for configured inference |
 | `MAGEBENCH_MODEL` | The allowed model, only for configured inference |
+| `MAGEBENCH_REASONING_EFFORT` | The required effort when `inference.reasoningEffort` is set |
 
 The loopback server sends requests through Docker's attached standard streams. The host chooses the destination
 and builds a new HTTP request for every call. It allows MCP initialization, tool discovery and calls to the
@@ -97,6 +141,12 @@ are supported. The host ignores guest headers and attaches the real key upstream
 use a dummy string in the guest. Any process in that container can spend against the configured route.
 Keep secrets out of the image, config and command arguments. The runner saves the config and combines
 stdout and stderr in `<name>_external.log`.
+
+For a [pinned OpenRouter route](https://openrouter.ai/docs/guides/routing/provider-selection), set
+`openrouterProvider` to one upstream slug in the external player's `inference` object or directly on a pilot.
+The host selects the standard tier and disables provider fallback. A pilot cannot combine this
+with other provider preferences. For external OpenRouter seats, `reasoningEffort` requires the guest to send a matching
+`reasoning.effort` of `low`, `medium` or `high`.
 
 Send MCP `initialize` within 60 seconds. Use `tools/list` and `tools/call` as described [below](#drive-an-agent).
 Return exit code zero on game end, elimination or HTTP 410. A nonzero exit fails the game.
@@ -148,6 +198,8 @@ and a response that requests two game tools in the same agent turn.
   category and metrics. All events may include nonnegative integer
   `latency_ms` and `usage` counts for `prompt_tokens`, `completion_tokens`,
   `cached_tokens` or `reasoning_tokens`. Omit unavailable metrics.
+  An `llm_response` or `compaction` may include a finite, nonnegative `cost_usd`
+  for that event. The runner accumulates those amounts in the seat's cost file.
 - Strip credentials before writing. The collector also removes known auth
   fields and redacts the host's seat URL and provider key. An invalid record fails the run.
   [Logging](logging.md#what-replay-can-show) describes the public fields.

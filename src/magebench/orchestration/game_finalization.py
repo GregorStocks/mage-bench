@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from magebench.common.log import get_logger
 from magebench.game.game_log import read_decklist
 from magebench.game.harness_epoch import HARNESS_EPOCH
-from magebench.orchestration.config import Config, PilotPlayer
+from magebench.orchestration.config import Config, ExternalPlayer, PilotPlayer
 
 if TYPE_CHECKING:
     from magebench.orchestration.batch_coordination import GameSession
@@ -68,6 +68,12 @@ def write_game_meta(game_dir: Path, config: Config, project_root: Path) -> None:
             entry["deck_name"] = player.deck_name
         if player.deck_strategy:
             entry["deck_strategy"] = player.deck_strategy
+        if isinstance(player, ExternalPlayer):
+            entry["tools"] = player.tools
+            if player.inference is not None:
+                entry["model"] = player.inference.model
+                if player.inference.reasoning_effort is not None:
+                    entry["reasoning_effort"] = player.inference.reasoning_effort
         if isinstance(player, PilotPlayer):
             assert player.model, f"Pilot player {player.name} has no model (check preset)"
             entry["model"] = player.model

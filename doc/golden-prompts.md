@@ -319,7 +319,9 @@ make regen-golden       # Regenerate prompts, exports and blunder prompts
 Run `make test-golden` separately from `make check`. CI has a dedicated
 golden job. Both golden targets set `GOLDEN_INTEGRATION=1` automatically.
 The [external seat tests](game-service.md#run-an-external-cli-in-docker) need a local Docker Engine.
-The first run downloads the pinned Python image. These tests run without live inference or API keys.
+The first run downloads pinned images. The [Pi duel](game-service.md#play-pi-against-the-pilot)
+also installs locked npm dependencies during the Docker build. These tests use scripted inference
+and require no API keys.
 
 ## Adding a new test
 

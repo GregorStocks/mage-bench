@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
+from magebench.common.llm_cost import write_cost_file
 from magebench.game.game_log import GAME_LOG_TZ, GameLogWriter
 
 ACTIVITIES = frozenset({"shell", "tool", "subagent", "compaction", "restart"})
@@ -42,6 +44,13 @@ def _project(event: dict) -> dict:
     if not isinstance(public, dict):
         raise TypeError("Expected an explicit public object")
     allowed = {"latency_ms", "usage"}
+    if kind in {"llm_response", "compaction"}:
+        allowed.add("cost_usd")
+        if "cost_usd" in public:
+            cost = public["cost_usd"]
+            if type(cost) not in (int, float) or not math.isfinite(cost) or cost < 0:
+                raise ValueError("Expected a finite non-negative cost")
+            fields["cost_usd"] = cost
     if kind == "llm_response":
         allowed.update(_TEXT_FIELDS)
         for key, dest in _TEXT_FIELDS.items():
@@ -94,9 +103,15 @@ def external_trace(game_dir: Path, player: str, secrets: tuple[str, ...]) -> Ite
                     turn = _identifier(record["turn_id"], "turn_id")
                     session_turns = turns.setdefault(fields.get("agent_session"), {})
                     fields["agent_turn"] = session_turns.setdefault(turn, len(session_turns) + 1)
+                if "cost_usd" in fields:
+                    total = log.last_cumulative_cost_usd() + fields["cost_usd"]
+                    if not math.isfinite(total):
+                        raise ValueError("Invalid cumulative cost")
+                    fields["cumulative_cost_usd"] = total
+                    write_cost_file(game_dir, player, total)
                 trace.emit("native_event", record=record)
                 log.emit("agent_activity" if "activity" in fields else "llm_response", **fields)
-            except (KeyError, TypeError, ValueError):
+            except (KeyError, TypeError, ValueError, OverflowError):
                 raise ValueError(f"Invalid native trace for {player} at line {line_number}") from None
 
         yield capture

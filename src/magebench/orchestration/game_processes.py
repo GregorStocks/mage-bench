@@ -52,6 +52,8 @@ def _pilot_args(player: PilotPlayer, project_root: Path) -> tuple[str, list[str]
         args.extend(["--ignore-providers", ",".join(player.ignore_providers)])
     if player.provider_order:
         args.extend(["--provider-order", ",".join(player.provider_order)])
+    if player.openrouter_provider is not None:
+        args.extend(["--openrouter-provider", player.openrouter_provider])
     if player.cache_control:
         args.extend(["--cache-control", json.dumps(player.cache_control)])
     return effective_prompt, args

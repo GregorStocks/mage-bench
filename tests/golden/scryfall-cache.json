@@ -1038,6 +1038,141 @@
   "uri": "https://api.scryfall.com/cards/d0d484a6-5610-4f1d-95ec-eda273c255e4",
   "variation": false
  },
+ "Boggart Brute": {
+  "arena_id": 93352,
+  "artist": "Igor Kieryluk",
+  "artist_ids": [
+   "9c3e9d17-509f-485c-9360-46d897ce716b"
+  ],
+  "booster": false,
+  "border_color": "black",
+  "card_back_id": "0aeebaf5-8c7d-4636-9e82-8c27447861f7",
+  "cardmarket_id": 796680,
+  "cmc": 3.0,
+  "collector_number": "526",
+  "color_identity": [
+   "R"
+  ],
+  "colors": [
+   "R"
+  ],
+  "digital": false,
+  "edhrec_rank": 19532,
+  "finishes": [
+   "nonfoil"
+  ],
+  "flavor_text": "He has the biggest bashing stick, so it's a safe bet he's the leader.",
+  "foil": false,
+  "frame": "2015",
+  "full_art": false,
+  "game_changer": false,
+  "games": [
+   "paper",
+   "arena"
+  ],
+  "highres_image": true,
+  "id": "9d0b52b3-2845-449c-a3af-fa471724b7ef",
+  "illustration_id": "4a45fce3-34f2-49fa-be15-66f7c5e4679b",
+  "image_status": "highres_scan",
+  "image_updated_at": "2026-07-13T02:11:36Z",
+  "image_uris": {
+   "art": "https://cards.scryfall.io/art/front/9/d/9d0b52b3-2845-449c-a3af-fa471724b7ef.webp?1783908696",
+   "art_crop": "https://cards.scryfall.io/art_crop/front/9/d/9d0b52b3-2845-449c-a3af-fa471724b7ef.jpg?1783908696",
+   "border_crop": "https://cards.scryfall.io/border_crop/front/9/d/9d0b52b3-2845-449c-a3af-fa471724b7ef.jpg?1783908696",
+   "crop": "https://cards.scryfall.io/crop/front/9/d/9d0b52b3-2845-449c-a3af-fa471724b7ef.webp?1783908696",
+   "display": "https://cards.scryfall.io/display/front/9/d/9d0b52b3-2845-449c-a3af-fa471724b7ef.webp?1783908696",
+   "grid": "https://cards.scryfall.io/grid/front/9/d/9d0b52b3-2845-449c-a3af-fa471724b7ef.webp?1783908696",
+   "jpeg": "https://cards.scryfall.io/normal/front/9/d/9d0b52b3-2845-449c-a3af-fa471724b7ef.jpg?1783908696",
+   "large": "https://cards.scryfall.io/large/front/9/d/9d0b52b3-2845-449c-a3af-fa471724b7ef.jpg?1783908696",
+   "normal": "https://cards.scryfall.io/normal/front/9/d/9d0b52b3-2845-449c-a3af-fa471724b7ef.jpg?1783908696",
+   "png": "https://cards.scryfall.io/png/front/9/d/9d0b52b3-2845-449c-a3af-fa471724b7ef.png?1783908696",
+   "small": "https://cards.scryfall.io/small/front/9/d/9d0b52b3-2845-449c-a3af-fa471724b7ef.jpg?1783908696",
+   "thumb": "https://cards.scryfall.io/thumb/front/9/d/9d0b52b3-2845-449c-a3af-fa471724b7ef.webp?1783908696"
+  },
+  "keywords": [
+   "Menace"
+  ],
+  "lang": "en",
+  "layout": "normal",
+  "legalities": {
+   "alchemy": "not_legal",
+   "brawl": "legal",
+   "commander": "legal",
+   "competitivebrawl": "legal",
+   "duel": "legal",
+   "future": "not_legal",
+   "gladiator": "legal",
+   "historic": "legal",
+   "legacy": "legal",
+   "modern": "legal",
+   "oathbreaker": "legal",
+   "oldschool": "not_legal",
+   "pauper": "legal",
+   "paupercommander": "legal",
+   "penny": "legal",
+   "pioneer": "legal",
+   "predh": "not_legal",
+   "premodern": "not_legal",
+   "standard": "not_legal",
+   "standardbrawl": "not_legal",
+   "timeless": "legal",
+   "tlr": "legal",
+   "vintage": "legal"
+  },
+  "mana_cost": "{2}{R}",
+  "multiverse_ids": [
+   684231
+  ],
+  "name": "Boggart Brute",
+  "nonfoil": true,
+  "object": "card",
+  "oracle_id": "880793a2-84b0-4ae1-9bb8-6e942e3dc723",
+  "oracle_text": "Menace (This creature can't be blocked except by two or more creatures.)",
+  "oversized": false,
+  "penny_rank": 13717,
+  "power": "3",
+  "prices": {
+   "eur": "0.15",
+   "eur_foil": null,
+   "tix": null,
+   "usd": "0.10",
+   "usd_etched": null,
+   "usd_foil": null
+  },
+  "prints_search_uri": "https://api.scryfall.com/cards/search?order=released&q=oracleid%3A880793a2-84b0-4ae1-9bb8-6e942e3dc723&unique=prints",
+  "promo": false,
+  "purchase_uris": {
+   "cardhoarder": "https://www.cardhoarder.com/cards?affiliate_id=scryfall&data%5Bsearch%5D=Boggart+Brute&ref=card-profile&utm_campaign=affiliate&utm_medium=card&utm_source=scryfall",
+   "cardmarket": "https://www.cardmarket.com/en/Magic/Products?idProduct=796680&referrer=scryfall&utm_campaign=card_prices&utm_medium=text&utm_source=scryfall",
+   "tcgplayer": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F590121%3Fpage%3D1"
+  },
+  "rarity": "common",
+  "related_uris": {
+   "edhrec": "https://edhrec.com/route/?cc=Boggart+Brute",
+   "gatherer": "https://gatherer.wizards.com/Pages/Card/Details.aspx?multiverseid=684231&printed=false",
+   "tcgplayer_infinite_articles": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&trafcat=tcgplayer.com%2Fsearch%2Farticles&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Farticles%3FproductLineName%3Dmagic%26q%3DBoggart%2BBrute",
+   "tcgplayer_infinite_decks": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&trafcat=tcgplayer.com%2Fsearch%2Fdecks&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Fdecks%3FproductLineName%3Dmagic%26q%3DBoggart%2BBrute"
+  },
+  "released_at": "2024-11-15",
+  "reprint": true,
+  "reserved": false,
+  "rulings_uri": "https://api.scryfall.com/cards/9d0b52b3-2845-449c-a3af-fa471724b7ef/rulings",
+  "scryfall_set_uri": "https://scryfall.com/sets/j25?utm_source=api",
+  "scryfall_uri": "https://scryfall.com/card/j25/526/boggart-brute?utm_source=api",
+  "set": "j25",
+  "set_id": "9201567c-bab5-4720-aac9-260e6741f115",
+  "set_name": "Foundations Jumpstart",
+  "set_search_uri": "https://api.scryfall.com/cards/search?order=set&q=e%3Aj25&unique=prints",
+  "set_type": "draft_innovation",
+  "set_uri": "https://api.scryfall.com/sets/9201567c-bab5-4720-aac9-260e6741f115",
+  "story_spotlight": false,
+  "tcgplayer_id": 590121,
+  "textless": false,
+  "toughness": "2",
+  "type_line": "Creature \u2014 Goblin Warrior",
+  "uri": "https://api.scryfall.com/cards/9d0b52b3-2845-449c-a3af-fa471724b7ef",
+  "variation": false
+ },
  "Boggart Trawler": {
   "arena_id": 90812,
   "artist": "Randy Gallegos",
@@ -2406,6 +2541,290 @@
   "uri": "https://api.scryfall.com/cards/3b84ec1e-ccce-4b8b-9302-b26f84cfa469",
   "variation": false
  },
+ "Goblin Arsonist": {
+  "arena_id": 93381,
+  "artist": "Wayne Reynolds",
+  "artist_ids": [
+   "afc47cec-3ccc-404e-a8c6-4d83dd504271"
+  ],
+  "booster": false,
+  "border_color": "black",
+  "card_back_id": "0aeebaf5-8c7d-4636-9e82-8c27447861f7",
+  "cardmarket_id": 796709,
+  "cmc": 1.0,
+  "collector_number": "555",
+  "color_identity": [
+   "R"
+  ],
+  "colors": [
+   "R"
+  ],
+  "digital": false,
+  "edhrec_rank": 12969,
+  "finishes": [
+   "nonfoil"
+  ],
+  "flavor_text": "With great power comes great risk of getting yourself killed.",
+  "foil": false,
+  "frame": "2015",
+  "full_art": false,
+  "game_changer": false,
+  "games": [
+   "paper",
+   "arena"
+  ],
+  "highres_image": true,
+  "id": "d933bd6f-4fe6-4f05-b907-b3c950dbd257",
+  "illustration_id": "ec2361bf-712e-4225-a4bd-de87169b181e",
+  "image_status": "highres_scan",
+  "image_updated_at": "2026-07-13T02:11:25Z",
+  "image_uris": {
+   "art": "https://cards.scryfall.io/art/front/d/9/d933bd6f-4fe6-4f05-b907-b3c950dbd257.webp?1783908685",
+   "art_crop": "https://cards.scryfall.io/art_crop/front/d/9/d933bd6f-4fe6-4f05-b907-b3c950dbd257.jpg?1783908685",
+   "border_crop": "https://cards.scryfall.io/border_crop/front/d/9/d933bd6f-4fe6-4f05-b907-b3c950dbd257.jpg?1783908685",
+   "crop": "https://cards.scryfall.io/crop/front/d/9/d933bd6f-4fe6-4f05-b907-b3c950dbd257.webp?1783908685",
+   "display": "https://cards.scryfall.io/display/front/d/9/d933bd6f-4fe6-4f05-b907-b3c950dbd257.webp?1783908685",
+   "grid": "https://cards.scryfall.io/grid/front/d/9/d933bd6f-4fe6-4f05-b907-b3c950dbd257.webp?1783908685",
+   "jpeg": "https://cards.scryfall.io/normal/front/d/9/d933bd6f-4fe6-4f05-b907-b3c950dbd257.jpg?1783908685",
+   "large": "https://cards.scryfall.io/large/front/d/9/d933bd6f-4fe6-4f05-b907-b3c950dbd257.jpg?1783908685",
+   "normal": "https://cards.scryfall.io/normal/front/d/9/d933bd6f-4fe6-4f05-b907-b3c950dbd257.jpg?1783908685",
+   "png": "https://cards.scryfall.io/png/front/d/9/d933bd6f-4fe6-4f05-b907-b3c950dbd257.png?1783908685",
+   "small": "https://cards.scryfall.io/small/front/d/9/d933bd6f-4fe6-4f05-b907-b3c950dbd257.jpg?1783908685",
+   "thumb": "https://cards.scryfall.io/thumb/front/d/9/d933bd6f-4fe6-4f05-b907-b3c950dbd257.webp?1783908685"
+  },
+  "keywords": [],
+  "lang": "en",
+  "layout": "normal",
+  "legalities": {
+   "alchemy": "not_legal",
+   "brawl": "legal",
+   "commander": "legal",
+   "competitivebrawl": "legal",
+   "duel": "legal",
+   "future": "not_legal",
+   "gladiator": "legal",
+   "historic": "legal",
+   "legacy": "legal",
+   "modern": "legal",
+   "oathbreaker": "legal",
+   "oldschool": "not_legal",
+   "pauper": "legal",
+   "paupercommander": "legal",
+   "penny": "legal",
+   "pioneer": "legal",
+   "predh": "legal",
+   "premodern": "not_legal",
+   "standard": "not_legal",
+   "standardbrawl": "not_legal",
+   "timeless": "legal",
+   "tlr": "legal",
+   "vintage": "legal"
+  },
+  "mana_cost": "{R}",
+  "multiverse_ids": [
+   684260
+  ],
+  "name": "Goblin Arsonist",
+  "nonfoil": true,
+  "object": "card",
+  "oracle_id": "c1177f22-a1cf-4da3-a68d-ff954e878403",
+  "oracle_text": "When this creature dies, you may have it deal 1 damage to any target.",
+  "oversized": false,
+  "penny_rank": 4448,
+  "power": "1",
+  "prices": {
+   "eur": "0.19",
+   "eur_foil": null,
+   "tix": null,
+   "usd": "0.27",
+   "usd_etched": null,
+   "usd_foil": null
+  },
+  "prints_search_uri": "https://api.scryfall.com/cards/search?order=released&q=oracleid%3Ac1177f22-a1cf-4da3-a68d-ff954e878403&unique=prints",
+  "promo": false,
+  "purchase_uris": {
+   "cardhoarder": "https://www.cardhoarder.com/cards?affiliate_id=scryfall&data%5Bsearch%5D=Goblin+Arsonist&ref=card-profile&utm_campaign=affiliate&utm_medium=card&utm_source=scryfall",
+   "cardmarket": "https://www.cardmarket.com/en/Magic/Products?idProduct=796709&referrer=scryfall&utm_campaign=card_prices&utm_medium=text&utm_source=scryfall",
+   "tcgplayer": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F590320%3Fpage%3D1"
+  },
+  "rarity": "common",
+  "related_uris": {
+   "edhrec": "https://edhrec.com/route/?cc=Goblin+Arsonist",
+   "gatherer": "https://gatherer.wizards.com/Pages/Card/Details.aspx?multiverseid=684260&printed=false",
+   "tcgplayer_infinite_articles": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&trafcat=tcgplayer.com%2Fsearch%2Farticles&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Farticles%3FproductLineName%3Dmagic%26q%3DGoblin%2BArsonist",
+   "tcgplayer_infinite_decks": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&trafcat=tcgplayer.com%2Fsearch%2Fdecks&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Fdecks%3FproductLineName%3Dmagic%26q%3DGoblin%2BArsonist"
+  },
+  "released_at": "2024-11-15",
+  "reprint": true,
+  "reserved": false,
+  "rulings_uri": "https://api.scryfall.com/cards/d933bd6f-4fe6-4f05-b907-b3c950dbd257/rulings",
+  "scryfall_set_uri": "https://scryfall.com/sets/j25?utm_source=api",
+  "scryfall_uri": "https://scryfall.com/card/j25/555/goblin-arsonist?utm_source=api",
+  "set": "j25",
+  "set_id": "9201567c-bab5-4720-aac9-260e6741f115",
+  "set_name": "Foundations Jumpstart",
+  "set_search_uri": "https://api.scryfall.com/cards/search?order=set&q=e%3Aj25&unique=prints",
+  "set_type": "draft_innovation",
+  "set_uri": "https://api.scryfall.com/sets/9201567c-bab5-4720-aac9-260e6741f115",
+  "story_spotlight": false,
+  "tcgplayer_id": 590320,
+  "textless": false,
+  "toughness": "1",
+  "type_line": "Creature \u2014 Goblin Shaman",
+  "uri": "https://api.scryfall.com/cards/d933bd6f-4fe6-4f05-b907-b3c950dbd257",
+  "variation": false
+ },
+ "Goblin Instigator": {
+  "all_parts": [
+   {
+    "component": "token",
+    "id": "9cb4069a-0ec9-415d-8a2c-82f4a9f3ea2b",
+    "name": "Goblin",
+    "object": "related_card",
+    "type_line": "Token Creature \u2014 Goblin",
+    "uri": "https://api.scryfall.com/cards/9cb4069a-0ec9-415d-8a2c-82f4a9f3ea2b"
+   },
+   {
+    "component": "combo_piece",
+    "id": "b36a1bc7-a080-4fb6-b975-c59bb33a090a",
+    "name": "Goblin Instigator",
+    "object": "related_card",
+    "type_line": "Creature \u2014 Goblin Rogue",
+    "uri": "https://api.scryfall.com/cards/b36a1bc7-a080-4fb6-b975-c59bb33a090a"
+   }
+  ],
+  "artist": "Filip Burburan",
+  "artist_ids": [
+   "66082c3b-a623-4d34-be51-2475214b85d3"
+  ],
+  "booster": false,
+  "border_color": "black",
+  "card_back_id": "0aeebaf5-8c7d-4636-9e82-8c27447861f7",
+  "cardmarket_id": 705813,
+  "cmc": 2.0,
+  "collector_number": "282",
+  "color_identity": [
+   "R"
+  ],
+  "colors": [
+   "R"
+  ],
+  "digital": false,
+  "edhrec_rank": 3325,
+  "finishes": [
+   "nonfoil"
+  ],
+  "flavor_text": "\"We can take 'em. You go first!\"",
+  "foil": false,
+  "frame": "2015",
+  "full_art": false,
+  "game_changer": false,
+  "games": [
+   "paper",
+   "mtgo"
+  ],
+  "highres_image": true,
+  "id": "b36a1bc7-a080-4fb6-b975-c59bb33a090a",
+  "illustration_id": "706b123b-a1f8-43ee-b91c-cdbab183be34",
+  "image_status": "highres_scan",
+  "image_updated_at": "2026-07-13T04:32:27Z",
+  "image_uris": {
+   "art": "https://cards.scryfall.io/art/front/b/3/b36a1bc7-a080-4fb6-b975-c59bb33a090a.webp?1783917147",
+   "art_crop": "https://cards.scryfall.io/art_crop/front/b/3/b36a1bc7-a080-4fb6-b975-c59bb33a090a.jpg?1783917147",
+   "border_crop": "https://cards.scryfall.io/border_crop/front/b/3/b36a1bc7-a080-4fb6-b975-c59bb33a090a.jpg?1783917147",
+   "crop": "https://cards.scryfall.io/crop/front/b/3/b36a1bc7-a080-4fb6-b975-c59bb33a090a.webp?1783917147",
+   "display": "https://cards.scryfall.io/display/front/b/3/b36a1bc7-a080-4fb6-b975-c59bb33a090a.webp?1783917147",
+   "grid": "https://cards.scryfall.io/grid/front/b/3/b36a1bc7-a080-4fb6-b975-c59bb33a090a.webp?1783917147",
+   "jpeg": "https://cards.scryfall.io/normal/front/b/3/b36a1bc7-a080-4fb6-b975-c59bb33a090a.jpg?1783917147",
+   "large": "https://cards.scryfall.io/large/front/b/3/b36a1bc7-a080-4fb6-b975-c59bb33a090a.jpg?1783917147",
+   "normal": "https://cards.scryfall.io/normal/front/b/3/b36a1bc7-a080-4fb6-b975-c59bb33a090a.jpg?1783917147",
+   "png": "https://cards.scryfall.io/png/front/b/3/b36a1bc7-a080-4fb6-b975-c59bb33a090a.png?1783917147",
+   "small": "https://cards.scryfall.io/small/front/b/3/b36a1bc7-a080-4fb6-b975-c59bb33a090a.jpg?1783917147",
+   "thumb": "https://cards.scryfall.io/thumb/front/b/3/b36a1bc7-a080-4fb6-b975-c59bb33a090a.webp?1783917147"
+  },
+  "keywords": [],
+  "lang": "en",
+  "layout": "normal",
+  "legalities": {
+   "alchemy": "not_legal",
+   "brawl": "legal",
+   "commander": "legal",
+   "competitivebrawl": "legal",
+   "duel": "legal",
+   "future": "not_legal",
+   "gladiator": "legal",
+   "historic": "legal",
+   "legacy": "legal",
+   "modern": "legal",
+   "oathbreaker": "legal",
+   "oldschool": "not_legal",
+   "pauper": "legal",
+   "paupercommander": "legal",
+   "penny": "not_legal",
+   "pioneer": "legal",
+   "predh": "not_legal",
+   "premodern": "not_legal",
+   "standard": "not_legal",
+   "standardbrawl": "not_legal",
+   "timeless": "legal",
+   "tlr": "legal",
+   "vintage": "legal"
+  },
+  "mana_cost": "{1}{R}",
+  "mtgo_id": 111020,
+  "multiverse_ids": [
+   612530
+  ],
+  "name": "Goblin Instigator",
+  "nonfoil": true,
+  "object": "card",
+  "oracle_id": "8b022754-6d16-470e-b754-4df6e4f4709e",
+  "oracle_text": "When this creature enters, create a 1/1 red Goblin creature token.",
+  "oversized": false,
+  "penny_rank": 2120,
+  "power": "1",
+  "prices": {
+   "eur": "0.67",
+   "eur_foil": null,
+   "tix": "0.24",
+   "usd": "0.39",
+   "usd_etched": null,
+   "usd_foil": null
+  },
+  "prints_search_uri": "https://api.scryfall.com/cards/search?order=released&q=oracleid%3A8b022754-6d16-470e-b754-4df6e4f4709e&unique=prints",
+  "promo": false,
+  "purchase_uris": {
+   "cardhoarder": "https://www.cardhoarder.com/cards/111020?affiliate_id=scryfall&ref=card-profile&utm_campaign=affiliate&utm_medium=card&utm_source=scryfall",
+   "cardmarket": "https://www.cardmarket.com/en/Magic/Products?idProduct=705813&referrer=scryfall&utm_campaign=card_prices&utm_medium=text&utm_source=scryfall",
+   "tcgplayer": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F491510%3Fpage%3D1"
+  },
+  "rarity": "common",
+  "related_uris": {
+   "edhrec": "https://edhrec.com/route/?cc=Goblin+Instigator",
+   "gatherer": "https://gatherer.wizards.com/Pages/Card/Details.aspx?multiverseid=612530&printed=false",
+   "tcgplayer_infinite_articles": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&trafcat=tcgplayer.com%2Fsearch%2Farticles&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Farticles%3FproductLineName%3Dmagic%26q%3DGoblin%2BInstigator",
+   "tcgplayer_infinite_decks": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&trafcat=tcgplayer.com%2Fsearch%2Fdecks&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Fdecks%3FproductLineName%3Dmagic%26q%3DGoblin%2BInstigator"
+  },
+  "released_at": "2023-04-21",
+  "reprint": true,
+  "reserved": false,
+  "rulings_uri": "https://api.scryfall.com/cards/b36a1bc7-a080-4fb6-b975-c59bb33a090a/rulings",
+  "scryfall_set_uri": "https://scryfall.com/sets/moc?utm_source=api",
+  "scryfall_uri": "https://scryfall.com/card/moc/282/goblin-instigator?utm_source=api",
+  "set": "moc",
+  "set_id": "6bba5de9-5afb-42af-a7eb-24ac854bf671",
+  "set_name": "March of the Machine Commander",
+  "set_search_uri": "https://api.scryfall.com/cards/search?order=set&q=e%3Amoc&unique=prints",
+  "set_type": "commander",
+  "set_uri": "https://api.scryfall.com/sets/6bba5de9-5afb-42af-a7eb-24ac854bf671",
+  "story_spotlight": false,
+  "tcgplayer_id": 491510,
+  "textless": false,
+  "toughness": "1",
+  "type_line": "Creature \u2014 Goblin Rogue",
+  "uri": "https://api.scryfall.com/cards/b36a1bc7-a080-4fb6-b975-c59bb33a090a",
+  "variation": false
+ },
  "Grizzly Bears": {
   "artist": "D. J. Cleland-Hura",
   "artist_ids": [
@@ -2806,6 +3225,146 @@
   "textless": false,
   "type_line": "Instant",
   "uri": "https://api.scryfall.com/cards/77c6fa74-5543-42ac-9ead-0e890b188e99",
+  "variation": false
+ },
+ "Lightning Elemental": {
+  "arena_id": 72406,
+  "artist": "Kev Walker",
+  "artist_ids": [
+   "f366a0ee-a0cd-466d-ba6a-90058c7a31a6"
+  ],
+  "booster": true,
+  "border_color": "black",
+  "card_back_id": "0aeebaf5-8c7d-4636-9e82-8c27447861f7",
+  "cardmarket_id": 473969,
+  "cmc": 4.0,
+  "collector_number": "344",
+  "color_identity": [
+   "R"
+  ],
+  "colors": [
+   "R"
+  ],
+  "digital": false,
+  "edhrec_rank": 26411,
+  "finishes": [
+   "nonfoil"
+  ],
+  "flavor_text": "\"Oh, it's easy enough to kill, but I'm not going anywhere near it.\"\n\u2014Norin the Wary",
+  "foil": false,
+  "frame": "2015",
+  "full_art": false,
+  "game_changer": false,
+  "games": [
+   "arena",
+   "paper"
+  ],
+  "highres_image": true,
+  "id": "5f2a959e-7c17-4226-afcb-bc0bb5a4492b",
+  "illustration_id": "a0dd9a45-c434-4d8e-98df-5599844ebf36",
+  "image_status": "highres_scan",
+  "image_updated_at": "2026-07-13T08:13:03Z",
+  "image_uris": {
+   "art": "https://cards.scryfall.io/art/front/5/f/5f2a959e-7c17-4226-afcb-bc0bb5a4492b.webp?1783930383",
+   "art_crop": "https://cards.scryfall.io/art_crop/front/5/f/5f2a959e-7c17-4226-afcb-bc0bb5a4492b.jpg?1783930383",
+   "border_crop": "https://cards.scryfall.io/border_crop/front/5/f/5f2a959e-7c17-4226-afcb-bc0bb5a4492b.jpg?1783930383",
+   "crop": "https://cards.scryfall.io/crop/front/5/f/5f2a959e-7c17-4226-afcb-bc0bb5a4492b.webp?1783930383",
+   "display": "https://cards.scryfall.io/display/front/5/f/5f2a959e-7c17-4226-afcb-bc0bb5a4492b.webp?1783930383",
+   "grid": "https://cards.scryfall.io/grid/front/5/f/5f2a959e-7c17-4226-afcb-bc0bb5a4492b.webp?1783930383",
+   "jpeg": "https://cards.scryfall.io/normal/front/5/f/5f2a959e-7c17-4226-afcb-bc0bb5a4492b.jpg?1783930383",
+   "large": "https://cards.scryfall.io/large/front/5/f/5f2a959e-7c17-4226-afcb-bc0bb5a4492b.jpg?1783930383",
+   "normal": "https://cards.scryfall.io/normal/front/5/f/5f2a959e-7c17-4226-afcb-bc0bb5a4492b.jpg?1783930383",
+   "png": "https://cards.scryfall.io/png/front/5/f/5f2a959e-7c17-4226-afcb-bc0bb5a4492b.png?1783930383",
+   "small": "https://cards.scryfall.io/small/front/5/f/5f2a959e-7c17-4226-afcb-bc0bb5a4492b.jpg?1783930383",
+   "thumb": "https://cards.scryfall.io/thumb/front/5/f/5f2a959e-7c17-4226-afcb-bc0bb5a4492b.webp?1783930383"
+  },
+  "keywords": [
+   "Haste"
+  ],
+  "lang": "en",
+  "layout": "normal",
+  "legalities": {
+   "alchemy": "not_legal",
+   "brawl": "legal",
+   "commander": "legal",
+   "competitivebrawl": "legal",
+   "duel": "legal",
+   "future": "not_legal",
+   "gladiator": "legal",
+   "historic": "legal",
+   "legacy": "legal",
+   "modern": "legal",
+   "oathbreaker": "legal",
+   "oldschool": "not_legal",
+   "pauper": "legal",
+   "paupercommander": "legal",
+   "penny": "legal",
+   "pioneer": "not_legal",
+   "predh": "legal",
+   "premodern": "legal",
+   "standard": "not_legal",
+   "standardbrawl": "not_legal",
+   "timeless": "legal",
+   "tlr": "not_legal",
+   "vintage": "legal"
+  },
+  "mana_cost": "{3}{R}",
+  "multiverse_ids": [
+   489534
+  ],
+  "name": "Lightning Elemental",
+  "nonfoil": true,
+  "object": "card",
+  "oracle_id": "58aee5cb-7b88-446e-ab10-9f83c10d7227",
+  "oracle_text": "Haste (This creature can attack and {T} as soon as it comes under your control.)",
+  "oversized": false,
+  "penny_rank": 17650,
+  "power": "4",
+  "preview": {
+   "previewed_at": "2020-06-19",
+   "source": "Wizards of the Coast",
+   "source_uri": ""
+  },
+  "prices": {
+   "eur": "0.05",
+   "eur_foil": null,
+   "tix": null,
+   "usd": "0.25",
+   "usd_etched": null,
+   "usd_foil": null
+  },
+  "prints_search_uri": "https://api.scryfall.com/cards/search?order=released&q=oracleid%3A58aee5cb-7b88-446e-ab10-9f83c10d7227&unique=prints",
+  "promo": false,
+  "purchase_uris": {
+   "cardhoarder": "https://www.cardhoarder.com/cards?affiliate_id=scryfall&data%5Bsearch%5D=Lightning+Elemental&ref=card-profile&utm_campaign=affiliate&utm_medium=card&utm_source=scryfall",
+   "cardmarket": "https://www.cardmarket.com/en/Magic/Products?idProduct=473969&referrer=scryfall&utm_campaign=card_prices&utm_medium=text&utm_source=scryfall",
+   "tcgplayer": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F216475%3Fpage%3D1"
+  },
+  "rarity": "common",
+  "related_uris": {
+   "edhrec": "https://edhrec.com/route/?cc=Lightning+Elemental",
+   "gatherer": "https://gatherer.wizards.com/Pages/Card/Details.aspx?multiverseid=489534&printed=false",
+   "tcgplayer_infinite_articles": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&trafcat=tcgplayer.com%2Fsearch%2Farticles&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Farticles%3FproductLineName%3Dmagic%26q%3DLightning%2BElemental",
+   "tcgplayer_infinite_decks": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&trafcat=tcgplayer.com%2Fsearch%2Fdecks&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Fdecks%3FproductLineName%3Dmagic%26q%3DLightning%2BElemental"
+  },
+  "released_at": "2020-07-17",
+  "reprint": true,
+  "reserved": false,
+  "rulings_uri": "https://api.scryfall.com/cards/5f2a959e-7c17-4226-afcb-bc0bb5a4492b/rulings",
+  "scryfall_set_uri": "https://scryfall.com/sets/jmp?utm_source=api",
+  "scryfall_uri": "https://scryfall.com/card/jmp/344/lightning-elemental?utm_source=api",
+  "set": "jmp",
+  "set_id": "0f6ccf25-a627-4263-86df-5757137f1696",
+  "set_name": "Jumpstart",
+  "set_search_uri": "https://api.scryfall.com/cards/search?order=set&q=e%3Ajmp&unique=prints",
+  "set_type": "draft_innovation",
+  "set_uri": "https://api.scryfall.com/sets/0f6ccf25-a627-4263-86df-5757137f1696",
+  "story_spotlight": false,
+  "tcgplayer_id": 216475,
+  "textless": false,
+  "toughness": "1",
+  "type_line": "Creature \u2014 Elemental",
+  "uri": "https://api.scryfall.com/cards/5f2a959e-7c17-4226-afcb-bc0bb5a4492b",
   "variation": false
  },
  "Mana Drain": {
@@ -4519,5 +5078,6 @@
   "uri": "https://api.scryfall.com/cards/269a926d-7788-4668-8bd8-7572dbf5f5eb",
   "variation": false
  },
+ "token:Goblin": "https://cards.scryfall.io/small/front/0/9/09faad62-42ff-4e37-b8a5-d8e8a0f6d096.jpg?1783903425",
  "token:Rhino": "https://cards.scryfall.io/small/front/2/1/214a48bc-4a1c-44e3-9415-a73af3d4fd95.jpg?1568003482"
 }

@@ -97,6 +97,12 @@ def test_only_explicit_game_text_and_metrics_leave_the_adapter(tmp_path):
         {"public": {"usage": {"prompt_tokens": True}}},
         {"public": {"usage": {"output": "sensitive"}}},
         {"public": {"latency_ms": -1}},
+        {"public": {"cost_usd": -1}},
+        {"public": {"cost_usd": True}},
+        {"public": {"cost_usd": "private"}},
+        {"public": {"cost_usd": float("inf")}},
+        {"public": {"cost_usd": float("nan")}},
+        {"type": "shell", "public": {"cost_usd": 0}},
         {"model_call_ids": ["repeated", "repeated"]},
         {"ts": "2026-01-01T08:00:01"},
         {"session_id": ""},
@@ -110,9 +116,11 @@ def test_reject_malformed_trace_without_forwarding_its_payload(tmp_path, invalid
 
 
 def test_reopened_external_stream_continues_session_numbers(tmp_path):
-    _capture(tmp_path, _record(), _record(type="restart", session_id="second"))
-    _capture(tmp_path, _record(), _record(turn_id="another-turn"))
+    _capture(tmp_path, _record(public={"cost_usd": 0.25}), _record(type="restart", session_id="second"))
+    _capture(tmp_path, _record(public={"cost_usd": 0}), _record(turn_id="another-turn", public={"cost_usd": 0.5}))
     events = [json.loads(line) for line in (tmp_path / "Alice_llm.jsonl").read_text().splitlines()]
+    assert events[-1]["cumulative_cost_usd"] == 0.75
+    assert json.loads((tmp_path / "Alice_cost.json").read_text()) == {"cost_usd": 0.75}
     assert [(e["seq"], e["agent_session"], e["agent_turn"]) for e in events] == [
         (1, 1, 1),
         (2, 2, 1),

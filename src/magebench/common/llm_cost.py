@@ -32,6 +32,13 @@ SUPPORTED_LLM_PROVIDERS = tuple(_PROVIDER_BASE_URLS)
 _OPENROUTER_HOSTS = frozenset({"openrouter.ai"})
 
 
+def pinned_openrouter_route(upstream: str) -> dict:
+    """Pin the provider and standard tier. A base slug alone also matches Flex."""
+    if not isinstance(upstream, str) or not upstream or any(ch.isspace() for ch in upstream):
+        raise ValueError("An OpenRouter upstream must be a nonempty provider slug")
+    return {"provider": {"order": [upstream], "allow_fallbacks": False}, "service_tier": "default"}
+
+
 def _resolve_llm_provider(provider: str | None) -> str:
     """Resolve a provider slug to a supported value."""
     if provider is None:
