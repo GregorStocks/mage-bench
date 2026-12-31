@@ -302,7 +302,8 @@ def test_pilot_script_from_replay_script_requires_initial_plain_pass_priority():
         _pilot_script_from_replay_script([{"name": "pass_priority", "arguments": {"until": "my_turn"}}])
 
 
-def test_pilot_script_from_replay_script_filters_assert_action_steps():
+@pytest.mark.asyncio
+async def test_pilot_script_checks_the_prefetched_action_before_requesting_a_tool():
     script = [
         {"name": "pass_priority", "arguments": {}},
         {"name": "assert_action", "arguments": {"action_type": "GAME_SELECT"}},
@@ -311,10 +312,14 @@ def test_pilot_script_from_replay_script_filters_assert_action_steps():
         {"name": "get_game_state", "arguments": {}},
     ]
 
-    assert _pilot_script_from_replay_script(script) == [
-        {"name": "choose_action", "arguments": {"choice": "0"}},
-        {"name": "get_game_state", "arguments": {}},
-    ]
+    pilot_script = _pilot_script_from_replay_script(script)
+    assert pilot_script == script[1:]
+    state = _ScriptedExecutionState(
+        last_tool_name="pass_priority", last_result={"action_pending": True, "action_type": "GAME_ASK"}
+    )
+    completions = _ScriptedChatCompletions(pilot_script, _CapturedPilotRequest(), state)
+    with pytest.raises(AssertionError, match="after pass_priority expected action_type='GAME_SELECT'"):
+        await completions.create(messages=[])
 
 
 @pytest.mark.asyncio

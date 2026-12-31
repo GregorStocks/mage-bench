@@ -80,7 +80,7 @@ Call get_action_choices to see your options, then choose_action to decide.",
       {
         "function": {
           "arguments": {
-            "index": 0,
+            "choice": 0,
           },
           "name": "choose_action",
         },
@@ -110,8 +110,10 @@ Call get_action_choices to see your options, then choose_action to decide.",
     "tool_calls": [
       {
         "function": {
-          "arguments": {},
-          "name": "pass_priority",
+          "arguments": {
+            "choice": "no",
+          },
+          "name": "choose_action",
         },
         "id": "call_2",
         "type": "function",
@@ -121,65 +123,14 @@ Call get_action_choices to see your options, then choose_action to decide.",
   {
     "content": "## Decision\n\
 \n\
-[Decision 0, snapshot=0] Turn 1 () - You\n\
-  Board: TestPlayer: 20hp hand=7 lib=43 | Opponent: 20hp hand=7 lib=53\n\
-  Message: Mulligan down to 6 cards?\n\
-  Choices (0): \n\
-  Respond: choice=yes or choice=no",
+[Decision 0, snapshot=0] Turn 1 PRECOMBAT_MAIN - TestPlayer\n\
+  Board: TestPlayer: 20hp hand=[Ancient Tomb, Ancient Tomb, Ancient Tomb, Ancient Tomb, Blood Moon, Blood Moon, Blood Moon] lib=43 | Opponent: 20hp hand=7 lib=53\n\
+  Land drops remaining: 1\n\
+  Message: Play spells and abilities\n\
+  Choices (4): Ancient Tomb [id=p10, land], Ancient Tomb [id=p11, land], Ancient Tomb [id=p12, land], Ancient Tomb [id=p13, land]\n\
+  Respond: choice=pN to play, or choice=no to pass",
     "role": "tool",
     "tool_call_id": "call_2",
-  },
-  {
-    "content": null,
-    "role": "assistant",
-    "tool_calls": [
-      {
-        "function": {
-          "arguments": {
-            "answer": false,
-          },
-          "name": "choose_action",
-        },
-        "id": "call_3",
-        "type": "function",
-      }
-    ],
-  },
-  {
-    "content": {
-      "error": "GAME_ASK requires choice=\"yes\" or choice=\"no\". This is a yes/no question.",
-      "error_code": "missing_param",
-      "game_seq": 7,
-      "retryable": true,
-      "success": false,
-    },
-    "role": "tool",
-    "tool_call_id": "call_3",
-  },
-  {
-    "content": null,
-    "role": "assistant",
-    "tool_calls": [
-      {
-        "function": {
-          "arguments": {},
-          "name": "pass_priority",
-        },
-        "id": "call_4",
-        "type": "function",
-      }
-    ],
-  },
-  {
-    "content": "## Decision\n\
-\n\
-[Decision 0, snapshot=0] Turn 1 () - You\n\
-  Board: TestPlayer: 20hp hand=7 lib=43 | Opponent: 20hp hand=7 lib=53\n\
-  Message: Mulligan down to 6 cards?\n\
-  Choices (0): \n\
-  Respond: choice=yes or choice=no",
-    "role": "tool",
-    "tool_call_id": "call_4",
   },
   {
     "content": null,
@@ -190,16 +141,17 @@ Call get_action_choices to see your options, then choose_action to decide.",
           "arguments": {},
           "name": "get_game_state",
         },
-        "id": "call_5",
+        "id": "call_3",
         "type": "function",
       }
     ],
   },
   {
     "content": {
-      "active_player": "",
+      "active_player": "TestPlayer",
       "available": true,
-      "game_seq": 7,
+      "game_seq": 13,
+      "phase": "Precombat Main",
       "players": [
         {
           "hand": [
@@ -207,6 +159,7 @@ Call get_action_choices to see your options, then choose_action to decide.",
               "id": "p10",
               "is_land": true,
               "name": "Ancient Tomb",
+              "playable": true,
               "rules": [
                 "{T}: Add {C}{C}. {this} deals 2 damage to you.",
               ]
@@ -215,6 +168,7 @@ Call get_action_choices to see your options, then choose_action to decide.",
               "id": "p11",
               "is_land": true,
               "name": "Ancient Tomb",
+              "playable": true,
               "rules": [
                 "{T}: Add {C}{C}. {this} deals 2 damage to you.",
               ]
@@ -223,6 +177,7 @@ Call get_action_choices to see your options, then choose_action to decide.",
               "id": "p12",
               "is_land": true,
               "name": "Ancient Tomb",
+              "playable": true,
               "rules": [
                 "{T}: Add {C}{C}. {this} deals 2 damage to you.",
               ]
@@ -231,6 +186,7 @@ Call get_action_choices to see your options, then choose_action to decide.",
               "id": "p13",
               "is_land": true,
               "name": "Ancient Tomb",
+              "playable": true,
               "rules": [
                 "{T}: Add {C}{C}. {this} deals 2 damage to you.",
               ]
@@ -261,7 +217,7 @@ Call get_action_choices to see your options, then choose_action to decide.",
             },
           ],
           "hand_size": 7,
-          "is_active": false,
+          "is_active": true,
           "is_you": true,
           "library_size": 43,
           "life": 20,
@@ -276,12 +232,13 @@ Call get_action_choices to see your options, then choose_action to decide.",
           "name": "Opponent",
         }
       ],
-      "priority_player": "",
-      "snapshot_id": 88458459524,
+      "priority_player": "TestPlayer",
+      "snapshot_id": 886207338137,
       "stack": [],
+      "step": "Precombat Main",
       "turn": 1,
     },
     "role": "tool",
-    "tool_call_id": "call_5",
+    "tool_call_id": "call_3",
   }
 ]
