@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import '../styles/shared.css';
 import { FORMAT_DISPLAY, formatKeyForDeckType, playerLabel, type FormatKey } from '../utils/competitors';
 import { loadAllGames } from '../utils/load-games';
-import { loadBenchmarkResults, loadLatestCompletedTournament, loadSeasonState } from '../utils/season-data';
+import { loadLatestCompletedTournament, loadSeasonBenchmark, loadSeasonState } from '../utils/season-data';
 import type { TournamentEntrant } from '../utils/season-data';
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -35,7 +35,7 @@ const PHASE_LABELS: Record<string, string> = {
 const phaseLabel = PHASE_LABELS[seasonPhase] ?? seasonPhase;
 
 const latestCompletedTournament = loadLatestCompletedTournament();
-const benchmarkResults = loadBenchmarkResults();
+const benchmarkResults = loadSeasonBenchmark(currentSeason);
 
 let championSeason: number | null = null;
 let champion: TournamentEntrant | null = null;
