@@ -1,0 +1,21 @@
+{
+  "title": "Keep the headless observer connected for matches longer than three minutes",
+  "description": "An actual Pi vs pilot Jumpstart game finished in XMage and both agents received GAME_OVER, yet the service hung on /wait-for-game-end and failed /finish-game after cleanup. \
+The owner stopped recording on turn 19 of 21. \
+UserManagerImpl checks activity every 30 seconds and expires sessions after 180 seconds. \
+Receiving callbacks does not refresh activity. \
+HeadlessObserver waits indefinitely on its lifetime pipe and never calls Session.ping(), unlike the bridge and desktop clients. \
+Reproduce without inference by holding an in-progress game for more than 210 seconds, then finish it. \
+Verify no owner inactivity warnings, both terminal log events and successful table release. \
+Keep the observer alive between games as well.",
+  "status": "open",
+  "priority": 1,
+  "type": "task",
+  "labels": [
+    "harness",
+    "observer",
+    "game-service",
+  ],
+  "created_at": "2026-12-31T08:12:05.166-08:00",
+  "updated_at": "2026-12-31T08:12:05.166-08:00",
+}
