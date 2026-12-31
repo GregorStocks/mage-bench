@@ -89,7 +89,11 @@ Check the printed game directory for the winner, both cost files and [trace logs
 The pilot estimates cost at the full input rate. Pi reports SDK costs, which can also include estimates.
 Check OpenRouter for actual charges.
 
-One live trial lasted 21 turns. OpenRouter billed **$0.1742** across both seats.
+The [Pi vs. pilot exhibition](https://mage-bench.com/games/game_20261231_080407) lasted 21 turns.
+The observer expired on turn 19 and the runner failed to finalize. XMage recorded the complete
+game and both seats received game over. The replay uses the server log and both seat traces.
+OpenRouter billed **$0.1742** across both seats. The published costs use the 178 request receipts,
+matched by seat, request order and token counts.
 Pi used more input tokens but paid less because it had more cache hits.
 Cache reuse and game length can vary, so keep the spending limit in place.
 
@@ -97,6 +101,15 @@ Cache reuse and game length can vary, so keep the spending limit in place.
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Pi | 93 | 1,377,041 | 93.2% | 5,843 | $0.0517 |
 | Pilot | 85 | 724,023 | 21.9% | 4,960 | $0.1225 |
+
+### Unrated exhibitions
+
+The [Games archive](https://mage-bench.com/games?season=exhibition) includes standard game exports
+in `website/public/games/exhibitions/`. Only the top-level `game_*` files in `website/public/games/`
+feed season results, matchmaking and tournament qualification. Preserve the recorded season,
+deck type and game ID in an exhibition export. The directory determines whether it is rated.
+Use an empty `annotations` array and `blunder_script_version: 0` for an unanalyzed game.
+The archive rejects duplicate replay IDs and tournament entries in the exhibition directory.
 
 ### Run an external CLI in Docker
 

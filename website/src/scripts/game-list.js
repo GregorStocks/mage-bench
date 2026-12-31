@@ -91,6 +91,10 @@ window.GameList = {
       };
     });
 
+    function seasonLabel(season) {
+      return season === "exhibition" ? "Exhibitions" : "Season " + season;
+    }
+
     function renderFilterBar(filters, totalCount, filteredCount) {
       if (!filterBarEl) return;
       var hasFilters = filters.model || filters.format || filters.effort || filters.season;
@@ -108,7 +112,7 @@ window.GameList = {
       if (filters.season) {
         var seasonChip = document.createElement("span");
         seasonChip.className = "filter-chip";
-        seasonChip.textContent = "Season " + filters.season;
+        seasonChip.textContent = seasonLabel(filters.season);
         var seasonBtn = document.createElement("button");
         seasonBtn.className = "filter-chip-remove";
         seasonBtn.textContent = "×";
@@ -188,7 +192,11 @@ window.GameList = {
       cards.forEach(function (card) {
         counts[card.season] = (counts[card.season] || 0) + 1;
       });
-      var seasons = Object.keys(counts).map(Number).sort().reverse();
+      var seasons = Object.keys(counts).sort(function (a, b) {
+        if (a === "exhibition") return 1;
+        if (b === "exhibition") return -1;
+        return Number(b) - Number(a);
+      });
       seasonFilterEl.hidden = seasons.length <= 1;
       clear(seasonFilterEl);
       if (seasons.length <= 1) {
@@ -217,7 +225,7 @@ window.GameList = {
         var btn = document.createElement("button");
         btn.className = "season-filter-btn" + (filters.season === String(season) ? " active" : "");
         btn.dataset.season = String(season);
-        setCountedLabel(btn, "Season " + season, counts[season]);
+        setCountedLabel(btn, seasonLabel(season), counts[season]);
         btn.onclick = function () {
           var next = getFilters();
           next.season = String(season);

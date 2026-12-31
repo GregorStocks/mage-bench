@@ -86,7 +86,7 @@ const title = duel ? `Scripted duel · ${buildReplayTitle(duel.players)}` : `Gol
 <Base title={title} wide>
   {duel ? (
     <GameReplayView
-      game={{ replayTitle: title, replayBlunderSummary: null }}
+      game={{ collection: 'golden', replayTitle: title, replayBlunderSummary: null }}
       fullGame={duel}
       prerendered={prerenderTimeline(duel)}
       minBlunderVersion={loadBenchmarkResults().minBlunderVersion}

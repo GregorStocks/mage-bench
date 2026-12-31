@@ -16,6 +16,7 @@ import { buildReplayTitle, summarizeReplayBlunders } from './replay-metadata';
 
 export interface GameEntry {
   id: string;
+  collection: 'season' | 'exhibition';
   timestamp: string;
   total_turns: number;
   winner: string | null;
@@ -96,8 +97,13 @@ function assertGameExport(data: unknown, file: string): asserts data is GameExpo
   candidate.annotations.forEach((annotation, index) => assertAnnotation(annotation, file, index));
 }
 
-function scanGames(): GameEntry[] {
-  const gamesDir = path.join(process.cwd(), 'public', 'games');
+export function gameDirectory(collection: GameEntry['collection']): string {
+  const root = path.join(process.cwd(), 'public', 'games');
+  return collection === 'exhibition' ? path.join(root, 'exhibitions') : root;
+}
+
+function scanGames(collection: GameEntry['collection']): GameEntry[] {
+  const gamesDir = gameDirectory(collection);
   invariant(fs.existsSync(gamesDir), `Missing games directory: ${gamesDir}`);
 
   const games: GameEntry[] = [];
@@ -122,10 +128,12 @@ function scanGames(): GameEntry[] {
     }
 
     assertGameExport(data, file);
+    invariant(collection === 'season' || data.tournament === null, `${file}: exhibitions cannot be tournament games`);
     const players = data.players;
 
     const entry: GameEntry = {
       id: data.id,
+      collection,
       timestamp: data.timestamp,
       total_turns: data.total_turns,
       winner: data.winner,
@@ -145,7 +153,7 @@ function scanGames(): GameEntry[] {
     if (annotations != null) {
       entry.blunder_script_version = data.blunder_script_version ?? null;
       const total_turns = data.total_turns;
-      if (total_turns && total_turns > 0) {
+      if (total_turns && total_turns > 0 && (annotations.length > 0 || data.blunder_script_version > 0)) {
         const weightedByPlayer: Record<string, number> = {};
         for (const p of players) {
           weightedByPlayer[p.name] = 0;
@@ -170,11 +178,22 @@ function scanGames(): GameEntry[] {
   return games;
 }
 
-/** Return all game metadata entries, cached across SSR requests. */
+/** Only games from the benchmark directory belong on season and tournament pages. */
 export function loadAllGames(): GameEntry[] {
   const cacheGlobal = globalThis as GamesCacheGlobal;
   if (cacheGlobal[CACHE_KEY] == null) {
-    cacheGlobal[CACHE_KEY] = scanGames();
+    cacheGlobal[CACHE_KEY] = scanGames('season');
   }
   return cacheGlobal[CACHE_KEY];
+}
+
+/** The Games archive and standard replay routes also include unrated exhibitions. */
+export function loadGameArchive(): GameEntry[] {
+  const games = [...loadAllGames(), ...scanGames('exhibition')];
+  const ids = new Set<string>();
+  for (const game of games) {
+    invariant(!ids.has(game.id), `Duplicate replay ID: ${game.id}`);
+    ids.add(game.id);
+  }
+  return games.sort((a, b) => b.id.localeCompare(a.id));
 }

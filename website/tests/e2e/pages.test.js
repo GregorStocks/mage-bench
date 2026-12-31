@@ -150,6 +150,27 @@ describe("benchmark-results excluded games count is consistent", () => {
 });
 
 describe("game pages", () => {
+  test("the paid Pi exhibition is replayable outside the season and has no rating or blunder score", () => {
+    const id = "game_20261231_080407";
+    const archive = readPage("games");
+    const position = archive.indexOf(`data-game-id="${id}"`);
+    expect(position).toBeGreaterThan(0);
+    const card = archive.slice(archive.lastIndexOf("<article", position), archive.indexOf("</article>", position));
+    expect(card).toContain(`href="/games/${id}"`);
+    expect(card).toContain('data-season="exhibition"');
+    expect(card).toContain("Jumpstart (Exhibition)");
+    expect(card).not.toContain("data-rating-key");
+    expect(card).not.toContain("Blunder Index");
+    expect(card).toContain("Total cost: $0.17");
+    expect(readPage("season/2/games")).not.toContain(id);
+    const html = readPage(`games/${id}`);
+    expect(html).toContain('data-spectator-mode="replay"');
+    expect(html).toContain("Exhibition · Unrated");
+    expect(html).toContain("Rejected p4 (not a valid attacker)");
+    expect(html).toContain("Muxus, Goblin Grandee blocks Goblin Commando · Rejected p5 (not a valid blocker)");
+    expect(html).toContain("PiAgent</span> wins the game!");
+  });
+
   test("the scripted Pi duel uses the standard replay from Internals and stays out of Games", () => {
     expect(readPage("internals")).toContain('href="/golden/pi_jumpstart"');
     expect(readPage("games")).not.toContain("pi_jumpstart");

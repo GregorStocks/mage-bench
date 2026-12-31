@@ -72,6 +72,7 @@ const formatKey = getGameFormat(game.deck_type);
 const formatLabel = FORMAT_DISPLAY[formatKey] || "Commander";
 const dateStr = formatGameTimestamp(game.timestamp) || game.id;
 const isCommander = formatKey === "commander";
+const exhibition = game.collection === "exhibition";
 
 const modelEntries = Array.from(
   new Map(
@@ -96,17 +97,17 @@ const youtube_url = game.youtube_url ? safeHttpUrl(game.youtube_url) : null;
 <article
   class="game-card surface-card"
   data-format={formatKey}
-  data-season={String(game.season ?? 0)}
+  data-season={exhibition ? "exhibition" : String(game.season)}
   data-model-entries={modelEntriesJson}
   data-game-id={game.id}
 >
   <a href={`/games/${encodeURIComponent(game.id)}`} class="game-card-main">
     <div class="game-header">
       <span class="game-date">{dateStr}</span>
-      <span class={`format-badge format-${formatKey}`}>{formatLabel}</span>
+      <span class={`format-badge format-${formatKey}`}>{formatLabel}{exhibition && !isCommander && " (Exhibition)"}</span>
       <span class="game-turns">{game.total_turns} turns</span>
       {game.tournament && <span class="tournament-badge">Tournament</span>}
-      {showSeasonBadge && game.season === 0 && (
+      {showSeasonBadge && !exhibition && game.season === 0 && (
         <span
           class="season-badge season-old"
           title="Season 0 game - not included in Season 1 ratings"
@@ -118,7 +119,7 @@ const youtube_url = game.youtube_url ? safeHttpUrl(game.youtube_url) : null;
 
     <div class="game-players">
       {(game.players || []).map((player) => {
-        const ratingKey = player.model
+        const ratingKey = !exhibition && player.model
           ? `${player.model}${player.reasoning_effort ? `::${player.reasoning_effort}` : ""}`
           : null;
         const playerScore = (game.blunderScoreByPlayer || {})[player.name];

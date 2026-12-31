@@ -7,11 +7,12 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 
 import type { GameExportV9 } from '../types/game-export';
+import { gameDirectory, type GameEntry } from './load-games';
 import { normalizeGameExport } from './normalize-game-export';
 import { parseJSON5 } from './parse-json5';
 
-export function loadFullGame(id: string): GameExportV9 {
-  const gamesDir = path.join(process.cwd(), 'public', 'games');
+export function loadFullGame({ id, collection }: GameEntry): GameExportV9 {
+  const gamesDir = gameDirectory(collection);
   const json5Path = path.join(gamesDir, id + '.json5');
   const json5GzPath = path.join(gamesDir, id + '.json5.gz');
 

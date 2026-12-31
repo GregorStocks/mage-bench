@@ -14,7 +14,9 @@ import {
 } from '../utils/replay-metadata';
 
 interface Props {
-  game: Pick<GameEntry, 'replayTitle' | 'replayBlunderSummary' | 'blunder_script_version'>;
+  game: Pick<GameEntry, 'replayTitle' | 'replayBlunderSummary' | 'blunder_script_version'> & {
+    collection: GameEntry['collection'] | 'golden';
+  };
   fullGame: GameExportV9;
   prerendered: PrerenderResult;
   minBlunderVersion: number;
@@ -83,10 +85,14 @@ const runningCostsJson = JSON.stringify(runningCostBySnapshot).replace(/</g, '\\
           </ul>
         </details>
       )}
-      <div id="season-info">Season {fullGame.season}</div>
+      <div id="season-info">
+        {game.collection === 'season' && `Season ${fullGame.season}`}
+        {game.collection === 'exhibition' && 'Exhibition · Unrated'}
+        {game.collection === 'golden' && 'Golden test'}
+      </div>
     </div>
 
-    {fullGame.season === 0 && (
+    {game.collection === 'season' && fullGame.season === 0 && (
       <div id="season-banner">
         This is a Season 0 game. MCP tools and priority semantics have changed since this
         game was played, so its results are excluded from Season 1 ratings.
