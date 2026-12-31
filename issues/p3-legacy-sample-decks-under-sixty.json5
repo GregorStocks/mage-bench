@@ -1,0 +1,17 @@
+{
+  "title": "Restore missing cards in undersized Legacy sample decks",
+  "description": "Twelve decks in Mage.Client/release/sample-decks/Legacy have fewer than 60 main-deck cards. \
+Sum the first column of lines starting with a number in each .dck file, excluding SB lines. \
+Red-Stompy has 50 main-deck cards and Oops-All-Spells has 49. \
+The initial_decision golden plays Red-Stompy and starts with only 43 cards in its library after drawing seven. \
+Check the deck import and restore the missing cards from the original lists. \
+Cover the card counts and review affected fixtures.",
+  "status": "open",
+  "priority": 3,
+  "type": "bug",
+  "labels": [
+    "decks",
+  ],
+  "created_at": "2026-12-31T06:55:17-08:00",
+  "updated_at": "2026-12-31T06:55:17-08:00",
+}

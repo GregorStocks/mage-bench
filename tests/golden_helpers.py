@@ -411,9 +411,8 @@ def _pilot_script_from_replay_script(script: list[dict]) -> list[dict]:
     ``_prefetch_first_action()``, so prompt goldens must drop that first
     scripted step to match production history exactly.
     """
-    tool_steps = [step for step in script if not _is_meta_script_step(step)]
-    assert tool_steps, "Golden pilot script must contain at least the initial pass_priority"
-    first = tool_steps[0]
+    assert script, "Golden pilot script must contain at least the initial pass_priority"
+    first = script[0]
     assert first.get("name") == "pass_priority", (
         "Golden pilot scripts must start with pass_priority so production prefetch can consume the opening decision."
     )
@@ -421,7 +420,9 @@ def _pilot_script_from_replay_script(script: list[dict]) -> list[dict]:
         "Golden pilot scripts must start with pass_priority({}) because the real "
         "pilot prefetch does not send arguments."
     )
-    return tool_steps[1:]
+    # The scripted client validates assert_action against the preceding
+    # result, including the prefetch, without issuing an extra tool call.
+    return script[1:]
 
 
 def _build_openai_tools_for_pilot(bridge: BridgeSession) -> list[dict]:
