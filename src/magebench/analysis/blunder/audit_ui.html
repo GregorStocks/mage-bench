@@ -442,7 +442,8 @@ import "/game-viewer.js";
   var submitting = false;
   var currentDetail = null;
   var viewer = null;
-  var gameDataCache = {};  // game_id -> game data
+  let selectedRequest = 0;
+  let gameRequest = null;
   var currentGameId = null;
 
   // DOM refs
@@ -492,14 +493,22 @@ import "/game-viewer.js";
       });
   }
 
+  async function fetchJson(url) {
+    const response = await fetch(url);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error);
+    return data;
+  }
+
   function loadGameData(gameId) {
-    if (gameDataCache[gameId]) {
-      return Promise.resolve(gameDataCache[gameId]);
-    }
-    return GameViewer.fetchGameData("", gameId).then(function(data) {
-      gameDataCache[gameId] = data;
-      return data;
+    // Reuse a pending or completed load while moving between plays of one game.
+    if (gameRequest?.gameId === gameId) return gameRequest.promise;
+    const promise = fetchJson("/api/games/" + gameId);
+    gameRequest = { gameId, promise };
+    promise.catch(() => {
+      if (gameRequest?.promise === promise) gameRequest = null;
     });
+    return promise;
   }
 
   // -- URL hash routing --
@@ -571,7 +580,13 @@ import "/game-viewer.js";
     }
   }
 
-  filterVerdictEl.addEventListener("change", applyFilter);
+  filterVerdictEl.addEventListener("change", function() {
+    if (!currentDetail) {
+      selectedIdx = -1;
+      showEmpty();
+    }
+    applyFilter();
+  });
 
   // -- Sidebar rendering --
 
@@ -684,7 +699,13 @@ import "/game-viewer.js";
 
   // -- Play selection --
 
-  function showEmpty() {
+  function showEmpty(message = "Select a play from the sidebar") {
+    // Keep an unavailable row selected so the next shortcut still moves past it.
+    selectedRequest++;
+    if (selectedIdx < 0) playListEl.querySelector(".play-row.selected")?.classList.remove("selected");
+    disambigOverlay.classList.add("hidden");
+    submitBtn.disabled = true;
+    detailEmpty.textContent = message;
     detailEmpty.style.display = "flex";
     detailContent.style.display = "none";
     currentDetail = null;
@@ -698,55 +719,59 @@ import "/game-viewer.js";
 
   function selectPlay(idx) {
     if (idx < 0 || idx >= filteredPlays.length) return;
-    directSelection = false;
+    const play = filteredPlays[idx];
+    loadSelection(play.game_id, play.decision_index, idx);
+  }
+
+  async function loadSelection(gameId, di, idx) {
+    const request = ++selectedRequest;
+    disambigOverlay.classList.add("hidden");
+    directSelection = idx === -1;
     selectedIdx = idx;
     highlightSelected();
-    var play = filteredPlays[idx];
+    updateHash(gameId, di);
+    currentDetail = null;
+    markCurrentBtn.disabled = true;
+    submitBtn.disabled = true;
+    detailContent.style.display = "none";
+    detailEmpty.textContent = "Loading…";
+    detailEmpty.style.display = "flex";
 
-    detailEmpty.style.display = "none";
-    detailContent.style.display = "flex";
-    verdictStatus.textContent = "Loading...";
+    try {
+      const [detail, game] = await Promise.all([
+        fetchJson("/api/plays/" + gameId + "/" + di),
+        loadGameData(gameId),
+      ]);
+      // A newer selection may have finished while a large board was loading.
+      if (request !== selectedRequest) return;
 
-    // Update URL hash
-    updateHash(play.game_id, play.decision_index);
+      if (idx >= 0) {
+        const play = filteredPlays[idx];
+        play.player = detail.player;
+        play.turn = detail.turn;
+        play.message = detail.message;
+        play.annotation_severity ??= detail.annotation.severity;
+        updateSelectedRow(play);
+      }
 
-    // Fetch play detail (for annotation, verdict, aftermath_index) and game data in parallel
-    Promise.all([
-      fetch("/api/plays/" + play.game_id + "/" + play.decision_index).then(function(r) { return r.json(); }),
-      loadGameData(play.game_id),
-    ])
-    .then(function(results) {
-      var detail = results[0];
-      var gameData = results[1];
-      currentDetail = detail;
-
-      // Enrich sidebar entry
-      play.player = detail.player;
-      play.turn = detail.turn;
-      play.message = detail.message;
-      play.annotation_severity = play.annotation_severity || (detail.annotation && detail.annotation.severity);
-      updateSelectedRow(play);
-
-      // Create or reuse the game viewer
-      if (currentGameId === play.game_id && viewer) {
-        // Same game — just navigate to the right snapshot
+      detailEmpty.style.display = "none";
+      detailContent.style.display = "flex";
+      if (currentGameId === gameId && viewer) {
         viewer.goTo(detail.aftermath_index);
       } else {
-        // Different game — create a new viewer
         if (viewer) viewer.destroy();
-        viewer = GameViewer.create(viewerContainer, gameData, {
+        viewer = GameViewer.create(viewerContainer, game, {
           initialSnapshot: detail.aftermath_index,
         });
-        currentGameId = play.game_id;
+        currentGameId = gameId;
       }
-      markCurrentBtn.disabled = false;
 
-      // Render audit context
       renderAuditContext(detail);
-    })
-    .catch(function(e) {
-      verdictStatus.textContent = "Error: " + e.message;
-    });
+      currentDetail = detail;
+      markCurrentBtn.disabled = false;
+    } catch (error) {
+      if (request === selectedRequest) showEmpty(error.message);
+    }
   }
 
   // -- Audit context rendering --
@@ -820,6 +845,7 @@ import "/game-viewer.js";
   });
 
   function selectVerdict(v) {
+    if (!currentDetail) return;
     selectedVerdict = v;
     document.querySelectorAll(".verdict-btn").forEach(function(b) {
       b.classList.toggle("selected", b.dataset.verdict === v);
@@ -900,63 +926,26 @@ import "/game-viewer.js";
   var directSelection = false; // true when selected via "Mark Current" (not sidebar)
 
   function selectDecisionDirect(gameId, di) {
-    detailEmpty.style.display = "none";
-    detailContent.style.display = "flex";
-    verdictStatus.textContent = "Loading...";
-    updateHash(gameId, di);
-
-    // Check if this decision is in the sidebar and select it there
-    var sidebarIdx = filteredPlays.findIndex(function(p) {
+    const idx = filteredPlays.findIndex(function(p) {
       return p.game_id === gameId && p.decision_index === di;
     });
-    if (sidebarIdx >= 0) {
-      // Found in sidebar — use normal selectPlay
-      directSelection = false;
-      selectPlay(sidebarIdx);
-      return;
-    }
-
-    // Not in sidebar — load directly
-    directSelection = true;
-    selectedIdx = -1;
-    highlightSelected(); // clear sidebar highlight
-
-    Promise.all([
-      fetch("/api/plays/" + gameId + "/" + di).then(function(r) { return r.json(); }),
-      loadGameData(gameId),
-    ])
-    .then(function(results) {
-      var detail = results[0];
-      currentDetail = detail;
-
-      // Navigate the viewer
-      if (currentGameId === gameId && viewer) {
-        viewer.goTo(detail.aftermath_index);
-      } else {
-        if (viewer) viewer.destroy();
-        viewer = GameViewer.create(viewerContainer, results[1], {
-          initialSnapshot: detail.aftermath_index,
-        });
-        currentGameId = gameId;
-      }
-      markCurrentBtn.disabled = false;
-
-      renderAuditContext(detail);
-    })
-    .catch(function(e) {
-      verdictStatus.textContent = "Error: " + e.message;
-    });
+    loadSelection(gameId, di, idx);
   }
 
   function markCurrentDecision() {
-    if (!viewer || !currentGameId) return;
-    var snapIdx = viewer.getCurrentIndex();
+    if (!currentDetail || !viewer || !currentGameId) return;
+    const request = selectedRequest;
+    const snapIdx = viewer.getCurrentIndex();
 
     verdictStatus.textContent = "Finding decisions at snapshot " + snapIdx + "...";
 
-    fetch("/api/decisions-at-snapshot/" + currentGameId + "/" + snapIdx)
-      .then(function(r) { return r.json(); })
+    fetchJson("/api/decisions-at-snapshot/" + currentGameId + "/" + snapIdx)
       .then(function(decisions) {
+        if (request !== selectedRequest) return;
+        if (viewer.getCurrentIndex() !== snapIdx) {
+          verdictStatus.textContent = "";
+          return;
+        }
         if (decisions.length === 0) {
           verdictStatus.textContent = "No decision at snapshot " + snapIdx;
           return;
@@ -969,7 +958,7 @@ import "/game-viewer.js";
         showDisambiguation(decisions);
       })
       .catch(function(e) {
-        verdictStatus.textContent = "Error: " + e.message;
+        if (request === selectedRequest) verdictStatus.textContent = "Error: " + e.message;
       });
   }
 

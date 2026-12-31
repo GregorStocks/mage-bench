@@ -25,7 +25,7 @@ from magebench.game.game_export_types import (
     parse_built_game_export,
     parse_game_export,
 )
-from magebench.game.game_exports import GAMES_DIR, glob_game_export_paths
+from magebench.game.game_exports import GAMES_DIR, find_game_export_path, glob_game_export_paths
 
 MODULE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -36,7 +36,6 @@ _SAFE_EXPORT_COMPONENT_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 _SAFE_EXPORT_FILENAME_RE = re.compile(r"^game_[A-Za-z0-9_]+\.json5?(?:\.gz)?$")
 
 GAME_ID_PATTERN = re.compile(r"^game_\d{8}_\d{6}(?:_g\d+)?$")
-GAME_EXPORT_FILENAME_PATTERN = re.compile(r"^(game_\d{8}_\d{6}(?:_g\d+)?)\.json5?(?:\.gz)?$")
 
 
 # --- Decision format helpers ---
@@ -196,7 +195,7 @@ def _read_export_text(export_path: Path) -> str:
 
 
 def load_game(path: str | Path) -> GameExport:
-    """Load a game export file (.json or .json.gz). Requires annotations."""
+    """Load a game export file (.json5 or .json5.gz). Requires annotations."""
     export_path = _validate_export_path(path)
     return parse_game_export(_read_export_text(export_path), source=export_path.name)
 
@@ -223,15 +222,8 @@ def validate_game_id(game_id: str) -> str:
     return game_id
 
 
-def validate_export_filename(filename: str) -> str:
-    """Validate a served export filename like game_...json(.gz)."""
-    assert isinstance(filename, str), f"filename must be a string, got {filename!r}"
-    assert GAME_EXPORT_FILENAME_PATTERN.fullmatch(filename), f"Invalid game export filename: {filename!r}"
-    return filename
-
-
 def glob_game_files(games_dir: Path) -> list[Path]:
-    """Find all game export files (.json and .json.gz) in a directory, sorted."""
+    """Find all game export files (.json5 and .json5.gz) in a directory, sorted."""
     return glob_game_export_paths(games_dir)
 
 
@@ -243,14 +235,10 @@ def play_key(game_id: str, decision_index: int) -> str:
 def game_path_for_id(game_id: str) -> Path:
     """Resolve the export path for a game ID (.json5.gz or .json5)."""
     game_id = validate_game_id(game_id)
-    expected_names = {
-        validate_export_filename(f"{game_id}.json5.gz"),
-        validate_export_filename(f"{game_id}.json5"),
-    }
-    for export_path in glob_game_export_paths(GAMES_DIR):
-        if export_path.name in expected_names:
-            return export_path
-    raise AssertionError(f"Game file not found for {game_id!r}")
+    path = find_game_export_path(game_id, GAMES_DIR)
+    if path is None:
+        raise FileNotFoundError(f"Game file not found for {game_id!r}")
+    return path
 
 
 def _gt_path(game_id: str) -> Path:

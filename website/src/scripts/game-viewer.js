@@ -1325,26 +1325,10 @@ import { agentTraceHtml, cpuLabel, failedCombatText, harnessLabel, indexDecision
     };
   }
 
-  // ── Static utilities ──
-
-  function fetchGameData(basePath, slug) {
-    return fetch(basePath + "/games/" + slug + ".json")
-      .then(function (r) {
-        var ct = (r.headers.get("content-type") || "");
-        if (r.ok && ct.indexOf("json") !== -1) return r.json();
-        return fetch(basePath + "/games/" + slug + ".json.gz").then(function (r2) {
-          if (!r2.ok) throw new Error("Game not found");
-          var ds = new DecompressionStream("gzip");
-          return new Response(r2.body.pipeThrough(ds)).json();
-        });
-      });
-  }
-
   // ── Exports ──
 
   var GameViewer = {
     create: create,
-    fetchGameData: fetchGameData,
     // Expose for testing
     mergeLlmEvents: mergeLlmEvents,
     extractSystemMessages: extractSystemMessages,
