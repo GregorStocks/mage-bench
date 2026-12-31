@@ -2,127 +2,104 @@ import "./game-renderer.js";
 import "./game-viewer.js";
 import { getRequiredElement } from "./spectator-runtime.js";
 
-function readConfig() {
-  var configEl = document.getElementById("game-replay-config");
-  if (!configEl) {
-    throw new Error("Missing #game-replay-config script");
+function scriptData(id) {
+  return JSON.parse(getRequiredElement(document, "#" + id).textContent);
+}
+
+async function readGame(source) {
+  if (source === "inline") return scriptData("game-data");
+  if (!source?.gzip || document.getElementById("game-data")) {
+    throw new Error("Expected exactly one replay data source.");
   }
-  return JSON.parse(configEl.textContent || "null");
-}
 
-function readInlineGameData() {
-  var el = document.getElementById("game-data");
-  if (!el) return null;
-  var text = el.textContent || "";
-  if (!text.trim()) return null;
-  return JSON.parse(text);
-}
-
-function readRunningCosts() {
-  var el = document.getElementById("running-costs");
-  if (!el) return null;
-  var text = el.textContent || "";
-  if (!text.trim()) return null;
-  return JSON.parse(text);
+  const response = await fetch(source.gzip);
+  if (!response.ok || !response.body || response.headers.get("content-type")?.includes("text/html")) {
+    throw new Error("Cannot load replay asset " + source.gzip + " (HTTP " + response.status + ").");
+  }
+  const json = response.body.pipeThrough(new DecompressionStream("gzip"));
+  return new Response(json).json();
 }
 
 export async function initGameReplayPage(options) {
-  var visualizer = options && options.root ? options.root : document.getElementById("visualizer");
+  const visualizer = options && options.root ? options.root : document.getElementById("visualizer");
   if (!visualizer) {
     return;
   }
 
-  var { auditMode } = readConfig();
-  if (auditMode) {
-    await import("./audit-panel.js");
-  }
+  const errorEl = getRequiredElement(visualizer, "#error");
+  const viewerContainer = getRequiredElement(visualizer, "#viewer-container");
+  try {
+    const { auditMode, gameId, source, scripted } = scriptData("game-replay-config");
+    if (auditMode) await import("./audit-panel.js");
 
-  var gameViewer = window.GameViewer;
-  if (!gameViewer) {
-    throw new Error("game-viewer.js did not initialize window.GameViewer");
-  }
+    const gameViewer = window.GameViewer;
+    if (!gameViewer) throw new Error("game-viewer.js did not initialize window.GameViewer");
 
-  var slug = window.location.pathname.replace(/^\/games\//, "").replace(/\/$/, "");
-  var errorEl = getRequiredElement(visualizer, "#error");
-  var viewerContainer = getRequiredElement(visualizer, "#viewer-container");
-  if (!slug) {
-    errorEl.textContent = "No game ID in URL.";
-    errorEl.classList.remove("hidden");
-    return;
-  }
+    const game = await readGame(source);
+    if (game.id !== gameId) throw new Error("Replay data does not match " + gameId + ".");
+    if (!game.snapshots?.length) throw new Error("No snapshots in game data.");
 
-  // Use inline game data (prerendered at build time) or fall back to fetch
-  var gameDataPromise;
-  var inlineGame = readInlineGameData();
-  if (inlineGame) {
-    gameDataPromise = Promise.resolve(inlineGame);
-  } else {
-    gameDataPromise = gameViewer.fetchGameData("", slug);
-  }
+    const runningCostBySnapshot = scripted ? null : scriptData("running-costs");
+    if (!scripted && (!Array.isArray(runningCostBySnapshot) || runningCostBySnapshot.length !== game.snapshots.length)) {
+      throw new Error("Replay costs do not match the number of snapshots.");
+    }
 
-  gameDataPromise
-    .then(function (game) {
-      if (!game.snapshots || game.snapshots.length === 0) {
-        throw new Error("No snapshots in game data.");
+    const params = new URLSearchParams(window.location.search);
+    const startSnap = params.get("s");
+    let initialSnapshot = 0;
+    if (startSnap !== null) {
+      const snapNum = parseInt(startSnap, 10);
+      if (!isNaN(snapNum) && snapNum >= 0 && snapNum < game.snapshots.length) {
+        initialSnapshot = snapNum;
       }
+    }
 
-      var params = new URLSearchParams(window.location.search);
-      var startSnap = params.get("s");
-      var initialSnapshot = 0;
-      if (startSnap !== null) {
-        var snapNum = parseInt(startSnap, 10);
-        if (!isNaN(snapNum) && snapNum >= 0 && snapNum < game.snapshots.length) {
-          initialSnapshot = snapNum;
+    let initialDecision = null;
+    if (auditMode) {
+      const startDec = params.get("d");
+      if (startDec !== null) {
+        initialDecision = parseInt(startDec, 10);
+        if (isNaN(initialDecision)) initialDecision = null;
+      }
+    }
+
+    const viewer = gameViewer.create(viewerContainer, game, {
+      initialSnapshot: initialSnapshot,
+      runningCostBySnapshot,
+      onSnapshotChange: function (index) {
+        const url = new URL(window.location);
+        if (index === 0) {
+          url.searchParams.delete("s");
+        } else {
+          url.searchParams.set("s", index);
         }
-      }
+        history.replaceState(null, "", url);
+      },
+    });
 
-      var initialDecision = null;
-      if (auditMode) {
-        var startDec = params.get("d");
-        if (startDec !== null) {
-          initialDecision = parseInt(startDec, 10);
-          if (isNaN(initialDecision)) initialDecision = null;
-        }
+    if (auditMode) {
+      const auditPanel = window.AuditPanel;
+      if (!auditPanel) {
+        throw new Error("audit-panel.js did not initialize window.AuditPanel");
       }
-
-      var viewer = gameViewer.create(viewerContainer, game, {
-        initialSnapshot: initialSnapshot,
-        runningCostBySnapshot: readRunningCosts(),
-        onSnapshotChange: function (index) {
-          var url = new URL(window.location);
-          if (index === 0) {
-            url.searchParams.delete("s");
+      const auditContainer = getRequiredElement(visualizer, "#audit-container");
+      auditPanel.create(auditContainer, viewer, gameId, {
+        initialDecision: initialDecision,
+        onDecisionChange: function (di) {
+          const url = new URL(window.location);
+          if (di != null) {
+            url.searchParams.set("d", di);
           } else {
-            url.searchParams.set("s", index);
+            url.searchParams.delete("d");
           }
           history.replaceState(null, "", url);
         },
       });
+    }
 
-      if (auditMode) {
-        var auditPanel = window.AuditPanel;
-        if (!auditPanel) {
-          throw new Error("audit-panel.js did not initialize window.AuditPanel");
-        }
-        var auditContainer = getRequiredElement(visualizer, "#audit-container");
-        auditPanel.create(auditContainer, viewer, slug, {
-          initialDecision: initialDecision,
-          onDecisionChange: function (di) {
-            var url = new URL(window.location);
-            if (di != null) {
-              url.searchParams.set("d", di);
-            } else {
-              url.searchParams.delete("d");
-            }
-            history.replaceState(null, "", url);
-          },
-        });
-      }
-
-      viewerContainer.focus({ preventScroll: true });
-    })
-    .catch(function (err) {
-      errorEl.textContent = err.message || "Failed to load game data.";
-      errorEl.classList.remove("hidden");
-    });
+    viewerContainer.focus({ preventScroll: true });
+  } catch (err) {
+    errorEl.textContent = err.message;
+    errorEl.classList.remove("hidden");
+  }
 }

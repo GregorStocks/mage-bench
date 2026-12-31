@@ -1,0 +1,20 @@
+{
+  "title": "Load JSON5 replays in the standalone blunder audit tool",
+  "description": "Select a play in the standalone audit UI. src/magebench/analysis/blunder/audit_ui.html calls GameViewer.fetchGameData with a game ID. \
+That helper tries obsolete .json and .json.gz URLs. \
+Both return 404 from AuditHandler for game_20260225_174042_g2 while the real .json5.gz file returns 200. \
+The browser expects strict JSON and cannot just change the extension. \
+Serve the full normalized game through an explicit endpoint using the existing validated ID and Python loader. \
+Keep actions and events for the dynamic log. \
+Retire the obsolete URL guessing in game-viewer.js once its last caller moves. \
+Test plain and compressed sources, unknown and invalid IDs, and opening a play in the standalone browser without saving a verdict.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "blunder",
+    "website",
+  ],
+  "created_at": "2026-12-31T13:54:25.161290-08:00",
+  "updated_at": "2026-12-31T13:54:25.161290-08:00",
+}

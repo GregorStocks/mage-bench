@@ -1,7 +1,8 @@
 ---
 import Base from '../../layouts/Base.astro';
 import GameReplayView from '../../components/GameReplayView.astro';
-import { normalizeGameExport } from '../../utils/normalize-game-export';
+import { goldenSlugs, loadGoldenExport } from '../../utils/golden-exports';
+import { replayAsset } from '../../utils/replay-data';
 import { prerenderTimeline } from '../../utils/prerender-timeline';
 import { buildReplayTitle } from '../../utils/replay-metadata';
 import { loadBenchmarkResults } from '../../utils/season-data';
@@ -14,25 +15,14 @@ import path from 'node:path';
 import { parseJSON5 } from '../../utils/parse-json5';
 
 const goldenDir = path.resolve(process.cwd(), '..', 'tests', 'golden');
-const exportsDir = path.join(goldenDir, 'exports');
 const promptsDir = path.join(goldenDir, 'prompts');
 
 export function getStaticPaths() {
-  const exportsDir = path.resolve(process.cwd(), '..', 'tests', 'golden', 'exports');
-  if (!fs.existsSync(exportsDir)) {
-    return [];
-  }
-  return fs.readdirSync(exportsDir)
-    .filter((f: string) => f.endsWith('.json5'))
-    .map((f: string) => f.replace('.json5', ''))
-    .map((name: string) => ({ params: { slug: name } }));
+  return goldenSlugs().map(slug => ({ params: { slug } }));
 }
 
 const { slug } = Astro.params;
-
-// Load export data
-const exportFile = path.join(exportsDir, slug + '.json5');
-const exportData = normalizeGameExport(parseJSON5(fs.readFileSync(exportFile, 'utf-8')));
+const exportData = loadGoldenExport(slug);
 
 interface PromptMessage {
   role: string;
@@ -86,7 +76,7 @@ const title = duel ? `Scripted duel · ${buildReplayTitle(duel.players)}` : `Gol
 <Base title={title} wide>
   {duel ? (
     <GameReplayView
-      game={{ collection: 'golden', replayTitle: title, replayBlunderSummary: null }}
+      game={{ collection: 'golden', replayTitle: title, replayBlunderSummary: null, asset: replayAsset(duel) }}
       fullGame={duel}
       prerendered={prerenderTimeline(duel)}
       minBlunderVersion={loadBenchmarkResults().minBlunderVersion}

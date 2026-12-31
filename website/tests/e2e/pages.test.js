@@ -1,5 +1,6 @@
 import { test, expect, describe } from "vitest";
 import { Window } from "happy-dom";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
@@ -255,6 +256,37 @@ describe("game pages", () => {
     );
     expect(gameDirs.length).toBeGreaterThan(0);
   });
+
+  test.each(["game_20260225_174042_g2", "game_20260302_195212_g2"])(
+    "oversized replay %s has one compressed board asset and a cost per snapshot",
+    (id) => {
+      const html = readPage(`games/${id}`);
+      const script = name => JSON.parse(html.split(`id="${name}">`)[1].split("</script>")[0]);
+      const { gameId, source } = script("game-replay-config");
+      expect(gameId).toBe(id);
+      expect(html).not.toContain('id="game-data"');
+      expect(source.gzip).toMatch(/^\/replay-data\/[a-f0-9]+\.bin$/);
+      const file = fs.readFileSync(path.join(distDir, source.gzip));
+      const hash = createHash("sha256").update(file).digest("hex");
+      expect(source.gzip).toBe(`/replay-data/${hash}.bin`);
+      expect(file.byteLength).toBeLessThan(25_000_000);
+      expect(Buffer.byteLength(html)).toBeLessThan(25_000_000);
+
+      const original = readGameExport(id);
+      const game = JSON.parse(zlib.gunzipSync(file).toString("utf-8"));
+      expect(game.id).toBe(id);
+      expect(game.actions).toEqual([]);
+      expect(game.llm_events).toEqual([]);
+      expect(game.snapshots).toHaveLength(original.snapshots.length);
+      expect(game.snapshots[0]).toEqual(original.snapshots[0]);
+      expect(game.snapshots.at(-1)).toEqual(original.snapshots.at(-1));
+      const costs = script("running-costs");
+      expect(costs).toHaveLength(original.snapshots.length);
+      for (const player of original.players) {
+        expect(costs.at(-1)[player.name]).toBeCloseTo(player.total_cost_usd, 4);
+      }
+    },
+  );
 
   test("first game page has visualizer shell", () => {
     const gamesDir = path.join(distDir, "games");
