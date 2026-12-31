@@ -35,4 +35,6 @@ If MCP tools, pilot logic, or priority semantics change comparability, bump `HAR
 
 For an offline Scryfall cache miss, reuse the retained game directory with `build_export`, `MAGEBENCH_SCRYFALL_OFFLINE=0` and `MAGEBENCH_SCRYFALL_CACHE="$PWD/tests/golden/scryfall-cache.json"`. Review additions and verify offline.
 
+To retain raw seat logs, put pytest’s `--basetemp` under the system temp directory. The blunder reader rejects worktree `tmp/` exports.
+
 If both seats finish but the service waits, compare the server's `game_end` with the observer's `game_over`. To test idle expiry locally, hold a scripted response for over 210 seconds with longer game and decision timeouts, then reuse the table.

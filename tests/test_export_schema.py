@@ -12,6 +12,7 @@ from pathlib import Path
 import fastjsonschema
 import pytest
 
+from magebench.game.competitors import Harness, Inference
 from magebench.game.game_export_migrations import (
     CURRENT_GAME_EXPORT_VERSION,
 )
@@ -297,6 +298,8 @@ class TestExportSchema:
             required_override=set(schema["required"]) - {"annotations", "blunder_script_version"},
         )
         _assert_dataclass_matches_schema(Player, schema=defs["Player"])
+        _assert_dataclass_matches_schema(Harness, schema=defs["Harness"])
+        _assert_dataclass_matches_schema(Inference, schema=defs["Inference"])
         _assert_dataclass_matches_schema(
             PilotPlayer,
             schema=defs["Player"],

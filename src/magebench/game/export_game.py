@@ -4,6 +4,7 @@ import json
 import re
 from pathlib import Path
 
+from magebench.game.competitors import Harness, competitor_key
 from magebench.game.export_card_data import DECKLIST_RE, build_card_data
 from magebench.game.export_decisions import build_decisions
 from magebench.game.export_errors import link_errors_to_decisions, read_errors
@@ -312,6 +313,14 @@ def build_export(game_dir: Path, *, tournament_id: str | None = None) -> BuiltGa
             entry["tools"] = p["tools"]
         elif name in player_tools:
             entry["tools"] = player_tools[name]
+        if "harness" in p:
+            harness = Harness.parse(p["harness"], f"{game_id}.{name}.harness")
+            entry["harness"] = p["harness"]
+            entry["competitor_key"] = competitor_key(
+                harness, entry.get("model"), entry.get("reasoning_effort"), entry.get("tools")
+            )
+        if "inference" in p:
+            entry["inference"] = p["inference"]
         if name in timed_out_players:
             entry["timed_out"] = True
         players_summary.append(entry)

@@ -13569,7 +13569,21 @@
   ],
   "players": [
     {
+      "competitor_key": "pilot@1:09ceb4d7466546f04d8052830cb0a86454b98fae6468f8b58ca5c7f3e9e09ebd",
       "deck_name": "Goblins+Lightning",
+      "harness": {
+        "decision_timeout_seconds": 600,
+        "max_output_tokens": 20000,
+        "name": "pilot",
+        "prompt_sha256": "da9db7c095263d84c0f1e3930f1822657b9384bb244d6b84ac61a6b2bab50434",
+        "version": "1",
+      },
+      "inference": {
+        "billing": "api",
+        "openrouter_provider": "openai",
+        "provider": "openrouter",
+        "service_tier": "default",
+      },
       "model": "openai/gpt-5.4-nano",
       "name": "Pilot",
       "placement": 2,
@@ -13589,7 +13603,27 @@
       "type": "pilot",
     },
     {
+      "competitor_key": "pi@1.12.0:a2b1307f8a205bab1412ebfee3669fd4678d12d77b5fc7b2808eb6c81e305ab2",
       "deck_name": "Goblins+Lightning",
+      "harness": {
+        "decision_timeout_seconds": 600,
+        "max_output_tokens": 20000,
+        "name": "pi",
+        "native_tools": [
+          "read",
+          "write",
+          "edit",
+          "bash",
+        ],
+        "prompt_sha256": "da9db7c095263d84c0f1e3930f1822657b9384bb244d6b84ac61a6b2bab50434",
+        "version": "1.12.0",
+      },
+      "inference": {
+        "billing": "api",
+        "openrouter_provider": "openai",
+        "provider": "openrouter",
+        "service_tier": "default",
+      },
       "model": "openai/gpt-5.4-nano",
       "name": "PiAgent",
       "placement": 1,

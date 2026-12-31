@@ -14,6 +14,7 @@ import pytest
 
 from magebench.analysis.blunder.blunder_analysis import build_decision_prompt
 from magebench.analysis.blunder.blunder_context import actions_by_turn, game_overview
+from magebench.game.competitors import Harness
 from magebench.game.export_game import build_export
 from magebench.game.game_export_types import game_export_to_jsonable
 from magebench.game.game_log import merge_game_log
@@ -48,6 +49,7 @@ def _external(name, mode, deck):
         decision_timeout_seconds=1 if mode == "stall" else 20,
         image=IMAGE,
         inference=None,
+        harness=Harness(name="test-cli", version="1"),
         deck=deck,
     )
 

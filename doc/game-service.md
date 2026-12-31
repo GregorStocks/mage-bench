@@ -128,6 +128,7 @@ list inside the image with stdin closed. Include the CLI's unattended tool appro
 {
   "type": "external",
   "name": "Alpha",
+  "harness": {"name": "example-cli", "version": "2.3.1"},
   "deck": "tests/decks/bolt_and_burn.dck",
   "image": "registry.example/player@sha256:<64 lowercase hex digits>",
   "command": ["/opt/player/bin/play", "--unattended"],
@@ -137,6 +138,14 @@ list inside the image with stdin closed. Include the CLI's unattended tool appro
   "decisionTimeoutSeconds": 120
 }
 ```
+
+Every external seat declares its harness, either inline as above or as a name in
+[`presets.json`](../puppeteer/presets.json) under `harnesses`. The model preset and the harness
+are independent. A pilot uses the built-in `pilot` harness. The Pi duel resolves the `pi` preset
+and writes the version and settings into the generated config alongside the image digest.
+Only name, version, output limit (`max_output_tokens`) and built-in CLI tools (`native_tools`)
+belong in a harness declaration. Keep credentials out of the entire config, which the host
+copies into the private game directory. See [competitor identity](export-schema.md#competitor-identity).
 
 Each seat starts as a non-root user with no capabilities, a read-only image and a fresh writable `/work`
 as both home and working directory. Shell commands and scripts can use `/work` (256 MiB) and `/tmp` (64 MiB).

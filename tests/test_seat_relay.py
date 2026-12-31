@@ -8,13 +8,16 @@ from dataclasses import replace
 import httpx2
 import pytest
 
+from magebench.game.competitors import Harness
 from magebench.orchestration.config import ExternalPlayer, InferenceRoute
 from magebench.orchestration.game_service import Seat
 from magebench.orchestration.seat_relay import SeatRelay
 from tests.fixtures.seat_client import IMAGE
 
 SEAT = Seat("Alpha", "worker", "http://127.0.0.1:19042/mcp/one-seat")
-PLAYER = ExternalPlayer("Alpha", ["play"], "Win", ["pass_priority"], 60, IMAGE, None)
+PLAYER = ExternalPlayer(
+    "Alpha", ["play"], "Win", ["pass_priority"], 60, IMAGE, None, Harness(name="test-cli", version="1")
+)
 KEY = "host-only-api-key"
 ROUTE = InferenceRoute("openrouter", "test/model")
 CALL = {

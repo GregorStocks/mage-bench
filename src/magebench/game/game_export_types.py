@@ -17,6 +17,7 @@ from typing_extensions import TypeIs
 
 from magebench.common.json5_utils import loads_json5
 from magebench.game.agent_trace import ACTIVITIES
+from magebench.game.competitors import Harness, Inference, competitor_key
 from magebench.game.game_export_migrations import (
     CURRENT_GAME_EXPORT_VERSION,
     migrate_game_export_to_current,
@@ -324,6 +325,9 @@ class Player:
     tool_calls_ok: int = field(metadata={_JSON_KEY_METADATA: "tool_calls_ok"})
     tool_calls_failed: int = field(metadata={_JSON_KEY_METADATA: "tool_calls_failed"})
     thinking_time_secs: float = field(metadata={_JSON_KEY_METADATA: "thinking_time_secs"})
+    harness: Harness | None = None
+    inference: Inference | None = None
+    competitor_key: str | None = None
     model: str | None = None
     deck_name: str | None = field(default=None, metadata={_JSON_KEY_METADATA: "deck_name"})
     deck_strategy: str | None = field(default=None, metadata={_JSON_KEY_METADATA: "deck_strategy"})
@@ -344,6 +348,9 @@ class PilotPlayer:
     tool_calls_ok: int = field(metadata={_JSON_KEY_METADATA: "tool_calls_ok"})
     tool_calls_failed: int = field(metadata={_JSON_KEY_METADATA: "tool_calls_failed"})
     thinking_time_secs: float = field(metadata={_JSON_KEY_METADATA: "thinking_time_secs"})
+    harness: Harness | None = None
+    inference: Inference | None = None
+    competitor_key: str | None = None
     type: Literal["pilot"] = "pilot"
     deck_name: str | None = field(default=None, metadata={_JSON_KEY_METADATA: "deck_name"})
     deck_strategy: str | None = field(default=None, metadata={_JSON_KEY_METADATA: "deck_strategy"})
@@ -1370,8 +1377,25 @@ def _validate_player(value: object, source: str) -> Player:
     timed_out = _load_optional(obj, "timed_out", _require_bool, source)
     if player_type == "pilot":
         model = _load_required(obj, "model", _require_non_empty_str, source)
+    harness = _load_optional(obj, "harness", Harness.parse, source)
+    inference = _load_optional(obj, "inference", Inference.parse, source)
+    key = _load_optional(obj, "competitor_key", _require_non_empty_str, source)
+    if harness is not None:
+        assert player_type in ("pilot", "cpu", "external"), f"{source}: unexpected player harness"
+        assert model is not None or reasoning_effort is None, f"{source}: reasoning effort requires a model"
+        assert (inference is not None) == (model is not None), f"{source}: a model requires its inference route"
+        assert (player_type == "pilot") == (harness.name == "pilot"), f"{source}: incorrect pilot harness"
+        assert (player_type == "cpu") == harness.name.startswith("xmage-"), f"{source}: incorrect AI harness"
+        assert player_type != "cpu" or model is None, f"{source}: built-in AI cannot use a model"
+        assert key == competitor_key(harness, model, reasoning_effort, tools), f"{source}: incorrect competitor_key"
+    else:
+        assert inference is None and key is None, f"{source}: incomplete competitor identity"
+        assert player_type != "external", f"{source}: external seat requires a harness"
     return Player(
         name=name,
+        harness=harness,
+        inference=inference,
+        competitor_key=key,
         type=player_type,
         tool_calls_ok=tool_calls_ok,
         tool_calls_failed=tool_calls_failed,

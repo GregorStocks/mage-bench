@@ -16,6 +16,47 @@ TypeScript types are generated from the latest schema: `website/src/types/game-e
 - **Exporter**: `src/magebench/game/export_game.py` runs lightweight assert checks after `build_export()`.
 - **All exports**: `tests/test_export_schema.py` validates every game in `website/public/games/` against the full JSON Schema. Runs as part of `make check`.
 
+## Competitor identity
+
+A model preset chooses the model, reasoning effort, base instructions and game tools.
+A harness preset identifies the program that plays a seat. One game can run the
+same model and effort with two different harnesses.
+
+- `players[].harness` names the implementation and exact release. The built-in
+  pilot starts at release `1`. Pi records the pinned SDK version. An XMage bot
+  records its AI name and the engine release, without model or inference fields.
+- `competitor_key` combines the harness name and version with a SHA-256 digest of
+  the canonical JSON in [competitors.py](../src/magebench/game/competitors.py).
+  The digest covers model, effort, harness settings and game tools. Tool lists
+  are sorted for identity. Settings include the base prompt fingerprint before
+  chat personality, native tools, output limit, decision timeout and explicit
+  interaction limit where applicable. Deck, display name and seat order are
+  outside the key.
+- Bump the pilot release when a change to its decision logic warrants a separate
+  rating. Changing the runner version or any keyed setting creates a distinct
+  competitor. Shared evaluation rules still use the game-level `harness_epoch`.
+  This metadata change leaves the existing Elo and matchmaking inputs alone.
+- `inference` records the API provider and billing mode separately. A pinned
+  OpenRouter route includes the upstream and service tier. Preference and
+  exclusion lists only describe routing constraints. They do not identify
+  which upstream OpenRouter picked. The current runners use API keys. Readers
+  can also represent a native `subscription` session without implying API spend.
+  The payment method alone never changes a competitor's key.
+
+### Historical games
+
+The additional metadata fits the existing v9 player record. Pre-comparison
+games already identify the built-in pilot with `type: "pilot"`. Preserve their
+model, effort and epoch. They have no recorded release, route, billing or
+configuration key. Never assign today's settings to those games.
+
+The only mixed game predating these fields was
+[the Pi exhibition](https://mage-bench.com/games/game_20261231_080407/).
+Its one-time migration added `harness`, `inference` and `competitor_key` to
+each existing player using the verified duel settings. Every other field
+and its unrated status are unchanged. External seats must carry their
+identity because `type: "external"` alone cannot identify a runner.
+
 ## Seq Number Semantics
 
 Server, player and bridge counters have different scopes.
