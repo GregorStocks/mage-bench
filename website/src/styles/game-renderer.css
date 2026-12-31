@@ -138,6 +138,11 @@
   flex-wrap: wrap;
 }
 
+.player-harness {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
 .player-model,
 .player-cpu {
   font-size: 0.75rem;

@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
+from magebench.game.presets import load_models, load_personalities, load_presets, load_prompts, load_toolsets
 from magebench.orchestration.config import (
     Config,
     CpuPlayer,
@@ -17,11 +18,6 @@ from magebench.orchestration.config import (
     _validate_name_parts,
     deck_registry_format_dir,
     generate_player_name,
-    load_models,
-    load_personalities,
-    load_presets,
-    load_prompts,
-    load_toolsets,
     resolve_preset,
 )
 

@@ -12,7 +12,7 @@ import magebench.leaderboard.common as _common
 import magebench.leaderboard.elo as _elo
 import magebench.leaderboard.formats as _formats
 import magebench.leaderboard.registry as _registry
-from magebench.game.game_export_types import GameExport
+from magebench.game.game_export_types import GameExport, Player
 
 # Severity weights for blunder index. Higher weight = worse blunder.
 # Questionable moves are excluded; they're tracked but do not count.
@@ -28,71 +28,100 @@ BLUNDER_WEIGHTS: dict[str, int] = {
 MIN_BLUNDER_VERSION = 11
 
 
-@dataclass(frozen=True, slots=True)
-class _ModelEntry:
-    model_id: str
-    model_name: str
-    provider: str
-    rating: int | None
-    games_played: int
-    win_rate: float
-    timeout_losses: int
-    timeout_loss_rate: float
-    avg_api_cost: float
-    avg_tool_calls_ok: float
-    avg_tool_calls_failed: float
-    avg_thinking_time_secs: float
-    blunder_score: float
-    reasoning_effort: str | None = None
+@dataclass(slots=True)
+class _Results:
+    """Totals for one competitor, shared by the rated and exhibition tables."""
 
-    def to_dict(self) -> dict[str, Any]:
-        entry: dict[str, Any] = {
-            "modelId": self.model_id,
-            "modelName": self.model_name,
-            "provider": self.provider,
-            "rating": self.rating,
-            "gamesPlayed": self.games_played,
-            "winRate": self.win_rate,
-            "timeoutLosses": self.timeout_losses,
-            "timeoutLossRate": self.timeout_loss_rate,
-            "avgApiCost": self.avg_api_cost,
-            "avgToolCallsOk": self.avg_tool_calls_ok,
-            "avgToolCallsFailed": self.avg_tool_calls_failed,
-            "avgThinkingTimeSecs": self.avg_thinking_time_secs,
-            "blunderScore": self.blunder_score,
+    player: Player
+    games: int = 0
+    wins: int = 0
+    timeouts: int = 0
+    cost: float = 0.0
+    cost_samples: int = 0
+    subscriptions: int = 0
+    tools_ok: int = 0
+    tools_failed: int = 0
+    thinking: float = 0.0
+    blunders: float = 0.0
+    turns: int = 0
+
+    def add(self, player: Player, turns: int, blunders: float, *, won: bool) -> None:
+        self.games += 1
+        self.wins += won
+        self.timeouts += bool(player.timed_out)
+        cost = _registry.api_cost(player)
+        if cost is not None:
+            self.cost += cost
+            self.cost_samples += 1
+        if player.inference is not None and player.inference.billing == "subscription":
+            self.subscriptions += 1
+        self.tools_ok += player.tool_calls_ok
+        self.tools_failed += player.tool_calls_failed
+        self.thinking += player.thinking_time_secs
+        self.blunders += blunders
+        self.turns += turns
+
+    def row(self, model_registry: dict[str, str], rating: int | None) -> dict[str, Any]:
+        identity = _registry.competitor_metadata(self.player, model_registry)
+        effort = identity.pop("reasoningEffort", None)
+        row = {
+            **identity,
+            "rating": rating,
+            "gamesPlayed": self.games,
+            "winRate": round(self.wins / self.games, 4),
+            "timeoutLosses": self.timeouts,
+            "timeoutLossRate": round(self.timeouts / self.games, 4),
+            "avgApiCost": round(self.cost / self.cost_samples, 2) if self.cost_samples else None,
+            "avgToolCallsOk": round(self.tools_ok / self.games, 1),
+            "avgToolCallsFailed": round(self.tools_failed / self.games, 1),
+            "avgThinkingTimeSecs": round(self.thinking / self.games, 1),
+            "blunderScore": round(self.blunders / self.turns, 2),
         }
-        if self.reasoning_effort is not None:
-            entry["reasoningEffort"] = self.reasoning_effort
-        return entry
+        if effort is not None:
+            row["reasoningEffort"] = effort
+        if self.player.competitor_key is not None:
+            row.update(apiCostSamples=self.cost_samples, subscriptionGames=self.subscriptions)
+        return row
 
 
-def _serialize_model_entries(models: list[_ModelEntry]) -> list[dict[str, Any]]:
-    return [model.to_dict() for model in models]
+def _standings(
+    games: list[dict[str, Any]], model_registry: dict[str, str], ratings: dict[str, int] | None
+) -> list[dict[str, Any]]:
+    stats: dict[str, _Results] = {}
+    for game in games:
+        annotations = game.get("annotations")
+        assert annotations is not None, f"Game {game.get('id')} has no annotations"
+        turns = game["total_turns"]
+        assert turns > 0, f"Game {game.get('id')} has no turns"
+        blunders: dict[str, float] = {}
+        for annotation in annotations:
+            if annotation.type == "blunder" and annotation.player:
+                blunders[annotation.player] = blunders.get(annotation.player, 0) + BLUNDER_WEIGHTS.get(
+                    annotation.severity, 0
+                )
 
+        for player in game["players"]:
+            key = _registry.rating_key(player)
+            if key is None:
+                continue
+            if key not in stats:
+                stats[key] = _Results(player)
+            stats[key].add(player, turns, blunders.get(player.name, 0), won=game["winner"] == player.name)
 
-def _reasoning_effort_sort_key(model: _ModelEntry) -> tuple[str, ...]:
-    if model.reasoning_effort is None:
-        return ()
-    return (model.reasoning_effort,)
-
-
-def _rated_sort_key(model: _ModelEntry) -> tuple[int, int, str, tuple[str, ...]]:
-    assert model.rating is not None
-    return (
-        -model.rating,
-        -model.games_played,
-        model.model_id,
-        _reasoning_effort_sort_key(model),
+    rows = [s.row(model_registry, ratings[key] if ratings is not None else None) for key, s in stats.items()]
+    metric = "rating" if ratings is not None else "winRate"
+    rows.sort(
+        key=lambda r: (
+            -r[metric],
+            -r["gamesPlayed"],
+            r["modelId"] is None,
+            r["modelId"],
+            "reasoningEffort" in r,
+            r.get("reasoningEffort"),
+            _registry.standings_key(r),
+        )
     )
-
-
-def _exhibition_sort_key(model: _ModelEntry) -> tuple[float, int, str, tuple[str, ...]]:
-    return (
-        -model.win_rate,
-        -model.games_played,
-        model.model_id,
-        _reasoning_effort_sort_key(model),
-    )
+    return rows
 
 
 def compute_thinking_time(llm_events: list[dict]) -> dict[str, float]:
@@ -136,88 +165,10 @@ def generate_leaderboard(
             for player in game_entry["players"]
         }
 
-    stats: dict[str, dict[str, float]] = {}
-    for game in scored_games:
-        blunder_weight_by_name: dict[str, float] = {}
-        annotations = game.get("annotations")
-        if annotations is not None:
-            for annotation in annotations:
-                if annotation.type != "blunder" or not annotation.player:
-                    continue
-                blunder_weight_by_name[annotation.player] = blunder_weight_by_name.get(annotation.player, 0) + (
-                    BLUNDER_WEIGHTS.get(annotation.severity, 0)
-                )
-
-        total_turns = game.get("total_turns", 0)
-        for player in game["players"]:
-            if player.type != "pilot" or not player.model:
-                continue
-            key = _elo.player_key(player.model, player.reasoning_effort)
-            if key not in stats:
-                stats[key] = {
-                    "games_played": 0,
-                    "wins": 0,
-                    "timeout_losses": 0,
-                    "total_cost": 0.0,
-                    "total_tool_calls_ok": 0,
-                    "total_tool_calls_failed": 0,
-                    "total_thinking_time": 0.0,
-                    "total_weighted_blunders": 0.0,
-                    "total_annotated_turns": 0,
-                }
-            stats[key]["games_played"] += 1
-            if game.get("winner") == player.name:
-                stats[key]["wins"] += 1
-            if player.timed_out:
-                stats[key]["timeout_losses"] += 1
-            stats[key]["total_cost"] += player.total_cost_usd or 0.0
-            stats[key]["total_tool_calls_ok"] += player.tool_calls_ok
-            stats[key]["total_tool_calls_failed"] += player.tool_calls_failed
-            stats[key]["total_thinking_time"] += player.thinking_time_secs
-            assert annotations is not None, f"Game {game.get('id')} has no annotations"
-            assert total_turns > 0, f"Game {game.get('id')} has no turns"
-            stats[key]["total_annotated_turns"] += total_turns
-            stats[key]["total_weighted_blunders"] += blunder_weight_by_name.get(player.name, 0)
-
-    models: list[_ModelEntry] = []
-    for key, stat in stats.items():
-        model_id, effort = _elo.split_key(key)
-        games_played = int(stat["games_played"])
-        wins = int(stat["wins"])
-        provider_slug = model_id.split("/", 1)[0]
-        total_annotated_turns = int(stat["total_annotated_turns"])
-        assert total_annotated_turns > 0, f"Model {model_id} has no annotated turns"
-        assert key in final_ratings, f"Missing final rating for {key}"
-
-        display_name = model_registry.get(model_id) or _registry.derive_display_name(model_id)
-        if effort:
-            display_name = f"{display_name} ({effort})"
-
-        timeout_losses = int(stat["timeout_losses"])
-        models.append(
-            _ModelEntry(
-                model_id=model_id,
-                model_name=display_name,
-                provider=_registry.capitalize_provider(provider_slug),
-                rating=final_ratings[key],
-                games_played=games_played,
-                win_rate=round(wins / games_played, 4),
-                timeout_losses=timeout_losses,
-                timeout_loss_rate=round(timeout_losses / games_played, 4),
-                avg_api_cost=round(stat["total_cost"] / games_played, 2),
-                avg_tool_calls_ok=round(stat["total_tool_calls_ok"] / games_played, 1),
-                avg_tool_calls_failed=round(stat["total_tool_calls_failed"] / games_played, 1),
-                avg_thinking_time_secs=round(stat["total_thinking_time"] / games_played, 1),
-                blunder_score=round(stat["total_weighted_blunders"] / total_annotated_turns, 2),
-                reasoning_effort=effort,
-            )
-        )
-
-    models.sort(key=_rated_sort_key)
     return {
         "generatedAt": datetime.now(UTC).isoformat(),
         "totalGames": len(scored_games),
-        "models": _serialize_model_entries(models),
+        "models": _standings(scored_games, model_registry, final_ratings),
     }, ratings_by_game
 
 
@@ -227,89 +178,11 @@ def generate_exhibition_leaderboard(
 ) -> dict[str, Any]:
     """Aggregate exhibition game results into stats-only leaderboard."""
     scored_games = [game for game in games_index if game.get("winner")]
-
-    stats: dict[str, dict[str, float]] = {}
-    for game in scored_games:
-        blunder_weight_by_name: dict[str, float] = {}
-        annotations = game.get("annotations")
-        if annotations is not None:
-            for annotation in annotations:
-                if annotation.type != "blunder" or not annotation.player:
-                    continue
-                blunder_weight_by_name[annotation.player] = blunder_weight_by_name.get(annotation.player, 0) + (
-                    BLUNDER_WEIGHTS.get(annotation.severity, 0)
-                )
-
-        total_turns = game.get("total_turns", 0)
-        for player in game["players"]:
-            if player.type != "pilot" or not player.model:
-                continue
-            key = _elo.player_key(player.model, player.reasoning_effort)
-            if key not in stats:
-                stats[key] = {
-                    "games_played": 0,
-                    "wins": 0,
-                    "timeout_losses": 0,
-                    "total_cost": 0.0,
-                    "total_tool_calls_ok": 0,
-                    "total_tool_calls_failed": 0,
-                    "total_thinking_time": 0.0,
-                    "total_weighted_blunders": 0.0,
-                    "total_annotated_turns": 0,
-                }
-            stats[key]["games_played"] += 1
-            if game.get("winner") == player.name:
-                stats[key]["wins"] += 1
-            if player.timed_out:
-                stats[key]["timeout_losses"] += 1
-            stats[key]["total_cost"] += player.total_cost_usd or 0.0
-            stats[key]["total_tool_calls_ok"] += player.tool_calls_ok
-            stats[key]["total_tool_calls_failed"] += player.tool_calls_failed
-            stats[key]["total_thinking_time"] += player.thinking_time_secs
-            assert annotations is not None, f"Game {game.get('id')} has no annotations"
-            assert total_turns > 0, f"Game {game.get('id')} has no turns"
-            stats[key]["total_annotated_turns"] += total_turns
-            stats[key]["total_weighted_blunders"] += blunder_weight_by_name.get(player.name, 0)
-
-    models: list[_ModelEntry] = []
-    for key, stat in stats.items():
-        model_id, effort = _elo.split_key(key)
-        games_played = int(stat["games_played"])
-        wins = int(stat["wins"])
-        provider_slug = model_id.split("/", 1)[0]
-        total_annotated_turns = int(stat["total_annotated_turns"])
-        assert total_annotated_turns > 0, f"Model {model_id} has no annotated turns"
-
-        display_name = model_registry.get(model_id) or _registry.derive_display_name(model_id)
-        if effort:
-            display_name = f"{display_name} ({effort})"
-
-        timeout_losses = int(stat["timeout_losses"])
-        models.append(
-            _ModelEntry(
-                model_id=model_id,
-                model_name=display_name,
-                provider=_registry.capitalize_provider(provider_slug),
-                rating=None,
-                games_played=games_played,
-                win_rate=round(wins / games_played, 4),
-                timeout_losses=timeout_losses,
-                timeout_loss_rate=round(timeout_losses / games_played, 4),
-                avg_api_cost=round(stat["total_cost"] / games_played, 2),
-                avg_tool_calls_ok=round(stat["total_tool_calls_ok"] / games_played, 1),
-                avg_tool_calls_failed=round(stat["total_tool_calls_failed"] / games_played, 1),
-                avg_thinking_time_secs=round(stat["total_thinking_time"] / games_played, 1),
-                blunder_score=round(stat["total_weighted_blunders"] / total_annotated_turns, 2),
-                reasoning_effort=effort,
-            )
-        )
-
-    models.sort(key=_exhibition_sort_key)
     return {
         "generatedAt": datetime.now(UTC).isoformat(),
         "totalGames": len(scored_games),
         "exhibition": True,
-        "models": _serialize_model_entries(models),
+        "models": _standings(scored_games, model_registry, None),
     }
 
 
@@ -380,9 +253,7 @@ class Leaderboard:
             return
         for format_data in format_results.values():
             for model in format_data["models"]:
-                model_id = model["modelId"]
-                effort = model.get("reasoningEffort")
-                key = _elo.player_key(model_id, effort)
+                key = _registry.standings_key(model)
                 if key in self.inactive_statuses:
                     model["inactive"] = self.inactive_statuses[key]
 
@@ -439,7 +310,9 @@ class Leaderboard:
         _common.write_if_changed(output_path, json.dumps(output, indent=2) + "\n")
 
         ratings_path = public_data_dir / "ratings.json"
-        _common.write_if_changed(ratings_path, json.dumps(all_ratings, indent=2) + "\n")
+        # One game per line keeps the published history easy to review as new games land.
+        lines = [f"  {json.dumps(game_id)}: {json.dumps(rows)}" for game_id, rows in all_ratings.items()]
+        _common.write_if_changed(ratings_path, "{\n" + ",\n".join(lines) + "\n}\n")
 
         return output_path
 

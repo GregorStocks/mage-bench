@@ -8,6 +8,7 @@ const fs = require("fs");
 const REQUIRED = [
   "src/data/benchmark-results.json",
   "src/data/model-stats.json",
+  "public/data/ratings.json",
 ];
 
 for (const path of REQUIRED) {

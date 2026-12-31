@@ -7,24 +7,10 @@ from typing import Any
 
 from magebench.game.game_export_types import Action, Player
 from magebench.game.game_log import LOST_GAME_RE
+from magebench.leaderboard.registry import rating_key
 
 _ELO_START = 1600
 _ELO_K = 32
-
-
-def player_key(model: str, reasoning_effort: str | None = None) -> str:
-    """Build aggregation key: 'model_id::effort' or just 'model_id'."""
-    if reasoning_effort:
-        return f"{model}::{reasoning_effort}"
-    return model
-
-
-def split_key(key: str) -> tuple[str, str | None]:
-    """Split aggregation key into (model_id, reasoning_effort)."""
-    if "::" in key:
-        model_id, effort = key.split("::", 1)
-        return model_id, effort
-    return key, None
 
 
 def elimination_order(actions: list[Action]) -> list[str]:
@@ -90,68 +76,30 @@ def compute_elo_ratings(
     sorted_games = sorted(games_index, key=lambda game: game["timestamp"] if "timestamp" in game else "")
 
     for game in sorted_games:
-        pilots = [
-            player
-            for player in game["players"]
-            if isinstance(player, Player) and player.type == "pilot" and player.model
-        ]
-        if len(pilots) < 2:
-            for pilot in pilots:
-                assert isinstance(pilot.model, str) and pilot.model
-                key = player_key(pilot.model, pilot.reasoning_effort)
-                if key not in ratings:
-                    ratings[key] = float(_ELO_START)
-            if pilots:
-                assert isinstance(pilots[0].model, str) and pilots[0].model
-                key = player_key(pilots[0].model, pilots[0].reasoning_effort)
-                per_game.append(
-                    {
-                        "id": game["id"],
-                        "players": [
-                            {
-                                "key": key,
-                                "ratingBefore": round(ratings[key]),
-                                "ratingAfter": round(ratings[key]),
-                            }
-                        ],
-                    }
-                )
+        seats = [(player, key) for player in game["players"] if (key := rating_key(player)) is not None]
+        if not seats:
             continue
+        keys = [key for _, key in seats]
+        for key in keys:
+            ratings.setdefault(key, float(_ELO_START))
 
-        for pilot in pilots:
-            assert isinstance(pilot.model, str) and pilot.model
-            key = player_key(pilot.model, pilot.reasoning_effort)
-            if key not in ratings:
-                ratings[key] = float(_ELO_START)
+        before = {key: round(ratings[key]) for key in keys}
+        if len(seats) == 2 and keys[0] != keys[1]:
+            placements = extract_placements(game)
+            a, b = (placements.get(player.name) for player, _ in seats)
+            if a == 1 or b == 1:
+                key_a, key_b = keys
+                expected_a = 1.0 / (1.0 + 10.0 ** ((ratings[key_b] - ratings[key_a]) / 400.0))
+                delta = _ELO_K * (float(a == 1) - expected_a)
+                ratings[key_a] += delta
+                ratings[key_b] -= delta
 
-        pilot_keys: list[str] = []
-        for pilot in pilots:
-            assert isinstance(pilot.model, str) and pilot.model
-            pilot_keys.append(player_key(pilot.model, pilot.reasoning_effort))
-
-        before = {key: round(ratings[key]) for key in pilot_keys}
-
-        placements = extract_placements(game)
-        has_placements = any(pilot.name in placements for pilot in pilots)
-
-        if has_placements and len(pilots) == 2:
-            key_a, key_b = pilot_keys
-            rating_a, rating_b = ratings[key_a], ratings[key_b]
-            expected_a = 1.0 / (1.0 + 10.0 ** ((rating_b - rating_a) / 400.0))
-            expected_b = 1.0 - expected_a
-
-            placement_a = placements.get(pilots[0].name)
-            score_a = 1.0 if placement_a == 1 else 0.0
-            score_b = 1.0 - score_a
-
-            ratings[key_a] = rating_a + _ELO_K * (score_a - expected_a)
-            ratings[key_b] = rating_b + _ELO_K * (score_b - expected_b)
-
-        after = {key: round(ratings[key]) for key in pilot_keys}
         per_game.append(
             {
                 "id": game["id"],
-                "players": [{"key": key, "ratingBefore": before[key], "ratingAfter": after[key]} for key in pilot_keys],
+                "players": [
+                    {"key": key, "ratingBefore": before[key], "ratingAfter": round(ratings[key])} for key in keys
+                ],
             }
         )
 

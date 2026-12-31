@@ -30,18 +30,14 @@ interface AggregatedStats {
   successfulResponses: number;
   avgPromptTokens: number;
   avgCompletionTokens: number;
-  avgCost: number;
+  avgCost: number | null;
+  subscriptions: number;
   cacheRate: number;
   reasoningPct: number;
   hasPreTokenDetailData: boolean;
-  latencyP50: number;
-  latencyP95: number;
+  latencyP50: number | null;
+  latencyP95: number | null;
   errors: Record<string, number>;
-}
-
-function hasUnreliableCache(key: string): boolean {
-  const modelId = key.split('::')[0];
-  return UNRELIABLE_CACHE_MODELS.has(modelId);
 }
 
 function timeoutRateClass(rate: number): string {
@@ -101,6 +97,8 @@ export async function initInternalsModelStatsTab(options: {
     for (const [key, model] of Object.entries(models) as Array<[string, ModelStatsModel]>) {
       let gamesPlayed = 0;
       let totalCost = 0;
+      let costSamples = 0;
+      let subscriptions = 0;
       let totalPrompt = 0;
       let totalCompletion = 0;
       let successfulResponses = 0;
@@ -124,6 +122,16 @@ export async function initInternalsModelStatsTab(options: {
 
         gamesPlayed += bucket.gamesPlayed;
         totalCost += bucket.totalCostUsd;
+        if (model.competitorKey) {
+          if (bucket.apiCostSamples == null || bucket.subscriptionGames == null) {
+            throw new Error(`Missing billing counts for ${key} at epoch ${epochNum}`);
+          }
+          costSamples += bucket.apiCostSamples;
+          subscriptions += bucket.subscriptionGames;
+        } else {
+          // Historical pilots recorded API spend per game before billing modes existed.
+          costSamples += bucket.gamesPlayed;
+        }
         totalPrompt += bucket.totalPromptTokens;
         totalCompletion += bucket.totalCompletionTokens;
         totalCached += bucket.totalCachedTokens ?? 0;
@@ -165,12 +173,13 @@ export async function initInternalsModelStatsTab(options: {
         successfulResponses,
         avgPromptTokens: successfulResponses > 0 ? totalPrompt / successfulResponses : 0,
         avgCompletionTokens: successfulResponses > 0 ? totalCompletion / successfulResponses : 0,
-        avgCost: gamesPlayed > 0 ? totalCost / gamesPlayed : 0,
-        cacheRate: hasUnreliableCache(key) ? -1 : (totalPrompt > 0 ? totalCached / totalPrompt : 0),
+        avgCost: costSamples > 0 ? totalCost / costSamples : null,
+        subscriptions,
+        cacheRate: UNRELIABLE_CACHE_MODELS.has(model.modelId) ? -1 : (totalPrompt > 0 ? totalCached / totalPrompt : 0),
         reasoningPct: totalCompletion > 0 ? totalReasoning / totalCompletion : 0,
         hasPreTokenDetailData,
-        latencyP50: totalSamples > 0 ? weightedP50 / totalSamples : 0,
-        latencyP95: totalSamples > 0 ? weightedP95 / totalSamples : 0,
+        latencyP50: totalSamples > 0 ? weightedP50 / totalSamples : null,
+        latencyP95: totalSamples > 0 ? weightedP95 / totalSamples : null,
         errors,
       });
     }
@@ -254,6 +263,7 @@ export async function initInternalsModelStatsTab(options: {
     stats.sort((left, right) => {
       const leftValue = left[currentSort as keyof AggregatedStats];
       const rightValue = right[currentSort as keyof AggregatedStats];
+      if (leftValue == null || rightValue == null) return Number(leftValue == null) - Number(rightValue == null);
       if (typeof leftValue === 'string' && typeof rightValue === 'string') {
         const cmp = leftValue.toLowerCase().localeCompare(rightValue.toLowerCase());
         return currentSortAsc ? cmp : -cmp;
@@ -281,11 +291,11 @@ export async function initInternalsModelStatsTab(options: {
         <td class="num">${statsEntry.contextResets}</td>
         <td class="num">${Math.round(statsEntry.avgPromptTokens).toLocaleString()}</td>
         <td class="num">${Math.round(statsEntry.avgCompletionTokens).toLocaleString()}</td>
-        <td class="num">$${statsEntry.avgCost.toFixed(2)}</td>
+        <td class="num">${statsEntry.avgCost === null ? '—' : `$${statsEntry.avgCost.toFixed(2)}`}${statsEntry.subscriptions ? ` · ${statsEntry.subscriptions} subscription` : ''}</td>
         <td class="num">${statsEntry.cacheRate < 0 ? '*' : statsEntry.cacheRate > 0 ? `${(statsEntry.cacheRate * 100).toFixed(1)}%` : '-'}${statsEntry.hasPreTokenDetailData ? '*' : ''}</td>
         <td class="num">${statsEntry.reasoningPct > 0 ? `${(statsEntry.reasoningPct * 100).toFixed(1)}%` : '-'}${statsEntry.hasPreTokenDetailData ? '*' : ''}</td>
-        <td class="num">${statsEntry.latencyP50.toFixed(1)}</td>
-        <td class="num">${statsEntry.latencyP95.toFixed(1)}</td>
+        <td class="num">${statsEntry.latencyP50?.toFixed(1) ?? '—'}</td>
+        <td class="num">${statsEntry.latencyP95?.toFixed(1) ?? '—'}</td>
       `;
       row.addEventListener('click', () => showErrorDetail(statsEntry));
       tbody.appendChild(row);

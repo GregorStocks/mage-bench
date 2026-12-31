@@ -7,7 +7,7 @@
  * In the browser this attaches to window.GameViewer.
  * In Node/Vitest it is importable as a module.
  */
-import { agentTraceHtml, cpuLabel, failedCombatText, indexDecisions, mergeLlmEvents, runningCostsBySnapshot } from "./agent-trace.js";
+import { agentTraceHtml, cpuLabel, failedCombatText, harnessLabel, indexDecisions, mergeLlmEvents, runningCostsBySnapshot } from "./agent-trace.js";
 
 (function (root) {
   "use strict";
@@ -699,7 +699,8 @@ import { agentTraceHtml, cpuLabel, failedCombatText, indexDecisions, mergeLlmEve
 
       if (costsBySnapshot) {
         Object.keys(playerMeta).forEach(function (name) {
-          if (!playerMeta[name].cpu) playerMeta[name].totalCostUsd = costsBySnapshot[index][name];
+          var meta = playerMeta[name];
+          if (!meta.cpu && !meta.subscription) meta.totalCostUsd = costsBySnapshot[index][name];
         });
       }
 
@@ -1047,7 +1048,12 @@ import { agentTraceHtml, cpuLabel, failedCombatText, indexDecisions, mergeLlmEve
       if (p.type === "cpu") {
         playerMeta[p.name] = { cpu: cpuLabel(p.harness), version: p.harness.version };
       } else if (p.model || p.total_cost_usd != null) {
-        playerMeta[p.name] = { model: p.model };
+        playerMeta[p.name] = {
+          model: p.model,
+          harness: p.harness && harnessLabel(p.harness),
+          effort: p.reasoning_effort,
+          subscription: p.inference?.billing === "subscription",
+        };
       }
     });
 

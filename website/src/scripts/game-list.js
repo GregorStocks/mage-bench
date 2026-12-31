@@ -12,7 +12,6 @@ window.GameList = {
     var modelTabsEl = document.getElementById("model-tabs");
     var filterBarEl = document.getElementById("filter-bar");
     var emptyMessageEl = document.getElementById("games-empty-message");
-    var ratingsData = {};
 
     var FORMAT_DISPLAY = {
       "standard": "Standard",
@@ -38,6 +37,8 @@ window.GameList = {
     function getFilters() {
       var params = new URLSearchParams(window.location.search);
       return {
+        standings: params.get("standings") === "1",
+        competitor: params.get("competitor") || "",
         model: params.get("model") || "",
         format: params.get("format") || "",
         effort: params.get("effort") || "",
@@ -47,6 +48,8 @@ window.GameList = {
 
     function setFilters(filters) {
       var params = new URLSearchParams();
+      if (filters.standings) params.set("standings", "1");
+      if (filters.competitor) params.set("competitor", filters.competitor);
       if (filters.model) params.set("model", filters.model);
       if (filters.format) params.set("format", filters.format);
       if (filters.effort) params.set("effort", filters.effort);
@@ -62,15 +65,12 @@ window.GameList = {
       if (!Array.isArray(parsed)) {
         throw new Error("data-model-entries must be a JSON array");
       }
-      return parsed.map(function (entry) {
-        if (!entry || typeof entry !== "object" || typeof entry.model !== "string") {
-          throw new Error("Invalid model entry on game card");
+      for (var entry of parsed) {
+        if (!entry || typeof entry.key !== "string" || typeof entry.label !== "string") {
+          throw new Error("Invalid competitor on game card");
         }
-        return {
-          model: entry.model,
-          effort: typeof entry.effort === "string" ? entry.effort : "",
-        };
-      });
+      }
+      return parsed;
     }
 
     var cards = Array.from(list.querySelectorAll(".game-card")).map(function (card) {
@@ -87,17 +87,23 @@ window.GameList = {
         gameId: gameId,
         season: card.dataset.season || "0",
         format: format,
+        scored: card.dataset.scored === "1",
         modelEntries: readModelEntries(card),
       };
+    });
+
+    var labels = new Map();
+    cards.forEach(function (card) {
+      card.modelEntries.forEach(function (entry) { labels.set(entry.key, entry.label); });
     });
 
     function seasonLabel(season) {
       return season === "exhibition" ? "Exhibitions" : "Season " + season;
     }
 
-    function renderFilterBar(filters, totalCount, filteredCount) {
+    function renderFilterBar(filters, totalCount, filteredCount, appearances) {
       if (!filterBarEl) return;
-      var hasFilters = filters.model || filters.format || filters.effort || filters.season;
+      var hasFilters = filters.standings || filters.competitor || filters.model || filters.format || filters.effort || filters.season;
       filterBarEl.hidden = !hasFilters;
       clear(filterBarEl);
       if (!hasFilters) {
@@ -109,69 +115,40 @@ window.GameList = {
       label.textContent = "Filtered:";
       filterBarEl.appendChild(label);
 
-      if (filters.season) {
-        var seasonChip = document.createElement("span");
-        seasonChip.className = "filter-chip";
-        seasonChip.textContent = seasonLabel(filters.season);
-        var seasonBtn = document.createElement("button");
-        seasonBtn.className = "filter-chip-remove";
-        seasonBtn.textContent = "×";
-        seasonBtn.onclick = function () {
-          var next = getFilters();
-          next.season = "";
-          setFilters(next);
+      function chip(text, remove) {
+        var el = document.createElement("span");
+        el.className = "filter-chip";
+        el.textContent = text;
+        var btn = document.createElement("button");
+        btn.className = "filter-chip-remove";
+        btn.textContent = "×";
+        btn.setAttribute("aria-label", "Remove " + text);
+        btn.onclick = function () {
+          remove(filters);
+          setFilters(filters);
           renderAll();
         };
-        seasonChip.appendChild(seasonBtn);
-        filterBarEl.appendChild(seasonChip);
+        el.appendChild(btn);
+        filterBarEl.appendChild(el);
       }
 
-      if (filters.format) {
-        var formatChip = document.createElement("span");
-        formatChip.className = "filter-chip";
-        formatChip.textContent = FORMAT_DISPLAY[filters.format] || filters.format;
-        var formatBtn = document.createElement("button");
-        formatBtn.className = "filter-chip-remove";
-        formatBtn.textContent = "×";
-        formatBtn.onclick = function () {
-          var next = getFilters();
-          next.format = "";
-          setFilters(next);
-          renderAll();
-        };
-        formatChip.appendChild(formatBtn);
-        filterBarEl.appendChild(formatChip);
-      }
-
-      if (filters.model) {
-        var modelChip = document.createElement("span");
-        modelChip.className = "filter-chip";
-        var displayName = filters.model;
-        var slash = displayName.indexOf("/");
-        if (slash !== -1) displayName = displayName.substring(slash + 1);
+      if (filters.standings) chip(filters.format === "commander" ? "Decided games" : "Rated duels", function (f) { f.standings = false; });
+      if (filters.season) chip(seasonLabel(filters.season), function (f) { f.season = ""; });
+      if (filters.format) chip(FORMAT_DISPLAY[filters.format] || filters.format, function (f) { f.format = ""; });
+      if (filters.competitor) {
+        chip(labels.get(filters.competitor) ?? filters.competitor, function (f) { f.competitor = ""; });
+      } else if (filters.model) {
+        var displayName = filters.model.slice(filters.model.indexOf("/") + 1);
         if (filters.effort) displayName += " (" + filters.effort + ")";
-        modelChip.textContent = displayName;
-        var modelBtn = document.createElement("button");
-        modelBtn.className = "filter-chip-remove";
-        modelBtn.textContent = "×";
-        modelBtn.onclick = function () {
-          var next = getFilters();
-          next.model = "";
-          next.effort = "";
-          setFilters(next);
-          renderAll();
-        };
-        modelChip.appendChild(modelBtn);
-        filterBarEl.appendChild(modelChip);
+        chip(displayName, function (f) { f.model = ""; f.effort = ""; });
       }
 
-      var activeFilterCount = (filters.model ? 1 : 0) + (filters.format ? 1 : 0) + (filters.season ? 1 : 0);
-      if (activeFilterCount > 1) {
+      if (filterBarEl.querySelectorAll(".filter-chip").length > 1) {
         var clearBtn = document.createElement("button");
         clearBtn.className = "filter-clear";
         clearBtn.textContent = "Clear all";
         clearBtn.onclick = function () {
-          setFilters({ model: "", format: "", effort: "", season: "" });
+          setFilters({});
           renderAll();
         };
         filterBarEl.appendChild(clearBtn);
@@ -179,7 +156,9 @@ window.GameList = {
 
       var count = document.createElement("span");
       count.className = "filter-count";
-      count.textContent = filteredCount + " of " + totalCount + " games";
+      count.textContent = appearances > filteredCount
+        ? appearances + " appearances in " + filteredCount + (filteredCount === 1 ? " game" : " games")
+        : filteredCount + " of " + totalCount + " games";
       filterBarEl.appendChild(count);
     }
 
@@ -239,8 +218,11 @@ window.GameList = {
     function renderFormatTabs() {
       if (!formatTabsEl) return;
 
+      var filters = getFilters();
       var counts = {};
       cards.forEach(function (card) {
+        if (filters.standings && !card.scored) return;
+        if (filters.season && card.season !== filters.season) return;
         counts[card.format] = (counts[card.format] || 0) + 1;
       });
 
@@ -251,8 +233,6 @@ window.GameList = {
       if (activeFormats.length <= 1) {
         return;
       }
-
-      var filters = getFilters();
 
       var allBtn = document.createElement("button");
       allBtn.className = "format-tab" + (!filters.format ? " active" : "");
@@ -285,21 +265,15 @@ window.GameList = {
 
       var filters = getFilters();
       var counts = {};
-      var tabMeta = {};
 
       cards.forEach(function (card) {
-        if (filters.format && card.format !== filters.format) {
-          return;
-        }
+        if (!inPool(card, filters)) return;
         var seen = {};
         card.modelEntries.forEach(function (entry) {
-          var key = entry.model + "::" + entry.effort;
+          var key = entry.key;
           if (seen[key]) return;
           seen[key] = true;
           counts[key] = (counts[key] || 0) + 1;
-          if (!tabMeta[key]) {
-            tabMeta[key] = entry;
-          }
         });
       });
 
@@ -315,28 +289,20 @@ window.GameList = {
 
       var label = document.createElement("span");
       label.className = "model-tabs-label";
-      label.textContent = "Model:";
+      label.textContent = "Competitor";
       modelTabsEl.appendChild(label);
 
       keys.forEach(function (key) {
-        var meta = tabMeta[key];
-        var isActive = filters.model === meta.model && (filters.effort || "") === meta.effort;
+        var isActive = filters.competitor === key;
         var btn = document.createElement("button");
         btn.className = "model-tab" + (isActive ? " active" : "");
-        var displayName = meta.model;
-        var slash = displayName.indexOf("/");
-        if (slash !== -1) displayName = displayName.substring(slash + 1);
-        if (meta.effort) displayName += " (" + meta.effort + ")";
-        setCountedLabel(btn, displayName, counts[key]);
+        btn.title = key;
+        setCountedLabel(btn, labels.get(key), counts[key]);
         btn.onclick = function () {
           var next = getFilters();
-          if (next.model === meta.model && (next.effort || "") === meta.effort) {
-            next.model = "";
-            next.effort = "";
-          } else {
-            next.model = meta.model;
-            next.effort = meta.effort;
-          }
+          next.competitor = isActive ? "" : key;
+          next.model = "";
+          next.effort = "";
           setFilters(next);
           renderAll();
         };
@@ -344,12 +310,17 @@ window.GameList = {
       });
     }
 
+    function inPool(card, filters) {
+      if (filters.season && card.season !== filters.season) return false;
+      if (filters.format && card.format !== filters.format) return false;
+      if (filters.standings && (!card.scored || (!filters.format && card.format === "commander"))) return false;
+      return true;
+    }
+
     function matchesFilters(card, filters) {
-      if (filters.season && card.season !== filters.season) {
-        return false;
-      }
-      if (filters.format && card.format !== filters.format) {
-        return false;
+      if (!inPool(card, filters)) return false;
+      if (filters.competitor) {
+        return card.modelEntries.some(function (entry) { return entry.key === filters.competitor; });
       }
       if (filters.model) {
         return card.modelEntries.some(function (entry) {
@@ -359,39 +330,6 @@ window.GameList = {
       return true;
     }
 
-    function applyRatings() {
-      cards.forEach(function (card) {
-        var gameRatings = ratingsData[card.gameId];
-        if (!gameRatings || typeof gameRatings !== "object") {
-          return;
-        }
-
-        card.el.querySelectorAll(".player-cell[data-rating-key]").forEach(function (cell) {
-          if (cell.querySelector(".player-rating")) {
-            return;
-          }
-
-          var ratingKey = cell.dataset.ratingKey;
-          if (!ratingKey) {
-            return;
-          }
-
-          var playerRating = gameRatings[ratingKey];
-          if (!playerRating || typeof playerRating.before !== "number" || typeof playerRating.after !== "number") {
-            return;
-          }
-
-          var ratingEl = document.createElement("div");
-          ratingEl.className = "player-rating";
-          var delta = playerRating.after - playerRating.before;
-          if (delta > 0) ratingEl.classList.add("rating-up");
-          else if (delta < 0) ratingEl.classList.add("rating-down");
-          ratingEl.textContent = playerRating.before + " -> " + playerRating.after;
-          cell.appendChild(ratingEl);
-        });
-      });
-    }
-
     function renderAll() {
       renderSeasonFilter();
       renderFormatTabs();
@@ -399,30 +337,23 @@ window.GameList = {
 
       var filters = getFilters();
       var filteredCount = 0;
+      var appearances = 0;
       cards.forEach(function (card) {
         var visible = matchesFilters(card, filters);
         card.el.hidden = !visible;
-        if (visible) filteredCount += 1;
+        if (!visible) return;
+        filteredCount++;
+        if (filters.competitor) {
+          appearances += card.modelEntries.filter(function (entry) { return entry.key === filters.competitor; }).length;
+        }
       });
 
       if (emptyMessageEl) {
         emptyMessageEl.hidden = filteredCount !== 0;
       }
-      renderFilterBar(filters, cards.length, filteredCount);
+      renderFilterBar(filters, cards.length, filteredCount, appearances);
     }
 
     renderAll();
-
-    fetch("/data/ratings.json")
-      .then(function (response) {
-        return response.ok ? response.json() : {};
-      })
-      .catch(function () {
-        return {};
-      })
-      .then(function (data) {
-        ratingsData = data && typeof data === "object" ? data : {};
-        applyRatings();
-      });
   },
 };

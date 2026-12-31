@@ -1,9 +1,11 @@
 export interface InternalsPlayerRecord {
   key: string;
+  modelId?: string;
+  billing?: 'api' | 'subscription';
   modelName: string;
   won: boolean;
   timedOut: boolean;
-  costUsd: number;
+  costUsd: number | null;
   promptTokens: number;
   completionTokens: number;
   cachedTokens: number;
@@ -36,6 +38,8 @@ export interface ModelStatsEpochBucket {
   wins: number;
   timerTimeoutLosses: number;
   totalCostUsd: number;
+  apiCostSamples?: number;
+  subscriptionGames?: number;
   totalToolCallsOk: number;
   totalToolCallsFailed: number;
   totalThinkingTimeSecs: number;
@@ -52,7 +56,8 @@ export interface ModelStatsEpochBucket {
 }
 
 export interface ModelStatsModel {
-  modelId?: string;
+  modelId: string;
+  competitorKey?: string;
   modelName: string;
   provider: string;
   reasoningEffort?: string;

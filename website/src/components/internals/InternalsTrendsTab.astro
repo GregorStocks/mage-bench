@@ -15,7 +15,7 @@ const { dataUrl } = Astro.props as Props;
         <button class="metric-btn" data-metric="winRate" title="Percentage of games won">Win Rate</button>
         <button class="metric-btn" data-metric="toolFailRate" title="Percentage of tool calls that failed (failed / total tool calls)">Tool Fail%</button>
         <button class="metric-btn" data-metric="errorRate" title="Percentage of responses that were errors (errors / total responses+timeouts+errors)">Error Rate</button>
-        <button class="metric-btn" data-metric="latencyP50" title="Median (p50) response latency in seconds">Latency p50</button>
+        <button class="metric-btn" data-metric="latencyP50" title="Median response latency in seconds. Historical pilots use gaps between events">Latency p50</button>
         <button class="metric-btn" data-metric="timerTimeoutRate" title="Percentage of games where the player timed out on the game clock">Timer TO%</button>
         <button class="metric-btn" data-metric="timeoutRate" title="Percentage of individual API calls that timed out (timeouts / total responses+timeouts)">TO Rate</button>
         <button class="metric-btn" data-metric="cacheRate" title="Percentage of prompt tokens served from cache (cached / total prompt tokens)">Cache%</button>

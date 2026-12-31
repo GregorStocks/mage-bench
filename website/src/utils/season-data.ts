@@ -20,7 +20,12 @@ export interface PersonalityDefinition {
 type PersonalitiesData = Record<string, PersonalityDefinition>;
 
 export interface BenchmarkModel {
-  modelId: string;
+  modelId: string | null;
+  competitorKey?: string;
+  harnessName?: string;
+  harnessVersion?: string;
+  apiCostSamples?: number;
+  subscriptionGames?: number;
   modelName: string;
   provider: string;
   rating: number | null;
@@ -28,7 +33,7 @@ export interface BenchmarkModel {
   winRate: number;
   timeoutLosses: number;
   timeoutLossRate: number;
-  avgApiCost: number;
+  avgApiCost: number | null;
   avgToolCallsOk: number;
   avgToolCallsFailed: number;
   avgThinkingTimeSecs: number;
@@ -81,6 +86,7 @@ export interface TournamentEntrant {
   combined_elo: number;
   games_played: number;
   reasoning_effort?: string | null;
+  competitor_key?: string;
 }
 
 export interface TournamentDeckCard {
@@ -243,7 +249,7 @@ function readRequiredArray<T>(
 function parseBenchmarkModel(data: unknown, context = 'Benchmark model'): BenchmarkModel {
   assertRecord(data, `${context} must be an object`);
   const model: BenchmarkModel = {
-    modelId: readRequiredString(data, 'modelId', `${context} missing modelId`),
+    modelId: data.modelId === null ? null : readRequiredString(data, 'modelId', `${context} missing modelId`),
     modelName: readRequiredString(data, 'modelName', `${context} missing modelName`),
     provider: readRequiredString(data, 'provider', `${context} missing provider`),
     rating: readOptionalNullableInteger(data, 'rating', `${context} has invalid rating`) ?? null,
@@ -251,12 +257,25 @@ function parseBenchmarkModel(data: unknown, context = 'Benchmark model'): Benchm
     winRate: readRequiredNumber(data, 'winRate', `${context} missing winRate`),
     timeoutLosses: readRequiredInteger(data, 'timeoutLosses', `${context} missing timeoutLosses`),
     timeoutLossRate: readRequiredNumber(data, 'timeoutLossRate', `${context} missing timeoutLossRate`),
-    avgApiCost: readRequiredNumber(data, 'avgApiCost', `${context} missing avgApiCost`),
+    avgApiCost: data.avgApiCost === null ? null : readRequiredNumber(data, 'avgApiCost', `${context} missing avgApiCost`),
     avgToolCallsOk: readRequiredNumber(data, 'avgToolCallsOk', `${context} missing avgToolCallsOk`),
     avgToolCallsFailed: readRequiredNumber(data, 'avgToolCallsFailed', `${context} missing avgToolCallsFailed`),
     avgThinkingTimeSecs: readRequiredNumber(data, 'avgThinkingTimeSecs', `${context} missing avgThinkingTimeSecs`),
     blunderScore: readRequiredNumber(data, 'blunderScore', `${context} missing blunderScore`),
   };
+
+  if ('competitorKey' in data) {
+    model.competitorKey = readRequiredString(data, 'competitorKey', `${context} missing competitor key`);
+    model.harnessName = readRequiredString(data, 'harnessName', `${context} missing harness`);
+    model.harnessVersion = readRequiredString(data, 'harnessVersion', `${context} missing version`);
+    model.apiCostSamples = readRequiredInteger(data, 'apiCostSamples', `${context} missing cost count`);
+    model.subscriptionGames = readRequiredInteger(data, 'subscriptionGames', `${context} missing subscription count`);
+    invariant(model.competitorKey.startsWith(`${model.harnessName}@${model.harnessVersion}:`), `${context} mismatched harness`);
+    invariant((model.modelId === null) === model.harnessName.startsWith('xmage-'), `${context} invalid AI identity`);
+    invariant((model.apiCostSamples === 0) === (model.avgApiCost === null), `${context} invalid API cost`);
+  } else {
+    invariant(model.modelId && !('harnessName' in data || 'harnessVersion' in data), `${context} missing identity`);
+  }
 
   const reasoningEffort = readOptionalString(data, 'reasoningEffort', `${context} has invalid reasoningEffort`);
   if (reasoningEffort !== undefined) {
@@ -397,6 +416,7 @@ function parseTournamentEntrant(data: unknown, context = 'Tournament entrant'): 
     personality: readRequiredString(data, 'personality', `${context} missing personality`),
     combined_elo: readRequiredNumber(data, 'combined_elo', `${context} missing combined_elo`),
     games_played: readRequiredInteger(data, 'games_played', `${context} missing games_played`),
+    competitor_key: readOptionalString(data, 'competitor_key', `${context} invalid competitor key`),
     reasoning_effort:
       readOptionalNullableString(data, 'reasoning_effort', `${context} has invalid reasoning_effort`) ?? undefined,
   };

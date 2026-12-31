@@ -21,6 +21,7 @@ export interface GameEntry {
   total_turns: number;
   winner: string | null;
   players: GameExportV9['players'];
+  responses: Record<string, { ms: number; samples: number }>;
   deck_type: string;
   harness_epoch: number;
   season: number;
@@ -33,7 +34,7 @@ export interface GameEntry {
   errors: NonNullable<GameExportV9['errors']>;
 }
 
-const CACHE_KEY = Symbol.for('mage-bench:games-metadata');
+const CACHE_KEY = Symbol.for('mage-bench:games-metadata:v2');
 type BlunderSeverity = GameExportV9['annotations'][number]['severity'];
 const BLUNDER_WEIGHTS: Record<BlunderSeverity, number> = {
   questionable: 0,
@@ -131,6 +132,15 @@ function scanGames(collection: GameEntry['collection']): GameEntry[] {
     invariant(collection === 'season' || data.tournament === null, `${file}: exhibitions cannot be tournament games`);
     const players = data.players;
 
+    // Use measured response times only. The gap between events includes the other seat's turn.
+    const responses = Object.create(null) as GameEntry['responses'];
+    for (const event of data.llm_events) {
+      if (event.type !== 'llm_response' || event.latency_ms == null) continue;
+      const timing = responses[event.player] ??= { ms: 0, samples: 0 };
+      timing.samples++;
+      timing.ms += event.latency_ms;
+    }
+
     const entry: GameEntry = {
       id: data.id,
       collection,
@@ -138,6 +148,7 @@ function scanGames(collection: GameEntry['collection']): GameEntry[] {
       total_turns: data.total_turns,
       winner: data.winner,
       players,
+      responses,
       deck_type: data.deck_type,
       harness_epoch: data.harness_epoch,
       season: data.season,

@@ -657,18 +657,29 @@ class TestConcludeSeason:
         presets_file.write_text(
             json.dumps(
                 {
+                    "comparisons": {},
+                    "harnesses": {"pilot": {"name": "pilot", "version": "1"}},
                     "presets": {
                         f"preset-{i}": {
                             "model": f"model-{i}",
                             "reasoning_effort": "medium",
+                            "status": "active",
+                            "system_prompt": "default",
+                            "toolset": "default",
                         }
                         for i in range(8)
-                    }
+                    },
                 },
                 indent=2,
             )
             + "\n"
         )
+
+        benchmark = json.loads(benchmark_file.read_text())
+        pilot_key = conclude_season.load_competitors(presets_file)["preset-0"].key
+        benchmark["models"][0]["competitorKey"] = pilot_key
+        benchmark["models"].insert(0, {"competitorKey": "pi@1:other", "modelId": "model-0", "rating": 1900})
+        benchmark_file.write_text(json.dumps(benchmark))
 
         personalities_file = puppeteer_dir / "personalities.json"
         personalities_file.write_text(json.dumps({f"personality-{i}": {} for i in range(8)}, indent=2) + "\n")
@@ -695,6 +706,9 @@ class TestConcludeSeason:
         tournament = json.loads((tournaments_dir / "season-5.json").read_text())
         assert tournament["season"] == 5
         assert tournament["size"] == 8
+        assert tournament["entrants"][0]["competitor_key"] == pilot_key
+        assert [e["preset"] for e in tournament["entrants"]] == [f"preset-{i}" for i in range(8)]
+        assert "competitor_key" not in tournament["entrants"][1]
 
 
 # ===========================================================================

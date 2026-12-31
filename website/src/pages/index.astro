@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import '../styles/shared.css';
+import { FORMAT_DISPLAY, formatKeyForDeckType, playerLabel, type FormatKey } from '../utils/competitors';
 import { loadAllGames } from '../utils/load-games';
 import { loadBenchmarkResults, loadLatestCompletedTournament, loadSeasonState } from '../utils/season-data';
 import type { TournamentEntrant } from '../utils/season-data';
@@ -10,8 +11,6 @@ function assert(condition: unknown, message: string): asserts condition {
     throw new Error(message);
   }
 }
-
-type FormatKey = 'standard' | 'modern' | 'legacy' | 'commander' | 'jumpstart';
 
 interface RecentGamePlayer {
   name: string;
@@ -34,38 +33,6 @@ const PHASE_LABELS: Record<string, string> = {
   'between-seasons': 'Champion Crowned',
 };
 const phaseLabel = PHASE_LABELS[seasonPhase] ?? seasonPhase;
-
-const DECK_TYPE_FORMATS: Record<string, FormatKey> = {
-  'Constructed - Standard': 'standard',
-  'Constructed - Modern': 'modern',
-  'Constructed - Legacy': 'legacy',
-  'Variant Magic - Freeform Commander': 'commander',
-  'Variant Magic - Commander': 'commander',
-  Limited: 'jumpstart',
-};
-
-const FORMAT_DISPLAY: Record<FormatKey, string> = {
-  standard: 'Standard',
-  modern: 'Modern',
-  legacy: 'Legacy',
-  commander: 'Commander (Exhibition)',
-  jumpstart: 'Jumpstart',
-};
-
-function formatKeyForDeckType(deckType: string): FormatKey {
-  const formatKey = DECK_TYPE_FORMATS[deckType];
-  assert(formatKey != null, `Unsupported deck type on homepage: ${deckType}`);
-  return formatKey;
-}
-
-function stripProviderPrefix(model: string | undefined): string {
-  if (model == null) {
-    return '';
-  }
-
-  const slashIndex = model.lastIndexOf('/');
-  return slashIndex === -1 ? model : model.slice(slashIndex + 1);
-}
 
 const latestCompletedTournament = loadLatestCompletedTournament();
 const benchmarkResults = loadBenchmarkResults();
@@ -118,7 +85,7 @@ const totalGames = benchmarkResults.totalGames;
 const allModelIds = new Set<string>();
 for (const format of Object.values(formats)) {
   for (const model of format.models) {
-    allModelIds.add(model.modelId);
+    if (model.modelId != null) allModelIds.add(model.modelId);
   }
 }
 const totalModels = allModelIds.size;
@@ -141,7 +108,7 @@ for (const game of loadAllGames()) {
     totalTurns: game.total_turns,
     players: game.players.map((player) => ({
       name: player.name,
-      model: stripProviderPrefix(player.model),
+      model: playerLabel(player),
     })),
   };
 
@@ -237,7 +204,7 @@ for (const game of loadAllGames()) {
             <div class="mgc-players">
               {game.players.map((player) => (
                 <div class:list={['mgc-player', { 'mgc-winner': player.name === game.winner }]}>
-                  <span class="mgc-pname">{player.name}</span>
+                  <span class="mgc-pname" title={player.model}>{player.name}</span>
                   {player.name === game.winner && <span class="mgc-winner-label">WINNER</span>}
                 </div>
               ))}
@@ -261,7 +228,7 @@ for (const game of loadAllGames()) {
             <div class="mgc-players">
               {game.players.map((player) => (
                 <div class:list={['mgc-player', { 'mgc-winner': player.name === game.winner }]}>
-                  <span class="mgc-pname">{player.name}</span>
+                  <span class="mgc-pname" title={player.model}>{player.name}</span>
                   {player.name === game.winner && <span class="mgc-winner-label">WINNER</span>}
                 </div>
               ))}

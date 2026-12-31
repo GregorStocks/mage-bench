@@ -16,6 +16,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+from magebench.leaderboard.registry import Competitor, load_competitors, preset_index, standings_key
 from magebench.leaderboard.website_data import copy_season_data
 
 _ROOT = Path(__file__).resolve().parents[3]
@@ -26,17 +27,27 @@ _PRESETS_JSON = _ROOT / "puppeteer" / "presets.json"
 _PERSONALITIES_JSON = _ROOT / "puppeteer" / "personalities.json"
 
 
-def _build_key_to_preset(presets_data: dict) -> dict[str, str]:
-    """Build player_key -> preset_name mapping from presets.json."""
-    mapping: dict[str, str] = {}
-    for name, pdata in presets_data["presets"].items():
-        model_id = pdata.get("model")
-        if not model_id:
+def eligible_entrants(models: list[dict], roster: dict[str, Competitor]) -> list[tuple[dict, str]]:
+    """The draft and game runner can only play registered pilots.
+
+    A current ranked configuration supersedes its own unversioned history for
+    seeding. Never substitute a pilot for another harness or a changed preset.
+    """
+    index = preset_index(roster)
+    ranked = {standings_key(row) for row in models}
+    eligible = []
+    for row in models:
+        key = standings_key(row)
+        if key not in index:
             continue
-        effort = pdata.get("reasoning_effort")
-        key = f"{model_id}::{effort}" if effort else model_id
-        mapping[key] = name
-    return mapping
+        name = index[key]
+        seat = roster[name]
+        if seat.harness.name != "pilot":
+            continue
+        if key != seat.key and seat.key in ranked:
+            continue
+        eligible.append((row, name))
+    return eligible
 
 
 def main() -> int:
@@ -61,18 +72,8 @@ def main() -> int:
         f"Leaderboard data not found at {_BENCHMARK_RESULTS}. Run 'make leaderboard' first."
     )
     benchmark = json.loads(_BENCHMARK_RESULTS.read_text())
-    combined_models = benchmark["models"]
-
-    assert len(combined_models) >= size, (
-        f"Only {len(combined_models)} models in combined leaderboard, need {size} for tournament"
-    )
-
-    # Top N by combined Elo (already sorted by rating desc in leaderboard)
-    top_models = combined_models[:size]
-
-    # Load presets to map model keys back to preset names
-    presets_data = json.loads(_PRESETS_JSON.read_text())
-    key_to_preset = _build_key_to_preset(presets_data)
+    eligible = eligible_entrants(benchmark["models"], load_competitors(_PRESETS_JSON))
+    assert len(eligible) >= size, f"Only {len(eligible)} eligible pilots in combined leaderboard, need {size}"
 
     # Load personalities and assign randomly (unique per entrant)
     personalities = json.loads(_PERSONALITIES_JSON.read_text())
@@ -82,13 +83,9 @@ def main() -> int:
 
     # Build entrants list
     entrants = []
-    for i, model in enumerate(top_models):
+    for i, (model, preset_name) in enumerate(eligible[:size]):
         model_id = model["modelId"]
         effort = model.get("reasoningEffort")
-        key = f"{model_id}::{effort}" if effort else model_id
-        preset_name = key_to_preset.get(key)
-        assert preset_name is not None, f"No preset found for model key {key!r}. Is this model in presets.json?"
-
         personality = personality_keys[i]
 
         entrant: dict = {
@@ -102,6 +99,8 @@ def main() -> int:
         }
         if effort:
             entrant["reasoning_effort"] = effort
+        if "competitorKey" in model:
+            entrant["competitor_key"] = model["competitorKey"]
         entrants.append(entrant)
 
     # Create tournament file
@@ -136,12 +135,7 @@ def main() -> int:
     print(f"\nSeason {season_num} Tournament -- Top {size} by Combined Elo:")
     print("=" * 70)
     for e in entrants:
-        effort_str = f" ({e['reasoning_effort']})" if "reasoning_effort" in e else ""
-        print(
-            f"  #{e['seed']:2d}  {e['display_name']}{effort_str}  "
-            f"[Elo {e['combined_elo']}]  "
-            f"personality: {e['personality']}"
-        )
+        print(f"  #{e['seed']:2d}  {e['display_name']}  [Elo {e['combined_elo']}]  personality: {e['personality']}")
     print()
     print("Regular-season games are now blocked. Use tournament targets to proceed.")
 

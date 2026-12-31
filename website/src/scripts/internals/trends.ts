@@ -47,7 +47,7 @@ type PerGameMetric = {
 
 const METRICS: Record<string, PerGameMetric> = {
   costPerGame: {
-    label: 'Cost per Game',
+    label: 'API cost per game',
     unit: '$',
     compute: (player) => player.costUsd,
   },
@@ -93,7 +93,9 @@ const METRICS: Record<string, PerGameMetric> = {
   cacheRate: {
     label: 'Cache Rate',
     unit: '%',
-    compute: (player) => player.promptTokens > 0 && !hasUnreliableCache(player.key)
+    compute: (player) => player.promptTokens > 0 && !UNRELIABLE_CACHE_MODELS.has(
+      player.modelId === undefined ? player.key.split('::')[0] : player.modelId
+    )
       ? (player.cachedTokens / player.promptTokens) * 100
       : null,
   },
@@ -130,11 +132,6 @@ const METRICS: Record<string, PerGameMetric> = {
       : null,
   },
 };
-
-function hasUnreliableCache(key: string): boolean {
-  const modelId = key.split('::')[0];
-  return UNRELIABLE_CACHE_MODELS.has(modelId);
-}
 
 function withAlpha(color: string, alphaHex: string): string {
   return color.startsWith('#') && color.length === 7 ? color + alphaHex : color;

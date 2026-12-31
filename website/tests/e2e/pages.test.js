@@ -160,6 +160,17 @@ describe("benchmark-results excluded games count is consistent", () => {
 });
 
 describe("game pages", () => {
+  test("the deployed archive includes both format rating changes for each scored duel", () => {
+    const history = readBuiltJson("data/ratings.json");
+    const archive = readPage("games");
+    const ratings = Object.values(history).flatMap(game => Object.values(game));
+    expect(ratings.length).toBeGreaterThan(0);
+    expect(archive.match(/class="player-rating[ "]/g)).toHaveLength(ratings.length);
+    expect(archive).toContain("1600 → 1616");
+    expect(archive).toContain("1600 → 1584");
+    expect(history).not.toHaveProperty("game_20261231_080407");
+  });
+
   test("the paid Pi exhibition is replayable outside the season and has no rating or blunder score", () => {
     const id = "game_20261231_080407";
     const archive = readPage("games");
@@ -172,6 +183,8 @@ describe("game pages", () => {
     expect(card).not.toContain("data-rating-key");
     expect(card).not.toContain("Blunder Index");
     expect(card).toContain("Total cost: $0.17");
+    expect(card).toContain("Pilot 1");
+    expect(card).toContain("Pi 1.12.0");
     expect(readPage("season/2/games")).not.toContain(id);
     const html = readPage(`games/${id}`);
     expect(html).toContain('data-spectator-mode="replay"');

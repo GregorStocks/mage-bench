@@ -15,7 +15,15 @@ from pathlib import Path
 from magebench.common.json5_utils import loads_json5
 from magebench.common.log import get_logger
 from magebench.game.game_export_migrations import migrate_game_export_to_current
-from magebench.leaderboard.formats import derive_format
+from magebench.leaderboard.common import glob_game_files
+from magebench.leaderboard.formats import RATED_POOLS, derive_format
+from magebench.leaderboard.registry import (
+    Competitor,
+    historical_key,
+    load_competitors,
+    load_model_registry,
+    preset_index,
+)
 
 logger = get_logger(__name__)
 
@@ -33,28 +41,20 @@ def get_active_presets(presets_data: dict) -> list[str]:
 
 def _load_games_index(games_dir: Path) -> list[dict]:
     """Load minimal game index for rating computation."""
-    fields = ("id", "timestamp", "game_type", "deck_type", "winner", "players", "harness_epoch", "season")
-    defaults = {"players": [], "season": 0}
     games = []
-    # Collect both .json5 and .json5.gz game files, deduplicating by stem
-    seen_stems: set[str] = set()
-    for path in sorted(games_dir.glob("game_*")):
-        if path.suffix == ".gz" and path.name.endswith(".json5.gz"):
-            stem = path.name.removesuffix(".json5.gz")
-        elif path.suffix == ".json5":
-            stem = path.stem
-        else:
-            continue
-        if stem in seen_stems:
-            continue
-        seen_stems.add(stem)
-
-        if path.name.endswith(".json5.gz"):
-            game = loads_json5(gzip.decompress(path.read_bytes()))
-        else:
-            game = loads_json5(path.read_text())
-        game = migrate_game_export_to_current(game)
-        games.append({f: game.get(f, defaults.get(f)) for f in fields})
+    for path in glob_game_files(games_dir):
+        raw = gzip.decompress(path.read_bytes()) if path.suffix == ".gz" else path.read_bytes()
+        game = migrate_game_export_to_current(loads_json5(raw))
+        games.append(
+            {
+                "id": game["id"],
+                "deck_type": game["deck_type"],
+                "winner": game["winner"],
+                "season": game["season"],
+                "tournament": game.get("tournament"),
+                "players": game["players"],
+            }
+        )
     return games
 
 
@@ -69,49 +69,22 @@ def _get_current_season(season_path: Path = _SEASON_JSON) -> int:
 def _load_rated_games(games_dir: Path, season_path: Path = _SEASON_JSON) -> list[dict]:
     """Load game index filtered to the current season only."""
     current = _get_current_season(season_path)
-    return [g for g in _load_games_index(games_dir) if g["season"] == current]
+    return [
+        game
+        for game in _load_games_index(games_dir)
+        if game["season"] == current and game["winner"] and not game["tournament"]
+    ]
 
 
-def _build_key_to_preset(presets_path: Path) -> dict[str, str]:
-    """Build player_key -> preset_name mapping for active presets."""
-    data = json.loads(presets_path.read_text())
-    presets = data["presets"]
-    active = set(get_active_presets(data))
-    mapping: dict[str, str] = {}
-    for name, pdata in presets.items():
-        if name not in active:
-            continue
-        model_id = pdata["model"]
-        effort = pdata.get("reasoning_effort")
-        key = f"{model_id}::{effort}" if effort else model_id
-        mapping[key] = name
-    return mapping
-
-
-def _load_model_names(models_path: Path) -> dict[str, str]:
-    """Load model_id -> display name mapping."""
-    data = json.loads(models_path.read_text())
-    assert isinstance(data, dict), f"{models_path}: expected JSON object"
-    models = data["models"]
-    assert isinstance(models, list), f"{models_path}: models must be a list"
-    names: dict[str, str] = {}
-    for index, model in enumerate(models):
-        assert isinstance(model, dict), f"{models_path}: models[{index}] must be an object"
-        model_id = model.get("id")
-        model_name = model.get("name")
-        assert isinstance(model_id, str) and model_id, f"{models_path}: models[{index}] missing id"
-        assert isinstance(model_name, str) and model_name, f"{models_path}: models[{index}] missing name"
-        names[model_id] = model_name
-    return names
-
-
-def _display_key(key: str, model_names: dict[str, str]) -> str:
-    """Format a player key for human-readable display."""
-    model_id = key.split("::")[0]
-    display = model_names.get(model_id, model_id)
-    if "::" in key:
-        display += f" ({key.split('::')[1]})"
-    return display
+def _pool(presets_path: Path, selected: list[str] | None) -> tuple[dict[str, Competitor], dict[str, str]]:
+    roster = load_competitors(presets_path)
+    if selected is None:
+        pool = {name: seat for name, seat in roster.items() if seat.status == "active"}
+    else:
+        if not selected or len(set(selected)) != len(selected):
+            raise ValueError("Expected a list of distinct competitor names")
+        pool = {name: roster[name] for name in selected}
+    return pool, {key: name for key, name in preset_index(roster).items() if name in pool}
 
 
 # --- Round-robin matchmaker ---
@@ -126,17 +99,18 @@ _DISPATCHES = [
 ]
 
 
-def _player_key_from_dict(player: dict) -> str:
-    """Build aggregation key from game player dict: 'model_id::effort' or 'model_id'."""
-    model_id = player.get("model")
-    assert isinstance(model_id, str), f"player model must be a string, got {model_id!r}"
-    effort = player.get("reasoning_effort")
-    assert effort is None or isinstance(effort, str), (
-        f"player reasoning_effort must be a string when present, got {effort!r}"
-    )
-    if effort:
-        return f"{model_id}::{effort}"
-    return model_id
+def _game_presets(game: dict, key_to_preset: dict[str, str]) -> list[str]:
+    names = []
+    for player in game["players"]:
+        if "competitor_key" in player:
+            key = player["competitor_key"]
+        elif player["type"] == "pilot":
+            key = historical_key(player["model"], player.get("reasoning_effort"))
+        else:
+            continue
+        if key in key_to_preset:
+            names.append(key_to_preset[key])
+    return names
 
 
 def _build_matchup_matrix(
@@ -157,13 +131,7 @@ def _build_matchup_matrix(
     game_counts: dict[str, int] = defaultdict(int)
 
     for game in games:
-        pilots = [p for p in game["players"] if p.get("type") == "pilot" and p.get("model")]
-        preset_names = []
-        for p in pilots:
-            key = _player_key_from_dict(p)
-            if key in key_to_preset:
-                preset_names.append(key_to_preset[key])
-
+        preset_names = _game_presets(game, key_to_preset)
         for name in preset_names:
             game_counts[name] += 1
         for a, b in combinations(sorted(preset_names), 2):
@@ -188,10 +156,11 @@ def get_round_robin_matchup(
     models_path: Path = _MODELS_JSON,
     extra_matchups: list[tuple[str, ...]] | None = None,
     season_path: Path = _SEASON_JSON,
+    pool: list[str] | None = None,
 ) -> list[str]:
     """Return preset names for a coverage-maximizing matchup.
 
-    Picks the group of num_seats active presets whose total pairwise
+    Picks the group of num_seats active (or explicitly selected) presets whose total pairwise
     matchup count is minimal. Ties broken by fewest total games played,
     then randomly.
 
@@ -200,6 +169,9 @@ def get_round_robin_matchup(
 
     Returns a list of exactly num_seats preset name strings.
     """
+    roster, key_to_preset = _pool(presets_path, pool)
+    active = list(roster)
+    assert len(active) >= num_seats, f"Active pool has {len(active)} presets but need {num_seats} seats"
     is_commander = not deck_type or "Commander" in deck_type
 
     season_games = _load_rated_games(games_dir, season_path)
@@ -209,13 +181,8 @@ def get_round_robin_matchup(
         pool_games = [g for g in season_games if derive_format(g) == "commander"]
         mode_label = "commander"
     else:
-        pool_games = [g for g in season_games if derive_format(g) != "commander"]
+        pool_games = [g for g in season_games if derive_format(g) in RATED_POOLS]
         mode_label = "2-player"
-
-    # Build mappings
-    key_to_preset = _build_key_to_preset(presets_path)
-    active = get_active_presets(json.loads(presets_path.read_text()))
-    assert len(active) >= num_seats, f"Active pool has {len(active)} presets but need {num_seats} seats"
 
     # Build matchup matrix
     pair_counts, game_counts = _build_matchup_matrix(pool_games, key_to_preset, extra_matchups)
@@ -236,13 +203,11 @@ def get_round_robin_matchup(
     random.shuffle(selected)
 
     # Display
-    model_names = _load_model_names(models_path)
-    preset_to_key = {v: k for k, v in key_to_preset.items()}
+    model_names = load_model_registry(models_path)
     logger.info("  %s", random.choice(_DISPATCHES))
     logger.info("  Round-robin %s matchup (%d seats):", mode_label, num_seats)
     for preset in selected:
-        key = preset_to_key.get(preset, preset)
-        display = _display_key(key, model_names)
+        display = roster[preset].label(model_names)
         games = game_counts.get(preset, 0)
         logger.info("    %s  [%s]  (%d games)", display, preset, games)
     total_pairs = len(list(combinations(active, 2)))
@@ -281,8 +246,8 @@ def pick_round_robin_format(
 
     season_games = _load_rated_games(games_dir, season_path)
 
-    # Build key -> preset mapping
-    key_to_preset = _build_key_to_preset(presets_path)
+    # Explicitly configured mirrors may fill both seats with the same preset.
+    key_to_preset = preset_index(load_competitors(presets_path))
 
     # Count per-preset per-format games
     candidate_set = set(candidates)
@@ -292,12 +257,8 @@ def pick_round_robin_format(
         dt = game.get("deck_type")
         if dt not in candidate_set:
             continue
-        pilots = [p for p in game["players"] if p.get("type") == "pilot" and p.get("model")]
-        for p in pilots:
-            key = _player_key_from_dict(p)
-            if key in key_to_preset:
-                preset = key_to_preset[key]
-                format_counts[preset][dt] += 1
+        for preset in _game_presets(game, key_to_preset):
+            format_counts[preset][dt] += 1
 
     # Add virtual format picks from parallel batch
     if extra_format_picks:

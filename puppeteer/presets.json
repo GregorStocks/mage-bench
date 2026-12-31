@@ -4,6 +4,11 @@
     "pilot": {"name": "pilot", "version": "1", "max_output_tokens": 20000},
     "pi": {"name": "pi", "version": "1.12.0", "max_output_tokens": 20000, "native_tools": ["read", "write", "edit", "bash"]}
   },
+  "comparisons": {
+    "gpt54n-low-pi": {"preset": "gpt54n-low", "harness": "pi", "decision_timeout_seconds": 600},
+    "xmage-mad": {"ai": "COMPUTER_MAD"},
+    "xmage-monte-carlo": {"ai": "COMPUTER_MONTE_CARLO"}
+  },
   "presets": {
     "gem25f-medium": { "model": "google/gemini-2.5-flash", "status": "retired", "reasoning_effort": "medium", "system_prompt": "default", "toolset": "default" },
     "gem3f-medium":  { "model": "google/gemini-3-flash-preview", "status": "active", "reasoning_effort": "medium", "system_prompt": "default", "toolset": "default" },

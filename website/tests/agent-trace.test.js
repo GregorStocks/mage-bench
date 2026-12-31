@@ -42,6 +42,30 @@ function gameFixture() {
 }
 
 describe("agent replay", () => {
+  it("separates the same model’s harness labels and excludes subscription seats from API badges", () => {
+    const game = gameFixture();
+    game.players = [
+      { name: "Alice", type: "external", model: "v/model", harness: { name: "pi", version: "2" }, inference: { billing: "subscription" } },
+      { name: "Bob", type: "pilot", model: "v/model", harness: { name: "pilot", version: "1" }, inference: { billing: "api" } },
+    ];
+    for (const snapshot of game.snapshots) {
+      snapshot.players = game.players.map(p => ({
+        name: p.name, life: 20, library_size: 40, battlefield: [], hand: [], graveyard: [], exile: [],
+      }));
+    }
+    game.decisions = [];
+    game.llm_events = [{ ...response, cost_usd: 0.25 }, { ...response, player: "Bob", cost_usd: 0.1 }];
+    const root = document.createElement("div");
+    const viewer = window.GameViewer.create(root, game);
+    try {
+      viewer.goTo(2);
+      expect([...root.querySelectorAll(".player-harness")].map(el => el.textContent)).toEqual(["Pi 2 · Subscription", "Pilot 1"]);
+      expect([...root.querySelectorAll(".player-cost")].map(el => el.textContent)).toEqual(["$0.10"]);
+    } finally {
+      viewer.destroy();
+    }
+  });
+
   it.each([
     ["xmage-mad", "XMage MAD"],
     ["xmage-monte-carlo", "XMage Monte Carlo"],
@@ -63,7 +87,7 @@ describe("agent replay", () => {
     try {
       for (const index of [0, 2, 1]) {
         viewer.goTo(index);
-        expect(root.querySelector(".player-cpu").textContent).toBe(label + " · 1.4.64");
+        expect(root.querySelector(".player-cpu").textContent).toBe(label + " · 1.4.64 (AI)");
         expect([...root.querySelectorAll(".player-model")].map(el => el.textContent)).toEqual(["model"]);
         expect([...root.querySelectorAll(".player-cost")].map(el => el.textContent)).toEqual(["$0.25"]);
       }
