@@ -1,9 +1,9 @@
 {
-  "decision_index": 18,
-  "turn": 4,
-  "phase": "PRECOMBAT_MAIN",
+  "decision_index": 16,
+  "turn": 3,
+  "phase": "POSTCOMBAT_MAIN",
   "player": "TestPlayer",
-  "message": "Play instants and activated abilities",
+  "message": "Play spells and abilities",
   "system": "You are a Magic: The Gathering expert evaluating a single decision from a game replay.\n\
 \n\
 Analyze the decision below. If the play was reasonable, return null.\n\
@@ -72,10 +72,10 @@ You are evaluating **TestPlayer**'s decision.\n\
 \n\
 ## Decision\n\
 \n\
-[Decision 18, snapshot=25] Turn 4 PRECOMBAT_MAIN - TestPlayer\n\
-  Board: Opponent: 20hp hand=8 lib=51 gy=[Mountain] | TestPlayer: 20hp hand=[Lightning Bolt, Lightning Bolt, Memnite, Plains, Plateau, Taiga] lib=52 bf=[Badlands (sick), Mountain]\n\
-  Untapped lands: 2\n\
-  Message: Play instants and activated abilities\n\
+[Decision 16, snapshot=27] Turn 3 POSTCOMBAT_MAIN - TestPlayer\n\
+  Board: Opponent: 20hp hand=7 lib=52 gy=[Mountain] | TestPlayer: 20hp hand=[Lightning Bolt, Lightning Bolt, Plains, Plateau, Taiga] lib=52 bf=[Badlands (sick), Memnite 1/1, Mountain]\n\
+  Untapped lands: 2, Land drops remaining: 0\n\
+  Message: Play spells and abilities\n\
   Choices (2): Lightning Bolt [id=p11, cast, {R}], Lightning Bolt [id=p12, cast, {R}]\n\
 \n\
   Chosen: Lightning Bolt\n\
