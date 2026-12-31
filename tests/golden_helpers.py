@@ -346,13 +346,13 @@ def assert_seat_log(path: Path, game: Game) -> None:
     assert lifecycle == [("START_GAME", game.xmage_game_id), ("GAME_OVER", game.xmage_game_id)], path
 
 
-def _assert_released_game(game_dir: Path, game: Game) -> None:
-    end = json.loads((game_dir / "game_events.jsonl").read_text().splitlines()[-1])
-    assert end["type"] == "game_over"
+def _assert_released_game(game_dir: Path, game: Game) -> list[dict]:
+    events = assert_observer_log(game_dir)
     for i in range(len(game.seats)):
         assert_seat_log(game_dir / f"seat-{i}.jsonl", game)
         path = game_dir / f"seat-{i}-final.json"
-        assert json.loads(path.read_text())["state"]["game_seq"] == end["game_seq"], path
+        assert json.loads(path.read_text())["state"]["game_seq"] == events[-1]["game_seq"], path
+    return events
 
 
 def assert_observer_log(game_dir: Path) -> list[dict]:
@@ -368,21 +368,36 @@ def assert_observer_log(game_dir: Path) -> list[dict]:
 
     server_end = json.loads((game_dir / "server_game_events.jsonl").read_text().splitlines()[-1])
     assert server_end["type"] == "game_end"
-    assert server_end["winner"] in events[-1]["message"]
+    if server_end["winner"] is None:
+        assert events[-1]["message"] == "Game is a draw"
+    else:
+        assert server_end["winner"] in events[-1]["message"]
     assert server_end["life_totals"] == {p["name"]: p["life"] for p in final_view["players"]}
+    # Stack objects have shared IDs, even when the two logs describe a trigger differently.
+    observed_stack = [obj["id"] for obj in final_view["stack"]]
+    expected_stack = [obj["id"] for obj in server_end["state"]["stack"]]
+    assert observed_stack == expected_stack, f"Final stack differs (observer={observed_stack}, server={expected_stack})"
 
     # The server and observer can assign different IDs to interchangeable
     # copies of a card. Compare each seat's zones, preserving multiplicity.
-    def zones(player: dict) -> tuple[list[str], list[tuple[str, bool]]]:
-        hand = sorted(card["name"] for card in player["hand"])
-        board = sorted((card["name"], card["tapped"]) for card in player["battlefield"])
-        return hand, board
+    def zones(player: dict) -> dict[str, list]:
+        return {
+            "hand": sorted(card["name"] for card in player["hand"]),
+            "graveyard": sorted(card["name"] for card in player["graveyard"]),
+            "battlefield": sorted((card["name"], card["tapped"]) for card in player["battlefield"]),
+        }
 
     authoritative = {p["name"]: p for p in server_end["state"]["players"]}
     for player in final_view["players"]:
         expected = authoritative[player["name"]]
-        assert player["library_count"] == expected["library_size"]
-        assert zones(player) == zones(expected)
+        assert player["library_count"] == expected["library_size"], (
+            f"{player['name']} final library differs "
+            f"(observer={player['library_count']}, server={expected['library_size']})"
+        )
+        observed_zones, expected_zones = zones(player), zones(expected)
+        assert observed_zones == expected_zones, (
+            f"{player['name']} final zones differ (observer={observed_zones}, server={expected_zones})"
+        )
     return events
 
 
@@ -685,6 +700,7 @@ class GoldenResult:
     game_dir: Path
     prompt: list[dict]
     autopass_terminal: dict | None
+    observer_events: list[dict]
 
 
 def golden_request(game_dir: Path, decks: Mapping[str, str], *, player_type: str) -> dict:
@@ -747,7 +763,7 @@ def run_golden_scenario(
 
         with timed_phase(golden_name, "game_release"):
             scope.close()
-            _assert_released_game(game_dir, game)
+            observer_events = _assert_released_game(game_dir, game)
         record_rss_snapshot(f"{golden_name}_post_replay", {"service": service.pid})
 
     # Chat uses the XMage login while game views use the requested player name.
@@ -784,7 +800,7 @@ def run_golden_scenario(
                 name_map=canonical_name_map,
             )
 
-    return GoldenResult(game, game_dir, prompt_a, autopass_terminal)
+    return GoldenResult(game, game_dir, prompt_a, autopass_terminal, observer_events)
 
 
 def _write_game_meta(

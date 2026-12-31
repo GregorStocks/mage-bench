@@ -1,9 +1,6 @@
 """Golden prompt test: players chatting to each other."""
 
-from tests.golden_helpers import (
-    DECK_FILLER,
-    assert_observer_log,
-)
+from tests.golden_helpers import DECK_FILLER
 from tests.golden_test_identities import golden_test
 
 
@@ -60,7 +57,7 @@ def test_chat_between_players(play_golden):
     )
 
     # The operator log uses the XMage login for chat and the seat name for board state.
-    events = assert_observer_log(result.game_dir)
+    events = result.observer_events
     assert [(e["from"], e["message"]) for e in events if e["type"] == "player_chat"] == [
         (result.game.seats[0].login, "Good luck have fun!"),
         (result.game.seats[1].login, "You too, glhf!"),

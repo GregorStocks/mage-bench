@@ -1,0 +1,18 @@
+{
+  "title": "Update the replay guide to match the verified Bolt script",
+  "description": "The replay and chained-action examples in doc/golden-prompts.md still repeat the steps behind the two p13 errors fixed in #1621. \
+Passing again after Mountain loses the window to play Memnite. \
+Its cast also needs confirmation, and target indexes depend on which permanents are present. \
+Compare the examples with tests/test_golden_bolt_on_stack.py and the pre-#1621 export at b0e79841ad. \
+Use the working script or link to it directly. \
+Include the action or export assertion that checks both targets.",
+  "status": "open",
+  "priority": 3,
+  "type": "bug",
+  "labels": [
+    "docs",
+    "testing",
+  ],
+  "created_at": "2026-12-31T07:40:56-08:00",
+  "updated_at": "2026-12-31T07:40:56-08:00",
+}

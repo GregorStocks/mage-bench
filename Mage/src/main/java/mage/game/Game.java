@@ -288,6 +288,11 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
 
     boolean hasEnded();
 
+    /** Only live games publish a final state. AI simulations still drain their stacks. */
+    default boolean hasFinalState() {
+        return hasEnded() && !isSimulation();
+    }
+
     Battlefield getBattlefield();
 
     SpellStack getStack();
