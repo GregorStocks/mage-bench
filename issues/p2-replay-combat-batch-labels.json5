@@ -1,0 +1,21 @@
+{
+  "title": "Distinguish declared and rejected combatants in the replay log",
+  "description": "A choose_action combat batch can advance to the next decision with error_code=batch_failed. \
+The prerendered game page and the dynamic viewer format chosen_args as if all requested combatants were declared. \
+In the Pi Jumpstart trial, an invalid p4 attack appeared as an attack even though the player skipped combat. \
+A later block requested p5:p12,p25:p59, but only Muxus (p25) blocked Goblin Commando (p59). \
+The label said Lightning Shrieker was also blocked. \
+Use action_result.declared and failed to show what XMage accepted and rejected. \
+Keep the original request and result available in the raw disclosure. \
+Test the fully rejected and partially applied cases in both rendering paths.",
+  "status": "open",
+  "priority": 2,
+  "type": "task",
+  "labels": [
+    "website",
+    "replay",
+    "combat",
+  ],
+  "created_at": "2026-12-31T08:48:37-08:00",
+  "updated_at": "2026-12-31T08:48:37-08:00",
+}
