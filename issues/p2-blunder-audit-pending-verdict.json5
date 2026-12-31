@@ -1,0 +1,18 @@
+{
+  "title": "Keep pending verdicts tied to the submitted play in the audit UI",
+  "description": "In audit_ui.html submitVerdict posts the current play, but the success handler reads selectedIdx, filteredPlays and selectedVerdict again after the request. \
+Selecting a different play or filter before a slow response can mark the wrong sidebar row, advance away from the new selection, or call replace on null. \
+A late failure also overwrites the new selection. \
+Capture the specific play and payload that were submitted. \
+Test delayed success and failure, filter changes and direct selections with mocked requests only. \
+A real verdict can write labels and trigger a paid annotator.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "blunder",
+    "website",
+  ],
+  "created_at": "2026-12-31T14:20:15.657661-08:00",
+  "updated_at": "2026-12-31T14:20:15.657661-08:00",
+}

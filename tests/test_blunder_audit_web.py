@@ -1,18 +1,20 @@
 """Tests for the blunder audit web UI server."""
 
+import gzip
 import json
 import threading
 import time
 from http.server import HTTPServer
 from pathlib import Path
-from types import SimpleNamespace
+from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 import pytest
 
 import magebench.analysis.blunder.blunder_audit_web as blunder_audit_web
-from magebench.game.game_export_types import Permanent, Snapshot, SnapshotPlayer
+import magebench.analysis.blunder.blunder_eval_common as blunder_eval_common
+from magebench.common.json5_utils import dumps_json5
 
 VALID_GAME_ID = "game_20260214_005111_g1"
 
@@ -45,6 +47,7 @@ def _temp_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 @pytest.fixture
 def server_port(_temp_ground_truth: Path) -> int:
     """Start the audit web server on a free port and return the port."""
+    blunder_audit_web._load_game_cached.cache_clear()
     handler = blunder_audit_web.AuditHandler
     httpd = HTTPServer(("127.0.0.1", 0), handler)
     port = httpd.server_address[1]
@@ -59,6 +62,8 @@ def server_port(_temp_ground_truth: Path) -> int:
             time.sleep(0.1)
     yield port
     httpd.shutdown()
+    httpd.server_close()
+    blunder_audit_web._load_game_cached.cache_clear()
 
 
 def _get(port: int, path: str) -> dict:
@@ -187,66 +192,6 @@ class TestExpectedApiErrors:
         assert excinfo.value.code == 500
         assert json.loads(excinfo.value.read()) == {"error": "save failed"}
 
-    def test_build_play_detail_formats_dataclass_hand_names(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(
-            blunder_audit_web,
-            "_load_game_cached",
-            lambda _game_id: SimpleNamespace(
-                snapshots=[
-                    Snapshot(
-                        seq=1,
-                        turn=1,
-                        phase="MAIN",
-                        step="MAIN",
-                        active_player="Alice",
-                        priority_player="Alice",
-                        players=[
-                            SnapshotPlayer(
-                                name="Alice",
-                                life=20,
-                                library_size=53,
-                                battlefield=[],
-                                graveyard=[],
-                                hand=[Permanent(name="Island")],
-                            )
-                        ],
-                        stack=[],
-                    )
-                ],
-                actions=[],
-                annotations=[],
-            ),
-        )
-        monkeypatch.setattr(
-            blunder_audit_web,
-            "_load_decisions_cached",
-            lambda _game_id: [
-                {
-                    "decision_index": 0,
-                    "snapshot_index": 0,
-                    "player": "Alice",
-                    "turn": 1,
-                    "phase": "MAIN",
-                    "message": "Choose action",
-                }
-            ],
-        )
-        monkeypatch.setattr(
-            blunder_audit_web,
-            "lookup_annotation_for_decision",
-            lambda _decision, _annotations: None,
-        )
-        monkeypatch.setattr(
-            blunder_audit_web,
-            "load_game_ground_truth",
-            lambda _game_id: [],
-        )
-
-        detail = blunder_audit_web._build_play_detail(VALID_GAME_ID, 0)
-
-        assert detail["hand"] == "Island"
-        assert "Permanent(" not in detail["hand"]
-
 
 class TestNotFound:
     def test_unknown_path_returns_404(self, server_port: int) -> None:
@@ -267,38 +212,163 @@ class TestPathValidation:
         assert excinfo.value.code == 400
         assert json.loads(excinfo.value.read()) == {"error": "Invalid game_id: '../../etc/passwd'"}
 
-    def test_rejects_invalid_game_export_filename(
-        self,
-        server_port: int,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        monkeypatch.setattr(blunder_audit_web, "GAMES_DIR", tmp_path)
-
+    @pytest.mark.parametrize("invalid", [f"{VALID_GAME_ID}/extra", f"{VALID_GAME_ID}.json5", "../secret"])
+    def test_rejects_invalid_game_id(self, server_port: int, invalid: str) -> None:
         with pytest.raises(HTTPError) as excinfo:
-            urlopen(f"http://127.0.0.1:{server_port}/games/{VALID_GAME_ID}/extra", timeout=5)
+            _get(server_port, f"/api/games/{invalid}")
 
         assert excinfo.value.code == 400
-        assert json.loads(excinfo.value.read()) == {"error": f"Invalid game export filename: '{VALID_GAME_ID}/extra'"}
+        assert json.loads(excinfo.value.read()) == {"error": f"Invalid game_id: '{invalid}'"}
 
-    def test_serves_valid_game_export_file(
+
+@pytest.fixture
+def game_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setattr(blunder_eval_common, "GAMES_DIR", tmp_path)
+    return tmp_path / f"{VALID_GAME_ID}.json5"
+
+
+@pytest.fixture
+def replay() -> dict:
+    return {
+        "version": 9,
+        "id": VALID_GAME_ID,
+        "timestamp": "2026-02-14T00:51:11Z",
+        "game_type": "Two Player Duel",
+        "deck_type": "Constructed",
+        "total_turns": 1,
+        "winner": None,
+        "harness_epoch": 46,
+        "youtube_url": "",
+        "players": [],
+        "card_images": {},
+        "snapshots": [
+            {
+                "seq": 1,
+                "turn": 1,
+                "phase": "MAIN",
+                "step": "MAIN",
+                "active_player": "Alice",
+                "priority_player": "Alice",
+                "players": [
+                    {
+                        "name": "Alice",
+                        "life": 20,
+                        "library_size": 53,
+                        "battlefield": [],
+                        "graveyard": [],
+                        "hand": [{"name": "Island"}],
+                    }
+                ],
+                "stack": [],
+            }
+        ],
+        "actions": [{"seq": 1, "from": "Alice", "message": "Hello!\nGood luck!"}],
+        "llm_events": [
+            {"type": "tool_call", "player": "Alice", "tool": "choose_action", "args": {"index": 0}, "result": "ok"}
+        ],
+        "decisions": [
+            {
+                "index": 0,
+                "snapshot_index": 0,
+                "player": "Alice",
+                "turn": 1,
+                "phase": "MAIN",
+                "step": "MAIN",
+                "action_type": "GAME_SELECT",
+                "response_type": "index",
+                "message": "Choose action",
+                "choices": [{"name": "Island"}],
+                "choice_count": 1,
+                "is_forced": False,
+                "chosen": 0,
+                "llm_event_indices": [0],
+                "subsequent_actions": [],
+            }
+        ],
+        "game_over": None,
+        "annotations": [],
+        "blunder_script_version": 1,
+        "season": 1,
+        "tournament": None,
+    }
+
+
+class TestGameEndpoint:
+    @pytest.mark.parametrize("compressed", [False, True])
+    def test_serves_complete_json_and_reuses_export_for_play(
         self,
         server_port: int,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
+        game_path: Path,
+        replay: dict,
+        *,
+        compressed: bool,
     ) -> None:
-        monkeypatch.setattr(blunder_audit_web, "GAMES_DIR", tmp_path)
-        payload = b'{"id":"game_20260214_005111_g1"}'
-        (tmp_path / f"{VALID_GAME_ID}.json").write_bytes(payload)
+        text = dumps_json5(replay)
+        if compressed:
+            game_path.write_text("obsolete plain file")
+            game_path = game_path.with_suffix(".json5.gz")
+            game_path.write_bytes(gzip.compress(text.encode()))
+        else:
+            game_path.write_text(text)
 
-        resp = urlopen(
-            f"http://127.0.0.1:{server_port}/games/{VALID_GAME_ID}.json",
-            timeout=5,
-        )
+        with patch.object(
+            blunder_eval_common, "_read_export_text", wraps=blunder_eval_common._read_export_text
+        ) as read:
+            with urlopen(f"http://127.0.0.1:{server_port}/api/games/{VALID_GAME_ID}", timeout=5) as response:
+                assert response.headers.get_content_type() == "application/json"
+                game = json.load(response)
+            detail = _get(server_port, f"/api/plays/{VALID_GAME_ID}/0")
+            read.assert_called_once_with(game_path)
 
-        assert resp.status == 200
-        assert "application/json" in resp.headers.get("Content-Type", "")
-        assert resp.read() == payload
+        assert game == replay
+        assert detail["hand"] == "Island"
+        assert detail["message"] == game["decisions"][0]["message"]
+        assert detail["aftermath_index"] == 0
+
+    @pytest.mark.usefixtures("game_path")
+    def test_missing_game_returns_json_404(self, server_port: int) -> None:
+        with pytest.raises(HTTPError) as excinfo:
+            _get(server_port, f"/api/games/{VALID_GAME_ID}")
+        assert excinfo.value.code == 404
+        assert json.loads(excinfo.value.read()) == {"error": f"Game file not found for '{VALID_GAME_ID}'"}
+
+    def test_missing_decision_returns_json_404(self, server_port: int, game_path: Path, replay: dict) -> None:
+        game_path.write_text(dumps_json5(replay))
+        with pytest.raises(HTTPError) as excinfo:
+            _get(server_port, f"/api/plays/{VALID_GAME_ID}/5")
+        assert excinfo.value.code == 404
+        assert "Decision 5 not found" in json.loads(excinfo.value.read())["error"]
+
+    def test_mismatched_game_id_fails(self, server_port: int, game_path: Path, replay: dict) -> None:
+        replay["id"] = "game_20260214_005112"
+        game_path.write_text(dumps_json5(replay))
+        with pytest.raises(HTTPError) as excinfo:
+            _get(server_port, f"/api/games/{VALID_GAME_ID}")
+        assert excinfo.value.code == 500
+        assert json.loads(excinfo.value.read()) == {"error": f"Expected game {VALID_GAME_ID}, got game_20260214_005112"}
+
+    @pytest.mark.parametrize(("suffix", "content"), [(".json5", b"{"), (".json5.gz", gzip.compress(b"{}")[:-2])])
+    def test_truncated_export_returns_json_error(
+        self,
+        server_port: int,
+        game_path: Path,
+        suffix: str,
+        content: bytes,
+    ) -> None:
+        game_path.with_suffix(suffix).write_bytes(content)
+        with pytest.raises(HTTPError) as excinfo:
+            _get(server_port, f"/api/games/{VALID_GAME_ID}")
+        assert excinfo.value.code == 500
+        assert VALID_GAME_ID in json.loads(excinfo.value.read())["error"]
+
+    def test_invalid_export_is_not_cached(self, server_port: int, game_path: Path, replay: dict) -> None:
+        game_path.write_text("{}")
+        with pytest.raises(HTTPError) as excinfo:
+            _get(server_port, f"/api/games/{VALID_GAME_ID}")
+        assert excinfo.value.code == 500
+        assert "version must be an int" in json.loads(excinfo.value.read())["error"]
+        game_path.write_text(dumps_json5(replay))
+        assert _get(server_port, f"/api/games/{VALID_GAME_ID}")["id"] == VALID_GAME_ID
 
 
 class TestServerBinding:

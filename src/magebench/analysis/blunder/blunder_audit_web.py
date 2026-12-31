@@ -13,9 +13,13 @@ import argparse
 import json
 import mimetypes
 import socket
+import zlib
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+
+import pyjson5
 
 from magebench.analysis.blunder.blunder_audit import get_current_annotation
 from magebench.analysis.blunder.blunder_eval_common import (
@@ -33,7 +37,6 @@ from magebench.analysis.blunder.blunder_eval_common import (
     lookup_annotation_for_decision,
     make_audited_entry,
     save_game_ground_truth,
-    validate_export_filename,
     validate_game_id,
 )
 from magebench.analysis.blunder.blunder_eval_common import (
@@ -42,8 +45,7 @@ from magebench.analysis.blunder.blunder_eval_common import (
 from magebench.analysis.blunder.blunder_eval_common import (
     snapshot_index as get_snapshot_index,
 )
-from magebench.analysis.blunder.extract_decisions import extract_decisions
-from magebench.game.game_export_types import Action, Decision, GameExport, Snapshot
+from magebench.game.game_export_types import Action, Decision, GameExport, Snapshot, json_default
 
 MODULE_DIR = Path(__file__).resolve().parent
 WEBSITE_PUBLIC = REPO_ROOT / "website" / "public"
@@ -66,15 +68,14 @@ STATIC_FILES: dict[str, Path] = {
     "/shared.css": WEBSITE_STYLES / "shared.css",
     "/cardback.jpg": WEBSITE_PUBLIC / "cardback.jpg",
 }
-GAMES_DIR = WEBSITE_PUBLIC / "games"
-
-# In-memory caches (single-user tool, no concurrency concerns)
-_game_data_cache: dict[str, GameExport] = {}
-_decisions_cache: dict[str, list[Decision]] = {}
 
 
 class AuditApiError(RuntimeError):
-    """Expected request/data error that should become a JSON 500."""
+    """Expected request or data error that should become a JSON response."""
+
+    def __init__(self, message: str, *, status: int = 500) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 def _load_config() -> dict:
@@ -109,36 +110,26 @@ def _viewer_url(bind_host: str, port: int, game_id: str | None = None) -> str:
     return url
 
 
+@lru_cache(maxsize=2)
 def _load_game_cached(game_id: str) -> GameExport:
-    """Load game data with caching."""
-    if game_id not in _game_data_cache:
-        try:
-            gz_path = str(game_path_for_id(game_id))
-            _game_data_cache[game_id] = load_game(gz_path)
-        except (
-            AssertionError,
-            FileNotFoundError,
-            OSError,
-            json.JSONDecodeError,
-        ) as exc:
-            raise AuditApiError(str(exc)) from exc
-    return _game_data_cache[game_id]
+    """Share one validated export between the board and play detail requests."""
+    try:
+        game = load_game(game_path_for_id(game_id))
+    except FileNotFoundError as exc:
+        raise AuditApiError(str(exc), status=404) from exc
+    except pyjson5.Json5DecoderException as exc:
+        raise AuditApiError(f"Invalid JSON5 in {game_id}: {exc.message}") from exc
+    except (AssertionError, EOFError, OSError, ValueError, zlib.error) as exc:
+        raise AuditApiError(f"Cannot load {game_id}: {exc}") from exc
+    if game.id != game_id:
+        raise AuditApiError(f"Expected game {game_id}, got {game.id}")
+    return game
 
 
-def _load_decisions_cached(game_id: str) -> list[Decision]:
-    """Load decisions with caching."""
-    if game_id not in _decisions_cache:
-        try:
-            gz_path = str(game_path_for_id(game_id))
-            _decisions_cache[game_id] = extract_decisions(gz_path)
-        except (
-            AssertionError,
-            FileNotFoundError,
-            OSError,
-            json.JSONDecodeError,
-        ) as exc:
-            raise AuditApiError(str(exc)) from exc
-    return _decisions_cache[game_id]
+def _require_decisions(game: GameExport) -> list[Decision]:
+    if game.decisions is None:
+        raise AuditApiError(f"Missing decisions in {game.id}")
+    return game.decisions
 
 
 def _find_decision(decisions: list[Decision], di: int) -> Decision:
@@ -146,7 +137,7 @@ def _find_decision(decisions: list[Decision], di: int) -> Decision:
     for d in decisions:
         if get_decision_index(d) == di:
             return d
-    raise AuditApiError(f"Decision {di} not found in {len(decisions)} decisions")
+    raise AuditApiError(f"Decision {di} not found in {len(decisions)} decisions", status=404)
 
 
 def _recent_actions_before(
@@ -192,7 +183,7 @@ def _build_play_summary(game_id: str, entry: dict) -> dict:
 def _build_play_detail(game_id: str, di: int) -> dict:
     """Build full play detail including snapshot for board rendering."""
     game_data = _load_game_cached(game_id)
-    decisions = _load_decisions_cached(game_id)
+    decisions = _require_decisions(game_data)
     decision = _find_decision(decisions, di)
     snapshots = game_data.snapshots
 
@@ -266,13 +257,13 @@ def _handle_verdict(game_id: str, di: int, body: dict) -> dict:
     notes = body.get("notes") or None
 
     game_data = _load_game_cached(game_id)
-    decisions = _load_decisions_cached(game_id)
+    decisions = _require_decisions(game_data)
     decision = _find_decision(decisions, di)
     snapshots = game_data.snapshots
-    gz_path = str(game_path_for_id(game_id))
 
     try:
-        annotation, ann_version = get_current_annotation(decision, game_data, snapshots, gz_path)
+        path = str(game_path_for_id(game_id))
+        annotation, ann_version = get_current_annotation(decision, game_data, snapshots, path)
     except (AssertionError, FileNotFoundError, OSError, json.JSONDecodeError) as exc:
         raise AuditApiError(str(exc)) from exc
 
@@ -313,8 +304,8 @@ def _find_decisions_at_snapshot(game_id: str, snap_idx: int) -> list[dict]:
     (after the decision resolved). Excludes forced, rolled-back, and
     mana-ability sub-decisions.
     """
-    decisions = _load_decisions_cached(game_id)
     game_data = _load_game_cached(game_id)
+    decisions = _require_decisions(game_data)
     snapshots = game_data.snapshots
 
     results = []
@@ -377,7 +368,7 @@ class AuditHandler(BaseHTTPRequestHandler):
         """Suppress default request logging."""
 
     def _send_json(self, data: object, status: int = 200) -> None:
-        body = json.dumps(data, default=str).encode()
+        body = json.dumps(data, default=json_default, separators=(",", ":"), allow_nan=False).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
@@ -390,13 +381,6 @@ class AuditHandler(BaseHTTPRequestHandler):
     def _parse_game_id(self, game_id: str) -> str | None:
         try:
             return validate_game_id(game_id)
-        except AssertionError as exc:
-            self._send_error(400, str(exc))
-            return None
-
-    def _parse_export_filename(self, filename: str) -> str | None:
-        try:
-            return validate_export_filename(filename)
         except AssertionError as exc:
             self._send_error(400, str(exc))
             return None
@@ -428,13 +412,17 @@ class AuditHandler(BaseHTTPRequestHandler):
             self._send_file(STATIC_FILES[path])
             return
 
-        # Game data files from website/public/games/
-        if path.startswith("/games/"):
-            filename = self._parse_export_filename(path.removeprefix("/games/"))
-            if filename is None:
+        # The standalone viewer builds its own timeline from the full export.
+        if path.startswith("/api/games/"):
+            game_id = self._parse_game_id(path.removeprefix("/api/games/"))
+            if game_id is None:
                 return
-            filepath = GAMES_DIR / filename
-            self._send_file(filepath, "application/json")
+            try:
+                self._send_json(_load_game_cached(game_id))
+            except AuditApiError as e:
+                self._send_error(e.status, str(e))
+            except ValueError as e:
+                self._send_error(500, f"Cannot serialize {game_id}: {e}")
             return
 
         # API: list plays
@@ -468,7 +456,7 @@ class AuditHandler(BaseHTTPRequestHandler):
                 detail = _build_play_detail(game_id, di)
                 self._send_json(detail)
             except AuditApiError as e:
-                self._send_error(500, str(e))
+                self._send_error(e.status, str(e))
             return
 
         # API: decisions at a snapshot index
@@ -492,7 +480,7 @@ class AuditHandler(BaseHTTPRequestHandler):
                 results = _find_decisions_at_snapshot(game_id, snap_idx)
                 self._send_json(results)
             except AuditApiError as e:
-                self._send_error(500, str(e))
+                self._send_error(e.status, str(e))
             return
 
         # Handle stats endpoint
@@ -533,7 +521,7 @@ class AuditHandler(BaseHTTPRequestHandler):
                 result = _handle_verdict(game_id, di, body)
                 self._send_json(result)
             except AuditApiError as e:
-                self._send_error(500, str(e))
+                self._send_error(e.status, str(e))
             return
 
         self._send_error(404, f"Not found: {path}")
