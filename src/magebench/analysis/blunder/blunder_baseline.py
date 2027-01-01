@@ -11,8 +11,8 @@ Usage:
 
 from datetime import UTC, datetime
 
-from magebench.analysis.blunder.blunder_analysis import BLUNDER_SCRIPT_VERSION
 from magebench.analysis.blunder.blunder_eval_common import (
+    baseline_source,
     game_path_for_id,
     load_game,
     load_ground_truth,
@@ -38,20 +38,15 @@ def derive_baseline() -> dict:
 
     for game_id, entries in sorted(games_with_validated.items()):
         data = load_game(game_path_for_id(game_id))
+        assert data.blunder_script_version > 0, f"No recorded blunder analysis for {game_id}"
         for pk, decision in reviewed_plays(game_id, entries, data.decisions):
             match = lookup_annotation_for_decision(decision, data.annotations)
-
+            results[pk] = {"annotation_version": data.blunder_script_version, "detected": match is not None}
             if match is not None:
-                results[pk] = {
-                    "detected": True,
-                    "severity": match.severity,
-                    "description": match.description,
-                }
-            else:
-                results[pk] = {"detected": False}
+                results[pk].update(severity=match.severity, description=match.description)
 
     return {
-        "blunder_script_version": BLUNDER_SCRIPT_VERSION,
+        "source": "game_annotations",
         "generated_at": datetime.now(UTC).isoformat(),
         "results": results,
     }
@@ -59,11 +54,13 @@ def derive_baseline() -> dict:
 
 def main() -> None:
     baseline = derive_baseline()
+    source = baseline_source(baseline)
     save_baseline(baseline)
 
     detected = sum(1 for r in baseline["results"].values() if r["detected"])
     total = len(baseline["results"])
-    print(f"Baseline v{baseline['blunder_script_version']}: {detected}/{total} detected")
+    print(f"Baseline from {source}")
+    print(f"Detected {detected} of {total} reviewed plays")
     print("Written to blunder_baseline.json")
 
 

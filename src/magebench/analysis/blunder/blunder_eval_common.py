@@ -8,6 +8,7 @@ import gzip
 import json
 import re
 import tempfile
+from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -308,6 +309,27 @@ def save_game_ground_truth(game_id: str, entries: list[dict]) -> None:
 
 
 # --- Baseline I/O ---
+
+
+def baseline_source(baseline: dict) -> str:
+    """A promoted judge run has one version. An archive can contain many."""
+    if "blunder_script_version" in baseline:
+        assert "source" not in baseline, "A judge run cannot also be an archive baseline"
+        version = baseline["blunder_script_version"]
+        assert isinstance(version, int) and not isinstance(version, bool) and version > 0, "Invalid judge version"
+        return f"judge run v{version}"
+
+    assert baseline.get("source") == "game_annotations", "Unknown baseline source"
+    versions: Counter[int] = Counter()
+    for key, prediction in baseline["results"].items():
+        version = prediction["annotation_version"]
+        assert isinstance(version, int) and not isinstance(version, bool) and version > 0, (
+            f"Invalid annotation version for {key}"
+        )
+        versions[version] += 1
+    assert versions, "Archive baseline has no predictions"
+    counts = ", ".join(f"{n} at v{v}" for v, n in sorted(versions.items()))
+    return f"archived game annotations ({counts})"
 
 
 def load_baseline() -> dict:

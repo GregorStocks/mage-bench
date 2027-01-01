@@ -34,6 +34,7 @@ from magebench.analysis.blunder.blunder_analysis import (
 from magebench.analysis.blunder.blunder_eval_common import (
     BASELINE_PATH,
     TMP_DIR,
+    baseline_source,
     game_path_for_id,
     load_baseline,
     load_ground_truth,
@@ -231,7 +232,7 @@ def main() -> None:
     if BASELINE_PATH.exists():
         baseline = load_baseline()
         baseline_results = baseline["results"]
-        print(f"Baseline: v{baseline.get('blunder_script_version', '?')} ({len(baseline_results)} results)")
+        print(f"Baseline from {baseline_source(baseline)}")
     else:
         print("No baseline available for comparison")
 
