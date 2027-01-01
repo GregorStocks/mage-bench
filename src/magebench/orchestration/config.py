@@ -20,6 +20,7 @@ from magebench.game.presets import (
 )
 from magebench.leaderboard.matchmaker import get_active_presets, get_round_robin_matchup, pick_round_robin_format
 from magebench.pilot.antigravity import AGY_VERSION, AntigravityRoute
+from magebench.pilot.claude import CLAUDE_VERSION, ClaudeRoute
 from magebench.pilot.codex import CODEX_VERSION, CodexRoute
 
 logger = get_logger(__name__)
@@ -152,12 +153,19 @@ class ExternalPlayer:
             raise ValueError(f"External player {self.name} requires a positive integer decisionTimeoutSeconds")
 
 
+_CLI_ROUTES: dict[str, type[CodexRoute] | type[AntigravityRoute] | type[ClaudeRoute]] = {
+    "codex": CodexRoute,
+    "antigravity": AntigravityRoute,
+    "claude": ClaudeRoute,
+}
+
+
 @dataclass
 class CliPlayer:
     """Trusted, fixed CLI invocation. Never take an executable or flags from a game file."""
 
     name: str
-    route: CodexRoute | AntigravityRoute
+    route: CodexRoute | AntigravityRoute | ClaudeRoute
     objective: str
     tools: list[str]
     deck: str | None = None
@@ -169,6 +177,8 @@ class CliPlayer:
     def harness(self) -> Harness:
         if isinstance(self.route, AntigravityRoute):
             return Harness(name="antigravity", version=AGY_VERSION)
+        if isinstance(self.route, ClaudeRoute):
+            return Harness(name="claude", version=CLAUDE_VERSION)
         return Harness(name="codex", version=CODEX_VERSION)
 
 
@@ -652,8 +662,8 @@ class Config:
                         f"Player type {player_type!r} has been removed. "
                         "Use 'sleepwalker' for an MCP auto-player or 'pilot' for an LLM player."
                     )
-                elif player_type in ("codex", "antigravity"):
-                    runner = CodexRoute if player_type == "codex" else AntigravityRoute
+                elif player_type in _CLI_ROUTES:
+                    runner = _CLI_ROUTES[player_type]
                     label = player_type.capitalize()
                     if self.skip_post_game_prompts is not True or self.tournament_game:
                         raise ValueError(f"{label} games require skipPostGamePrompts and must be local exhibitions")

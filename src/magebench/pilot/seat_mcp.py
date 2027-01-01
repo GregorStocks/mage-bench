@@ -43,13 +43,13 @@ def main() -> None:
     url = urlsplit(endpoint)
     with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as links:
         links.settimeout(10)
-        antigravity = sys.argv[1:] == ["--antigravity"]
-        if antigravity:
+        client = {(): "codex", ("--antigravity",): "antigravity", ("--claude",): "claude"}[tuple(sys.argv[1:])]
+        if client != "codex":
             os.chdir("/link")
-        forward(url.port, url.path, links, antigravity=antigravity)
+        forward(url.port, url.path, links, client=client)
 
 
-def forward(port: int | None, path: str, links: socket.socket, *, antigravity: bool) -> None:
+def forward(port: int | None, path: str, links: socket.socket, *, client: str) -> None:
     # Serialize moves. A blocked pass can outlast the opponent's entire clock.
     for line in sys.stdin:
         request = json.loads(line)
@@ -68,10 +68,14 @@ def forward(port: int | None, path: str, links: socket.socket, *, antigravity: b
             params = request["params"]
             meta = params["_meta"]
             link = json.loads(links.recv(1024 * 1024))
-            if antigravity:
+            if client == "antigravity":
                 seq, tool, arguments, session, call_id = link
                 if meta["antigravity.google/conversation_id"] != session:
                     raise ValueError("Antigravity MCP call does not match the conversation")
+            elif client == "claude":
+                seq, tool, arguments, call_id = link
+                if meta["claudecode/toolUseId"] != call_id:
+                    raise ValueError("Claude MCP call does not match the tool use")
             else:
                 seq, tool, arguments = link
                 call_id = meta["callId"]
@@ -95,11 +99,11 @@ def forward(port: int | None, path: str, links: socket.socket, *, antigravity: b
                 if request["method"] == "tools/call" and "result" in reply:
                     result = reply["result"]
                     state = result["structuredContent"]
-                    if antigravity and (state.get("game_over") is True or state.get("player_dead") is True):
+                    if client != "codex" and (state.get("game_over") is True or state.get("player_dead") is True):
                         # The CLI only returns rendered text in its tool event.
                         with open("finished", "x"):
                             pass
-                    if antigravity or state.get("action_pending") is True:
+                    if client != "codex" or state.get("action_pending") is True:
                         del result["structuredContent"]
                 print(json.dumps(reply), flush=True)
         finally:
