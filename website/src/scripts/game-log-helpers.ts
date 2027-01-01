@@ -51,23 +51,6 @@ export function tryFormatJson(str: string | undefined | null): string {
   }
 }
 
-export function extractSystemMessages(toolCallEvent: { result?: string }): string[] {
-  if (!toolCallEvent.result) return [];
-  try {
-    const r = JSON.parse(toolCallEvent.result) as Record<string, unknown>;
-    const chat = (r.recent_chat || []) as unknown[];
-    const msgs: string[] = [];
-    for (const msg of chat) {
-      if (typeof msg === 'string' && msg.indexOf('[System]') !== -1) {
-        msgs.push(msg.replace('[System] ', ''));
-      }
-    }
-    return msgs;
-  } catch {
-    return [];
-  }
-}
-
 /**
  * Convert a canonical decision into human-readable text describing what
  * the player chose.
