@@ -237,7 +237,7 @@ def consume(
 
     def response(boundary: dict, **fields: object) -> int | None:
         for kind, name in (("reasoning", "reasoning_summary"), ("agent_message", "assistant_text")):
-            parts = [item["text"] for item in messages if item["type"] == kind]
+            parts = [item["text"] for item in messages if item["type"] == kind and item["text"].strip()]
             if parts:
                 fields[name] = "\n".join(parts)
         seq = emit("llm_response", {"items": messages, "boundary": boundary}, **fields)

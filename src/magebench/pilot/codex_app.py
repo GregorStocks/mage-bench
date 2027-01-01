@@ -3,11 +3,11 @@
 import json
 from collections.abc import Iterator
 from pathlib import Path
-from typing import TextIO
+from typing import IO
 
 
-def _send(stdin: TextIO, method: str, params: dict, request_id: int | None) -> None:
-    message = {"method": method, "params": params}
+def _send(stdin: IO[str], method: str, params: dict, request_id: int | None) -> None:
+    message: dict = {"method": method, "params": params}
     if request_id is not None:
         message["id"] = request_id
     print(json.dumps(message), file=stdin, flush=True)
@@ -28,24 +28,26 @@ def _reply(events: Iterator[dict], request_id: int) -> dict:
         if "id" in event:
             if event["id"] != request_id:
                 raise ValueError("Unexpected Codex RPC response")
-            return event["result"]
+            result = event["result"]
+            if not isinstance(result, dict):
+                raise ValueError("Invalid Codex RPC response")
+            return result
         if event["method"] in {"error", "model/rerouted", "turn/completed", "item/started"}:
             raise RuntimeError("Codex failed during startup")
     raise RuntimeError("Codex app server exited during startup")
 
 
-def _summary(item: dict, chunks: dict[int, str]) -> dict:
+def _summary(item: dict, chunks: dict[int, list[str]]) -> dict:
     # A completed part may repeat a streamed part or arrive without any deltas.
     # Keep stream-only parts, but never concatenate two copies of the same part.
-    parts = dict(chunks)
-    for index, text in enumerate(item["summary"]):
-        if text:
-            parts[index] = text
+    parts = {index: "".join(deltas) for index, deltas in chunks.items()}
+    streamed = [parts[i] for i in sorted(parts)]
+    parts.update({index: text for index, text in enumerate(item["summary"]) if text})
     return {
         "type": "reasoning",
         "id": item["id"],
         "text": "\n".join(parts[i] for i in sorted(parts)),
-        "streamed_summary": [chunks[i] for i in sorted(chunks)],
+        "streamed_summary": streamed,
         "completed_summary": item["summary"],
     }
 
@@ -54,7 +56,7 @@ def turn_events(events: Iterator[dict], thread_id: str, turn_id: str) -> Iterato
     """Project public fields to the seat event stream. Never copy a reasoning item's content."""
     yield {"type": "thread.started", "thread_id": thread_id}
     yield {"type": "turn.started"}
-    streams: dict[str, dict[int, str]] = {}
+    streams: dict[str, dict[int, list[str]]] = {}
     total = None
     for event in events:
         method = event["method"]
@@ -66,7 +68,7 @@ def turn_events(events: Iterator[dict], thread_id: str, turn_id: str) -> Iterato
         if method == "item/reasoning/summaryTextDelta":
             parts = streams.setdefault(params["itemId"], {})
             index = params["summaryIndex"]
-            parts[index] = parts.get(index, "") + params["delta"]
+            parts.setdefault(index, []).append(params["delta"])
         elif method in {"item/started", "item/completed"}:
             item = params["item"]
             kind = item["type"]
@@ -110,7 +112,7 @@ def turn_events(events: Iterator[dict], thread_id: str, turn_id: str) -> Iterato
 
 
 def play(
-    stdin: TextIO, lines: Iterator[str], work: Path, prompt: str, model: str, effort: str, provider: str
+    stdin: IO[str], lines: Iterator[str], work: Path, prompt: str, model: str, effort: str, provider: str
 ) -> Iterator[dict]:
     events = _messages(lines)
     _send(stdin, "initialize", {"clientInfo": {"name": "magebench", "title": "Mage Bench", "version": "1.0.0"}}, 1)
