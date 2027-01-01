@@ -1,0 +1,21 @@
+{
+  "title": "Fix Commander decks with no designated commander",
+  "description": "Parsing the 97 files in data/decks/commander on #1650 with deck_choice._parse_card_name finds 22 with no SB: entry. \
+Twelve contain 100 main-deck cards, and ten are also short. \
+One other deck totals 102 with both sideboard cards included. \
+Peace Offering, Most Wanted and Planeswalker Party have no SB: line and no command-zone card recorded for their seats throughout game_20260225_174042_g2 and game_20260302_195212_g1. \
+The original observer log for the latter confirms library size 93 after drawing seven, versus 92 for each seat with a commander. \
+Check the intended lists, designate the correct commanders, repair counts and make validation catch missing assignments before a game. \
+Verify a free CPU game in the actual service. \
+Preserve the historical observations and avoid inferring a commander from deck names when displaying a replay.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "game-service",
+    "decks",
+    "data-integrity",
+  ],
+  "created_at": "2026-12-31T17:23:46-08:00",
+  "updated_at": "2026-12-31T17:23:46-08:00",
+}

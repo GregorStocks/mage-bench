@@ -14,6 +14,7 @@ import {
   tryFormatJson,
 } from "./game-log-helpers.ts";
 import { agentTraceHtml, mergeLlmEvents } from "./agent-trace.js";
+import { formatKeyForDeckType } from "../utils/competitors.ts";
 
 export function initGoldenViewerPage(options) {
   var visualizer = options && options.root ? options.root : document.getElementById("visualizer");
@@ -62,7 +63,7 @@ export function initGoldenViewerPage(options) {
   var phaseTransitions = [];
   var playerTurnNumbers = [];
   var showLlm = true;
-  var isCommander = false;
+  var isCommander = formatKeyForDeckType(game.deck_type) === "commander";
   var filterPlayer = "";
   var filterEventType = "";
   var useSeq = game.version != null;
@@ -82,10 +83,6 @@ export function initGoldenViewerPage(options) {
     if (player.model || player.total_cost_usd != null) {
       playerMeta[player.name] = { model: player.model, total_cost_usd: 0 };
     }
-  });
-
-  isCommander = (game.players || []).some(function (player) {
-    return !!player.commander;
   });
 
   var hasLlm = game.llm_events && game.llm_events.length > 0;

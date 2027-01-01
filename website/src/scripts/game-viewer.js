@@ -8,6 +8,7 @@
  * In Node/Vitest it is importable as a module.
  */
 import { agentTraceHtml, cpuLabel, failedCombatText, harnessLabel, indexDecisions, mergeLlmEvents, runningCostsBySnapshot } from "./agent-trace.js";
+import { formatKeyForDeckType } from "../utils/competitors.ts";
 
 (function (root) {
   "use strict";
@@ -363,7 +364,7 @@ import { agentTraceHtml, cpuLabel, failedCombatText, harnessLabel, indexDecision
     var turnStartIndices = [];
     var phaseTransitions = [];
     var playerTurnNumbers = [];
-    var isCommander = false;
+    var isCommander = formatKeyForDeckType(game.deck_type) === "commander";
     var filterLlm = true;
     var filterGame = true;
     var filterChat = true;
@@ -1056,9 +1057,6 @@ import { agentTraceHtml, cpuLabel, failedCombatText, harnessLabel, indexDecision
         };
       }
     });
-
-    // Detect commander format
-    isCommander = (game.players || []).some(function (p) { return !!p.commander; });
 
     // Show filter checkboxes based on content
     var hasLlm = game.llm_events && game.llm_events.length > 0;
