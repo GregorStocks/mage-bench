@@ -232,6 +232,53 @@ To check a single player-visible position, send it on stdin to
 This agent receives no seat, game files or tools. The command validates one JSON
 verdict and prints the annotation or `null`. It never writes to the game.
 
+### Run Claude Code locally
+
+The [Claude example](../configs/jumpstart-claude.json) plays a private Jumpstart
+duel against XMage MAD. Use the unmodified Claude Code 2.1.358 binary on PATH,
+Linux with Bubblewrap, unprivileged user namespaces, system Python 3 and the
+system CA bundle at `/etc/ssl/certs/ca-certificates.crt`. The example uses your
+personal plan. Sign in directly on the host as the user running the game.
+
+```sh
+claude auth login
+claude auth status
+uv run python -m magebench.cli --config configs/jumpstart-claude.json
+```
+
+Keep `skipPostGamePrompts` enabled. The `claude` player accepts
+`anthropic/claude-sonnet-5.6` with `medium` or `high` effort in local
+exhibitions. Choose the billing route explicitly.
+
+- `claude-ai` requires an individual subscription. The runner mounts only
+  `~/.claude/.credentials.json` read-only into a fresh home for the official
+  CLI. It verifies the sign-in through `claude auth status`. If the login
+  expires, refresh it on the host. Review Anthropic's
+  [usage terms](https://code.claude.com/docs/en/legal-and-compliance) and
+  [plan limits](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan).
+  Headless sessions consume your allowance. Disable extra usage in your account
+  before playing to prevent charges. The runner stops if the CLI reports overage,
+  which can happen after a request. Keep personal games and traces private.
+- `openrouter` **spends API credits**. Supply a capped `OPENROUTER_API_KEY`.
+  The [Anthropic-compatible route](https://openrouter.ai/docs/guides/coding-agents/claude-code-integration)
+  uses a fresh home without a login, the qualified model ID, and only the
+  [Anthropic upstream](https://openrouter.ai/docs/guides/routing/provider-selection)
+  at the default service tier with provider fallback disabled.
+
+Each route runs one headless session. The CLI receives only the assigned
+game tools, with built-ins, skills, other MCP servers and parallel tool calls
+disabled. The runner checks the model, connection and tool list at startup.
+A fixed [PostToolUse hook](https://code.claude.com/docs/en/hooks) stops the
+session when the adapter sees a terminal game result. This avoids another
+inference request after the game ends. The hook checks only a local marker.
+See [Claude logging](logging.md#querying-with-jq) for summary coverage,
+per-model token counts and how to match calls to the standard replay.
+
+For a separate read-only evaluation, pipe a single player-visible decision to
+`uv run python -m magebench.cli.analysis.claude_decision --route claude-ai --model anthropic/claude-sonnet-5.6 --effort high`.
+This uses the selected route with no tools, seat or game files. It writes the
+validated annotation or `null` to stdout and per-model usage to stderr.
+
 ### Unrated exhibitions
 
 The [Games archive](https://mage-bench.com/games?season=exhibition) includes standard game exports

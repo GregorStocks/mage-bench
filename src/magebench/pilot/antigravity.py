@@ -9,7 +9,6 @@ import subprocess
 import tempfile
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO
 
@@ -168,27 +167,15 @@ def converse(stdin: IO[str], lines: Iterator[str], route: AntigravityRoute, prom
     messages: list[str] = []
     thoughts: list[str] = []
 
-    def emit(kind: str, native: dict, **public: object) -> int:
-        assert game is not None
-        return game.capture(
-            json.dumps(
-                {
-                    "type": kind,
-                    "session_id": session,
-                    "turn_id": "1",
-                    "ts": datetime.now(UTC).isoformat(),
-                    "native": native,
-                    "public": public,
-                }
-            )
-        )
-
     def response(boundary: dict, **fields: object) -> int:
         for parts, name in ((messages, "assistant_text"), (thoughts, "reasoning_summary")):
             text = "".join(parts)
             if text.strip():
                 fields[name] = text
-        seq = emit("llm_response", {"boundary": boundary, "messages": messages, "summaries": thoughts}, **fields)
+        assert game is not None and session is not None
+        seq = game.emit(
+            session, "llm_response", {"boundary": boundary, "messages": messages, "summaries": thoughts}, **fields
+        )
         messages.clear()
         thoughts.clear()
         return seq
@@ -226,7 +213,7 @@ def converse(stdin: IO[str], lines: Iterator[str], route: AntigravityRoute, prom
             else:
                 if pending != (call_id, tool) or u["status"] != "completed":
                     raise ValueError("Unmatched or failed Antigravity call")
-                emit("tool", {"toolCallId": call_id, "rawInput": tool, "rawOutput": u["rawOutput"]})
+                game.emit(session, "tool", {"toolCallId": call_id, "rawInput": tool, "rawOutput": u["rawOutput"]})
                 pending = None
         elif kind not in ("available_commands_update", "usage_update", "session_info_update"):
             raise ValueError("Unexpected Antigravity session event")

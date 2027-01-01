@@ -4,6 +4,7 @@ import json
 import socket
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 HOME = "/home/seat"
@@ -55,6 +56,20 @@ class Game:
     capture: Callable[[str], int]
     links: socket.socket
     directory: Path
+
+    def emit(self, session: str, kind: str, native: dict, **public: object) -> int:
+        return self.capture(
+            json.dumps(
+                {
+                    "type": kind,
+                    "session_id": session,
+                    "turn_id": "1",
+                    "ts": datetime.now(UTC).isoformat(),
+                    "native": native,
+                    "public": public,
+                }
+            )
+        )
 
     def link(self, link: list) -> None:
         self.links.sendto(json.dumps(link).encode(), str(self.directory / "game.sock"))

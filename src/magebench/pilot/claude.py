@@ -6,10 +6,10 @@ import os
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path
 
 from magebench.common.llm_cost import llm_base_url, pinned_openrouter_route
@@ -141,8 +141,14 @@ def command(route: ClaudeRoute, game: Game | None) -> tuple[list[str], dict[str,
             "args": ["-I", "/adapter.py", "--claude"],
             "env": {SEAT_ENDPOINT: "${" + SEAT_ENDPOINT + "}"},
         }
+        # The adapter sets the marker before replying. Stop the CLI on that
+        # result, without another model request or a move on a closed seat.
+        stop = """if test -f /link/finished; then echo '{"continue":false,"stopReason":"Game over"}'; fi"""
+        hook = {"matcher": "mcp__game__.*", "hooks": [{"type": "command", "command": stop}]}
         args.extend(
             [
+                "--settings",
+                json.dumps({"hooks": {"PostToolUse": [hook]}}),
                 "--mcp-config",
                 json.dumps({"mcpServers": {"game": server}}),
                 "--allowedTools",
@@ -156,7 +162,7 @@ def command(route: ClaudeRoute, game: Game | None) -> tuple[list[str], dict[str,
 
 def _failure(event: dict) -> None:
     # Never echo provider diagnostics or account details.
-    error = json.dumps(event).lower()
+    error = json.dumps([event.get(key) for key in ("error", "api_error_status", "result", "errors")]).lower()
     if any(s in error for s in ("quota", "rate_limit", "rate limit", "429", "usage limit")):
         raise RuntimeError("Claude Code quota or rate limit reached")
     if any(s in error for s in ("authentication", "login", "sign in", "401", "api key")):
@@ -181,29 +187,18 @@ def consume(lines: Iterable[str], route: ClaudeRoute, game: Game | None) -> str:
     messages: list[str] = []
     summaries: list[str] = []
     pending = None
+    terminal = None
     seen: set[str] = set()
     message_id = None
 
-    def emit(kind: str, native: dict, **public: object) -> int:
-        assert game is not None
-        return game.capture(
-            json.dumps(
-                {
-                    "type": kind,
-                    "session_id": session,
-                    "turn_id": "1",
-                    "ts": datetime.now(UTC).isoformat(),
-                    "native": native,
-                    "public": public,
-                }
-            )
-        )
-
-    def response(boundary: dict, **fields: object) -> int:
+    def response(boundary: dict) -> int:
+        fields = {}
         for parts, name in ((messages, "assistant_text"), (summaries, "reasoning_summary")):
             if any(part.strip() for part in parts):
                 fields[name] = "\n".join(parts)
-        seq = emit(
+        assert game is not None and session is not None
+        seq = game.emit(
+            session,
             "llm_response",
             {"message_id": message_id, "messages": messages, "summaries": summaries, **boundary},
             **fields,
@@ -283,30 +278,34 @@ def consume(lines: Iterable[str], route: ClaudeRoute, game: Game | None) -> str:
                     or result.get("is_error")
                 ):
                     raise ValueError("Unmatched or failed Claude Code tool result")
-                emit("tool", {"tool_use_id": pending, "content": result["content"]})
+                assert game is not None
+                completion = {"tool_use_id": pending, "content": result["content"]}
+                if game.finished:
+                    terminal = completion
+                else:
+                    game.emit(session, "tool", completion)
                 pending = None
         elif kind == "result":
             if (
                 event["subtype"] != "success"
-                or event["stop_reason"] != "end_turn"
                 or event["permission_denials"]
                 or pending is not None
-                or (game is not None and not game.finished)
+                or (game is not None and (terminal is None or event["terminal_reason"] != "hook_stopped"))
+                or (game is None and event["stop_reason"] != "end_turn")
             ):
                 raise RuntimeError("Claude Code stopped before completing the assignment")
             models = event["modelUsage"]
-            if route.model_id not in models or not event["result"].strip():
+            if route.model_id not in models or (game is None and not event["result"].strip()):
                 raise ValueError("Missing Claude Code usage or final message")
-            if game is not None:
-                keys = (
-                    "inputTokens",
-                    "outputTokens",
-                    "cacheReadInputTokens",
-                    "cacheCreationInputTokens",
-                    "thinkingTokens",
-                )
-                counts = {model: {key: usage[key] for key in keys} for model, usage in models.items()}
-                response({"route": route.name, "modelUsage": counts}, usage=_usage(counts))
+            keys = ("inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens", "thinkingTokens")
+            counts = {model: {key: usage[key] for key in keys} for model, usage in models.items()}
+            usage_record = {"route": route.name, "modelUsage": counts}
+            if game is None:
+                # Keep the structured verdict on stdout machine-readable.
+                print(json.dumps(usage_record), file=sys.stderr)
+            else:
+                assert terminal is not None
+                game.emit(session, "tool", {**terminal, **usage_record}, usage=_usage(counts))
             return str(event["result"])
         elif kind != "system":
             raise ValueError("Unexpected Claude Code event")
