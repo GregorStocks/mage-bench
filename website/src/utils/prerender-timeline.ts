@@ -2,7 +2,7 @@
 // boundaries so the viewer can navigate without loading raw event data.
 
 import type { GameExportV9, Decision, Annotation } from '../types/game-export';
-import { chosenDisplayText, escapeHtml, formatToolArgs, tryFormatJson } from '../scripts/game-log-helpers';
+import { chosenDisplayText, escapeHtml, formatToolCall, tryFormatJson } from '../scripts/game-log-helpers';
 import { agentTraceHtml } from '../scripts/agent-trace.js';
 import { MAX_CHAT_UNITS } from './replay-chat';
 import { buildTimeline, indexDecisions } from './replay-timeline';
@@ -44,8 +44,7 @@ function renderToolResultHtml(
   if (typeof tc.tool !== 'string') throw new Error('Missing tool name for call ' + tc._origIdx);
 
   const chat = tc.tool === 'send_chat_message';
-  const args = chat && tc.args ? JSON.stringify(tc.args) : formatToolArgs(tc.args);
-  const call = escapeHtml(tc.tool) + '(' + escapeHtml(args) + ')';
+  const call = escapeHtml(formatToolCall(tc.tool, tc.args));
   const result = tc.result ? '<pre>' + escapeHtml(tryFormatJson(tc.result)) + '</pre>' : '';
   if (byCall && (chat || (decision && tc.tool === 'choose_action'))) {
     const message = tc.args?.message;

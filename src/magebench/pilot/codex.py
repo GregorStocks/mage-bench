@@ -3,12 +3,11 @@
 import argparse
 import json
 import os
-import select
 import socket
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,6 +17,7 @@ from magebench.game.agent_trace import external_trace
 from magebench.game.competitors import Inference
 from magebench.pilot import codex_app
 from magebench.pilot.bridge_transport import SEAT_ENDPOINT
+from magebench.pilot.seat_mcp import SeatRevokedError, seat_events
 
 CODEX_VERSION = "0.180.0"
 _CLI = str(Path(__file__).resolve().parents[3] / "agents/codex/node_modules/.bin/codex")
@@ -190,7 +190,7 @@ def command(route: CodexRoute, work: Path, tools: list[str] | None) -> tuple[lis
         if not tools or not {"pass_priority", "choose_action"}.issubset(tools):
             raise ValueError("Codex needs the game decision tools")
         env[SEAT_ENDPOINT] = os.environ[SEAT_ENDPOINT]
-        adapter = Path(__file__).with_name("codex_mcp.py")
+        adapter = Path(__file__).with_name("seat_mcp.py")
         args.extend(
             [
                 "-c",
@@ -316,31 +316,6 @@ def consume(
     return final
 
 
-class SeatRevokedError(Exception):
-    """The service closed the seat while Codex was thinking."""
-
-
-def _seat_events(stdout: int, links: socket.socket) -> Iterator[str]:
-    # Read unbuffered chunks so a partial JSON line cannot hide revocation.
-    buffer = bytearray()
-    while True:
-        ready, _, _ = select.select([stdout, links.fileno()], [], [])
-        if links.fileno() in ready:
-            status = int(links.recv(64))
-            if status == 410:
-                raise SeatRevokedError
-            raise RuntimeError(f"Game service returned HTTP {status}")
-        chunk = os.read(stdout, 65536)
-        if not chunk:
-            if buffer:
-                raise ValueError("Truncated Codex event")
-            return
-        buffer.extend(chunk)
-        *lines, buffer = buffer.split(b"\n")
-        for line in lines:
-            yield line.decode()
-
-
 def execute(
     route: CodexRoute,
     prompt: str,
@@ -386,7 +361,7 @@ def execute(
                 if tools is not None:
                     events = codex_app.play(
                         process.stdin,
-                        _seat_events(process.stdout.fileno(), links),
+                        seat_events(process.stdout.fileno(), links),
                         work,
                         prompt,
                         route.model_id,

@@ -22,7 +22,7 @@ from magebench.game.presets import (
     resolve_harness,
 )
 from magebench.orchestration.config import (
-    CodexPlayer,
+    CliPlayer,
     Config,
     CpuPlayer,
     ExternalPlayer,
@@ -68,7 +68,7 @@ def write_error_log(game_dir: Path) -> None:
         error_log.write_text("No errors detected.\n")
 
 
-def _seat_harness(player: PilotPlayer | ExternalPlayer | CodexPlayer | CpuPlayer, project_root: Path) -> Harness:
+def _seat_harness(player: PilotPlayer | ExternalPlayer | CliPlayer | CpuPlayer, project_root: Path) -> Harness:
     if isinstance(player, CpuPlayer):
         return cpu_harness(player.ai, project_root)
     if isinstance(player, PilotPlayer):
@@ -97,11 +97,11 @@ def write_game_meta(game_dir: Path, config: Config, project_root: Path) -> None:
             entry["deck_name"] = player.deck_name
         if player.deck_strategy:
             entry["deck_strategy"] = player.deck_strategy
-        if isinstance(player, (PilotPlayer, ExternalPlayer, CodexPlayer, CpuPlayer)):
+        if isinstance(player, (PilotPlayer, ExternalPlayer, CliPlayer, CpuPlayer)):
             entry["harness"] = _seat_harness(player, project_root)
         if isinstance(player, CpuPlayer):
             entry["ai"] = player.ai
-        if isinstance(player, CodexPlayer):
+        if isinstance(player, CliPlayer):
             entry["tools"] = player.tools
             entry["model"] = player.route.model
             entry["inference"] = player.route.inference
@@ -202,8 +202,14 @@ def print_run_cost_summary(
     logger.info("=" * 60)
     logger.info("COST SUMMARY")
     logger.info("=" * 60)
-    if any(isinstance(p, CodexPlayer) for session in sessions for p in session.config.external_players):
-        logger.info("  Codex reports token usage without a dollar cost. Totals exclude Codex.")
+    unpriced = {
+        p.harness.name.capitalize()
+        for session in sessions
+        for p in session.config.external_players
+        if isinstance(p, CliPlayer)
+    }
+    if unpriced:
+        logger.info("  Totals exclude %s (token usage without a dollar cost).", ", ".join(sorted(unpriced)))
         if not any(pilot_costs.values()) and not any(blunder_costs.values()):
             logger.info("  No other charges reported")
             logger.info("=" * 60)

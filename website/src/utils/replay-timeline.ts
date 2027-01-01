@@ -1,4 +1,5 @@
 import type { Annotation, Decision, GameExportV9, LlmEvent } from '../types/game-export';
+import { formatToolCall } from '../scripts/game-log-helpers';
 import { replayChat, type ChatLine } from './replay-chat';
 import { replayTurns } from './game-turns';
 
@@ -118,7 +119,8 @@ function positionEvents(events: LlmEvent[], clock: ReturnType<typeof replayClock
     if (event.type !== 'tool_call' || event.response_seq == null) continue;
     const key = event.player + ':' + event.response_seq;
     const calls = issued.get(key) ?? [];
-    calls.push('#' + event.mcp_seq + ' ' + event.tool);
+    if (typeof event.tool !== 'string') throw new Error('Missing tool name for MCP call ' + event.mcp_seq);
+    calls.push('#' + event.mcp_seq + ' ' + formatToolCall(event.tool, event.args));
     issued.set(key, calls);
   }
 

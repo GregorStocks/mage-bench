@@ -27,11 +27,11 @@ const activityLabels = {
 export function agentTraceHtml(event, escapeHtml) {
   const activity = event.type === "agent_activity" ? activityLabels[event.activity] : null;
   const context = event.type === "context_trim" ? "Context trimmed" : event.type === "context_reset" ? "Context reset" : null;
-  // A response can link a move to the CLI without carrying any public text.
-  // The timeline renders the actual call separately, on the board where it resolved.
+  // A call can be the only public part of a response. Keep its arguments
+  // with the decision even when the result arrives on a later board.
   const hasText = event.thinking || event.reasoning || event.reasoning_summary;
   const hasUsage = event.agent_session != null && event.usage;
-  if (!activity && !context && !hasText && !hasUsage) return "";
+  if (!activity && !context && !hasText && !hasUsage && !event._issuedTools?.length) return "";
 
   const parts = [];
   if (activity || context) parts.push(activity || context);

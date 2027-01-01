@@ -206,7 +206,27 @@ describe("agent replay", () => {
     }
   });
 
-  it("keeps the move without empty CLI responses or duplicate tool completions", () => {
+  it("shows each retry with its full recorded arguments, escaped in both views", () => {
+    const game = gameFixture();
+    const mana = "p26,p5,p6,p8:1,p7,p34,".repeat(3) + "<img src=x>";
+    game.llm_events = [
+      response,
+      { ...call, args: { auto_tap: false, choice: "p4", mana_plan: mana }, result: '{"success":false}' },
+      { ...response, seq: 4 },
+      { ...call, args: { choice: "p9" }, mcp_seq: 3, seq: 5, response_seq: 4 },
+    ];
+    game.decisions = [];
+    const root = document.createElement("div");
+    root.innerHTML = prerenderTimeline(game).entries.join("");
+    const first = "choose_action(auto_tap=false, choice=p4, mana_plan=" + mana + ")";
+    expect([...root.querySelectorAll(".agent-tools")].map(el => el.textContent)).toEqual([
+      "MCP #2 " + first, "MCP #3 choose_action(choice=p9)",
+    ]);
+    expect(root.querySelector(".llm-tool-detail summary").textContent).toContain(first);
+    expect(root.querySelector("img")).toBeNull();
+  });
+
+  it("keeps the arguments of a textless move without duplicate tool completions", () => {
     const game = gameFixture();
     game.llm_events = [
       { ...response, reasoning_status: "unavailable", reasoning_summary: undefined, reasoning: undefined,
@@ -222,7 +242,9 @@ describe("agent replay", () => {
     root.innerHTML = timeline.entries.join("");
     expect(root.querySelectorAll(".llm-tool-detail")).toHaveLength(1);
     expect(root.querySelector(".llm-tool-detail").textContent).toContain("choose_action");
-    expect([...root.querySelectorAll(".agent-event")].map(el => el.textContent)).toEqual(["Agent tool · 20 ms"]);
+    expect([...root.querySelectorAll(".agent-event")].map(el => el.textContent)).toEqual([
+      "MCP #2 choose_action(choice=no)", "Agent tool · 20 ms",
+    ]);
     expect(root.textContent).not.toMatch(/unavailable|Session 1|Agent turn 1|agent_activity/);
   });
 
@@ -251,7 +273,7 @@ describe("agent replay", () => {
       expect(trace()).toContain("Reasoning summaryPlay <first> & keep.");
       expect(trace()).toContain("Assistant<img src=x>Ready");
       expect(trace()).toContain("850 ms · 12 tokens in · 3 tokens out");
-      expect(trace()).toContain("MCP #2 choose_action");
+      expect(trace()).toContain("MCP #2 choose_action(choice=no)");
       expect(trace()).not.toContain("Bob only");
       expect(root.querySelector(".agent-event img, .agent-event first")).toBeNull();
       viewer.goTo(1);

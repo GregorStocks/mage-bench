@@ -35,21 +35,15 @@ export function plainDecisionText(text: string): string {
   return decodeHtmlEntitiesOnce(plain);
 }
 
-export function formatToolArgs(args: Record<string, unknown> | undefined | null): string {
-  if (!args || typeof args !== 'object') return '';
-  const keys = Object.keys(args);
-  if (keys.length === 0) return '';
-  const parts: string[] = [];
-  for (const k of keys) {
-    let v: unknown = args[k];
-    if (typeof v === 'string' && v.length > 40) v = v.substring(0, 40) + '...';
-    else if (typeof v === 'object') {
-      const s = JSON.stringify(v);
-      v = s.length > 40 ? s.substring(0, 40) + '...' : s;
-    }
-    parts.push(k + '=' + v);
-  }
-  return parts.join(', ');
+// Use the recorded request in both the decision trace and the raw timeline.
+// A later successful retry can have different arguments from the first attempt.
+export function formatToolCall(tool: string, args: Record<string, unknown> | undefined | null): string {
+  if (!args) return tool + '()';
+  const params = tool === 'send_chat_message' ? JSON.stringify(args)
+    : Object.entries(args).map(([name, value]) =>
+        name + '=' + (typeof value === 'object' ? JSON.stringify(value) : String(value))
+      ).join(', ');
+  return tool + '(' + params + ')';
 }
 
 export function tryFormatJson(str: string | undefined | null): string {

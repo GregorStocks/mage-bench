@@ -16,6 +16,7 @@ Keep each scenario minimal (fast mana, 0-mana bodies, `pass_priority(until=...)`
 - Never weaken scripts to dodge nondeterminism — use `investigate-golden-flake`.
 - Give timestamped duel exports a stable scenario ID before `assert_golden_export`. Keep private logs, workspace contents and opaque reasoning out of fixtures.
 - Compare `seat-*-mcp.jsonl` `text` with the next model request and `result` with the exported tool call. The pilot can append a chat reminder to the text. The shared `tests/fixtures/player_decisions.json` tests suppress reminders for byte-for-byte checks.
+- Create verification worktrees with the normal checkout umask (022). A private 077 checkout makes the Pi image’s root-owned player.mjs unreadable to its non-root user. Keep private game logs in separate restricted directories.
 - For Codex, check the Responses request itself. The CLI prefers structured content over MCP text. A rendered decision arrives as two input text blocks, with the CLI timing header first and the exact decision second.
 - Check external-agent traces in the built `/golden/<name>` replay. Its inline data omits `llm_events` after prerendering.
 - When `tests/golden/` changes in a PR, follow [references/pr-review.md](references/pr-review.md) and put the verdict in the PR description.
