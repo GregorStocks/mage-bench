@@ -1,0 +1,18 @@
+{
+  "title": "Stop failed judge calls from counting as negative predictions",
+  "description": "blunder_eval.py records detected=false for OpenAIError and ignores parsed_ok=False from evaluate_one_decision. \
+An API or parse failure then looks like a successful judgement and can be promoted into the saved baseline. blunder_baseline.py similarly records an absent decision as a negative. \
+Fail with the affected play key before writing a promotable result. \
+Keep a real parsed empty answer as detected=false. \
+Test transport failure, exhausted parse retries, missing decisions and a valid empty answer with mocks. \
+No live API calls are needed.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "blunder",
+    "evaluation",
+  ],
+  "created_at": "2026-12-31T15:06:43-08:00",
+  "updated_at": "2026-12-31T15:06:43-08:00",
+}

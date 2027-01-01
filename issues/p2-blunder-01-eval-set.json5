@@ -1,7 +1,9 @@
 {
   "title": "Expand human blunder labels and freeze a held-out evaluation set",
   "description": "The ground_truth directory currently has 8,587 candidates but just 45 human verdicts across 13 games. \
-The saved v33 baseline detected 9 of 20 confirmed blunders and flagged 3 of 17 sound plays, with 8 ambiguous verdicts. \
+After correcting migrated decision indices, the saved v33 baseline covers 33 of 37 decisive plays. \
+It detected 8 of 17 confirmed blunders and flagged 3 of 16 sound plays in that overlap. \
+Four decisive plays lack baseline predictions and 8 verdicts are ambiguous. \
 The script is now v34. \
 The mostly preselected examples do not establish population accuracy. \
 Use the existing audit tools to draw a reproducible sample of a few hundred decisions, including random previously unflagged plays and targeted cases such as mana, combat, missed lethal and sequencing. \

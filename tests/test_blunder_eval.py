@@ -7,10 +7,12 @@ from pathlib import Path
 import pytest
 
 import magebench.analysis.blunder.blunder_eval_common as blunder_eval_common
+from magebench.analysis.blunder.blunder_eval import compare_results, print_report
 from magebench.analysis.blunder.blunder_eval_common import (
     compute_aftermath_index,
     decision_index,
     game_path_for_id,
+    load_game,
     load_game_ground_truth,
     lookup_annotation_for_decision,
     make_seed_entry,
@@ -19,7 +21,7 @@ from magebench.analysis.blunder.blunder_eval_common import (
     reverse_map_annotations,
     save_game_ground_truth,
 )
-from magebench.game.game_export_types import Annotation, Snapshot
+from magebench.game.game_export_types import Annotation, Snapshot, ToolCallEvent
 
 VALID_GAME_ID = "game_20260214_005111_g1"
 
@@ -518,75 +520,105 @@ class TestBaselineDerivation:
         assert match is None
 
 
-# --- Eval comparison ---
+# These choose_action timestamps come from the original audit exports at
+# b685af994e and e3c26113b5. The v2 migration renumbered decisions.
+@pytest.mark.parametrize(
+    ("game_number", "expected"),
+    [
+        (6, {14: "09:29:23.574", 56: "09:38:40.434", 71: "09:41:51.554"}),
+        (7, {43: "09:37:41.074"}),
+        (8, {58: "09:38:56.775", 64: "09:40:06.512", 67: "09:41:31.609", 136: "09:58:58.478", 158: "10:05:28.213"}),
+    ],
+)
+def test_reviewed_actions_after_export_migration(game_number: int, expected: dict[int, str]) -> None:
+    game_id = f"game_20260219_091818_g{game_number}"
+    game = load_game(game_path_for_id(game_id))
+    assert game.decisions is not None
+    reviewed = {e["decision_index"] for e in load_game_ground_truth(game_id) if e.get("verdict")}
+    for index, time in expected.items():
+        assert index in reviewed
+        decision = game.decisions[index]
+        actions = [
+            event.ts
+            for i in decision.llm_event_indices
+            if isinstance(event := game.llm_events[i], ToolCallEvent) and event.tool == "choose_action"
+        ]
+        assert actions == [f"2026-02-19T{time}-08:00"]
 
 
 class TestEvalComparison:
-    """Test the comparison logic between eval results, baseline, and ground truth."""
+    @pytest.mark.parametrize(
+        ("verdict", "baseline", "detected", "fp", "fn", "delta_fp", "delta_fn"),
+        [
+            ("blunder", True, True, 0, 0, 0, 0),
+            ("not_blunder", False, False, 0, 0, 0, 0),
+            ("not_blunder", False, True, 1, 0, 1, 0),
+            ("blunder", False, True, 0, 0, 0, -1),
+            ("blunder", True, False, 0, 1, 0, 1),
+        ],
+    )
+    def test_shared_play(
+        self, *, verdict: str, baseline: bool, detected: bool, fp: int, fn: int, delta_fp: int, delta_fn: int
+    ) -> None:
+        comparison = compare_results(
+            {"g:0": {"detected": detected}},
+            {"g:0": {"detected": baseline}},
+            {"g": [{"decision_index": 0, "verdict": verdict}]},
+        )
+        assert comparison["total_validated"] == comparison["total_compared"] == 1
+        assert comparison["false_positives"] == fp
+        assert comparison["false_negatives"] == fn
+        assert comparison["delta_fp"] == delta_fp
+        assert comparison["delta_fn"] == delta_fn
+        assert bool(comparison["details"]) == (baseline != detected)
 
-    def _compare(
-        self,
-        eval_results: dict[str, dict],
-        baseline_results: dict[str, dict],
-        ground_truth_entries: list[tuple[str, str]],
-    ) -> dict:
-        """Simplified comparison matching the eval script's logic.
-
-        ground_truth_entries: list of (play_key, verdict) tuples.
-        """
-        fp = 0
-        fn = 0
-        baseline_fp = 0
-        baseline_fn = 0
-        for pk, verdict in ground_truth_entries:
-            eval_detected = eval_results.get(pk, {}).get("detected", False)
-            base_detected = baseline_results.get(pk, {}).get("detected", False)
-
-            if verdict == "blunder" and not eval_detected:
-                fn += 1
-            if verdict == "not_blunder" and eval_detected:
-                fp += 1
-            if verdict == "blunder" and not base_detected:
-                baseline_fn += 1
-            if verdict == "not_blunder" and base_detected:
-                baseline_fp += 1
-
-        return {
-            "false_positives": fp,
-            "false_negatives": fn,
-            "delta_fp": fp - baseline_fp,
-            "delta_fn": fn - baseline_fn,
+    def test_only_compare_shared_plays(self, capsys: pytest.CaptureFixture[str]) -> None:
+        # A model scored #67 after the migration, when it already denoted
+        # the play originally audited at #49. It never scored #136.
+        truth = {
+            "g": [
+                {"decision_index": 67, "verdict": "not_blunder"},
+                {"decision_index": 136, "verdict": "blunder"},
+                {"decision_index": 158, "verdict": "not_blunder"},
+                {"decision_index": 159, "verdict": "questionable"},
+                {"decision_index": 160},
+            ]
         }
+        comparison = compare_results(
+            {"g:67": {"detected": False}, "g:136": {"detected": False}, "g:158": {"detected": True}},
+            {"g:67": {"detected": True}, "g:49": {"detected": False}},
+            truth,
+        )
+        assert comparison["total_validated"] == 3
+        assert comparison["false_positives"] == comparison["false_negatives"] == 1
+        assert comparison["total_compared"] == 1
+        assert comparison["baseline_false_negatives"] == 0
+        assert comparison["delta_fp"] == -1
+        assert comparison["delta_fn"] == 0
+        assert [entry["play_key"] for entry in comparison["details"]] == ["g:67"]
+        print_report(comparison)
+        report = capsys.readouterr().out
+        assert "Baseline coverage: 1 of 3" in report
+        assert "FP: -1 (1 -> 0)" in report
+        assert "FN: +0 (0 -> 0)" in report
 
-    def test_no_changes(self) -> None:
-        results = {"g:0": {"detected": True}, "g:1": {"detected": False}}
-        gt = [("g:0", "blunder"), ("g:1", "not_blunder")]
-        c = self._compare(results, results, gt)
-        assert c["false_positives"] == 0
-        assert c["false_negatives"] == 0
-        assert c["delta_fp"] == 0
-        assert c["delta_fn"] == 0
+    def test_no_overlap_has_no_delta(self, capsys: pytest.CaptureFixture[str]) -> None:
+        comparison = compare_results(
+            {"g:1": {"detected": True}}, {}, {"g": [{"decision_index": 1, "verdict": "blunder"}]}
+        )
+        assert comparison["total_compared"] == 0
+        assert not comparison["details"]
+        print_report(comparison)
+        report = capsys.readouterr().out
+        assert "Baseline coverage: 0 of 1" in report
+        assert "Delta" not in report
 
-    def test_new_false_positive(self) -> None:
-        baseline = {"g:0": {"detected": False}}
-        eval_res = {"g:0": {"detected": True}}
-        gt = [("g:0", "not_blunder")]
-        c = self._compare(eval_res, baseline, gt)
-        assert c["false_positives"] == 1
-        assert c["delta_fp"] == 1  # +1 FP vs baseline
+    def test_missing_eval_result_is_an_error(self) -> None:
+        with pytest.raises(AssertionError, match="Missing eval result for g:1"):
+            compare_results({}, {}, {"g": [{"decision_index": 1, "verdict": "blunder"}]})
 
-    def test_fixed_false_negative(self) -> None:
-        baseline = {"g:0": {"detected": False}}
-        eval_res = {"g:0": {"detected": True}}
-        gt = [("g:0", "blunder")]
-        c = self._compare(eval_res, baseline, gt)
-        assert c["false_negatives"] == 0
-        assert c["delta_fn"] == -1  # -1 FN vs baseline (improvement)
-
-    def test_new_false_negative(self) -> None:
-        baseline = {"g:0": {"detected": True}}
-        eval_res = {"g:0": {"detected": False}}
-        gt = [("g:0", "blunder")]
-        c = self._compare(eval_res, baseline, gt)
-        assert c["false_negatives"] == 1
-        assert c["delta_fn"] == 1  # +1 FN vs baseline (regression)
+    def test_invalid_baseline_is_an_error(self) -> None:
+        with pytest.raises(AssertionError, match="baseline result for g:1 missing bool"):
+            compare_results(
+                {"g:1": {"detected": True}}, {"g:1": {}}, {"g": [{"decision_index": 1, "verdict": "blunder"}]}
+            )

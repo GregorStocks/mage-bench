@@ -44,11 +44,7 @@ from magebench.analysis.blunder.blunder_eval_common import (
 _LOG_TZ = ZoneInfo("America/Los_Angeles")
 
 
-def _detected_flag(result: dict | None, *, play_key: str, label: str, allow_missing: bool) -> bool:
-    """Return a result's detected flag, optionally allowing a missing entry."""
-    if result is None:
-        assert allow_missing, f"Missing {label} result for {play_key}"
-        return False
+def _detected_flag(result: dict, *, play_key: str, label: str) -> bool:
     detected = result.get("detected")
     assert isinstance(detected, bool), f"{label} result for {play_key} missing bool detected flag: {result!r}"
     return detected
@@ -59,9 +55,12 @@ def compare_results(
     baseline_results: dict[str, dict],
     all_gt: dict[str, list[dict]],
 ) -> dict:
-    """Compare eval results against baseline and human verdicts."""
+    """Score every decisive verdict and compare runs on their shared plays."""
     fp = 0
     fn = 0
+    paired_fp = 0
+    paired_fn = 0
+    total_compared = 0
     baseline_fp = 0
     baseline_fn = 0
     total_validated = 0
@@ -75,21 +74,27 @@ def compare_results(
 
             total_validated += 1
             pk = play_key(game_id, entry["decision_index"])
-            eval_entry = eval_results.get(pk)
-            baseline_entry = baseline_results.get(pk)
-            eval_detected = _detected_flag(eval_entry, play_key=pk, label="eval", allow_missing=False)
-            base_detected = _detected_flag(baseline_entry, play_key=pk, label="baseline", allow_missing=True)
-
+            assert verdict in {"blunder", "not_blunder"}, f"Invalid verdict for {pk}: {verdict!r}"
+            assert pk in eval_results, f"Missing eval result for {pk}"
+            eval_entry = eval_results[pk]
+            eval_detected = _detected_flag(eval_entry, play_key=pk, label="eval")
             is_blunder = verdict == "blunder"
+            false_positive = eval_detected and not is_blunder
+            false_negative = not eval_detected and is_blunder
+            fp += false_positive
+            fn += false_negative
 
-            if is_blunder and not eval_detected:
-                fn += 1
-            if not is_blunder and eval_detected:
-                fp += 1
-            if is_blunder and not base_detected:
-                baseline_fn += 1
-            if not is_blunder and base_detected:
-                baseline_fp += 1
+            # The baseline may predate a new label or a corrected decision index.
+            # Only a recorded prediction can contribute to the delta.
+            if pk not in baseline_results:
+                continue
+            baseline_entry = baseline_results[pk]
+            base_detected = _detected_flag(baseline_entry, play_key=pk, label="baseline")
+            total_compared += 1
+            paired_fp += false_positive
+            paired_fn += false_negative
+            baseline_fp += base_detected and not is_blunder
+            baseline_fn += not base_detected and is_blunder
 
             # Track changes
             if eval_detected != base_detected:
@@ -99,9 +104,9 @@ def compare_results(
                         "verdict": verdict,
                         "eval_detected": eval_detected,
                         "baseline_detected": base_detected,
-                        "baseline_description": baseline_entry.get("description") if baseline_entry else None,
-                        "eval_severity": eval_entry.get("severity") if eval_entry else None,
-                        "eval_description": eval_entry.get("description") if eval_entry else None,
+                        "baseline_description": baseline_entry.get("description"),
+                        "eval_severity": eval_entry.get("severity"),
+                        "eval_description": eval_entry.get("description"),
                         "human_notes": entry.get("human_notes"),
                     }
                 )
@@ -110,10 +115,13 @@ def compare_results(
         "total_validated": total_validated,
         "false_positives": fp,
         "false_negatives": fn,
+        "total_compared": total_compared,
+        "paired_false_positives": paired_fp,
+        "paired_false_negatives": paired_fn,
         "baseline_false_positives": baseline_fp,
         "baseline_false_negatives": baseline_fn,
-        "delta_fp": fp - baseline_fp,
-        "delta_fn": fn - baseline_fn,
+        "delta_fp": paired_fp - baseline_fp,
+        "delta_fn": paired_fn - baseline_fn,
         "details": details,
     }
 
@@ -127,11 +135,15 @@ def print_report(comparison: dict) -> None:
     print(f"  False positives: {comparison['false_positives']}")
     print(f"  False negatives: {comparison['false_negatives']}")
 
-    delta_fp = comparison["delta_fp"]
-    delta_fn = comparison["delta_fn"]
-    print("\n  Delta vs baseline:")
-    print(f"    FP: {delta_fp:+d} ({comparison['baseline_false_positives']} -> {comparison['false_positives']})")
-    print(f"    FN: {delta_fn:+d} ({comparison['baseline_false_negatives']} -> {comparison['false_negatives']})")
+    print(f"\n  Baseline coverage: {comparison['total_compared']} of {comparison['total_validated']} decisive plays")
+    if not comparison["total_compared"]:
+        return
+    print("  Delta on shared plays")
+    for metric, kind in (("fp", "positives"), ("fn", "negatives")):
+        baseline = comparison[f"baseline_false_{kind}"]
+        paired = comparison[f"paired_false_{kind}"]
+        delta = comparison[f"delta_{metric}"]
+        print(f"    {metric.upper()}: {delta:+d} ({baseline} -> {paired})")
 
     details = comparison["details"]
     if details:
@@ -221,7 +233,7 @@ def main() -> None:
         baseline_results = baseline["results"]
         print(f"Baseline: v{baseline.get('blunder_script_version', '?')} ({len(baseline_results)} results)")
     else:
-        print("No baseline found -- will compare against empty baseline")
+        print("No baseline available for comparison")
 
     # Setup API
     client, prices = init_api()
