@@ -37,6 +37,16 @@ function renderBoard(position: Position) {
   find('resources').textContent = resources.join(' · ');
   list('combat', position.combat ?? []);
   list('options', position.options);
+  const attachments: string[] = [];
+  for (const { battlefield } of position.players) {
+    for (const card of battlefield) {
+      if (!('attached_to' in card)) continue;
+      const host = battlefield.find(c => c.id === card.attached_to);
+      if (!host) throw new Error(`Missing target for ${card.name}`);
+      attachments.push(`${card.name} → ${host.name}`);
+    }
+  }
+  list('attachments', attachments);
 
   // Keyboard and touch users can inspect cards without hovering. Include
   // engine state (such as counters) that isn't printed on the card face.

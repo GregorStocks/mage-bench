@@ -597,6 +597,22 @@ describe("renderPlayers", () => {
     rules: document.createElement("pre"),
   };
 
+  it("keeps an enchanted land and its Aura together outside other lands of the same name", () => {
+    const container = document.createElement("div");
+    const battlefield = [
+      { id: "l1", name: "Forest" },
+      { id: "l2", name: "Forest", tapped: true },
+      { id: "l3", name: "Forest" },
+      { id: "a", name: "Wolfwillow Haven", attached_to: "l2" },
+    ];
+    R.renderPlayers(container, [{ name: "Alice", battlefield, hand: [], graveyard: [] }], { previewEls: mockPreviewEls });
+    const group = container.querySelector(".land-row .card-with-attachments");
+    expect(group.querySelector(".attachment-card").dataset.cardId).toBe("a");
+    expect(group.querySelector(".main-card.tapped").dataset.cardId).toBe("l2");
+    expect(container.querySelectorAll(".land-stack-group .card-thumb")).toHaveLength(2);
+    expect(container.querySelectorAll(".battlefield-zone .card-thumb")).toHaveLength(4);
+  });
+
   it("adds active-turn class to the active player card", () => {
     const container = document.createElement("div");
     const players = [

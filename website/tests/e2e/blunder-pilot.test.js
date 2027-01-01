@@ -13,6 +13,7 @@ const byId = id => document.getElementById(id);
 test('all 35 built positions and 17 critiques are separate and anonymized', () => {
   expect(html).not.toMatch(/game_20|decision_index|better_line|action_taken|game-data/);
   let positions = 0;
+  let attachments = 0;
   let critiques = 0;
   for (const [batch, { game_id, cases }] of pilot.entries()) {
     const game = loadFullGame({ collection: 'season', filename: game_id + '.json5' });
@@ -29,6 +30,12 @@ test('all 35 built positions and 17 critiques are separate and anonymized', () =
       expect(raw).not.toMatch(/game_20|"judge"|"severity"|"winner"|"model"|better_line|reasoning|recent_chat|subsequent_actions/);
       const view = JSON.parse(raw);
       expect(view.case).toBe(i + 1);
+      for (const { battlefield } of view.players) {
+        for (const card of battlefield.filter(c => c.attached_to)) {
+          expect(battlefield.some(c => c.id === card.attached_to)).toBe(true);
+          attachments++;
+        }
+      }
       expect(view.action).not.toMatch(/\bp\d+\b|undefined|\[object Object\]/);
       expect(view.players[0].hand).toEqual([]);
       const d = game.decisions[sample.decision_index];
@@ -40,7 +47,7 @@ test('all 35 built positions and 17 critiques are separate and anonymized', () =
       positions++;
     }
   }
-  expect([positions, critiques]).toEqual([35, 17]);
+  expect([positions, critiques, attachments]).toEqual([35, 17, 22]);
 });
 
 test('lock all five plays before revealing critiques, then copy an independent rating', async () => {
@@ -77,6 +84,12 @@ test('lock all five plays before revealing critiques, then copy an independent r
       expect(byId('critique').hidden).toBe(true);
       expect(requests).toHaveLength(n);
       expect(requests.at(-1)).toBe(path + `1/${n}.json`);
+      if (n === 3) {
+        expect(byId('attachments').textContent).toContain('Presence of Gond → Elf Warrior Token');
+        const group = document.querySelector('.card-with-attachments');
+        expect(group.querySelector('.attachment-card img').alt).toBe('Presence of Gond');
+        expect(group.querySelector('.main-card img').alt).toBe('Elf Warrior Token');
+      }
       if (n !== 1) choose('reasonable');
       expect(byId('lock').disabled).toBe(false);
       lock();

@@ -93,12 +93,35 @@ export function pilotCase(game: GameExportV9, sample: Sample, number: number) {
     }
     return { name, type_line: data?.type_line, tapped, token, summoning_sick, power, toughness, rules: rules?.map(mask), counters };
   }
+  // These seat prompts omit attachment links. Read just that public relation
+  // from the matching observer board, never its hand, card state or next frame.
+  const snapshot = game.snapshots[d.snapshot_index];
+  assert(snapshot.seq === sample.game_seq);
+  const publicCards = snapshot.players.flatMap(p => p.battlefield).filter(c => typeof c !== 'string');
+  function battlefield(p: Seat) {
+    return p.battlefield.map(card => {
+      const { id, name } = card;
+      assert(id);
+      const view = { ...visible(card), id };
+      const types = view.type_line?.split(' ');
+      if (!types?.includes('Aura') && !types?.includes('Equipment')) return view;
+      const source = publicCards.find(c => c.id === id);
+      assert(source && !source.face_down && source.name === name);
+      const target = source.attached_to;
+      if (target == null && types.includes('Equipment')) return view;
+      assert(typeof target === 'string', `Missing attachment for ${name}`);
+      const host = publicCards.find(c => c.id === target);
+      assert(host && !host.face_down && p.battlefield.some(c => c.id === target && c.name === host.name));
+      return { ...view, attached_to: target };
+    });
+  }
+
   function seat(p: Seat) {
     return {
       name: mask(p.name), life: p.life, is_active: p.is_active, library_size: p.library_size,
       hand_count: p.hand_size, hand: p.is_you ? p.hand!.map(visible) : [],
       // Empty graveyards and exile zones are omitted on the wire.
-      battlefield: p.battlefield.map(visible),
+      battlefield: battlefield(p),
       graveyard: (p.graveyard ?? []).map(visible), exile: (p.exile ?? []).map(visible),
     };
   }
