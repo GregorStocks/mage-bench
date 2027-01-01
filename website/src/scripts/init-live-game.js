@@ -54,12 +54,6 @@ export function initLiveGamePage(options) {
   var playersInitialized = false;
   var prevState = null;
   var lastEventSeq = 0;
-  var prevTurn = null;
-  var prevPhase = null;
-  var prevStep = null;
-  var prevActivePlayer = null;
-  var livePlayerTurnCounts = {};
-  var curPlayerTurn = null;
 
   function initPlayerColors(players) {
     if (playersInitialized) {
@@ -108,7 +102,13 @@ export function initLiveGamePage(options) {
     });
     newEvents.forEach(appendEvent);
     lastEventSeq = newEvents[newEvents.length - 1].seq;
-    logList.scrollTop = logList.scrollHeight;
+  }
+
+  function appendSeparator(className, label) {
+    var line = document.createElement("div");
+    line.className = className;
+    line.textContent = "\u2014 " + label + " \u2014";
+    logList.appendChild(line);
   }
 
   async function tick() {
@@ -139,46 +139,27 @@ export function initLiveGamePage(options) {
       }
 
       initPlayerColors(state.players);
+      var lastEntry = logList.lastElementChild;
       processEvents(raw.events);
 
-      var curTurn = state.turn;
-      var curPhase = state.phase;
-      var curStep = state.step;
-      var curActive = state.active_player;
-      if (curActive && (curTurn !== prevTurn || curActive !== prevActivePlayer)) {
-        livePlayerTurnCounts[curActive] = (livePlayerTurnCounts[curActive] || 0) + 1;
+      // The first poll can include events from earlier turns. Mark the
+      // board we have now after any history delivered with this snapshot.
+      if (!prevState || state.turn !== prevState.turn || state.active_player !== prevState.active_player) {
+        appendSeparator("turn-separator", renderer.formatLiveTurnLabel(state));
       }
-      curPlayerTurn = curActive ? (livePlayerTurnCounts[curActive] || null) : null;
+      if (prevState && (state.phase !== prevState.phase || state.step !== prevState.step)) {
+        var label = renderer.formatPhaseStep(state.phase, state.step);
+        if (label) appendSeparator("phase-separator", label);
+      }
 
-      if (prevTurn !== null) {
-        if (curTurn !== prevTurn) {
-          var turnSeparator = document.createElement("div");
-          turnSeparator.className = "turn-separator";
-          turnSeparator.textContent = "\u2014 " + renderer.formatTurnLabel(curPlayerTurn, curActive) + " \u2014";
-          logList.appendChild(turnSeparator);
-        }
-        if (curPhase !== prevPhase || curStep !== prevStep) {
-          var label = renderer.formatPhaseStep(curPhase, curStep);
-          if (label) {
-            var phaseSeparator = document.createElement("div");
-            phaseSeparator.className = "phase-separator";
-            phaseSeparator.textContent = "\u2014 " + label + " \u2014";
-            logList.appendChild(phaseSeparator);
-          }
-        }
-        if (curTurn !== prevTurn || curPhase !== prevPhase || curStep !== prevStep) {
-          logList.scrollTop = logList.scrollHeight;
-        }
+      if (logList.lastElementChild !== lastEntry) {
+        logList.scrollTop = logList.scrollHeight;
       }
-      prevTurn = curTurn;
-      prevPhase = curPhase;
-      prevStep = curStep;
-      prevActivePlayer = curActive;
 
       var diffs = prevState ? renderer.computeDiff(prevState, state) : null;
       prevState = state;
 
-      renderer.renderStatusLine(turnInfoEl, state, curPlayerTurn);
+      renderer.renderLiveStatusLine(turnInfoEl, state);
 
       var isCommander = (state.players || []).some(function (player) {
         return player.commanders && player.commanders.length > 0;

@@ -398,9 +398,9 @@ describe("computePlayerTurnNumbers", () => {
   });
 });
 
-// ── renderStatusLine ────────────────────────────────────────────
+// ── renderLiveStatusLine ────────────────────────────────────────
 
-describe("renderStatusLine", () => {
+describe("renderLiveStatusLine", () => {
   let el;
 
   beforeEach(() => {
@@ -408,25 +408,29 @@ describe("renderStatusLine", () => {
   });
 
   it("renders turn/phase/active/priority", () => {
-    R.renderStatusLine(el, {
+    R.renderLiveStatusLine(el, {
       turn: 5,
       phase: "COMBAT",
       step: "DECLARE_ATTACKERS",
       active_player: "Alice",
       priority_player: "Bob",
-    }, 3);
-    expect(el.textContent).toContain("Alice's Turn 3");
+    });
+    expect(el.textContent).toContain("Game turn 5 · Alice");
     expect(el.textContent).toContain("COMBAT / DECLARE_ATTACKERS");
     expect(el.textContent).toContain("Priority: Bob");
   });
 
-  it("shows Pregame when no active player and no player turn", () => {
-    R.renderStatusLine(el, { turn: 1, phase: null, step: null });
+  it("still labels complete replays with per-player turns", () => {
+    expect(R.formatTurnLabel(3, "Alice")).toBe("Alice's Turn 3");
+  });
+
+  it("shows Pregame before the first active player", () => {
+    R.renderLiveStatusLine(el, { turn: 1, phase: null, step: null });
     expect(el.textContent).toContain("Pregame");
   });
 
   it("skips step when same as phase", () => {
-    R.renderStatusLine(el, {
+    R.renderLiveStatusLine(el, {
       turn: 1,
       phase: "MAIN",
       step: "MAIN",

@@ -1374,10 +1374,15 @@
     return turnNum;
   }
 
-  function renderStatusLine(el, snap, playerTurn) {
+  // A live snapshot can arrive midgame. Only complete replays can count
+  // how many turns each player has taken.
+  function formatLiveTurnLabel(snap) {
+    return snap.active_player ? "Game turn " + snap.turn + " · " + snap.active_player : "Pregame";
+  }
+
+  function renderLiveStatusLine(el, snap) {
     if (!el || !snap) return;
-    var effectiveTurn = playerTurn != null ? playerTurn : (snap.active_player ? snap.turn : null);
-    var turn = formatTurnLabel(effectiveTurn, snap.active_player);
+    var turn = formatLiveTurnLabel(snap);
     var phase = snap.phase || "?";
     var step = snap.step || "?";
     var phaseDisplay = step && step !== phase ? phase + " / " + step : phase;
@@ -1761,7 +1766,7 @@
     renderPlayers: renderPlayers,
     renderStack: renderStack,
     renderDecisions: renderDecisions,
-    renderStatusLine: renderStatusLine,
+    renderLiveStatusLine: renderLiveStatusLine,
     computePlayerTurnNumbers: computePlayerTurnNumbers,
     setupMousePreview: setupMousePreview,
     // Diffs
@@ -1777,6 +1782,7 @@
     // Phase formatting
     formatPhaseStep: formatPhaseStep,
     formatTurnLabel: formatTurnLabel,
+    formatLiveTurnLabel: formatLiveTurnLabel,
     // Constants
     PLAYER_COLORS: PLAYER_COLORS,
   };
