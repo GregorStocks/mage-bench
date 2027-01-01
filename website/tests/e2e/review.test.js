@@ -89,6 +89,10 @@ test("the Mox Diamond discard and the following Zenith cast keep their own board
   expect(board().seq).toBe(25);
   byId("before").click();
   expect(board().seq).toBe(20);
+  expect(byId("chosen").textContent).toContain("Windswept Heath");
+  const actions = [...document.querySelectorAll("#action-list .decision-action-text")].map(el => el.textContent);
+  expect(actions).toContain("Windswept Heath");
+  expect(actions).not.toContain("Attack with ");
   vote("not_blunder");
   byId("export").click();
   expect(JSON.parse(byId("json").value)[gameId]).toMatchObject([
