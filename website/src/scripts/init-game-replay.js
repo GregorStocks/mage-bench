@@ -1,5 +1,6 @@
 import "./game-renderer.js";
 import "./game-viewer.js";
+import { replayStart } from "../utils/review-decisions.ts";
 import { getRequiredElement } from "./spectator-runtime.js";
 
 function scriptData(id) {
@@ -44,21 +45,15 @@ export async function initGameReplayPage(options) {
     }
 
     const params = new URLSearchParams(window.location.search);
-    const startSnap = params.get("s");
-    let initialSnapshot = 0;
-    if (startSnap !== null) {
-      const snapNum = parseInt(startSnap, 10);
-      if (!isNaN(snapNum) && snapNum >= 0 && snapNum < game.snapshots.length) {
-        initialSnapshot = snapNum;
-      }
-    }
+    const canReview = !scripted && game.decisions?.length > 0;
+    const { initialSnapshot, linkedDecision } = replayStart(game, params.get("s"), canReview ? params.get("d") : null);
 
     const viewer = gameViewer.create(viewerContainer, game, {
-      initialSnapshot: initialSnapshot,
+      initialSnapshot,
       runningCostBySnapshot,
       onSnapshotChange: function (index) {
         const url = new URL(window.location);
-        if (index === 0) {
+        if (index === 0 && !url.searchParams.has("d")) {
           url.searchParams.delete("s");
         } else {
           url.searchParams.set("s", index);
@@ -67,10 +62,10 @@ export async function initGameReplayPage(options) {
       },
     });
 
-    if (!scripted && game.decisions?.length) {
+    if (canReview) {
       if (!Array.isArray(pending)) throw new Error("Missing review queue for " + gameId);
       const { attachReviewPanel } = await import("./audit-panel.ts");
-      attachReviewPanel(visualizer, game, viewer, pending, gameViewer.chosenDisplayText);
+      attachReviewPanel(visualizer, game, viewer, pending, gameViewer.chosenDisplayText, linkedDecision);
     }
 
     viewerContainer.focus({ preventScroll: true });

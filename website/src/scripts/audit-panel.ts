@@ -1,6 +1,6 @@
 import type { Decision } from '../types/game-export';
 import { aftermathIndex, decisionsAtBoard, reviewJson } from '../utils/review-decisions';
-import type { Review, ReviewGame, Verdict } from '../utils/review-decisions';
+import type { LinkedDecision, Review, ReviewGame, Verdict } from '../utils/review-decisions';
 import { getRequiredElement } from './internals/dom';
 
 interface Viewer {
@@ -14,7 +14,7 @@ function decisionLabel(d: Decision) {
 
 export function attachReviewPanel(
   root: HTMLElement, game: ReviewGame, viewer: Viewer, pending: number[],
-  chosenText: (_decision: Decision) => string,
+  chosenText: (_decision: Decision) => string, linkedDecision: LinkedDecision,
 ) {
   const find = <T extends HTMLElement = HTMLElement>(id: string) =>
     getRequiredElement<T>(root, '#review-' + id);
@@ -70,11 +70,14 @@ export function attachReviewPanel(
   function setDecisionParam(index?: number) {
     const url = new URL(window.location.href);
     if (index === undefined) url.searchParams.delete('d');
-    else url.searchParams.set('d', String(index));
-    history.replaceState(null, '', url);
+    else {
+      url.searchParams.set('d', String(index));
+      url.searchParams.set('s', String(viewer.getCurrentIndex()));
+    }
+    if (url.href !== window.location.href) history.replaceState(null, '', url);
   }
 
-  function choose(d: Decision) {
+  function choose(d: Decision, board: 'after' | 'current' = 'after') {
     const after = aftermathIndex(d, game.snapshots);
     const player = game.snapshots[d.snapshot_index].players.find(p => p.name === d.player);
     if (!player) throw new Error(`Missing ${d.player} at decision #${d.index}`);
@@ -104,7 +107,7 @@ export function attachReviewPanel(
     notes.value = review ? review.notes : '';
     form.hidden = false;
     updateControls();
-    viewer.goTo(after);
+    if (board === 'after') viewer.goTo(after);
     setDecisionParam(d.index);
   }
 
@@ -219,7 +222,7 @@ export function attachReviewPanel(
     }
   });
 
-  function open(raw: string | null) {
+  function open(decision: LinkedDecision) {
     panel.hidden = false;
     toggle.setAttribute('aria-expanded', 'true');
     if (select.options.length === 1) {
@@ -230,21 +233,18 @@ export function attachReviewPanel(
         select.append(option);
       }
     }
-    if (raw === null) {
+    if (decision === null) {
       atBoard();
-      return;
-    }
-    const index = Number(raw);
-    if (!/^\d+$/.test(raw) || !game.decisions[index]) {
+    } else if (decision === 'missing') {
       location.textContent = 'This decision is missing from the replay. Choose a decision above.';
       updateControls();
-      return;
+    } else {
+      choose(decision, 'current');
     }
-    choose(game.decisions[index]);
   }
 
   toggle.addEventListener('click', () => {
-    if (panel.hidden) open(selected ? String(selected.index) : null);
+    if (panel.hidden) open(selected ?? null);
     else {
       panel.hidden = true;
       toggle.setAttribute('aria-expanded', 'false');
@@ -267,6 +267,5 @@ export function attachReviewPanel(
     event.preventDefault();
   });
 
-  const requested = new URLSearchParams(window.location.search).get('d');
-  if (requested !== null) open(requested);
+  if (linkedDecision !== null) open(linkedDecision);
 }
