@@ -33,11 +33,11 @@ const ratings = [
         {pilot.map((_, i) => <a href={`?batch=${i + 1}`}>{i + 1}</a>)}
       </nav>
     </div>
-    <p id="instructions">Judge five plays in order from Player’s seat. Each answer locks before the next play.
-      You’ll check the judge’s critiques afterward.</p>
+    <p id="instructions">Judge five plays from Player’s seat, then check the critiques. Use Back to revisit a play or change an answer.</p>
     <p id="pilot-error" role="alert"></p>
     <section id="question" hidden>
       <div class="heading">
+        <button type="button" id="back" hidden>← Back</button>
         <h2 id="progress" tabindex="-1" aria-live="polite"></h2>
         <strong id="action"></strong>
       </div>
@@ -55,7 +55,7 @@ const ratings = [
               <div id="card-list"></div>
             </details>
             <div id="critique" hidden>
-              <p id="locked"></p>
+              <p id="your-call"></p>
               <h3 id="severity"></h3>
               <p id="reported"></p>
               <p id="description"></p>
@@ -71,17 +71,15 @@ const ratings = [
                   </label>
                 ))}
               </fieldset>
-              <template id="critique-ratings">
-                <fieldset id="ratings">
-                  <legend>Could we publish this critique?</legend>
-                  {ratings.map(([value, label]) => (
-                    <label><input type="radio" name="rating" value={value} required />{label}</label>
-                  ))}
-                </fieldset>
-              </template>
+              <fieldset id="ratings" hidden>
+                <legend>Could we publish this critique?</legend>
+                {ratings.map(([value, label]) => (
+                  <label><input type="radio" name="rating" value={value} required />{label}</label>
+                ))}
+              </fieldset>
               <label for="notes" id="note-label">Notes (optional)</label>
               <textarea id="notes" rows="2" autocomplete="off"></textarea>
-              <button type="submit" id="lock" disabled>Lock and continue</button>
+              <button type="submit" id="advance" disabled>Continue</button>
             </form>
           </div>
           <p id="complete" hidden>Copy and keep this batch before starting another.</p>
@@ -134,6 +132,8 @@ const ratings = [
   h2, h3, legend { font-size: 1.2rem; }
   h1, h3, strong, legend, #complete { color: white; }
   #instructions { margin-bottom: 1rem; }
+  #back { padding: 0.35rem 0.8rem; font: inherit; color: white; background: var(--bg-elevated); border: 1px solid var(--border-default); border-radius: 6px; cursor: pointer; }
+  #back:hover { border-color: white; }
   #progress { color: #ff9cb0; }
   #action, #mobile-action { color: white; font-size: 1.3rem; font-weight: bold; }
   #mobile-action { display: none; }
@@ -178,7 +178,7 @@ const ratings = [
   ul { padding-left: 1.25rem; }
   #attachments:not(:empty), #combat:not(:empty), #critique, #lock, details, .privacy { margin-top: 0.65rem; }
   #attachments { color: #8cf3db; font-weight: 600; }
-  #combat, #locked { color: #ffda85; }
+  #combat, #your-call { color: #ffda85; }
   #options { margin-top: 0.3rem; }
   #review-panel summary { color: #a7d3ff; text-decoration: underline; text-underline-offset: 3px; }
   #critique p, #card-list :global(p) { margin: 0.5rem 0; }
@@ -199,8 +199,8 @@ const ratings = [
   fieldset label:hover, fieldset label:focus-within { border-color: white; }
   fieldset label:has(:checked) { border-color: #ffa0b3; background: #502137; color: white; }
   input { flex-shrink: 0; width: 1.1rem; height: 1.1rem; accent-color: #de3057; }
-  #pilot #lock { width: 100%; font-weight: bold; }
-  #pilot #lock:enabled { background: #b31e40; border-color: #ff879a; }
+  #pilot #advance { width: 100%; font-weight: bold; }
+  #pilot #advance:enabled { background: #b31e40; border-color: #ff879a; }
   #pilot #review-panel button:disabled { opacity: 1; color: #c0c4cf; background: #282a32; }
   .review-footer { padding-top: 0.7rem; border-top: 1px solid var(--border-default); }
 </style>

@@ -50,7 +50,7 @@ test('all 35 built positions and 17 critiques are separate and anonymized', () =
   expect([positions, critiques, attachments]).toEqual([35, 17, 22]);
 });
 
-test('lock all five plays before revealing critiques, then copy an independent rating', async () => {
+test('review plays before critiques, revise earlier answers and copy the batch', async () => {
   history.replaceState(null, '', path + '?batch=1');
   const template = document.createElement('template');
   template.innerHTML = html;
@@ -63,7 +63,7 @@ test('lock all five plays before revealing critiques, then copy an independent r
   const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
   const answers = () => JSON.parse(byId('review-json').value);
   const choose = value => document.querySelector(`input[value="${value}"]`).click();
-  const lock = () => byId('rating').requestSubmit();
+  const advance = () => byId('rating').requestSubmit();
   const canLeave = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
   try {
     await initBlunderPilot();
@@ -71,12 +71,13 @@ test('lock all five plays before revealing critiques, then copy an independent r
     expect(document.querySelectorAll('.player-header')).toHaveLength(2);
     expect(document.querySelector('.top-player .hand-zone img')).toBeNull();
     expect(byId('action').textContent).toContain('Cast Elvish Archdruid');
-    expect(byId('lock').disabled).toBe(true);
+    expect(byId('advance').disabled).toBe(true);
+    expect(byId('back').hidden).toBe(true);
     choose('minor');
     byId('notes').value = '   ';
     byId('notes').dispatchEvent(new Event('input'));
-    expect(byId('lock').disabled).toBe(true);
-    lock();
+    expect(byId('advance').disabled).toBe(true);
+    advance();
     expect(requests).toHaveLength(1);
     byId('notes').value = 'Synthetic better line';
     byId('notes').dispatchEvent(new Event('input'));
@@ -90,27 +91,38 @@ test('lock all five plays before revealing critiques, then copy an independent r
         expect(group.querySelector('.attachment-card img').alt).toBe('Presence of Gond');
         expect(group.querySelector('.main-card img').alt).toBe('Elf Warrior Token');
       }
+      if (n === 2) {
+        byId('notes').value = 'Unfinished note';
+        byId('back').click();
+        expect(byId('progress').textContent).toBe('Play 1 of 5');
+        expect(byId('notes').value).toBe('Synthetic better line');
+        expect(document.querySelector('input:checked').value).toBe('minor');
+        advance();
+        expect(byId('notes').value).toBe('Unfinished note');
+        expect(byId('advance').disabled).toBe(true);
+        expect(requests).toHaveLength(2);
+      }
       if (n !== 1) choose('reasonable');
-      expect(byId('lock').disabled).toBe(false);
-      lock();
+      expect(byId('advance').disabled).toBe(false);
+      advance();
       expect(answers().plays).toHaveLength(n);
       expect(answers().critiques).toEqual([]);
       expect(canLeave()).toBe(false);
       await vi.waitFor(() => expect(byId('rating').hidden).toBe(false));
-      expect(byId('lock').disabled).toBe(true);
+      expect(byId('advance').disabled).toBe(true);
     }
     expect(requests.at(-1)).toBe(path + '1/critiques.json');
-    expect(byId('verdicts')).toBeNull();
+    expect(byId('verdicts').hidden).toBe(true);
     expect(byId('progress').textContent).toContain('Play 2');
     expect(byId('severity').textContent).toContain('questionable');
-    const locked = answers().plays;
-    expect(locked[0]).toEqual({ case: 1, verdict: 'minor', notes: 'Synthetic better line' });
+    const original = answers().plays;
+    expect(original[0]).toEqual({ case: 1, verdict: 'minor', notes: 'Synthetic better line' });
     for (const value of ['unclear', 'publish', 'severity']) {
       choose(value);
-      lock();
+      advance();
     }
     expect(answers()).toEqual({
-      pilot: 'blunder-01-v1', batch: 1, plays: locked,
+      pilot: 'blunder-01-v1', batch: 1, plays: original,
       critiques: [
         { case: 2, rating: 'unclear', notes: '' },
         { case: 3, rating: 'publish', notes: '' },
@@ -126,6 +138,27 @@ test('lock all five plays before revealing critiques, then copy an independent r
     byId('review-copy').click();
     await vi.waitFor(() => expect(canLeave()).toBe(true));
     expect(write).toHaveBeenLastCalledWith(byId('review-json').value);
+    // Return from the completion screen through the critiques to a play.
+    for (let i = 0; i < 4; i++) byId('back').click();
+    expect(byId('progress').textContent).toBe('Play 5 of 5');
+    expect(byId('critique').hidden).toBe(true);
+    expect(document.querySelector('input:checked').value).toBe('reasonable');
+    choose('questionable');
+    byId('notes').value = 'Revised judgment';
+    advance();
+    expect(canLeave()).toBe(false);
+    expect(answers().plays.slice(0, 4)).toEqual(original.slice(0, 4));
+    expect(answers().plays[4]).toEqual({ case: 5, verdict: 'questionable', notes: 'Revised judgment' });
+    expect(document.querySelector('input:checked').value).toBe('unclear');
+    choose('bad_line');
+    advance();
+    advance();
+    expect(byId('your-call').textContent).toContain('questionable Revised judgment');
+    advance();
+    expect(byId('complete').hidden).toBe(false);
+    expect(answers().critiques.map(c => c.rating)).toEqual(['bad_line', 'publish', 'severity']);
+    byId('review-copy').click();
+    await vi.waitFor(() => expect(canLeave()).toBe(true));
     expect(requests).toHaveLength(6);
   } finally {
     vi.restoreAllMocks();

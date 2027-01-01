@@ -114,7 +114,7 @@ function clipboard() {
     if (!json.value) copy.disabled = false;
     json.value = value;
     find('answer-count').textContent = `${plays} play${plays === 1 ? '' : 's'} · ${critiques} critique${critiques === 1 ? '' : 's'}`;
-    status.textContent = copied ? 'Changed since last copy' : 'Uncopied';
+    status.textContent = value === copied ? 'Copied' : copied ? 'Changed since last copy' : 'Uncopied';
     details.hidden = false;
   };
 }
@@ -125,13 +125,25 @@ export async function initBlunderPilot() {
   const size = Number(find('pilot').dataset.size);
   const form = find<HTMLFormElement>('rating');
   const notes = find<HTMLTextAreaElement>('notes');
-  const lock = find<HTMLButtonElement>('lock');
+  const advance = find<HTMLButtonElement>('advance');
+  const back = find<HTMLButtonElement>('back');
+  const verdicts = find<HTMLFieldSetElement>('verdicts');
+  const ratings = find<HTMLFieldSetElement>('ratings');
+  const instructions = find('instructions').textContent;
   const progress = find('progress');
   const plays: { case: number; verdict: string; notes: string }[] = [];
   const critiques: { case: number; rating: string; notes: string }[] = [];
   const positions: Position[] = [];
   const updateExport = clipboard();
   let revealed: Critique[];
+  let step = 0;
+  // Back also preserves an unfinished answer. Only Continue writes to the clipboard export.
+  const drafts = new Map<number, { choice: string | undefined; notes: string }>();
+
+  function remember() {
+    const choice = form.querySelector<HTMLInputElement>('input:checked')?.value;
+    drafts.set(step, { choice, notes: notes.value });
+  }
 
   async function load<T>(part: string) {
     const response = await fetch(`/internals/blunder-pilot/${batch}/${part}.json`);
@@ -144,7 +156,7 @@ export async function initBlunderPilot() {
     const verdict = data.get('verdict');
     notes.required = ['minor', 'moderate', 'major'].includes(String(verdict));
     find('note-label').textContent = notes.required ? 'Give a better legal line and why it helps (required)' : 'Notes (optional)';
-    lock.disabled = (!verdict && !data.has('rating')) || (notes.required && !notes.value.trim());
+    advance.disabled = (!verdict && !data.has('rating')) || (notes.required && !notes.value.trim());
   }
 
   function focusQuestion() {
@@ -152,50 +164,63 @@ export async function initBlunderPilot() {
     window.scrollTo(0, 0);
   }
 
-  async function next() {
-    lock.disabled = true;
+  async function show(index: number) {
+    step = index;
+    back.disabled = advance.disabled = true;
     form.reset();
     form.hidden = true;
     try {
-      if (plays.length < size) {
-        const number = plays.length + 1;
-        const position = await load<Position>(String(number));
-        if (position.case !== number) throw new Error('Wrong blind position');
-        positions.push(position);
-        renderBoard(position);
-        progress.textContent = `Play ${number} of ${size}`;
-        lock.textContent = number === size ? 'Lock and reveal critiques' : 'Lock and continue';
+      const reviewing = step >= size;
+      const reviewIndex = step - size;
+      if (reviewing && !revealed) revealed = await load<Critique[]>('critiques');
+      const done = reviewing && reviewIndex === revealed.length;
+      find('game-left').classList.toggle('hidden', done);
+      find('play').hidden = find('instructions').hidden = done;
+      find('complete').hidden = !done;
+      back.hidden = step === 0;
+      if (done) {
+        progress.textContent = `Batch ${batch} complete`;
+        find('action').textContent = '';
       } else {
-        // Every play is irrevocably recorded before the first critique request.
-        if (!critiques.length) {
-          revealed = await load<Critique[]>('critiques');
-          find('verdicts').replaceWith(find<HTMLTemplateElement>('critique-ratings').content);
-          find('critique').hidden = false;
+        find('critique').hidden = !reviewing;
+        verdicts.hidden = reviewing;
+        ratings.hidden = !reviewing;
+        if (!reviewing) {
+          const number = step + 1;
+          if (!positions[step]) {
+            const position = await load<Position>(String(number));
+            if (position.case !== number) throw new Error('Wrong blind position');
+            positions.push(position);
+          }
+          renderBoard(positions[step]);
+          find('instructions').textContent = instructions;
+          progress.textContent = `Play ${number} of ${size}`;
+          advance.textContent = number === size ? 'Review critiques' : 'Continue';
+        } else {
+          const critique = revealed[reviewIndex];
+          const answer = plays[critique.case - 1];
+          renderBoard(positions[critique.case - 1]);
+          find('instructions').textContent = 'Check the facts, suggested line and severity. You can go back to revise an answer.';
+          progress.textContent = `Critique ${reviewIndex + 1} of ${revealed.length} · Play ${answer.case}`;
+          find('your-call').textContent = `Your call · ${answer.verdict} ${answer.notes}`;
+          find('severity').textContent = 'Judge · ' + critique.severity;
+          find('reported').textContent = critique.action;
+          find('description').textContent = critique.description;
+          find('alternative').textContent = 'Suggested line · ' + critique.alternative;
+          advance.textContent = reviewIndex + 1 === revealed.length ? 'Finish' : 'Continue';
         }
-        if (critiques.length === revealed.length) {
-          progress.textContent = `Batch ${batch} complete`;
-          find('action').textContent = '';
-          find('game-left').classList.add('hidden');
-          find('play').hidden = find('instructions').hidden = true;
-          find('complete').hidden = false;
-          focusQuestion();
-          return;
+        const draft = drafts.get(step);
+        if (draft) notes.value = draft.notes;
+        for (const input of form.querySelectorAll<HTMLInputElement>('input')) {
+          input.disabled = input.name !== (reviewing ? 'rating' : 'verdict');
+          input.checked = !input.disabled && input.value === draft?.choice;
         }
-        const critique = revealed[critiques.length];
-        const answer = plays[critique.case - 1];
-        renderBoard(positions[critique.case - 1]);
-        find('instructions').textContent = 'Check the facts, suggested line and severity. Your play judgments are locked.';
-        progress.textContent = `Critique ${critiques.length + 1} of ${revealed.length} · Play ${answer.case}`;
-        find('locked').textContent = `Your call · ${answer.verdict} ${answer.notes}`;
-        find('severity').textContent = 'Judge · ' + critique.severity;
-        find('reported').textContent = critique.action;
-        find('description').textContent = critique.description;
-        find('alternative').textContent = 'Suggested line · ' + critique.alternative;
-        lock.textContent = critiques.length + 1 === revealed.length ? 'Lock and finish' : 'Lock and continue';
+        updateForm();
+        form.hidden = false;
       }
-      updateForm();
-      find('question').hidden = form.hidden = false;
-      if (plays.length) focusQuestion();
+      back.disabled = false;
+      find('question').hidden = false;
+      if (positions.length > 1) focusQuestion();
     } catch (error) {
       find('pilot-error').textContent = String(error);
       throw error;
@@ -211,17 +236,24 @@ export async function initBlunderPilot() {
   setupPreviewLifecycle(getGameRenderer(), getPreviewElements(document), {});
   form.addEventListener('change', updateForm);
   notes.addEventListener('input', updateForm);
+  back.addEventListener('click', () => {
+    if (back.disabled || !step) return;
+    if (!form.hidden) remember();
+    void show(step - 1);
+  });
   form.addEventListener('submit', event => {
     event.preventDefault();
-    if (lock.disabled || form.hidden || !form.reportValidity()) return;
+    if (advance.disabled || form.hidden || !form.reportValidity()) return;
+    remember();
     const data = new FormData(form);
-    if (plays.length < size) {
-      plays.push({ case: plays.length + 1, verdict: String(data.get('verdict')), notes: notes.value.trim() });
+    if (step < size) {
+      plays[step] = { case: step + 1, verdict: String(data.get('verdict')), notes: notes.value.trim() };
     } else {
-      critiques.push({ case: revealed[critiques.length].case, rating: String(data.get('rating')), notes: notes.value.trim() });
+      const index = step - size;
+      critiques[index] = { case: revealed[index].case, rating: String(data.get('rating')), notes: notes.value.trim() };
     }
     updateExport(JSON.stringify({ pilot: 'blunder-01-v1', batch, plays, critiques }, null, 2), plays.length, critiques.length);
-    void next();
+    void show(step + 1);
   });
-  await next();
+  await show(0);
 }
