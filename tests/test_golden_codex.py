@@ -209,6 +209,7 @@ def test_codex_jumpstart(game_service, tmp_path, monkeypatch):
     codex, _ = source["players"]
     codex["route"] = "openrouter"
     codex["model"] = "openai/gpt-5.5"
+    codex["reasoningEffort"] = "medium"
     deck = "tests/decks/goblins_lightning.dck"
     codex["deck"] = deck
     source["players"][1] = {"type": "pilot", "name": "Pilot", "preset": "gpt54n-low", "deck": deck}

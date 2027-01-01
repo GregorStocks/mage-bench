@@ -106,8 +106,8 @@ Cache reuse and game length can vary, so keep the spending limit in place.
 
 [The example duel](../configs/jumpstart-codex.json) pairs GPT-6.3 Astra through Codex CLI
 0.180.0 with XMage MAD on random Jumpstart decks. It uses the host's existing ChatGPT
-login. Install the pinned CLI and run
-the scripted integration test first. These commands require no model credentials or credits.
+login at `xhigh` effort to get more summary coverage. Set `reasoningEffort` to `medium`
+to reduce plan usage. Install the pinned CLI and run the scripted integration test first. These commands require no model credentials or credits.
 
 ```sh
 npm ci --prefix agents/codex --ignore-scripts --no-audit --no-fund

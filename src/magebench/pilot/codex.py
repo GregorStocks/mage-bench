@@ -161,13 +161,6 @@ def command(route: CodexRoute, work: Path, tools: list[str] | None) -> tuple[lis
             home = Path(os.environ["CODEX_HOME"])
             if not home.is_absolute():
                 raise ValueError("CODEX_HOME must be an absolute path")
-        env["CODEX_HOME"] = str(home)
-        status = subprocess.run(
-            [_CLI, "login", "status"], cwd=work, env=env, capture_output=True, text=True, timeout=15
-        )
-        if status.returncode or (status.stdout + status.stderr).strip() != "Logged in using ChatGPT":
-            raise ValueError("Run codex login with ChatGPT on the host")
-        args.extend(["-c", 'forced_login_method="chatgpt"'])
         if tools is not None:
             # app-server lacks exec's --ignore-user-config. Expose only the file
             # login, never the host's MCP servers, plugins, skills or hooks.
@@ -175,7 +168,14 @@ def command(route: CodexRoute, work: Path, tools: list[str] | None) -> tuple[lis
             if not login.is_file():
                 raise ValueError("Codex games require file-based ChatGPT sign-in on the host")
             (work / "auth.json").symlink_to(login)
-            env["CODEX_HOME"] = str(work)
+        else:
+            env["CODEX_HOME"] = str(home)
+        status = subprocess.run(
+            [_CLI, "login", "status"], cwd=work, env=env, capture_output=True, text=True, timeout=15
+        )
+        if status.returncode or "Logged in using ChatGPT" not in (status.stdout + status.stderr).splitlines():
+            raise ValueError("Run codex login with ChatGPT on the host")
+        args.extend(["-c", 'forced_login_method="chatgpt"'])
         # Avoid sequential_cutoff on short game actions.
         args.extend(["--disable", "concurrent_reasoning_summaries"])
     else:
@@ -393,11 +393,13 @@ def execute(
                         route.effort,
                         "openai" if route.name == "chatgpt" else "openrouter",
                     )
-                    return consume(events, tools, capture, dispatch)
-                process.stdin.write(prompt)
-                process.stdin.close()
-                result = consume(map(json.loads, process.stdout), None, None)
-                if process.wait() != 0:
+                    result = consume(events, tools, capture, dispatch)
+                    process.stdin.close()
+                else:
+                    process.stdin.write(prompt)
+                    process.stdin.close()
+                    result = consume(map(json.loads, process.stdout), None, None)
+                if process.wait(timeout=15) != 0:
                     raise RuntimeError(f"Codex failed with exit status {process.returncode}")
                 return result
             finally:

@@ -88,7 +88,9 @@ def login(tmp_path, monkeypatch):
     monkeypatch.setattr(
         subprocess,
         "run",
-        lambda *_args, **_kwargs: subprocess.CompletedProcess([], 0, stdout="", stderr="Logged in using ChatGPT\n"),
+        lambda *_args, **_kwargs: subprocess.CompletedProcess(
+            [], 0, stdout="", stderr="WARNING: no PATH aliases\nLogged in using ChatGPT\n"
+        ),
     )
     return home
 
@@ -167,6 +169,12 @@ def test_reject_runtime_metadata_warning():
     assert "private-text" not in str(exc.value)
 
 
+def test_require_file_login_for_app_server(tmp_path, login):
+    (login / "auth.json").unlink()
+    with pytest.raises(ValueError, match="file-based ChatGPT"):
+        command(CHATGPT, tmp_path, ["pass_priority", "choose_action"])
+
+
 def test_existing_host_login(tmp_path, monkeypatch, login):
     monkeypatch.delenv("CODEX_HOME")
     monkeypatch.setenv("HOME", str(login))
@@ -179,12 +187,14 @@ def test_existing_host_login(tmp_path, monkeypatch, login):
     def check_status(args, *, env, **_kwargs):
         assert args[1:] == ["login", "status"]
         seen.append(env.copy())
-        return subprocess.CompletedProcess(args, 0, stdout="", stderr="Logged in using ChatGPT\n")
+        return subprocess.CompletedProcess(
+            args, 0, stdout="", stderr="WARNING: no PATH aliases\nLogged in using ChatGPT\n"
+        )
 
     monkeypatch.setattr(subprocess, "run", check_status)
     args, env = command(CHATGPT, tmp_path, ["pass_priority", "choose_action"])
-    assert seen == [{"CODEX_HOME": str(home), "HOME": str(tmp_path), "PATH": env["PATH"]}]
-    assert env == {**seen[0], "CODEX_HOME": str(tmp_path), "MAGEBENCH_SEAT_ENDPOINT": ENDPOINT}
+    assert seen == [{"CODEX_HOME": str(tmp_path), "HOME": str(tmp_path), "PATH": env["PATH"]}]
+    assert env == {**seen[0], "MAGEBENCH_SEAT_ENDPOINT": ENDPOINT}
     assert not (tmp_path / "config.toml").exists() and "project_doc_max_bytes=0" in args
     assert "skip_host_skill_discovery" in args and "hooks" in args
     assert "openrouter" not in str(args) and "router-only" not in str(env)
@@ -233,6 +243,7 @@ def test_meta_records_actual_route(tmp_path, project_root, route):
     config = json.loads(GAME.read_text())
     config["players"][0]["route"] = route.name
     config["players"][0]["model"] = route.model
+    config["players"][0]["reasoningEffort"] = route.effort
     for player in config["players"]:
         player["deck"] = "tests/decks/goblins_lightning.dck"
     path = tmp_path / "config.json"
