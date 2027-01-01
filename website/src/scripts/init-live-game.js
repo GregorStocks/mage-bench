@@ -1,3 +1,4 @@
+import { formatPhaseStep } from "../utils/game-turns.ts";
 import {
   buildPlayerColorMap,
   colorizePlayerNames,
@@ -130,7 +131,7 @@ export function initLiveGamePage(options) {
       appendSeparator("turn-separator", renderer.formatLiveTurnLabel(state));
     }
     if (prevState && (state.phase !== prevState.phase || state.step !== prevState.step)) {
-      var label = renderer.formatPhaseStep(state.phase, state.step);
+      var label = formatPhaseStep(state.phase, state.step);
       if (label) appendSeparator("phase-separator", label);
     }
 

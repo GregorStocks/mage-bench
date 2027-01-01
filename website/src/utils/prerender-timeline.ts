@@ -1,80 +1,13 @@
-// Prerender the game action log at build time.
-//
-// Computes the full unified timeline (game actions, LLM events, chat,
-// annotations, turn/phase separators) and generates HTML for each entry.
-// Each entry gets data-first-snap (first visible snapshot index),
-// data-kind (for filter checkboxes), and data-seq (for light styling).
-//
-// At runtime, the viewer just toggles visibility instead of rebuilding DOM.
+// Generate escaped log rows once. Static pages include their visibility
+// boundaries so the viewer can navigate without loading raw event data.
 
-import type { GameExportV9, LlmEvent, Decision, Annotation } from '../types/game-export';
-import {
-  type MergedLlmEvent,
-  chosenDisplayText,
-  decodeHtmlEntitiesOnce,
-  escapeHtml,
-  extractSystemMessages,
-  formatToolArgs,
-  tryFormatJson,
-} from '../scripts/game-log-helpers';
-import { agentTraceHtml, indexDecisions, mergeLlmEvents, runningCostsBySnapshot } from '../scripts/agent-trace.js';
-
-// ── Constants ──
+import type { GameExportV9, Decision, Annotation } from '../types/game-export';
+import { chosenDisplayText, escapeHtml, formatToolArgs, tryFormatJson } from '../scripts/game-log-helpers';
+import { agentTraceHtml } from '../scripts/agent-trace.js';
+import { buildTimeline, indexDecisions } from './replay-timeline';
+import type { MergedLlmEvent, ModelEvent, TimelineEntry } from './replay-timeline';
 
 const PLAYER_COLORS = ['player-0', 'player-1', 'player-2', 'player-3'];
-
-const STEP_LABELS: Record<string, string> = {
-  PRECOMBAT_MAIN: 'Precombat Main',
-  POSTCOMBAT_MAIN: 'Postcombat Main',
-  BEGIN_COMBAT: 'Beginning of Combat',
-  DECLARE_ATTACKERS: 'Declare Attackers',
-  DECLARE_BLOCKERS: 'Declare Blockers',
-  COMBAT_DAMAGE: 'Combat Damage',
-  FIRST_COMBAT_DAMAGE: 'Combat Damage',
-  END_COMBAT: 'End Combat',
-  END_TURN: 'End Step',
-  CLEANUP: 'Cleanup',
-  UPKEEP: 'Upkeep',
-  DRAW: 'Draw Step',
-  UNTAP: 'Untap',
-};
-
-const SPAM_RE = / skip attack$|^Attacker: .+ unblocked$/;
-
-// ── Helpers ──
-
-function formatPhaseStep(phase: string | null | undefined, step: string | null | undefined): string {
-  const key = step || phase || '';
-  if (STEP_LABELS[key]) return STEP_LABELS[key];
-  if (!key) return '';
-  return key.toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-function formatTurnLabel(playerTurn: number | null, activePlayer: string | null | undefined): string {
-  if (!activePlayer && playerTurn == null) return 'Pregame';
-  const turnNum = playerTurn != null ? 'Turn ' + playerTurn : 'Turn ?';
-  if (activePlayer) return activePlayer + "'s " + turnNum;
-  return turnNum;
-}
-
-function computePlayerTurnNumbers(snapshots: GameExportV9['snapshots']): (number | null)[] {
-  const counts: Record<string, number> = {};
-  const result: (number | null)[] = [];
-  let lastTurn = -1;
-  let lastPlayer: string | null = null;
-  for (let i = 0; i < snapshots.length; i++) {
-    const snap = snapshots[i];
-    const ap = snap.active_player;
-    const t = snap.turn;
-    if (ap && (t !== lastTurn || ap !== lastPlayer)) {
-      counts[ap] = (counts[ap] || 0) + 1;
-      lastTurn = t;
-      lastPlayer = ap;
-    }
-    result[i] = ap ? (counts[ap] || 0) : null;
-  }
-  return result;
-}
 
 // ── HTML rendering ──
 
@@ -102,101 +35,55 @@ function playerColorClass(playerName: string, playerColorMap: Record<string, num
 }
 
 function renderToolResultHtml(
-  tc: LlmEvent,
-  llmEventIndexToDecision: Record<number, Decision>,
-  _playerColorMap: Record<string, number>,
+  tc: ModelEvent,
+  byCall: Record<number, Decision> | null,
 ): string | null {
-  const origIdx = (tc as unknown as Record<string, unknown>)._origIdx as number | undefined;
-  const decision = origIdx != null ? llmEventIndexToDecision[origIdx] || null : null;
+  const decision = byCall?.[tc._origIdx];
+  if (decision && tc.tool === 'get_action_choices') return null;
+  if (typeof tc.tool !== 'string') throw new Error('Missing tool name for call ' + tc._origIdx);
 
-  // choose_action mapped to a decision
-  if (decision && tc.tool === 'choose_action') {
-    const displayText = chosenDisplayText(decision);
-    const rawArgs = formatToolArgs(tc.args);
-    let html = '<span class="llm-decision-display">';
-    html += '<span class="log-badge badge-mcp">mcp</span>';
-    html += '<span class="decision-action-text">' + escapeHtml(displayText) + '</span>';
-    html += '<details class="llm-tool-raw"><summary>raw</summary><div>';
-    html += '<div class="llm-tool-raw-call">' + escapeHtml(tc.tool) + '(' + escapeHtml(rawArgs) + ')</div>';
-    if (tc.result) {
-      html += '<pre>' + escapeHtml(tryFormatJson(tc.result)) + '</pre>';
-    }
-    html += '</div></details></span>';
-    return html;
+  const call = escapeHtml(tc.tool) + '(' + escapeHtml(formatToolArgs(tc.args)) + ')';
+  const result = tc.result ? '<pre>' + escapeHtml(tryFormatJson(tc.result)) + '</pre>' : '';
+  if (byCall && (tc.tool === 'send_chat_message' || (decision && tc.tool === 'choose_action'))) {
+    const text = decision ? chosenDisplayText(decision) : tc.tool;
+    return '<span class="llm-decision-display"><span class="log-badge badge-mcp">mcp</span>'
+      + '<span class="decision-action-text">' + escapeHtml(text) + '</span>'
+      + '<details class="llm-tool-raw"><summary>raw</summary><div>'
+      + '<div class="llm-tool-raw-call">' + call + '</div>' + result
+      + '</div></details></span>';
   }
 
-  // get_action_choices mapped to a decision: hide
-  if (decision && tc.tool === 'get_action_choices') {
-    return null;
-  }
-
-  // send_chat_message
-  if (tc.tool === 'send_chat_message') {
-    const rawArgs = formatToolArgs(tc.args);
-    let html = '<span class="llm-decision-display">';
-    html += '<span class="log-badge badge-mcp">mcp</span>';
-    html += '<span class="decision-action-text">send_chat_message</span>';
-    html += '<details class="llm-tool-raw"><summary>raw</summary><div>';
-    html += '<div class="llm-tool-raw-call">' + escapeHtml(tc.tool!) + '(' + escapeHtml(rawArgs) + ')</div>';
-    if (tc.result) {
-      html += '<pre>' + escapeHtml(tryFormatJson(tc.result)) + '</pre>';
-    }
-    html += '</div></details></span>';
-    return html;
-  }
-
-  // Default tool call
-  const argsSummary = formatToolArgs(tc.args);
-  let html = '<span class="llm-tool-default">';
-  html += '<span class="log-badge badge-llm">llm</span>';
-  html += '<details class="llm-tool-detail">';
-  html += '<summary>' + escapeHtml(tc.tool || '') + '(' + escapeHtml(argsSummary) + ')</summary>';
-  if (tc.result) {
-    html += '<pre>' + escapeHtml(tryFormatJson(tc.result)) + '</pre>';
-  }
-  html += '</details></span>';
-  return html;
+  const timing = byCall || tc.latency_ms == null ? '' : `<span class="llm-cost"> ${(tc.latency_ms / 1000).toFixed(1)}s</span>`;
+  return '<span class="llm-tool-default"><span class="log-badge badge-llm">llm</span>'
+    + '<details class="llm-tool-detail"><summary>' + call + timing + '</summary>'
+    + result + '</details></span>';
 }
 
 function renderLlmEventHtml(
   event: MergedLlmEvent,
-  llmEventIndexToDecision: Record<number, Decision>,
+  byCall: Record<number, Decision> | null,
   playerColorMap: Record<string, number>,
 ): string | null {
   const type = event.type;
-
+  let header = playerSpan(event.player, playerColorMap);
+  if (!byCall && event.cost_usd != null) {
+    header += '<span class="llm-cost">$' + event.cost_usd.toFixed(4) + '</span>';
+  }
+  const tools = (event.toolResults ?? []).map(tc => renderToolResultHtml(tc, byCall)).join('');
   const trace = agentTraceHtml(event, escapeHtml);
   if (trace) {
     const cls = 'llm-event llm-thought ' + playerColorClass(event.player, playerColorMap);
-    let html = '<div class="' + cls + '">' + playerSpan(event.player, playerColorMap) + trace;
-    for (const tc of event.toolResults ?? []) {
-      const result = renderToolResultHtml(tc, llmEventIndexToDecision, playerColorMap);
-      if (result) html += result;
-    }
-    return html + '</div>';
+    return '<div class="' + cls + '">' + header + trace + tools + '</div>';
   }
 
   if (type === 'llm_merged') {
-    if (event.toolResults?.length) {
-      let innerHtml = playerSpan(event.player, playerColorMap);
-      let hasVisible = false;
-      for (const tc of event.toolResults) {
-        const tcHtml = renderToolResultHtml(tc, llmEventIndexToDecision, playerColorMap);
-        if (tcHtml) {
-          innerHtml += tcHtml;
-          hasVisible = true;
-        }
-      }
-      if (!hasVisible) return null;
-      return '<div class="llm-event llm-compact">' + innerHtml + '</div>';
-    }
-    return null;
+    return tools ? '<div class="llm-event llm-compact">' + header + tools + '</div>' : null;
   }
 
   if (type === 'system_message') {
     return '<div class="llm-event llm-system-message">'
       + '<span class="log-badge badge-llm">llm</span>'
-      + playerSpan(event.player, playerColorMap)
+      + header
       + ' <span class="system-message-text">' + escapeHtml(event.message || '') + '</span>'
       + '</div>';
   }
@@ -251,51 +138,6 @@ function renderAnnotationHtml(ann: Annotation): string {
   return '<div class="annotation-block severity-' + ann.severity + '">' + html + '</div>';
 }
 
-// ── First-snap binary search ──
-
-/** Find first snapshot index where snapshotSeqs[i] >= targetSeq.
- *  Returns snapshotSeqs.length (past end) if no snapshot qualifies,
- *  so the entry stays permanently hidden — matching the legacy behavior
- *  where actions with seq > every snapshot's seq were never shown. */
-function findFirstSnapForAction(targetSeq: number, snapshotSeqs: number[]): number {
-  let lo = 0;
-  let hi = snapshotSeqs.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1;
-    if (snapshotSeqs[mid] < targetSeq) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
-}
-
-/** Find first snapshot index where the LLM event is visible.
- *  Event is visible at i if snapshots[i+1].seq > game_seq or i is last. */
-function findFirstSnapForLlm(game_seq: number, snapshotSeqs: number[]): number {
-  // Find first index where seq > game_seq
-  let lo = 0;
-  let hi = snapshotSeqs.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1;
-    if (snapshotSeqs[mid] <= game_seq) lo = mid + 1;
-    else hi = mid;
-  }
-  // lo is first index where seq > game_seq
-  // Event appears at snapshot lo-1 (since at lo-1, next snap seq > game_seq)
-  return lo > 0 ? lo - 1 : 0;
-}
-
-// ── Timeline entry ──
-
-interface TimelineEntry {
-  html: string;
-  firstSnap: number;
-  kind: string;
-  sortSeq: number;
-  sortPriority: number; // -2 turn-sep, -1 phase-sep, 0 normal, 1 annotation
-}
-
-// ── Main export ──
-
 export interface PrerenderResult {
   /** HTML strings for all timeline entries, in display order */
   entries: string[];
@@ -312,256 +154,65 @@ export interface PrerenderResult {
   runningCostBySnapshot: Record<string, number>[];
 }
 
+function renderRow(
+  entry: TimelineEntry,
+  byCall: Record<number, Decision> | null,
+  colors: Record<string, number>,
+): string | null {
+  switch (entry.kind) {
+    case 'llm':
+      return renderLlmEventHtml(entry.data, byCall, colors);
+    case 'game':
+      return '<div class="action-line"><span class="log-badge badge-game">game</span>'
+        + colorizePlayerNames(entry.data.message, colors) + '</div>';
+    case 'chat': {
+      const { from, message } = entry.data;
+      const cls = colors[from] != null ? 'action-' + PLAYER_COLORS[colors[from]] : '';
+      return '<div class="chat-line"><span class="chat-badge">chat</span>'
+        + '<span class="chat-from ' + cls + '">' + escapeHtml(from) + ':</span> '
+        + escapeHtml(message) + '</div>';
+    }
+    case 'annotation':
+      return renderAnnotationHtml(entry.data);
+    case 'turn-sep':
+    case 'phase-sep': {
+      const cls = entry.kind === 'turn-sep' ? 'turn-separator' : 'phase-separator';
+      return `<div class="${cls}">— ${escapeHtml(entry.label)} —</div>`;
+    }
+    case 'result': {
+      const { player, timedOut } = entry;
+      const cls = colors[player] != null ? 'action-' + PLAYER_COLORS[colors[player]] : '';
+      return '<div class="game-result-line' + (timedOut ? ' game-result-timeout' : '') + '">'
+        + '<span class="' + cls + '">' + escapeHtml(player) + '</span>'
+        + (timedOut ? ' ran out of time' : ' wins the game!') + '</div>';
+    }
+  }
+}
+
+// Golden diagnostics retain every raw tool result, including the prompts
+// a normal replay folds into a decision label.
+export function renderTimeline(game: GameExportV9, mode: 'replay' | 'diagnostic') {
+  const { entries, turns, hasChat, runningCostBySnapshot } = buildTimeline(game);
+  const colors = Object.fromEntries(game.players.map((p, i) => [p.name, i % PLAYER_COLORS.length]));
+  const byCall = mode === 'replay' ? indexDecisions(game.llm_events, game.decisions ?? []) : null;
+  const rows: { entry: TimelineEntry; html: string }[] = [];
+  for (const entry of entries) {
+    const html = renderRow(entry, byCall, colors);
+    if (html !== null) rows.push({ entry, html });
+  }
+  return { rows, turns, hasChat, runningCostBySnapshot };
+}
+
 export function prerenderTimeline(game: GameExportV9): PrerenderResult {
-  const snapshots = game.snapshots;
-  const snapshotSeqs = snapshots.map((s) => s.seq);
-  const snapshotCount = snapshots.length;
-  const lastSnapIdx = snapshotCount - 1;
-
-  // Player color map
-  const playerColorMap: Record<string, number> = {};
-  for (let i = 0; i < (game.players || []).length; i++) {
-    playerColorMap[game.players[i].name] = i % 4;
-  }
-
-  // Fill in missing game_seq on llm_events
-  const llm_events = game.llm_events || [];
-  let lastSeq = 0;
-  for (const e of llm_events) {
-    if (e.game_seq != null) {
-      lastSeq = e.game_seq;
-    } else {
-      (e as Record<string, unknown>).game_seq = lastSeq;
-    }
-  }
-
-  const decisions = game.decisions || [];
-  const llmEventIndexToDecision = indexDecisions(llm_events, decisions);
-
-  // Per-player turn numbers
-  const playerTurnNumbers = computePlayerTurnNumbers(snapshots);
-
-  // Phase transitions
-  interface PhaseTransition {
-    index: number;
-    ts: string;
-    seq: number;
-    turn: number;
-    playerTurn: number | null;
-    phase: string | null;
-    step: string | null;
-    turnChanged: boolean;
-    active_player: string | null;
-  }
-  const phaseTransitions: PhaseTransition[] = [];
-  for (let i = 1; i < snapshots.length; i++) {
-    const snap = snapshots[i];
-    const prev = snapshots[i - 1];
-    const turnChanged = snap.turn !== prev.turn;
-    const phaseChanged = snap.phase !== prev.phase || snap.step !== prev.step;
-    if (turnChanged || phaseChanged) {
-      phaseTransitions.push({
-        index: i,
-        ts: snap.ts || '',
-        seq: snap.seq || 0,
-        turn: snap.turn,
-        playerTurn: playerTurnNumbers[i],
-        phase: snap.phase,
-        step: snap.step,
-        turnChanged,
-        active_player: snap.active_player,
-      });
-    }
-  }
-
-  // Annotation → decision snapshot index
-  const annotationDecisionSnap: number[] = [];
-  if (game.annotations) {
-    for (const ann of game.annotations) {
-      const decision = decisions[ann.decision_index];
-      annotationDecisionSnap.push(decision.snapshot_index);
-    }
-  }
-
-  // Extract system messages from all llm_events and backdate them
-  const systemMessages: LlmEvent[] = [];
-  const lastPlayerTs: Record<string, string> = {};
-  const lastPlayerSeq: Record<string, number> = {};
-  for (const e of llm_events) {
-    if (e.type === 'tool_call') {
-      const sysmsgs = extractSystemMessages(e);
-      if (sysmsgs.length > 0) {
-        const backdatedTs = lastPlayerTs[e.player] || e.ts || '';
-        const backdatedSeq = lastPlayerSeq[e.player] || e.game_seq || 0;
-        for (const msg of sysmsgs) {
-          systemMessages.push({
-            type: 'system_message',
-            ts: backdatedTs,
-            game_seq: backdatedSeq,
-            player: e.player,
-            message: msg,
-          } as unknown as LlmEvent);
-        }
-      }
-      lastPlayerTs[e.player] = e.ts || '';
-      lastPlayerSeq[e.player] = e.game_seq || 0;
-    }
-  }
-
-  // Merge all LLM events (including system messages)
-  const allLlmEvents = [...llm_events, ...systemMessages];
-  const mergedLlm = mergeLlmEvents(allLlmEvents);
-
-  // Extract chat from LLM events
-  interface ChatEntry {
-    ts: string;
-    from: string;
-    message: string;
-    game_seq: number;
-  }
-  const chatFromLlm: ChatEntry[] = [];
-  for (const e of llm_events) {
-    if (e.type !== 'tool_call' || e.tool !== 'send_chat_message') continue;
-    chatFromLlm.push({
-      ts: e.ts || '',
-      from: e.player,
-      message: (e.args && (e.args as Record<string, unknown>).message as string) || '',
-      game_seq: e.game_seq || 0,
-    });
-  }
-
-  // Build chat dedup set from game actions
-  const chatDedup = new Set<string>();
-  for (const a of (game.actions || [])) {
-    if (a.type === 'chat') {
-      const decoded = decodeHtmlEntitiesOnce(a.message || '');
-      chatDedup.add((a.from || '') + '|' + decoded);
-    }
-  }
-
-  // Content flags
-  const hasLlm = llm_events.length > 0;
-  const hasChat = (game.actions || []).some((a) => a.type === 'chat')
-    || llm_events.some((e) => e.tool === 'send_chat_message');
-  const hasAnnotations = (game.annotations || []).length > 0;
-
-  // ── Build timeline entries ──
-
-  const timeline: TimelineEntry[] = [];
-
-  // Game actions (excluding turn_change, phase_change, chat, spam)
-  for (const a of (game.actions || [])) {
-    if (a.type === 'turn_change' || a.type === 'phase_change') continue;
-    if (a.type === 'chat') {
-      // Chat from game actions
-      const firstSnap = findFirstSnapForAction(a.seq, snapshotSeqs);
-      const fromIdx = playerColorMap[a.from || ''];
-      const fromCls = fromIdx != null ? 'action-' + PLAYER_COLORS[fromIdx] : '';
-      const html = '<div class="chat-line">'
-        + '<span class="chat-badge">chat</span>'
-        + '<span class="chat-from ' + fromCls + '">' + escapeHtml(a.from || '') + ':</span> '
-        + escapeHtml(a.message || '')
-        + '</div>';
-      timeline.push({ html, firstSnap, kind: 'chat', sortSeq: a.seq, sortPriority: 0 });
-      continue;
-    }
-    if (!a.message) continue;
-    if (SPAM_RE.test(a.message)) continue;
-    const firstSnap = findFirstSnapForAction(a.seq, snapshotSeqs);
-    const html = '<div class="action-line">'
-      + '<span class="log-badge badge-game">game</span>'
-      + colorizePlayerNames(a.message, playerColorMap)
-      + '</div>';
-    timeline.push({ html, firstSnap, kind: 'game', sortSeq: a.seq, sortPriority: 0 });
-  }
-
-  // Chat from LLM (deduplicated)
-  for (const c of chatFromLlm) {
-    if (chatDedup.has(c.from + '|' + c.message)) continue;
-    const firstSnap = findFirstSnapForLlm(c.game_seq, snapshotSeqs);
-    const fromIdx = playerColorMap[c.from];
-    const fromCls = fromIdx != null ? 'action-' + PLAYER_COLORS[fromIdx] : '';
-    const html = '<div class="chat-line">'
-      + '<span class="chat-badge">chat</span>'
-      + '<span class="chat-from ' + fromCls + '">' + escapeHtml(c.from || '') + ':</span> '
-      + escapeHtml(c.message || '')
-      + '</div>';
-    timeline.push({ html, firstSnap, kind: 'chat', sortSeq: c.game_seq, sortPriority: 0 });
-  }
-
-  // Merged LLM events — use maxGameSeq for firstSnap so tool results
-  // don't appear before the snapshot where they'd individually be visible.
-  for (const m of mergedLlm) {
-    const eventHtml = renderLlmEventHtml(m, llmEventIndexToDecision, playerColorMap);
-    if (!eventHtml) continue;
-    const firstSnap = findFirstSnapForLlm(m.maxGameSeq, snapshotSeqs);
-    timeline.push({ html: eventHtml, firstSnap, kind: 'llm', sortSeq: m.game_seq, sortPriority: 0 });
-  }
-
-  // Annotations
-  if (game.annotations) {
-    for (let annIdx = 0; annIdx < game.annotations.length; annIdx++) {
-      const ann = game.annotations[annIdx];
-      const firstSnap = annotationDecisionSnap[annIdx];
-      const decSnap = snapshots[firstSnap] || {};
-      const annHtml = renderAnnotationHtml(ann);
-      timeline.push({ html: annHtml, firstSnap, kind: 'annotation', sortSeq: decSnap.seq || 0, sortPriority: 1 });
-    }
-  }
-
-  // Phase/turn separators
-  for (const pt of phaseTransitions) {
-    if (pt.turnChanged) {
-      const label = formatTurnLabel(pt.playerTurn, pt.active_player);
-      const html = '<div class="turn-separator">\u2014 ' + escapeHtml(label) + ' \u2014</div>';
-      timeline.push({ html, firstSnap: pt.index, kind: 'turn-sep', sortSeq: pt.seq, sortPriority: -2 });
-    } else {
-      const label = formatPhaseStep(pt.phase, pt.step);
-      const html = '<div class="phase-separator">\u2014 ' + escapeHtml(label) + ' \u2014</div>';
-      timeline.push({ html, firstSnap: pt.index, kind: 'phase-sep', sortSeq: pt.seq, sortPriority: -1 });
-    }
-  }
-
-  // Game result lines (only at last snapshot)
-  if (game.winner) {
-    const winIdx = playerColorMap[game.winner];
-    const winCls = winIdx != null ? 'action-' + PLAYER_COLORS[winIdx] : '';
-    const html = '<div class="game-result-line">'
-      + '<span class="' + winCls + '">' + escapeHtml(game.winner) + '</span> wins the game!'
-      + '</div>';
-    timeline.push({ html, firstSnap: lastSnapIdx, kind: 'game', sortSeq: Infinity, sortPriority: 0 });
-  }
-  for (const p of (game.players || [])) {
-    if (!p.timed_out) continue;
-    const pIdx = playerColorMap[p.name];
-    const pCls = pIdx != null ? 'action-' + PLAYER_COLORS[pIdx] : '';
-    const html = '<div class="game-result-line game-result-timeout">'
-      + '<span class="' + pCls + '">' + escapeHtml(p.name) + '</span> ran out of time'
-      + '</div>';
-    timeline.push({ html, firstSnap: lastSnapIdx, kind: 'game', sortSeq: Infinity, sortPriority: 0 });
-  }
-
-  // Sort by seq, then kind priority
-  timeline.sort((a, b) => {
-    if (a.sortSeq !== b.sortSeq) return a.sortSeq - b.sortSeq;
-    return a.sortPriority - b.sortPriority;
+  const { rows, hasChat, runningCostBySnapshot } = renderTimeline(game, 'replay');
+  const entries = rows.map(({ entry, html }) => {
+    const kind = entry.kind === 'result' ? 'game' : entry.kind;
+    const hidden = entry.firstSnap > 0 ? ' class="hidden"' : '';
+    return `<div data-first-snap="${entry.firstSnap}" data-kind="${kind}"${hidden}>${html}</div>`;
   });
-
-  // Generate final HTML strings with data attributes
-  const entries: string[] = [];
-  for (const entry of timeline) {
-    const hidden = entry.firstSnap > 0 ? ' hidden' : '';
-    // Wrap in a container div with data attributes
-    entries.push(
-      '<div data-first-snap="' + entry.firstSnap
-      + '" data-kind="' + entry.kind
-      + '" data-seq="' + (entry.sortSeq === Infinity ? 999999999 : entry.sortSeq)
-      + '"' + (hidden ? ' class="hidden"' : '') + '>'
-      + entry.html
-      + '</div>',
-    );
-  }
-
-  const runningCostBySnapshot = runningCostsBySnapshot(snapshots, llm_events);
-  return { entries, snapshotCount, hasLlm, hasChat, hasAnnotations, runningCostBySnapshot };
+  return {
+    entries, snapshotCount: game.snapshots.length,
+    hasLlm: game.llm_events.length > 0, hasChat, hasAnnotations: !!game.annotations?.length,
+    runningCostBySnapshot,
+  };
 }

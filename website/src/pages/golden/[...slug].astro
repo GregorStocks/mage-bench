@@ -64,12 +64,6 @@ const fixture = fs.existsSync(promptFile)
 const scenarioTitle = slug.replace(/_/g, ' ');
 // External agents play a complete scripted duel, including the terminal response.
 const duel = exportData.players.some(player => player.type === 'external') ? exportData : null;
-if (duel) {
-  // Golden comparisons expand serialized tool results for stable key ordering.
-  for (const event of duel.llm_events) {
-    if (event.type === 'tool_call') event.result = JSON.stringify(event.result);
-  }
-}
 const title = duel ? `Scripted duel · ${buildReplayTitle(duel.players)}` : `Golden: ${scenarioTitle}`;
 ---
 

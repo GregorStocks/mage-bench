@@ -1,0 +1,22 @@
+{
+  "title": "Distinguish chat delivery from accepted send requests in replays",
+  "description": "The shared replay timeline counts 1,997 server chat actions and 2,832 successful requests without an exact echo across 385 games. \
+Acknowledgement alone can mislead. \
+Of those requests, 730 exceed XMage's 500 UTF-16 code-unit limit, including a 541-unit message in game_20260211_212018. \
+MageServerImpl.chatSendMessage ignores them. \
+For 33 other requests the chat manager truncated the HTML-escaped text before delivery and the viewer shows both the attempted text and the server version. \
+Ten of these cut off inside an entity, for example game_20260217_075450_g6 seq 284 ends in an incomplete numeric reference. \
+Check whitespace differences and repeated messages too. \
+Make Chat reflect server delivery where known, preserve raw attempts and all server-only pilot notices, and keep successful in-limit messages on recordings that only have tool logs, including game_20261231_080407 and chat_between_players. \
+Verify both clock formats without mutating historical exports.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "website",
+    "replay",
+    "chat",
+  ],
+  "created_at": "2026-12-31T19:04:14-08:00",
+  "updated_at": "2026-12-31T19:04:14-08:00",
+}

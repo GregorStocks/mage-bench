@@ -1,7 +1,8 @@
 // Shared pure-function helpers used by the game viewer, golden viewer,
 // and prerender-timeline.  Deduplicated here so changes stay in sync.
 
-import type { Decision, LlmEvent } from '../types/game-export';
+import { characterEntitiesHtml4 } from 'character-entities-html4';
+import type { Decision } from '../types/game-export';
 import { failedCombatText } from './agent-trace.js';
 
 export function escapeHtml(str: string): string {
@@ -12,23 +13,15 @@ export function escapeHtml(str: string): string {
     .replace(/"/g, '&quot;');
 }
 
+// MageServerImpl broadcasts chat through HtmlEscape.escapeHtml4. Match
+// only these references, in one pass, without interpreting text as markup.
+const chatEntity = new RegExp('&(' + Object.keys(characterEntitiesHtml4).join('|') + '|#[0-9]+|#x[0-9a-fA-F]+);', 'g');
+
 export function decodeHtmlEntitiesOnce(str: string): string {
-  return str.replace(/&(amp|lt|gt|quot|#39|#x27|#\d+);/g, (match, entity: string) => {
-    switch (entity) {
-      case 'amp':
-        return '&';
-      case 'lt':
-        return '<';
-      case 'gt':
-        return '>';
-      case 'quot':
-        return '"';
-      case '#39':
-      case '#x27':
-        return "'";
-      default:
-        return String.fromCodePoint(parseInt(entity.slice(1), 10));
-    }
+  return str.replace(chatEntity, (_, entity: string) => {
+    if (entity.startsWith('#x')) return String.fromCodePoint(parseInt(entity.slice(2), 16));
+    if (entity.startsWith('#')) return String.fromCodePoint(Number(entity.slice(1)));
+    return characterEntitiesHtml4[entity];
   });
 }
 
@@ -73,21 +66,6 @@ export function extractSystemMessages(toolCallEvent: { result?: string }): strin
   } catch {
     return [];
   }
-}
-
-export interface MergedLlmEvent extends Pick<LlmEvent,
-  'player' | 'seq' | 'reasoning' | 'thinking' | 'reasoning_status' | 'reasoning_summary' |
-  'agent_session' | 'agent_turn' | 'latency_ms' | 'activity' | 'usage' | 'cost_usd' |
-  'turns_without_progress' | 'error_type' | 'error_message' | 'reason'
-> {
-  type: string;
-  ts: string;
-  game_seq: number;
-  maxGameSeq: number;
-  toolResults?: LlmEvent[];
-  message?: string;
-  _origIdx?: number;
-  _issuedTools?: string[];
 }
 
 /**

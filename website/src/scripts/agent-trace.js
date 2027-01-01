@@ -1,6 +1,6 @@
 /** @typedef {import('../types/game-export').LlmEvent & {_origIdx?: number, _issuedTools?: string[]}} LlmEvent */
 /** @typedef {import('../types/game-export').Decision} Decision */
-/** @typedef {import('./game-log-helpers').MergedLlmEvent} MergedLlmEvent */
+/** @typedef {import('../utils/replay-timeline').MergedLlmEvent} MergedLlmEvent */
 
 /** @param {import('../types/game-export').Harness | undefined} harness */
 export function cpuLabel(harness) {
@@ -12,40 +12,6 @@ export function cpuLabel(harness) {
 /** @param {import('../types/game-export').Harness} harness */
 export function harnessLabel(harness) {
   return harness.name.charAt(0).toUpperCase() + harness.name.slice(1) + " " + harness.version;
-}
-
-/**
- * Charge responses before the next board, using the same clock as the snapshots.
- * Sequence-based games already have their opening responses positioned by the timeline.
- * @param {import('../types/game-export').Snapshot[]} snapshots
- * @param {LlmEvent[]} events
- * @returns {Record<string, number>[]}
- */
-export function runningCostsBySnapshot(snapshots, events) {
-  const timestamped = snapshots[0]?.ts != null;
-  const charges = [];
-  /** @type {Record<string, number>} */
-  const totals = Object.create(null);
-  for (const event of events) {
-    if (event.cost_usd == null) continue;
-    const at = timestamped ? event.ts : event.game_seq;
-    if (at == null) throw new Error("Missing replay position for charge to " + event.player);
-    charges.push({ at, player: event.player, cost: event.cost_usd });
-    totals[event.player] = 0;
-  }
-  charges.sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
-
-  let cursor = 0;
-  return snapshots.map((_, index) => {
-    const next = snapshots[index + 1];
-    const cutoff = timestamped ? next?.ts : next?.seq;
-    if (next && cutoff == null) throw new Error("Missing replay position for snapshot " + (index + 1));
-    while (cursor < charges.length && (cutoff == null || charges[cursor].at < cutoff)) {
-      const charge = charges[cursor++];
-      totals[charge.player] += charge.cost;
-    }
-    return { ...totals };
-  });
 }
 
 /**
@@ -63,82 +29,6 @@ export function failedCombatText(result, nameOf) {
     : nameOf(id) + " blocks " + nameOf(blocks));
   const rejected = failed.map(({ id, reason }) => "Rejected " + id + " (" + reason + ")");
   return [...applied, ...rejected].join(" · ");
-}
-
-/**
- * A choose_action result can both answer one prompt and contain the next.
- * Its label belongs to the answer. Failed retries retain their raw tool display.
- * @param {LlmEvent[]} events
- * @param {Decision[]} decisions
- * @returns {Record<number, Decision>}
- */
-export function indexDecisions(events, decisions) {
-  /** @type {Record<number, Decision>} */
-  const byCall = {};
-  // Show the calls the response issued, even when their results arrive on
-  // different boards. Never include later arguments or results in the trace.
-  const issued = new Map();
-  events.forEach((event, i) => {
-    event._origIdx = i;
-    if (event.type === "tool_call" && event.response_seq != null) {
-      const key = event.player + ":" + event.response_seq;
-      if (!issued.has(key)) issued.set(key, []);
-      issued.get(key).push("#" + event.mcp_seq + " " + event.tool);
-    }
-  });
-  for (const event of events) {
-    if (event.type === "llm_response") event._issuedTools = issued.get(event.player + ":" + event.seq);
-  }
-  for (const decision of decisions) {
-    const indices = decision.llm_event_indices;
-    for (const i of indices) {
-      const call = events[i];
-      if (call.tool === "get_action_choices" ||
-          (call.tool === "choose_action" && i !== indices[0] && i === indices.at(-1))) {
-        byCall[i] = decision;
-      }
-    }
-  }
-  return byCall;
-}
-
-/**
- * Keep native events at the position where the agent saw the board. Never
- * move a later tool result back across a snapshot or a same-seat activity.
- * @param {LlmEvent[]} events
- * @returns {MergedLlmEvent[]}
- */
-export function mergeLlmEvents(events) {
-  /** @type {MergedLlmEvent[]} */
-  const merged = [];
-  const lastResponse = new Map();
-  for (const e of events) {
-    const seq = e.game_seq ?? 0;
-    const previous = lastResponse.get(e.player);
-    if (e.type === "tool_call" && previous) {
-      const sameResponse = e.mcp_seq != null
-        ? e.response_seq != null && e.response_seq === previous.seq && previous.game_seq === seq
-        : merged.at(-1) === previous;
-      if (sameResponse) {
-        previous.toolResults.push(e);
-        if (!previous.game_seq) previous.game_seq = seq;
-        previous.maxGameSeq = Math.max(previous.maxGameSeq, seq);
-        continue;
-      }
-    }
-    lastResponse.delete(e.player);
-    const base = { ts: e.ts ?? "", game_seq: seq, maxGameSeq: seq, player: e.player };
-    if (e.type === "llm_response") {
-      const response = { ...e, ...base, type: "llm_merged", toolResults: [] };
-      lastResponse.set(e.player, response);
-      merged.push(response);
-    } else if (e.type === "tool_call") {
-      merged.push({ ...base, type: "llm_merged", toolResults: [e] });
-    } else {
-      merged.push({ ...e, ...base });
-    }
-  }
-  return merged;
 }
 
 const activityLabels = {

@@ -11,5 +11,11 @@ export function goldenSlugs(): string[] {
 
 export function loadGoldenExport(slug: string) {
   const file = path.join(exportsDir, slug + '.json5');
-  return normalizeGameExport(parseJSON5(fs.readFileSync(file, 'utf-8')));
+  const game = normalizeGameExport(parseJSON5(fs.readFileSync(file, 'utf-8')));
+  // Golden comparisons expand serialized tool results for stable key ordering.
+  // Restore the same shape as game exports at the fixture boundary.
+  for (const event of game.llm_events) {
+    if (event.type === 'tool_call') event.result = JSON.stringify(event.result);
+  }
+  return game;
 }

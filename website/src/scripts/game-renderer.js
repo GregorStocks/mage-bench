@@ -1327,68 +1327,6 @@
     actionLog.prepend(container);
   }
 
-  // ── Phase/step formatting ──
-
-  var STEP_LABELS = {
-    PRECOMBAT_MAIN: "Main Phase 1",
-    POSTCOMBAT_MAIN: "Main Phase 2",
-    BEGIN_COMBAT: "Begin Combat",
-    DECLARE_ATTACKERS: "Declare Attackers",
-    DECLARE_BLOCKERS: "Declare Blockers",
-    COMBAT_DAMAGE: "Combat Damage",
-    FIRST_COMBAT_DAMAGE: "Combat Damage",
-    END_COMBAT: "End Combat",
-    END_TURN: "End Step",
-    CLEANUP: "Cleanup",
-    UPKEEP: "Upkeep",
-    DRAW: "Draw Step",
-    UNTAP: "Untap",
-  };
-
-  function formatPhaseStep(phase, step) {
-    var key = step || phase || "";
-    if (STEP_LABELS[key]) return STEP_LABELS[key];
-    if (!key) return "";
-    // Fallback: title-case with underscores replaced
-    return key.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); });
-  }
-
-  // ── Per-player turn counting ──
-
-  /**
-   * Pre-compute per-player turn numbers from snapshots.
-   * Returns an array where each index maps to the active player's
-   * individual turn number at that snapshot (e.g. "this is Player A's
-   * 3rd turn" even if the game turn counter says 5).
-   */
-  function computePlayerTurnNumbers(snapshots) {
-    var counts = {};  // player name -> turn count so far
-    var result = [];
-    var lastTurn = -1;
-    var lastPlayer = null;
-    for (var i = 0; i < snapshots.length; i++) {
-      var snap = snapshots[i];
-      var ap = snap.active_player;
-      var t = snap.turn;
-      if (ap && (t !== lastTurn || ap !== lastPlayer)) {
-        counts[ap] = (counts[ap] || 0) + 1;
-        lastTurn = t;
-        lastPlayer = ap;
-      }
-      result[i] = ap ? (counts[ap] || 0) : null;
-    }
-    return result;
-  }
-
-  // ── Status line ──
-
-  function formatTurnLabel(playerTurn, activePlayer) {
-    if (!activePlayer && playerTurn == null) return "Pregame";
-    var turnNum = playerTurn != null ? "Turn " + playerTurn : "Turn ?";
-    if (activePlayer) return activePlayer + "'s " + turnNum;
-    return turnNum;
-  }
-
   // A live snapshot can arrive midgame. Only complete replays can count
   // how many turns each player has taken.
   function formatLiveTurnLabel(snap) {
@@ -1782,7 +1720,6 @@
     renderStack: renderStack,
     renderDecisions: renderDecisions,
     renderLiveStatusLine: renderLiveStatusLine,
-    computePlayerTurnNumbers: computePlayerTurnNumbers,
     setupMousePreview: setupMousePreview,
     // Diffs
     computeDiff: computeDiff,
@@ -1795,8 +1732,6 @@
     collectPositionCards: collectPositionCards,
     computeCardFontSize: computeCardFontSize,
     // Phase formatting
-    formatPhaseStep: formatPhaseStep,
-    formatTurnLabel: formatTurnLabel,
     formatLiveTurnLabel: formatLiveTurnLabel,
     // Constants
     PLAYER_COLORS: PLAYER_COLORS,
