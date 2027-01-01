@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import select
 import socket
 import subprocess
 import sys
@@ -250,6 +251,31 @@ def consume(
     return final
 
 
+class SeatRevokedError(Exception):
+    """The service closed the seat while Codex was thinking."""
+
+
+def _seat_events(stdout: int, links: socket.socket) -> Iterable[str]:
+    # Read unbuffered chunks so a partial JSON line cannot hide revocation.
+    buffer = bytearray()
+    while True:
+        ready, _, _ = select.select([stdout, links.fileno()], [], [])
+        if links.fileno() in ready:
+            status = int(links.recv(64))
+            if status == 410:
+                raise SeatRevokedError
+            raise RuntimeError(f"Game service returned HTTP {status}")
+        chunk = os.read(stdout, 65536)
+        if not chunk:
+            if buffer:
+                raise ValueError("Truncated Codex event")
+            return
+        buffer.extend(chunk)
+        *lines, buffer = buffer.split(b"\n")
+        for line in lines:
+            yield line.decode()
+
+
 def execute(
     route: CodexRoute,
     prompt: str,
@@ -260,17 +286,18 @@ def execute(
 ) -> str:
     if (tools is None) != (capture is None) or (tools is None) == (schema is None):
         raise ValueError("Codex needs either a traced game seat or a standalone analysis schema")
-    with tempfile.TemporaryDirectory() as directory:
+    with tempfile.TemporaryDirectory() as directory, socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as links:
         work = Path(directory)
         args, env = command(route, work, tools)
+        if tools is not None:
+            links.bind(str(work / "runner.sock"))
+            links.settimeout(10)
 
         def dispatch(seq: int, item: dict) -> None:
             # exec emits item.started independently of its stdio MCP request.
             # Commit the response before Java can resolve even an instant call.
             link = json.dumps([seq, item["tool"], item["arguments"]]).encode()
-            with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as client:
-                client.settimeout(10)
-                client.sendto(link, str(work / "game.sock"))
+            links.sendto(link, str(work / "game.sock"))
 
         if schema is not None:
             path = work / "schema.json"
@@ -289,13 +316,15 @@ def execute(
             try:
                 process.stdin.write(prompt)
                 process.stdin.close()
-                result = consume(process.stdout, tools, capture, dispatch if tools is not None else None)
+                events = process.stdout if tools is None else _seat_events(process.stdout.fileno(), links)
+                result = consume(events, tools, capture, dispatch if tools is not None else None)
                 if process.wait() != 0:
                     raise RuntimeError(f"Codex failed with exit status {process.returncode}")
                 return result
             finally:
                 if process.poll() is None:
-                    process.kill()
+                    # The npm launcher forwards SIGTERM to the actual CLI.
+                    process.terminate()
 
 
 def main() -> None:
@@ -313,7 +342,11 @@ def main() -> None:
     if route.name == "openrouter":
         secrets += (_router_key(),)
     with external_trace(args.game_dir, args.username, secrets) as capture:
-        execute(route, args.objective, tools=args.tools, capture=capture)
+        try:
+            execute(route, args.objective, tools=args.tools, capture=capture)
+        except SeatRevokedError:
+            # As with the pilot, /await decides whether the game completed.
+            return
 
 
 if __name__ == "__main__":

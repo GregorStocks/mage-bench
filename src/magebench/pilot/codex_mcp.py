@@ -45,7 +45,11 @@ def forward(port: int | None, path: str, links: socket.socket) -> None:
                 if response.status == 202 and "id" not in request:
                     continue
                 if response.status != 200:
-                    raise RuntimeError(f"Game service returned HTTP {response.status}")
+                    # The controller owns the outcome. Stop exec before it can
+                    # send another request with a failed or invented tool result.
+                    links.sendto(str(response.status).encode(), "runner.sock")
+                    sys.stdin.read()
+                    return
                 reply = json.load(response)
                 # Codex prefers structuredContent, which omits the bridge's rendered choices.
                 if request["method"] == "tools/call" and "result" in reply:

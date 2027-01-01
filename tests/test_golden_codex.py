@@ -1,6 +1,7 @@
 """A pinned Codex CLI plays a real Java game with a loopback Responses API."""
 
 import json
+import subprocess
 import sys
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -100,6 +101,91 @@ class Responses(BaseHTTPRequestHandler):
                 },
             },
         )
+
+
+class ClosingSeat(Responses):
+    """Let the CLI discover pass_priority, then close the seat on the first move."""
+
+    def do_POST(self):
+        if self.path == "/v1/responses":
+            super().do_POST()
+            return
+        assert self.path == "/mcp/test"
+        request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        method = request["method"]
+        if method == "notifications/initialized":
+            self.send_response(202)
+            self.end_headers()
+            return
+        if method == "tools/call":
+            self.server.moves.append(request["params"]["name"])
+            self.send_response(self.server.status)
+            self.end_headers()
+            return
+        result = {
+            "initialize": {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": "game", "version": "1"},
+            },
+            "tools/list": {
+                "tools": [{"name": "pass_priority", "description": "Pass", "inputSchema": {"type": "object"}}]
+            },
+        }[method]
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps({"jsonrpc": "2.0", "id": request["id"], "result": result}).encode())
+
+
+@golden_test("codex_seat_revocation")
+def test_codex_seat_revocation(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "offline-only")
+    with ThreadingHTTPServer(("127.0.0.1", 0), ClosingSeat) as server:
+        monkeypatch.setenv("TEST_RESPONSES_PORT", str(server.server_port))
+        monkeypatch.setenv("MAGEBENCH_SEAT_ENDPOINT", f"http://127.0.0.1:{server.server_port}/mcp/test")
+        thread = Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            for status in (410, 500):
+                server.requests, server.moves, server.status = [], [], status
+                directory = tmp_path / str(status)
+                directory.mkdir()
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        "-m",
+                        "tests.fixtures.codex_player",
+                        "--username",
+                        "Codex",
+                        "--game-dir",
+                        str(directory),
+                        "--route",
+                        "openrouter",
+                        "--model",
+                        "openai/gpt-5.4",
+                        "--effort",
+                        "medium",
+                        "--objective",
+                        "Pass priority.",
+                        "--tools",
+                        "pass_priority",
+                        "choose_action",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                assert server.moves == ["pass_priority"] and len(server.requests) == 1, result.stderr
+                if status == 410:
+                    assert result.returncode == 0, result.stderr
+                else:
+                    assert result.returncode != 0 and "HTTP 500" in result.stderr
+                events = (directory / "Codex_llm.jsonl").read_text().splitlines()
+                assert [json.loads(line)["type"] for line in events] == ["llm_response"]
+        finally:
+            server.shutdown()
+            thread.join()
 
 
 @golden_test("codex_jumpstart")
