@@ -24,8 +24,6 @@ _CLI = str(Path(__file__).resolve().parents[3] / "agents/codex/node_modules/.bin
 _MODELS = {
     "chatgpt": (
         "openai/gpt-6.3-astra",
-        "openai/gpt-6.2-sol",
-        "openai/gpt-6.1-terra",
         "openai/gpt-6.1-sol",
         "openai/gpt-5.5",
     ),

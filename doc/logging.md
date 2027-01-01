@@ -128,16 +128,27 @@ outside the export.
 
 ### Querying with jq
 
-For a Codex seat named `Codex`, count the CLI items before the replay export. The
-runner uses `codex exec --ephemeral`, so the CLI does not write a separate session
-file. A `reasoning` item carries summary text. An `agent_message` is assistant
-output, even when it describes a move. A positive reasoning token count does
-not guarantee any summary items.
+For a Codex seat named `Codex`, the private `Codex_sessions/` directory holds
+the app server's rollout. The private `Codex_llm_trace.jsonl` records both
+`streamed_summary` and `completed_summary` on reasoning items. Compare these
+with `reasoning_summary` in `Codex_llm.jsonl` and in the replay. The rollout
+can omit stream-only text. A CLI `agent_message` is assistant output.
+Standalone analysis still uses `codex exec --ephemeral`.
 
 ```bash
-jq -s '[.[].record | select(.type == "llm_response") | .native.items[].type]
-  | group_by(.) | map({item: .[0], count: length})' Codex_llm_trace.jsonl
+# Compare stream and completion coverage without printing text.
+jq -s '[.[].record.native.items[]? | select(.type == "reasoning")
+  | {streamed: (.streamed_summary | length), completed: (.completed_summary | length)}]
+  | group_by(.) | map({parts: .[0], count: length})' Codex_llm_trace.jsonl
+
+# Per-response usage reported by Codex. The seat records the turn total once.
+find Codex_sessions -name 'rollout-*.jsonl' -exec jq -c '
+  select(.type == "token_usage_record") | .payload.usage.reasoning_output_tokens' {} +
 ```
+
+The [pinned Codex client](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/codex-api/src/sse/responses.rs#L139-L152)
+records zero when the provider omits output token details. A zero cannot distinguish
+missing data from a reported zero. A positive count does not guarantee a summary.
 
 ```bash
 # All game actions
