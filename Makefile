@@ -79,12 +79,15 @@ check:
 # loopback HTTP replies immediately instead of waiting for a delayed ACK.
 test-golden regen-golden: export JAVA_TOOL_OPTIONS += -XX:TieredStopAtLevel=1 -Dsun.net.httpserver.nodelay=true
 
+agents/codex/node_modules/.bin/codex: agents/codex/package.json agents/codex/package-lock.json
+	npm ci --prefix agents/codex --ignore-scripts --no-audit --no-fund
+
 .PHONY: test-golden
-test-golden: build-game-service
+test-golden: build-game-service agents/codex/node_modules/.bin/codex
 	GOLDEN_INTEGRATION=1 uv run pytest -m golden -v tests/ $(if $(GOLDEN_N),-n $(GOLDEN_N) --dist=load --max-worker-restart=0,) $(if $(K),-k "$(K)")
 
 .PHONY: regen-golden
-regen-golden: build-game-service
+regen-golden: build-game-service agents/codex/node_modules/.bin/codex
 	GOLDEN_INTEGRATION=1 UPDATE_GOLDEN=1 uv run pytest -m golden -v tests/ $(if $(K),-k "$(K)")
 	UPDATE_BLUNDER_GOLDEN=1 uv run pytest tests/test_blunder_golden_prompts.py -v
 

@@ -1,0 +1,320 @@
+"""Run the pinned Codex CLI with a dedicated login or an explicit Responses provider."""
+
+import argparse
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+from magebench.common.llm_cost import llm_base_url
+from magebench.game.agent_trace import external_trace
+from magebench.game.competitors import Inference
+from magebench.pilot.bridge_transport import SEAT_ENDPOINT
+
+CODEX_VERSION = "0.180.0"
+_CLI = str(Path(__file__).resolve().parents[3] / "agents/codex/node_modules/.bin/codex")
+_MODELS = ("openai/gpt-5.4", "openai/gpt-5.4-mini", "openai/gpt-5.5")
+_EFFORTS = ("low", "medium", "high")
+
+
+@dataclass(frozen=True)
+class CodexRoute:
+    name: str
+    model: str
+    effort: str
+
+    def __post_init__(self) -> None:
+        if self.name not in ("chatgpt", "openrouter") or self.model not in _MODELS or self.effort not in _EFFORTS:
+            raise ValueError(f"Expected chatgpt or openrouter with one of {_MODELS} and effort in {_EFFORTS}")
+
+    @property
+    def inference(self) -> Inference:
+        if self.name == "chatgpt":
+            return Inference(provider="openai", billing="subscription")
+        return Inference.api("openrouter", None)
+
+
+def _router_key() -> str:
+    key = os.environ.get("OPENROUTER_API_KEY")
+    if not key or not key.strip():
+        raise ValueError("OpenRouter requires OPENROUTER_API_KEY")
+    return key
+
+
+def command(route: CodexRoute, work: Path, tools: list[str] | None) -> tuple[list[str], dict[str, str]]:
+    # Neither the invoking shell's providers nor the user's MCP servers, plugins,
+    # repository instructions, proxy settings or other account may follow this run.
+    env = {"PATH": os.environ["PATH"], "HOME": str(work), "CODEX_HOME": str(work)}
+    version = subprocess.check_output(
+        [_CLI, "--version"], cwd=work, env=env, text=True, timeout=10, stderr=subprocess.PIPE
+    )
+    if version.strip() != f"codex-cli {CODEX_VERSION}":
+        raise ValueError(f"Expected codex-cli {CODEX_VERSION}")
+    args = [
+        _CLI,
+        "exec",
+        "--json",
+        "--ephemeral",
+        "--skip-git-repo-check",
+        "--ignore-user-config",
+        "--ignore-rules",
+        "--sandbox",
+        "read-only",
+        "--web-search",
+        "disabled",
+        "--no-subagents",
+        "--no-read-memories",
+        "--effort",
+        route.effort,
+        "--reasoning-summary",
+        "auto",
+        "-c",
+        'approval_policy="never"',
+        "-c",
+        'shell_environment_policy.inherit="none"',
+        "-c",
+        "analytics.enabled=false",
+    ]
+    for feature in (
+        "shell_tool",
+        "unified_exec",
+        "shell_snapshot",
+        "view_image",
+        "image_generation",
+        "plugins",
+        "apps",
+        "goals",
+        "multi_agent",
+        "multi_agent_v2",
+    ):
+        args.extend(["--disable", feature])
+    if route.name == "chatgpt":
+        if not os.environ.get("MAGEBENCH_CODEX_HOME"):
+            raise ValueError("ChatGPT requires a dedicated MAGEBENCH_CODEX_HOME")
+        home = Path(os.environ["MAGEBENCH_CODEX_HOME"]).resolve(strict=True)
+        if home == Path.home() / ".codex" or (home / "config.toml").exists():
+            raise ValueError("Use a dedicated MAGEBENCH_CODEX_HOME with no user config")
+        env["CODEX_HOME"] = str(home)
+        status = subprocess.run(
+            [_CLI, "login", "status"], cwd=work, env=env, capture_output=True, text=True, timeout=15
+        )
+        if status.returncode or (status.stdout + status.stderr).strip() != "Logged in using ChatGPT":
+            raise ValueError("Run codex login with ChatGPT in the dedicated MAGEBENCH_CODEX_HOME")
+        args.extend(["--model", route.model.removeprefix("openai/"), "-c", 'forced_login_method="chatgpt"'])
+    else:
+        env["OPENROUTER_API_KEY"] = _router_key()
+        provider = (
+            'model_providers.openrouter={name="OpenRouter",wire_api="responses",'
+            f'base_url="{llm_base_url("openrouter")}",env_key="OPENROUTER_API_KEY",'
+            "supports_websockets=false,request_max_retries=0,stream_max_retries=0}"
+        )
+        args.extend(["--model", route.model, "-c", 'model_provider="openrouter"', "-c", provider])
+    if tools is not None:
+        if not tools or not {"pass_priority", "choose_action"}.issubset(tools):
+            raise ValueError("Codex needs the game decision tools")
+        env[SEAT_ENDPOINT] = os.environ[SEAT_ENDPOINT]
+        adapter = Path(__file__).with_name("codex_mcp.py")
+        args.extend(
+            [
+                "-c",
+                (
+                    f'mcp_servers.game={{command={json.dumps(sys.executable)},args=["-I",{json.dumps(str(adapter))}],'
+                    f'env_vars=["{SEAT_ENDPOINT}"],enabled_tools={json.dumps(tools)},'
+                    'required=true,default_tools_approval_mode="approve",tool_timeout_sec=86400}'
+                ),
+            ]
+        )
+    return args, env
+
+
+def consume(
+    events: Iterable[str],
+    tools: list[str] | None,
+    capture: Callable[[str], int] | None,
+    dispatch: Callable[[int, dict], None] | None = None,
+) -> str:
+    """A single exec turn spans many MCP calls. Only the final event carries aggregate usage."""
+    session = None
+    started = completed = finished = False
+    messages: list[dict] = []
+    pending: dict[str, str] = {}
+
+    def emit(kind: str, event: dict, **public: object) -> int | None:
+        if capture is not None:
+            return capture(
+                json.dumps(
+                    {
+                        "ts": datetime.now(UTC).isoformat(),
+                        "type": kind,
+                        "session_id": session,
+                        "turn_id": "1",
+                        "native": event,
+                        "public": public,
+                    }
+                )
+            )
+
+        return None
+
+    def response(boundary: dict, **fields: object) -> int | None:
+        for kind, name in (("reasoning", "reasoning_summary"), ("agent_message", "assistant_text")):
+            parts = [item["text"] for item in messages if item["type"] == kind]
+            if parts:
+                fields[name] = "\n".join(parts)
+        seq = emit("llm_response", {"items": messages, "boundary": boundary}, **fields)
+        messages.clear()
+        return seq
+
+    response_seq = None
+    final = None
+    for line in events:
+        event = json.loads(line)
+        kind = event["type"]
+        if kind in ("turn.failed", "error"):
+            # Upstream errors can contain credentials and private transport details.
+            if any(word in line.lower() for word in ("quota", "usage limit", "rate limit", "429")):
+                raise RuntimeError("Codex quota or rate limit reached")
+            raise RuntimeError("Codex inference failed")
+        if kind == "thread.started" and session is None:
+            session = event["thread_id"]
+            continue
+        if not session or completed:
+            raise ValueError("Unexpected Codex thread lifecycle")
+        if kind == "turn.started" and not started:
+            started = True
+            continue
+        if kind == "item.completed" and event["item"]["type"] == "error":
+            if event["item"].get("severity") != "warning":
+                raise RuntimeError("Codex reported an error")
+            if event["item"]["message"].startswith("Model metadata for "):
+                print("Codex has no metadata for the selected model and is using generic settings", file=sys.stderr)
+            else:
+                print("Codex emitted a CLI warning", file=sys.stderr)
+            continue
+        if not started:
+            raise ValueError("Missing Codex turn start")
+        if kind == "turn.completed":
+            usage = event["usage"]
+            if not messages or messages[-1]["type"] != "agent_message":
+                raise RuntimeError("Codex returned no final message")
+            final = messages[-1]["text"]
+            response(
+                event,
+                usage={
+                    "prompt_tokens": usage["input_tokens"],
+                    "cached_tokens": usage["cached_input_tokens"],
+                    "completion_tokens": usage["output_tokens"],
+                    "reasoning_tokens": usage["reasoning_output_tokens"],
+                },
+            )
+            completed = True
+            continue
+        if kind not in ("item.started", "item.completed"):
+            raise ValueError("Unexpected Codex event")
+        item = event["item"]
+        if item["type"] == "mcp_tool_call":
+            if not tools or item["server"] != "game" or item["tool"] not in tools:
+                raise ValueError("Unexpected Codex tool")
+            if kind == "item.started":
+                if finished or item["id"] in pending:
+                    raise ValueError("Invalid Codex tool start")
+                if not pending:
+                    response_seq = response(event)
+                if dispatch is not None:
+                    assert response_seq is not None
+                    dispatch(response_seq, item)
+                pending[item["id"]] = item["tool"]
+            else:
+                if pending.pop(item["id"]) != item["tool"] or item["status"] != "completed" or item["error"]:
+                    raise RuntimeError("Codex game tool failed")
+                state = item["result"]["structured_content"]
+                if state is not None:
+                    finished = finished or state.get("game_over") is True or state.get("player_dead") is True
+                # Java owns the replay's tool events. The native item stays in the private trace.
+                emit("tool", event)
+        elif item["type"] in ("reasoning", "agent_message"):
+            if kind == "item.completed":
+                messages.append(item)
+        else:
+            raise ValueError("Unexpected Codex item")
+    if not completed or pending or (tools is not None and not finished):
+        raise RuntimeError("Codex exited before completing the assignment")
+    if not isinstance(final, str) or not final.strip():
+        raise RuntimeError("Codex returned no final message")
+    return final
+
+
+def execute(
+    route: CodexRoute,
+    prompt: str,
+    *,
+    tools: list[str] | None = None,
+    capture: Callable[[str], int] | None = None,
+    schema: dict | None = None,
+) -> str:
+    if (tools is None) != (capture is None) or (tools is None) == (schema is None):
+        raise ValueError("Codex needs either a traced game seat or a standalone analysis schema")
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        args, env = command(route, work, tools)
+
+        def dispatch(seq: int, item: dict) -> None:
+            # exec emits item.started independently of its stdio MCP request.
+            # Commit the response before Java can resolve even an instant call.
+            link = json.dumps([seq, item["tool"], item["arguments"]]).encode()
+            with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as client:
+                client.settimeout(10)
+                client.sendto(link, str(work / "game.sock"))
+
+        if schema is not None:
+            path = work / "schema.json"
+            path.write_text(json.dumps(schema))
+            args.extend(["--output-schema", str(path)])
+        with subprocess.Popen(
+            [*args, "-"],
+            env=env,
+            cwd=work,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ) as process:
+            assert process.stdin and process.stdout
+            try:
+                process.stdin.write(prompt)
+                process.stdin.close()
+                result = consume(process.stdout, tools, capture, dispatch if tools is not None else None)
+                if process.wait() != 0:
+                    raise RuntimeError(f"Codex failed with exit status {process.returncode}")
+                return result
+            finally:
+                if process.poll() is None:
+                    process.kill()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--game-dir", type=Path, required=True)
+    parser.add_argument("--username", required=True)
+    parser.add_argument("--route", required=True)
+    parser.add_argument("--model", required=True)
+    parser.add_argument("--effort", required=True)
+    parser.add_argument("--objective", required=True)
+    parser.add_argument("--tools", nargs="+", required=True)
+    args = parser.parse_args()
+    route = CodexRoute(args.route, args.model, args.effort)
+    secrets: tuple[str, ...] = (os.environ[SEAT_ENDPOINT],)
+    if route.name == "openrouter":
+        secrets += (_router_key(),)
+    with external_trace(args.game_dir, args.username, secrets) as capture:
+        execute(route, args.objective, tools=args.tools, capture=capture)
+
+
+if __name__ == "__main__":
+    main()

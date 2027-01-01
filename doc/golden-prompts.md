@@ -323,7 +323,9 @@ The first run downloads pinned images. The [Pi duel](game-service.md#play-pi-aga
 also installs locked npm dependencies during the Docker build. These tests use scripted inference
 and require no API keys. The Pi test checks each nonterminal MCP reply sent to Pi against its
 next model request and matches both seats' calls to the [duel export](../tests/golden/exports/pi_jumpstart.json5).
-The standard replay viewer loads it from **Internals → Golden tests**.
+The [Codex duel](game-service.md#run-codex-locally) uses Node.js and npm on the host.
+It runs the pinned CLI against a loopback Responses server and checks the decision text
+in the next request. Both scripted duels use the standard viewer under **Internals → Golden tests**.
 
 ## Adding a new test
 

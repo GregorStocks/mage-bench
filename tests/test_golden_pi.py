@@ -1,7 +1,6 @@
 """A real Pi SDK and Python pilot drive a Java Jumpstart game. Only inference is scripted."""
 
 import json
-import re
 import sys
 import time
 from collections import Counter
@@ -17,6 +16,7 @@ from magebench.orchestration.config import Config
 from magebench.orchestration.game_processes import PythonRunner, start_player
 from magebench.orchestration.game_service import Seat
 from magebench.orchestration.orchestrator import run_orchestrator
+from tests.fixtures.jumpstart import check_recorded_calls, jumpstart_move
 from tests.golden_helpers import REPO_ROOT, assert_golden_export, assert_observer_log, extract_blunder_decisions
 from tests.golden_test_identities import golden_test
 
@@ -34,22 +34,6 @@ def _cards(deck):
         count, name = line.split(" ", 1)
         cards[name] += int(count)
     return cards
-
-
-def _move(number, prompt):
-    if number == 1:
-        return "pass_priority", {}
-    if "Select a starting player" in prompt:
-        return "choose_action", {"choice": re.search(r"PiAgent \[id=(p\d+)\]", prompt)[1]}
-    if "Message: Mulligan" in prompt:
-        return "choose_action", {"choice": "no"}
-    if "Message: Select attackers" in prompt:
-        return "choose_action", {"attackers": "all"}
-    for name in ("Mountain", "Lightning Elemental", "Boggart Brute", "Goblin Instigator", "Goblin Arsonist"):
-        card = re.search(rf"{name} \[id=(p\d+), (land|cast)", prompt)
-        if card:
-            return "choose_action", {"choice": card[1]}
-    return "pass_priority", {}
 
 
 def _stream(body, seq, moves, *, prompt_tokens=100):
@@ -134,7 +118,7 @@ def test_pi_jumpstart(game_service, tmp_path, pi_image, monkeypatch):
         requests.append(body)
         seq = len(requests)
         assert seq < 100, body["messages"][-1]
-        moves = [_move(seq, body["messages"][-1]["content"])]
+        moves = [jumpstart_move(seq, body["messages"][-1]["content"], "PiAgent")]
         if seq == 2:
             moves.insert(0, ("bash", {"command": "printf private-plan > plan && echo ready"}))
         elif seq == 3:
@@ -172,27 +156,14 @@ def _check_requests(pilot, pi, pilot_requests, requests):
     assert requests[3]["messages"][-2]["content"] == "private-plan"
 
 
-def _check_recorded_calls(replay, game_dir, seat):
-    calls = _rows(game_dir / f"seat-{seat}-mcp.jsonl")
-    player = replay.players[seat].name
-    events = [e for e in replay.llm_events if e.type == "tool_call" and e.player == player]
-    assert calls[-1]["result"]["game_over"]
-    for call, event in zip(calls, events, strict=True):
-        assert call["type"] == "tool_call" and call["player"] == player
-        assert (event.mcp_seq, event.game_seq) == (call["seq"], call["game_seq"])
-        assert (event.tool, event.args) == (call["tool"], call["arguments"])
-        assert json.loads(event.result) == call["result"]
-    return calls
-
-
 def _check_replay(pi, game_dir, requests):
     # An expired observer can miss the end even when the server and both seats finish.
     assert_observer_log(game_dir)
     replay = build_export(game_dir)
     assert replay.winner == pi.name and replay.deck_type == "Limited"
     assert not replay.errors
-    _check_recorded_calls(replay, game_dir, 0)
-    calls = _check_recorded_calls(replay, game_dir, 1)
+    check_recorded_calls(replay, game_dir, 0)
+    calls = check_recorded_calls(replay, game_dir, 1)
     native = _rows(game_dir / "PiAgent_llm_trace.jsonl")
     assert len({r["record"]["session_id"] for r in native}) == 1
     for call in calls:

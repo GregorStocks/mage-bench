@@ -19,6 +19,7 @@ from magebench.common.log import get_logger
 from magebench.game.presets import BUILTIN_DECISION_SECONDS
 from magebench.orchestration.config import (
     AgentPlayer,
+    CodexPlayer,
     ExternalPlayer,
     PilotPlayer,
     ReplayPlayer,
@@ -194,6 +195,23 @@ def start_player(player: AgentPlayer, seat: Seat, project_root: Path, game_dir: 
                 objective, pilot_args = _pilot_args(player, project_root)
                 args = ["--game-dir", str(game_dir), *pilot_args]
                 assignment = SeatAssignment(seat, objective, tuple(player.tools) if player.tools is not None else None)
+            elif isinstance(player, CodexPlayer):
+                label = "codex"
+                args = [
+                    "--game-dir",
+                    str(game_dir),
+                    "--route",
+                    player.route.name,
+                    "--model",
+                    player.route.model,
+                    "--effort",
+                    player.route.effort,
+                    "--objective",
+                    player.objective,
+                    "--tools",
+                    *player.tools,
+                ]
+                assignment = SeatAssignment(seat, player.objective, tuple(player.tools))
             elif isinstance(player, ReplayPlayer):
                 label = "replay"
                 assert player.script, f"Replay player {player.name} needs a script"
@@ -207,7 +225,12 @@ def start_player(player: AgentPlayer, seat: Seat, project_root: Path, game_dir: 
                 assert_never(player)
             runner = PythonRunner(label, args, project_root)
             running = launch(
-                runner, assignment, game_dir / f"{player.name}_{label}.log", decision_timeout=BUILTIN_DECISION_SECONDS
+                runner,
+                assignment,
+                game_dir / f"{player.name}_{label}.log",
+                decision_timeout=player.decision_timeout_seconds
+                if isinstance(player, CodexPlayer)
+                else BUILTIN_DECISION_SECONDS,
             )
         resources.callback(running.close)
         yield running

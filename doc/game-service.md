@@ -102,6 +102,71 @@ Cache reuse and game length can vary, so keep the spending limit in place.
 | Pi | 93 | 1,377,041 | 93.2% | 5,843 | $0.0517 |
 | Pilot | 85 | 724,023 | 21.9% | 4,960 | $0.1225 |
 
+### Run Codex locally
+
+[The example duel](../configs/jumpstart-codex.json) pairs Codex CLI 0.180.0 with XMage MAD on
+random Jumpstart decks. It uses a personal ChatGPT login. Install the pinned CLI and run
+the scripted integration test first. These commands require no model credentials or credits.
+
+```sh
+npm ci --prefix agents/codex --ignore-scripts --no-audit --no-fund
+make test-golden K=test_codex_jumpstart
+```
+
+[Watch the scripted Codex duel](https://mage-bench.com/golden/codex_jumpstart) in the standard replay viewer.
+The test runs XMage, the production pilot and the real CLI against local scripted model replies.
+It checks both seats against the replay and sends a synthetic position through the structured
+analysis path. No game or verdict is published.
+
+Choose one route explicitly in the player config. Each invocation starts in an empty directory
+and uses [non-interactive Codex](https://developers.openai.com/codex/noninteractive/) with
+a read-only sandbox, shell and image tools disabled, no subagents or web search and no user
+configuration. The only configured MCP server in play is a fixed stdio adapter to the assigned
+seat. Java enforces the seat's tool list. The adapter forwards the rendered decision text because
+Codex prefers structured content when both are present. The original JSON stays in the bridge log.
+A local socket connects the CLI event stream to the MCP adapter. Before forwarding a call,
+the adapter matches the name and arguments to the started event and supplies the response
+sequence and native call ID. This lets the viewer connect each decision to its agent trace.
+
+- `chatgpt` uses [official ChatGPT sign-in](https://developers.openai.com/codex/auth/). Create
+  a dedicated CLI home without a config file, plugins, instructions or other accounts. Keep
+  this directory private. Use the CLI to log in directly. Never copy tokens into a game config.
+- `openrouter` uses the [OpenRouter Responses provider](https://openrouter.ai/docs/cookbook/coding-agents/codex-cli)
+  and requires `OPENROUTER_API_KEY`. This route **spends API credits**. Use a capped key.
+  The runner gives this CLI a fresh home with no saved login. Neither route retries on the other.
+
+For personal ChatGPT use, run the following from the repository root. The last command starts
+a real game and uses your plan allowance. Substitute `login --device-auth` for `login` on a
+headless machine if your account supports device authorization.
+
+```sh
+export MAGEBENCH_CODEX_HOME="$HOME/.mage-bench/codex"
+mkdir -p -m 700 "$MAGEBENCH_CODEX_HOME"
+CODEX_HOME="$MAGEBENCH_CODEX_HOME" agents/codex/node_modules/.bin/codex login
+uv run python -m magebench.cli --config configs/jumpstart-codex.json
+```
+
+The adapter accepts `openai/gpt-5.4`, `openai/gpt-5.4-mini` and `openai/gpt-5.5` with `low`,
+`medium` or `high` effort. The ChatGPT CLI receives the model name without the `openai/` prefix.
+For OpenRouter, the CLI can warn that it lacks metadata for the prefixed model ID. It uses
+generic model settings in that case. The scripted test checks the outgoing model ID, effort
+and game tools. It cannot verify live provider support or model quality.
+Availability and [usage limits](https://developers.openai.com/codex/pricing/) depend on
+your account, model, context and tools. A game can exhaust your allowance. Check your usage
+and credit settings before playing. The CLI reports aggregate usage for one turn spanning
+many game actions. It supplies no dollar receipt. Missing cost data does not mean zero cost.
+
+Keep `skipPostGamePrompts` enabled. These are private, non-tournament runs. Review the
+[Terms of Use](https://openai.com/policies/terms-of-use/) and your account terms before
+running. The personal terms restrict automated extraction. Personal sign-in gives no blanket
+permission to collect outputs in bulk or publish traces. Keep the account and traces private.
+Use an appropriate API agreement for automated benchmarking.
+
+For an isolated analysis, supply one player-visible decision as text on stdin to
+`uv run python -m magebench.cli.analysis.codex_decision --route chatgpt --model openai/gpt-5.4 --effort medium`.
+This still uses the selected model. The CLI receives no game endpoint, tools or replay files.
+The command prints one JSON annotation or `null` and does not modify a game.
+
 ### Unrated exhibitions
 
 The [Games archive](https://mage-bench.com/games?season=exhibition) includes standard game exports
