@@ -1,0 +1,23 @@
+{
+  "title": "Verify the board shown before a replay decision against the player prompt",
+  "description": "In game_20260309_003722_g1 decision 47 the observer and the source tool result both have seq 130. \
+Snapshot 76 still shows a Forest in the acting player's six-card hand and only three on the battlefield. \
+The player was already choosing between spells with a five-card hand and four Forests in play. \
+Decision 174 has the same problem with timing. \
+At seq 456 snapshot 268 says PRECOMBAT_MAIN while the player has a Select attackers prompt. \
+Compare the exported decision's first llm_event_indices result, the corresponding seat log and adjacent observer records. \
+Identify the recording boundary before changing the ordinary replay Before view or the judge context. \
+Cover repeated sequences, aura placement, board deltas and missing seat information. \
+Preserve historical decision links. \
+The blind pilot uses complete player prompts directly for its restricted sample.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "website",
+    "spectator",
+    "blunder",
+  ],
+  "created_at": "2027-01-01T08:51:51-08:00",
+  "updated_at": "2027-01-01T08:51:51-08:00",
+}

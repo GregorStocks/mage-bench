@@ -1,0 +1,24 @@
+<div id="game-content">
+  <div id="game-left">
+    <div id="stack-section">
+      <div class="section-title">Stack</div>
+      <div id="stack-cards" class="cards-row"></div>
+    </div>
+    <div id="players-grid"></div>
+  </div>
+  <div id="game-right">
+    <slot />
+  </div>
+</div>
+<div id="card-preview" class="hidden">
+  <img id="preview-image" alt="" />
+  <div class="card-meta">
+    <div class="card-name-row">
+      <div id="preview-name" class="card-name"></div>
+      <div id="preview-cost" class="card-cost"></div>
+    </div>
+    <div id="preview-type" class="card-type"></div>
+    <pre id="preview-rules" class="card-rules"></pre>
+    <div id="preview-stats" class="card-stats"></div>
+  </div>
+</div>

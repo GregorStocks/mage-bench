@@ -888,7 +888,16 @@
     landsRow.className = "cards-row cards-grid land-row";
 
     if (lands.length > 0) {
-      var landGroups = _groupLandsByName(lands);
+      // An enchanted land needs its own slot, even among identical basics.
+      var ordinaryLands = [];
+      lands.forEach(function (land) {
+        if (land.id && attachments[land.id]) {
+          renderCardWithAttachments(land, landsRow);
+        } else {
+          ordinaryLands.push(land);
+        }
+      });
+      var landGroups = _groupLandsByName(ordinaryLands);
 
       landGroups.forEach(function (group) {
         if (group.cards.length === 1) {

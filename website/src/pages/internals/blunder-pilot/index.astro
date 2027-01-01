@@ -1,0 +1,206 @@
+---
+import Base from '../../../layouts/Base.astro';
+import GameBoard from '../../../components/GameBoard.astro';
+import '../../../styles/shared.css';
+import '../../../styles/game-renderer.css';
+import '../../../styles/game-viewer.css';
+import '../../../styles/audit-panel.css';
+import { pilot } from '../../../utils/blunder-pilot';
+
+const verdicts = [
+  ['reasonable', 'Reasonable', 'A defensible play'],
+  ['questionable', 'Questionable', 'Debatable on the merits'],
+  ['minor', 'Minor', 'A clear, small loss of value'],
+  ['moderate', 'Moderate', 'Significant lost value'],
+  ['major', 'Major', 'Missed lethal or lost a winning position'],
+  ['insufficient', 'Insufficient context', 'Key facts are missing'],
+];
+const ratings = [
+  ['publish', 'Publish as written'],
+  ['wrong_play', 'Wrong action or board facts'],
+  ['bad_line', 'Illegal or unconvincing alternative'],
+  ['severity', 'Wrong severity'],
+  ['unclear', 'Can’t verify the critique'],
+];
+---
+
+<Base title="Blind play review" wide>
+  <div id="pilot" data-size={pilot[0].cases.length}>
+    <div class="heading">
+      <h1>Blind play review</h1>
+      <nav aria-label="Choose a batch">
+        Batch
+        {pilot.map((_, i) => <a href={`?batch=${i + 1}`}>{i + 1}</a>)}
+      </nav>
+    </div>
+    <p id="instructions">Judge five plays in order from Player’s seat. Each answer locks before the next play.
+      You’ll check the judge’s critiques afterward.</p>
+    <p id="pilot-error" role="alert"></p>
+    <section id="question" hidden>
+      <div class="heading">
+        <h2 id="progress" tabindex="-1" aria-live="polite"></h2>
+        <strong id="action"></strong>
+      </div>
+      <GameBoard>
+        <section id="review-panel" class="surface-card">
+          <div id="play">
+            <p id="mobile-action"></p>
+            <strong id="prompt"></strong>
+            <p id="resources"></p>
+            <ul id="attachments"></ul>
+            <ul id="combat"></ul>
+            <ul id="options"></ul>
+            <details id="card-info">
+              <summary>Card text and state</summary>
+              <div id="card-list"></div>
+            </details>
+            <div id="critique" hidden>
+              <p id="locked"></p>
+              <h3 id="severity"></h3>
+              <p id="reported"></p>
+              <p id="description"></p>
+              <p id="alternative"></p>
+            </div>
+            <form id="rating" autocomplete="off">
+              <fieldset id="verdicts">
+                <legend>How good was this action?</legend>
+                <p>Judge this choice alone, before any later targets or outcomes.</p>
+                {verdicts.map(([value, label, help]) => (
+                  <label><input type="radio" name="verdict" value={value} required />
+                    <span><strong>{label}</strong> · {help}</span>
+                  </label>
+                ))}
+              </fieldset>
+              <template id="critique-ratings">
+                <fieldset id="ratings">
+                  <legend>Could we publish this critique?</legend>
+                  {ratings.map(([value, label]) => (
+                    <label><input type="radio" name="rating" value={value} required />{label}</label>
+                  ))}
+                </fieldset>
+              </template>
+              <label for="notes" id="note-label">Notes (optional)</label>
+              <textarea id="notes" rows="2" autocomplete="off"></textarea>
+              <button type="submit" id="lock" disabled>Lock and continue</button>
+            </form>
+          </div>
+          <p id="complete" hidden>Copy and keep this batch before starting another.</p>
+          <div class="review-footer">
+            <button id="review-copy" type="button" disabled>Copy answers</button>
+            <span id="review-status" role="status"></span>
+          </div>
+          <details id="export" hidden>
+            <summary>View JSON · <span id="answer-count"></span></summary>
+            <textarea id="review-json" rows="5" readonly autocomplete="off" spellcheck="false" aria-label="Batch JSON"></textarea>
+          </details>
+          <p class="privacy">Answers stay in this tab. Copy them before switching batches or closing the page.</p>
+        </section>
+      </GameBoard>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import { initBlunderPilot } from '../../../scripts/blunder-pilot';
+
+  void initBlunderPilot();
+</script>
+
+<style>
+  #pilot {
+    --text-primary: #fff;
+    --text-secondary: #e1e4ee;
+    --text-muted: #cdd3e0;
+    --border-default: #666e80;
+    font-size: 1.125rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+  [hidden] { display: none; }
+  .heading, nav { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+  .heading { margin: 0 0 0.75rem; }
+  nav { gap: 0.4rem; margin-left: auto; }
+  nav a {
+    color: white;
+    text-decoration: none;
+    text-align: center;
+    min-width: 2.3rem;
+    padding: 0.25rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-default);
+  }
+  nav a[aria-current], nav a:hover { background: #b31e40; border-color: #ff879a; }
+  h1 { font-size: 1.625rem; }
+  h2, h3, legend { font-size: 1.2rem; }
+  h1, h3, strong, legend, #complete { color: white; }
+  #instructions { margin-bottom: 1rem; }
+  #progress { color: #ff9cb0; }
+  #action, #mobile-action { color: white; font-size: 1.3rem; font-weight: bold; }
+  #mobile-action { display: none; }
+  #pilot-error { color: var(--color-warning); }
+
+  /* Scale the replay's overlapping stacks as a unit, including tapped cards. */
+  #pilot :global(.main-zones .cards-row) { min-height: 0; zoom: 1.3; }
+  #pilot :global(.top-player .hand-zone .cards-row) { display: none; }
+  #pilot :global(.card-thumb-pt) { z-index: 1; }
+  #pilot :global(.card-with-attachments) { outline: 2px solid #73e2ce; border-radius: 4px; }
+  #pilot :global(.zone-title) { font-size: 0.875rem; font-weight: 600; letter-spacing: 0.025em; }
+  #pilot :global(.side-zones) { width: 112px; }
+  #pilot :global(.player-header) { padding: 0.45rem 0.7rem; }
+  #pilot :global(.player-name), #pilot :global(.player-life) { font-size: 1.1875rem; font-weight: 700; color: white; }
+  #pilot :global(.player-name.player-0) { color: #91c5ff; }
+  #pilot :global(.player-name.has-priority) { color: #ffe275; }
+  #pilot :global(#phase-bar) { background: #303440; color: white; font-size: 1.125rem; font-weight: 600; }
+  #pilot :global(#card-preview) { width: min(560px, calc(100vw - 24px)); }
+  #pilot :global(#card-preview .card-name) { font-size: 1.125rem; }
+  #pilot :global(#card-preview :is(.card-type, .card-rules, .card-stats)) { color: #fff; font-size: 1rem; }
+  @media (min-width: 901px) {
+    #pilot :global(#game-right) { flex-basis: clamp(430px, 36vw, 620px); }
+    #pilot :global(#card-preview) { grid-template-columns: 205px 1fr; }
+  }
+  @media (max-width: 1150px) {
+    #pilot :global(.main-zones .cards-row) { zoom: 1.15; }
+  }
+  @media (max-width: 900px) {
+    #mobile-action { display: block; margin-bottom: 0.5rem; }
+  }
+  @media (max-width: 600px) {
+    :global(.site-main.wide) { padding: 1rem 0.75rem; }
+    #pilot :global(.side-zones) { width: auto; display: flex; flex-wrap: wrap; }
+    #pilot :global(.side-zones .cards-row) { flex-direction: row; }
+    #pilot { font-size: 1.0625rem; }
+    nav { margin: 0; gap: 0.25rem; }
+    nav a { min-width: 2rem; }
+  }
+
+  #pilot #review-panel { font-size: inherit; padding: 1rem; }
+  #prompt { font-size: 1.2rem; }
+  ul { padding-left: 1.25rem; }
+  #attachments:not(:empty), #combat:not(:empty), #critique, #lock, details, .privacy { margin-top: 0.65rem; }
+  #attachments { color: #8cf3db; font-weight: 600; }
+  #combat, #locked { color: #ffda85; }
+  #options { margin-top: 0.3rem; }
+  #review-panel summary { color: #a7d3ff; text-decoration: underline; text-underline-offset: 3px; }
+  #critique p, #card-list :global(p) { margin: 0.5rem 0; }
+  fieldset { min-width: 0; border: 0; padding: 0; margin: 1.2rem 0 0.85rem; }
+  legend { font-weight: bold; }
+  fieldset p, .privacy, .review-footer, #resources { font-size: 1rem; }
+  fieldset label {
+    display: flex;
+    align-items: baseline;
+    gap: 0.55rem;
+    cursor: pointer;
+    margin-top: 0.4rem;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid #545b6a;
+    border-radius: 6px;
+    background: var(--bg-elevated);
+  }
+  fieldset label:hover, fieldset label:focus-within { border-color: white; }
+  fieldset label:has(:checked) { border-color: #ffa0b3; background: #502137; color: white; }
+  input { flex-shrink: 0; width: 1.1rem; height: 1.1rem; accent-color: #de3057; }
+  #pilot #lock { width: 100%; font-weight: bold; }
+  #pilot #lock:enabled { background: #b31e40; border-color: #ff879a; }
+  #pilot #review-panel button:disabled { opacity: 1; color: #c0c4cf; background: #282a32; }
+  .review-footer { padding-top: 0.7rem; border-top: 1px solid var(--border-default); }
+</style>

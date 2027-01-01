@@ -12,5 +12,6 @@ Supplement to global `/solve-issue`.
 - For `Mage.GameService` changes, also verify the packaged example in [doc/game-service.md](../../../doc/game-service.md) after `make build-game-service`.
 - Without a TTY, `make website` can exit successfully with Astro running in the background. Check `cd website && npx astro dev status` and use `npx astro dev stop` there to clean up a server you started just for testing.
 - For stalled goldens, inspect observer snapshots with the `uv run mage-watch` command printed in `service.log` (keep `service.json` and `watch.json` out of artifacts).
+- For historical decision reviews, check the seat's source tool result against the board. Even matching `game_seq` can show a different hand or combat step (game_20260309_003722_g1, decisions 47 and 174).
 - If prompt/bridge/MCP/replay/export behavior changed, regenerate affected goldens, pass `check_export`, and include the [golden-test/references/pr-review.md](../golden-test/references/pr-review.md) verdict in the PR body.
 - Revert incidental `"peer": true` churn in `website/package-lock.json`, delete the claimed issue file in the commit, run `/simplify`, and pass the issue filename to `submit-pr`.

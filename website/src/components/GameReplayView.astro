@@ -2,6 +2,7 @@
 import '../styles/game-renderer.css';
 import '../styles/game-viewer.css';
 import '../styles/game-header.css';
+import GameBoard from './GameBoard.astro';
 import ReviewPanel from './ReviewPanel.astro';
 import '../styles/shared.css';
 import type { GameEntry } from '../utils/load-games';
@@ -121,43 +122,22 @@ const runningCostsJson = JSON.stringify(runningCostBySnapshot).replace(/</g, '\\
           <span class="snap-total">{snapshotCount}</span>
         </div>
       </div>
-      <div id="game-content">
-        <div id="game-left">
-          <div id="stack-section">
-            <div class="section-title">Stack</div>
-            <div id="stack-cards" class="cards-row"></div>
-          </div>
-          <div id="players-grid"></div>
-        </div>
-        <div id="game-right">
-          <div id="action-log" class="surface-card">
-            <div class="action-log-header">
-              <span class="section-title">Game Log</span>
-              <div class="log-filters">
-                <label class:list={['filter-checkbox', { hidden: !hasLlm }]}><input type="checkbox" id="filter-llm" checked /> LLM</label>
-                <label class="filter-checkbox"><input type="checkbox" id="filter-game" checked /> Game</label>
-                <label class:list={['filter-checkbox', { hidden: !hasChat }]}><input type="checkbox" id="filter-chat" checked /> Chat</label>
-                <label class:list={['filter-checkbox', { hidden: !hasAnnotations }]}><input type="checkbox" id="filter-annotations" checked /> Blunders</label>
-              </div>
-            </div>
-            <div id="action-list" data-prerendered>
-              {entries.map((html) => <Fragment set:html={html} />)}
+      <GameBoard>
+        <div id="action-log" class="surface-card">
+          <div class="action-log-header">
+            <span class="section-title">Game Log</span>
+            <div class="log-filters">
+              <label class:list={['filter-checkbox', { hidden: !hasLlm }]}><input type="checkbox" id="filter-llm" checked /> LLM</label>
+              <label class="filter-checkbox"><input type="checkbox" id="filter-game" checked /> Game</label>
+              <label class:list={['filter-checkbox', { hidden: !hasChat }]}><input type="checkbox" id="filter-chat" checked /> Chat</label>
+              <label class:list={['filter-checkbox', { hidden: !hasAnnotations }]}><input type="checkbox" id="filter-annotations" checked /> Blunders</label>
             </div>
           </div>
-        </div>
-      </div>
-      <div id="card-preview" class="hidden">
-        <img id="preview-image" alt="" />
-        <div class="card-meta">
-          <div class="card-name-row">
-            <div id="preview-name" class="card-name"></div>
-            <div id="preview-cost" class="card-cost"></div>
+          <div id="action-list" data-prerendered>
+            {entries.map((html) => <Fragment set:html={html} />)}
           </div>
-          <div id="preview-type" class="card-type"></div>
-          <pre id="preview-rules" class="card-rules"></pre>
-          <div id="preview-stats" class="card-stats"></div>
         </div>
-      </div>
+      </GameBoard>
     </div>
   </div>
 </div>
