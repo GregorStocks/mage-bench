@@ -40,6 +40,16 @@ describe("replay data sources", () => {
     expect(options).toMatchObject({ initialSnapshot: 1, runningCostBySnapshot: costs });
   });
 
+  it.each(["", "-1", "2", "1abc", "1.5"])("rejects an invalid snapshot link s=%s without showing a different board", async (raw) => {
+    const create = page("inline");
+    const json = replayJson(game);
+    document.body.insertAdjacentHTML("beforeend", `<script type="application/json" id="game-data">${json}</script>`);
+    history.replaceState(null, "", "/games/duel/?s=" + raw);
+    await initGameReplayPage();
+    expect(create).not.toHaveBeenCalled();
+    expect(document.getElementById("error").textContent).toContain("Invalid snapshot");
+  });
+
   it("keeps the scripted inline board safe and free of prices and requests", async () => {
     const create = page("inline", true);
     const fetch = vi.fn();

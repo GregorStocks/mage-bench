@@ -12,18 +12,21 @@ const byId = name => document.getElementById("review-" + name);
 const vote = value => document.querySelector(`[data-verdict="${value}"]`).click();
 const batch = () => JSON.parse(byId("json").value)[id];
 
+let currentViewer;
+
 async function open(query) {
   history.replaceState(null, "", `/games/${id}/${query}`);
   for (const key of ["visualizer", "game-replay-config", "game-data", "running-costs"]) {
     document.body.append(template.content.querySelector("#" + key).cloneNode(true));
   }
-  const viewer = { goTo: vi.fn(), getCurrentIndex: () => 126 };
-  vi.spyOn(window.GameViewer, "create").mockReturnValue(viewer);
+  const create = vi.spyOn(window.GameViewer, "create");
   vi.stubGlobal("fetch", vi.fn());
   await initGameReplayPage();
   expect(document.getElementById("error").textContent).toBe("");
   expect(fetch).not.toHaveBeenCalled();
-  return viewer;
+  expect(create).toHaveBeenCalledOnce();
+  currentViewer = create.mock.results[0].value;
+  return currentViewer;
 }
 
 afterEach(() => {
@@ -36,6 +39,8 @@ afterEach(() => {
       byId("remove").click();
     }
   }
+  currentViewer?.destroy();
+  currentViewer = undefined;
   document.body.replaceChildren();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -53,7 +58,7 @@ test("queue links open the ordinary replay with no private labels or note text",
 test("the panel is opt-in and the ordinary replay keeps its own navigation", async () => {
   const viewer = await open("?s=42");
   expect(byId("panel").hidden).toBe(true);
-  expect(viewer.goTo).not.toHaveBeenCalled();
+  expect(viewer.getCurrentIndex()).toBe(42);
   byId("toggle").click();
   expect(byId("panel").hidden).toBe(false);
   byId("toggle").click();
@@ -66,18 +71,48 @@ test("a malformed decision link is rejected instead of targeting a different pla
   expect(byId("location").textContent).toContain("missing");
   expect(byId("form").hidden).toBe(true);
   expect(byId("export").disabled).toBe(true);
-  expect(viewer.goTo).not.toHaveBeenCalled();
+  expect(viewer.getCurrentIndex()).toBe(0);
+});
+
+test.each([
+  ["?d=101", 126],
+  ["?d=101&s=123", 123],
+  ["?s=126&d=101", 126],
+  ["?d=101&s=0", 0],
+  ["?d=101&s=42", 42],
+])("review link %s opens directly at snapshot %i and stays there", async (query, index) => {
+  const viewer = await open(query);
+  expect(window.GameViewer.create.mock.calls[0][2].initialSnapshot).toBe(index);
+  expect(viewer.getCurrentIndex()).toBe(index);
+  expect(byId("decision").value).toBe("101");
+  byId("toggle").click();
+  byId("toggle").click();
+  expect(viewer.getCurrentIndex()).toBe(index);
+  expect(byId("decision").value).toBe("101");
+  const params = new URLSearchParams(location.search);
+  expect(params.get("d")).toBe("101");
+  expect(params.get("s")).toBe(String(index));
+});
+
+test("stepping back to the first board keeps an explicit index in a review link", async () => {
+  const viewer = await open("?d=101&s=1");
+  document.getElementById("btn-prev").click();
+  expect(viewer.getCurrentIndex()).toBe(0);
+  expect(new URLSearchParams(location.search).get("s")).toBe("0");
+  expect(byId("decision").value).toBe("101");
 });
 
 test("play navigation, notes, corrections and removal stay tied to decision numbers", async () => {
   const viewer = await open("?d=101");
-  expect(viewer.goTo).toHaveBeenLastCalledWith(126);
+  expect(viewer.getCurrentIndex()).toBe(126);
   expect(byId("decision").value).toBe("101");
   const game = JSON.parse(document.getElementById("game-data").textContent);
   byId("before").click();
-  expect(viewer.goTo).toHaveBeenLastCalledWith(game.decisions[101].snapshot_index);
+  expect(viewer.getCurrentIndex()).toBe(game.decisions[101].snapshot_index);
+  expect(new URL(location.href).searchParams.get("s")).toBe("123");
   byId("after").click();
-  expect(viewer.goTo).toHaveBeenLastCalledWith(126);
+  expect(viewer.getCurrentIndex()).toBe(126);
+  expect(new URL(location.href).searchParams.get("s")).toBe("126");
   vote("blunder");
   byId("notes").value = "  Keep this note  ";
   byId("notes").dispatchEvent(new Event("input"));

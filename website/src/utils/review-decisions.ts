@@ -21,6 +21,30 @@ export function aftermathIndex(decision: Decision, snapshots: Snapshot[]): numbe
   return Math.min(start + 1, snapshots.length - 1);
 }
 
+export type LinkedDecision = Decision | 'missing' | null;
+
+// Queue links name a decision. Shared replay links can also name a particular
+// board, independently of the decision being reviewed.
+export function replayStart(game: GameExportV9, rawSnapshot: string | null, rawDecision: string | null) {
+  let linkedDecision: LinkedDecision = null;
+  if (rawDecision !== null) {
+    const index = Number(rawDecision);
+    const decision = game.decisions?.[index];
+    linkedDecision = /^\d+$/.test(rawDecision) && decision?.index === index ? decision : 'missing';
+  }
+
+  let initialSnapshot = 0;
+  if (rawSnapshot !== null) {
+    initialSnapshot = Number(rawSnapshot);
+    if (!/^\d+$/.test(rawSnapshot) || initialSnapshot >= game.snapshots.length) {
+      throw new Error(`Invalid snapshot link for ${game.id}.`);
+    }
+  } else if (linkedDecision && linkedDecision !== 'missing') {
+    initialSnapshot = aftermathIndex(linkedDecision, game.snapshots);
+  }
+  return { initialSnapshot, linkedDecision };
+}
+
 function isManaChoice(d: Decision) {
   if (d.message.startsWith('Choose which mana to produce from')) return true;
   return (d.message.startsWith('Choose spell or ability') || d.message.startsWith('Choose ability'))
