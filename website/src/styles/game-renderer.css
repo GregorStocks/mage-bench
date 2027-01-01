@@ -1531,7 +1531,8 @@
   margin: 0.1rem 0;
 }
 
-.turn-separator {
+.turn-separator,
+.after-board {
   text-align: center;
   color: #aaaacc;
   font-size: 0.75rem;

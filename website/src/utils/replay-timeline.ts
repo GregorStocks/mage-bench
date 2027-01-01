@@ -32,11 +32,14 @@ export type TimelineEntry = Position & (
   | { kind: 'llm'; data: MergedLlmEvent }
   | { kind: 'annotation'; data: Annotation }
   | { kind: 'turn-sep' | 'phase-sep'; label: string }
+  | { kind: 'after-board' }
   | { kind: 'result'; player: string; timedOut: boolean }
 );
 
 const SPAM_RE = / skip attack$|^Attacker: .+ unblocked$/;
-const priority = { 'turn-sep': -2, 'phase-sep': -1, game: 0, chat: 0, llm: 0, annotation: 1, result: 2 };
+const priority = {
+  'turn-sep': -2, 'phase-sep': -1, game: 0, chat: 0, llm: 0, annotation: 1, 'after-board': 2, result: 3,
+};
 
 // A capture uses one clock throughout. Retain the full fractional precision
 // of timestamps, including sub-millisecond positions on the same board.
@@ -196,6 +199,16 @@ export function buildTimeline(game: GameExportV9) {
     }
   }
 
+  // A snapshot captures a prompt. Damage, losses and chat can still be
+  // logged after the last prompt, with no further board to reveal them.
+  const lastIndex = snapshots.length - 1;
+  const closingActions = entries.filter(entry => entry.firstSnap > lastIndex);
+  if (closingActions.length) {
+    for (const entry of closingActions) entry.firstSnap = lastIndex;
+    const { seq, ts } = snapshots[lastIndex];
+    entries.push({ kind: 'after-board', seq, ts, firstSnap: lastIndex });
+  }
+
   const merged = mergeLlmEvents(events);
   for (const event of events) {
     if (event.type !== 'tool_call') continue;
@@ -233,7 +246,7 @@ export function buildTimeline(game: GameExportV9) {
   }
   entries.sort((a, b) => clock.compare(a, b) || priority[a.kind] - priority[b.kind]);
 
-  const end = { seq: Infinity, firstSnap: snapshots.length - 1 };
+  const end = { seq: Infinity, firstSnap: lastIndex };
   if (game.winner) entries.push({ ...end, kind: 'result', player: game.winner, timedOut: false });
   for (const player of game.players) {
     if (player.timed_out) entries.push({ ...end, kind: 'result', player: player.name, timedOut: true });
