@@ -19,6 +19,7 @@ from magebench.game.presets import (
     resolve_harness,
 )
 from magebench.leaderboard.matchmaker import get_active_presets, get_round_robin_matchup, pick_round_robin_format
+from magebench.pilot.antigravity import AGY_VERSION, AntigravityRoute
 from magebench.pilot.codex import CODEX_VERSION, CodexRoute
 
 logger = get_logger(__name__)
@@ -152,18 +153,23 @@ class ExternalPlayer:
 
 
 @dataclass
-class CodexPlayer:
-    """Trusted, fixed Codex CLI invocation. Never take an executable or flags from a game file."""
+class CliPlayer:
+    """Trusted, fixed CLI invocation. Never take an executable or flags from a game file."""
 
     name: str
-    route: CodexRoute
+    route: CodexRoute | AntigravityRoute
     objective: str
     tools: list[str]
     deck: str | None = None
     deck_name: str | None = None
     deck_strategy: str | None = None
     decision_timeout_seconds: int = field(init=False, default=600)
-    harness: Harness = field(init=False, default=Harness(name="codex", version=CODEX_VERSION))
+
+    @property
+    def harness(self) -> Harness:
+        if isinstance(self.route, AntigravityRoute):
+            return Harness(name="antigravity", version=AGY_VERSION)
+        return Harness(name="codex", version=CODEX_VERSION)
 
 
 @dataclass
@@ -182,7 +188,7 @@ class CpuPlayer:
 
 
 # Union type for all player types
-AgentPlayer = SleepwalkerPlayer | PilotPlayer | ReplayPlayer | ExternalPlayer | CodexPlayer
+AgentPlayer = SleepwalkerPlayer | PilotPlayer | ReplayPlayer | ExternalPlayer | CliPlayer
 Player = AgentPlayer | CpuPlayer
 
 # XMage server username constraints (from Mage.Server/config/config.xml)
@@ -557,7 +563,7 @@ class Config:
     sleepwalker_players: list[SleepwalkerPlayer] = field(default_factory=list)
     pilot_players: list[PilotPlayer] = field(default_factory=list)
     replay_players: list[ReplayPlayer] = field(default_factory=list)
-    external_players: list[ExternalPlayer | CodexPlayer] = field(default_factory=list)
+    external_players: list[ExternalPlayer | CliPlayer] = field(default_factory=list)
     cpu_players: list[CpuPlayer] = field(default_factory=list)
 
     def load_config(
@@ -646,16 +652,18 @@ class Config:
                         f"Player type {player_type!r} has been removed. "
                         "Use 'sleepwalker' for an MCP auto-player or 'pilot' for an LLM player."
                     )
-                elif player_type == "codex":
+                elif player_type in ("codex", "antigravity"):
+                    runner = CodexRoute if player_type == "codex" else AntigravityRoute
+                    label = player_type.capitalize()
                     if self.skip_post_game_prompts is not True or self.tournament_game:
-                        raise ValueError("Codex games require skipPostGamePrompts and must be local exhibitions")
+                        raise ValueError(f"{label} games require skipPostGamePrompts and must be local exhibitions")
                     if set(player) != {"name", "type", "route", "model", "reasoningEffort", "deck"}:
-                        raise ValueError("Codex requires name, deck, route, model and reasoningEffort only")
+                        raise ValueError(f"{label} requires name, deck, route, model and reasoningEffort only")
                     self.external_players.append(
-                        CodexPlayer(
+                        CliPlayer(
                             name=name,
                             deck=deck,
-                            route=CodexRoute(player["route"], player["model"], player["reasoningEffort"]),
+                            route=runner(player["route"], player["model"], player["reasoningEffort"]),
                             objective=prompts["default"] + "\n\nCall pass_priority for your first decision. "
                             "Make one game tool call at a time. When the game ends or you are eliminated, reply Done.",
                             tools=toolsets["default"],
@@ -772,7 +780,7 @@ class Config:
                 seat["ai"] = player.ai
             if isinstance(player, PilotPlayer) and player.max_interactions_per_turn is not None:
                 seat["maxInteractionsPerTurn"] = player.max_interactions_per_turn
-            if isinstance(player, (PilotPlayer, ExternalPlayer, CodexPlayer)) and player.tools is not None:
+            if isinstance(player, (PilotPlayer, ExternalPlayer, CliPlayer)) and player.tools is not None:
                 # The pilot prefetches a decision and refreshes the board during context compaction.
                 if isinstance(player, PilotPlayer) and not {"pass_priority", "get_game_state"}.issubset(player.tools):
                     raise ValueError(f"Pilot {player.name} requires pass_priority and get_game_state")

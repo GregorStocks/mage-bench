@@ -19,7 +19,7 @@ from magebench.common.log import get_logger
 from magebench.game.presets import BUILTIN_DECISION_SECONDS
 from magebench.orchestration.config import (
     AgentPlayer,
-    CodexPlayer,
+    CliPlayer,
     ExternalPlayer,
     PilotPlayer,
     ReplayPlayer,
@@ -195,8 +195,8 @@ def start_player(player: AgentPlayer, seat: Seat, project_root: Path, game_dir: 
                 objective, pilot_args = _pilot_args(player, project_root)
                 args = ["--game-dir", str(game_dir), *pilot_args]
                 assignment = SeatAssignment(seat, objective, tuple(player.tools) if player.tools is not None else None)
-            elif isinstance(player, CodexPlayer):
-                label = "codex"
+            elif isinstance(player, CliPlayer):
+                label = player.harness.name
                 args = [
                     "--game-dir",
                     str(game_dir),
@@ -229,7 +229,7 @@ def start_player(player: AgentPlayer, seat: Seat, project_root: Path, game_dir: 
                 assignment,
                 game_dir / f"{player.name}_{label}.log",
                 decision_timeout=player.decision_timeout_seconds
-                if isinstance(player, CodexPlayer)
+                if isinstance(player, CliPlayer)
                 else BUILTIN_DECISION_SECONDS,
             )
         resources.callback(running.close)

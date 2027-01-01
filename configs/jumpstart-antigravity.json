@@ -1,0 +1,12 @@
+{
+  "skipPostGamePrompts": true,
+  "gameType": "Two Player Duel",
+  "deckType": "Limited",
+  "matchTimeLimit": "MIN__60",
+  "matchBufferTime": "NONE",
+  "customStartLife": 0,
+  "players": [
+    {"type": "antigravity", "name": "Gemini", "route": "google-ai", "model": "google/gemini-4-neon", "reasoningEffort": "high", "deck": "random"},
+    {"type": "cpu", "name": "MAD", "ai": "COMPUTER_MAD", "deck": "random"}
+  ]
+}
