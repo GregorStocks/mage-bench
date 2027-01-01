@@ -66,6 +66,13 @@ function visible(list) {
 }
 
 describe.each(["time", "sequence"])("log positions by %s", clock => {
+  it("rejects boards that run backwards on the replay clock", () => {
+    const game = gameAt(clock);
+    if (clock === "time") game.snapshots[2].ts = time(2);
+    else game.snapshots[2].seq = 2;
+    expect(() => buildTimeline(game)).toThrow("Snapshot 2 precedes snapshot 1");
+  });
+
   it("keeps each result on its own board and renders the same replay from data and from static HTML", () => {
     const data = gameAt(clock);
     const original = structuredClone(data);

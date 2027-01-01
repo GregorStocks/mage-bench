@@ -16085,6 +16085,265 @@
     },
     {
       "turn": 9,
+      "phase": "PRECOMBAT_MAIN",
+      "step": "PRECOMBAT_MAIN",
+      "active_player": "o3 Memoir",
+      "priority_player": "GPT5m Trash",
+      "players": [
+        {
+          "name": "GPT5m Trash",
+          "life": 19,
+          "library_size": 48,
+          "hand": [
+            {
+              "id": "p29",
+              "name": "Endurance",
+              "visible_to": [
+                "GPT5m Trash",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Green Sun's Zenith",
+              "visible_to": [
+                "GPT5m Trash",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Grist, the Hunger Tide",
+              "mana_cost": "{1}{B}{G}",
+              "type_line": "Legendary Planeswalker Creature — Grist Insect",
+              "power": 1,
+              "toughness": 1,
+              "rules": [
+                "As long as {this} isn't on the battlefield, it's a 1/1 Insect creature in addition to its other types.",
+                "+1: Create a 1/1 black and green Insect creature token, then mill a card. If an Insect card was milled this way, put a loyalty counter on {this} and repeat this process.",
+                "-2: You may sacrifice a creature. When you do, destroy target creature or planeswalker.",
+                "-5: Each opponent loses life equal to the number of creature cards in your graveyard.",
+                "<br/><hintstart/>",
+                "Creature cards in your graveyard: 1",
+              ],
+              "visible_to": [
+                "GPT5m Trash",
+              ]
+            },
+            {
+              "id": "p42",
+              "name": "Malevolent Rumble",
+              "visible_to": [
+                "GPT5m Trash",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Misty Rainforest",
+              "visible_to": [
+                "GPT5m Trash",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Spymaster's Vault",
+              "mana_cost": "",
+              "type_line": "Land",
+              "rules": [
+                "{this} enters tapped unless you control a Swamp.",
+                "{T}: Add {B}.",
+                "{B}, {T}: Target creature you control connives X, where X is the number of creatures that died this turn.",
+                "<br/><hintstart/>",
+                "ICON_BADYou control a Swamp",
+                "Creatures that died this turn: 0",
+              ],
+              "visible_to": [
+                "GPT5m Trash",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Young Wolf",
+              "visible_to": [
+                "GPT5m Trash",
+              ]
+            },
+          ],
+          "battlefield": [
+            {
+              "id": "p39",
+              "name": "Dryad Arbor",
+              "tapped": true,
+              "power": 1,
+              "toughness": 1,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p3",
+              "name": "Forest",
+              "tapped": true,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p8",
+              "name": "Strangleroot Geist",
+              "tapped": true,
+              "power": 2,
+              "toughness": 1,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            }
+          ],
+          "graveyard": [
+            {
+              "id": "p35",
+              "name": "Verdant Catacombs",
+            },
+            {
+              "id": "p25",
+              "name": "Young Wolf",
+            }
+          ],
+          "exile": [],
+        },
+        {
+          "name": "o3 Memoir",
+          "life": 18,
+          "library_size": 48,
+          "hand": [
+            {
+              "id": "p40",
+              "name": "Battlefield Improvisation",
+              "visible_to": [
+                "o3 Memoir",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Mox Opal",
+              "mana_cost": "{0}",
+              "type_line": "Legendary Artifact",
+              "rules": [
+                "<i>Metalcraft</i> &mdash; {T}: Add one mana of any color. Activate only if you control three or more artifacts.",
+                "<br/><hintstart/>",
+                "ICON_BADYou control three or more artifacts (current: 2)",
+              ],
+              "visible_to": [
+                "o3 Memoir",
+              ]
+            },
+            {
+              "id": "p44",
+              "name": "Mox Opal",
+              "mana_cost": "{0}",
+              "type_line": "Legendary Artifact",
+              "rules": [
+                "<i>Metalcraft</i> &mdash; {T}: Add one mana of any color. Activate only if you control three or more artifacts.",
+                "<br/><hintstart/>",
+                "ICON_BADYou control three or more artifacts (current: 2)",
+              ],
+              "visible_to": [
+                "o3 Memoir",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Puresteel Paladin",
+              "mana_cost": "{W}{W}",
+              "type_line": "Creature — Human Knight",
+              "power": 2,
+              "toughness": 2,
+              "rules": [
+                "Whenever an Equipment you control enters, you may draw a card.",
+                "<i>Metalcraft</i> &mdash; Equipment you control have equip {0} as long as you control three or more artifacts.",
+                "<br/><hintstart/>",
+                "ICON_BADYou control three or more artifacts (current: 2)",
+              ],
+              "visible_to": [
+                "o3 Memoir",
+              ]
+            },
+            {
+              "id": "p30",
+              "name": "Puresteel Paladin",
+              "mana_cost": "{W}{W}",
+              "type_line": "Creature — Human Knight",
+              "power": 2,
+              "toughness": 2,
+              "rules": [
+                "Whenever an Equipment you control enters, you may draw a card.",
+                "<i>Metalcraft</i> &mdash; Equipment you control have equip {0} as long as you control three or more artifacts.",
+                "<br/><hintstart/>",
+                "ICON_BADYou control three or more artifacts (current: 2)",
+              ],
+              "visible_to": [
+                "o3 Memoir",
+              ]
+            },
+          ],
+          "battlefield": [
+            {
+              "id": "p33",
+              "name": "Colossus Hammer",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p11",
+              "name": "Inkmoth Nexus",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p14",
+              "name": "Sacred Foundry",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p15",
+              "name": "Shadowspear",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p26",
+              "name": "Sunbaked Canyon",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": true,
+            }
+          ],
+          "graveyard": [
+            {
+              "id": "p10",
+              "name": "Battlefield Improvisation",
+            },
+            {
+              "id": "p16",
+              "name": "Urza's Saga",
+            }
+          ],
+          "exile": [],
+        }
+      ],
+      "stack": [],
+      "seq": 154,
+    },
+    {
+      "turn": 9,
       "phase": "COMBAT",
       "step": "DECLARE_ATTACKERS",
       "active_player": "o3 Memoir",
@@ -18681,265 +18940,6 @@
         }
       ],
       "seq": 185,
-    },
-    {
-      "turn": 9,
-      "phase": "PRECOMBAT_MAIN",
-      "step": "PRECOMBAT_MAIN",
-      "active_player": "o3 Memoir",
-      "priority_player": "GPT5m Trash",
-      "players": [
-        {
-          "name": "GPT5m Trash",
-          "life": 19,
-          "library_size": 48,
-          "hand": [
-            {
-              "id": "p29",
-              "name": "Endurance",
-              "visible_to": [
-                "GPT5m Trash",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Green Sun's Zenith",
-              "visible_to": [
-                "GPT5m Trash",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Grist, the Hunger Tide",
-              "mana_cost": "{1}{B}{G}",
-              "type_line": "Legendary Planeswalker Creature — Grist Insect",
-              "power": 1,
-              "toughness": 1,
-              "rules": [
-                "As long as {this} isn't on the battlefield, it's a 1/1 Insect creature in addition to its other types.",
-                "+1: Create a 1/1 black and green Insect creature token, then mill a card. If an Insect card was milled this way, put a loyalty counter on {this} and repeat this process.",
-                "-2: You may sacrifice a creature. When you do, destroy target creature or planeswalker.",
-                "-5: Each opponent loses life equal to the number of creature cards in your graveyard.",
-                "<br/><hintstart/>",
-                "Creature cards in your graveyard: 1",
-              ],
-              "visible_to": [
-                "GPT5m Trash",
-              ]
-            },
-            {
-              "id": "p42",
-              "name": "Malevolent Rumble",
-              "visible_to": [
-                "GPT5m Trash",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Misty Rainforest",
-              "visible_to": [
-                "GPT5m Trash",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Spymaster's Vault",
-              "mana_cost": "",
-              "type_line": "Land",
-              "rules": [
-                "{this} enters tapped unless you control a Swamp.",
-                "{T}: Add {B}.",
-                "{B}, {T}: Target creature you control connives X, where X is the number of creatures that died this turn.",
-                "<br/><hintstart/>",
-                "ICON_BADYou control a Swamp",
-                "Creatures that died this turn: 0",
-              ],
-              "visible_to": [
-                "GPT5m Trash",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Young Wolf",
-              "visible_to": [
-                "GPT5m Trash",
-              ]
-            },
-          ],
-          "battlefield": [
-            {
-              "id": "p39",
-              "name": "Dryad Arbor",
-              "tapped": true,
-              "power": 1,
-              "toughness": 1,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p3",
-              "name": "Forest",
-              "tapped": true,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p8",
-              "name": "Strangleroot Geist",
-              "tapped": true,
-              "power": 2,
-              "toughness": 1,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            }
-          ],
-          "graveyard": [
-            {
-              "id": "p35",
-              "name": "Verdant Catacombs",
-            },
-            {
-              "id": "p25",
-              "name": "Young Wolf",
-            }
-          ],
-          "exile": [],
-        },
-        {
-          "name": "o3 Memoir",
-          "life": 18,
-          "library_size": 48,
-          "hand": [
-            {
-              "id": "p40",
-              "name": "Battlefield Improvisation",
-              "visible_to": [
-                "o3 Memoir",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Mox Opal",
-              "mana_cost": "{0}",
-              "type_line": "Legendary Artifact",
-              "rules": [
-                "<i>Metalcraft</i> &mdash; {T}: Add one mana of any color. Activate only if you control three or more artifacts.",
-                "<br/><hintstart/>",
-                "ICON_BADYou control three or more artifacts (current: 2)",
-              ],
-              "visible_to": [
-                "o3 Memoir",
-              ]
-            },
-            {
-              "id": "p44",
-              "name": "Mox Opal",
-              "mana_cost": "{0}",
-              "type_line": "Legendary Artifact",
-              "rules": [
-                "<i>Metalcraft</i> &mdash; {T}: Add one mana of any color. Activate only if you control three or more artifacts.",
-                "<br/><hintstart/>",
-                "ICON_BADYou control three or more artifacts (current: 2)",
-              ],
-              "visible_to": [
-                "o3 Memoir",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Puresteel Paladin",
-              "mana_cost": "{W}{W}",
-              "type_line": "Creature — Human Knight",
-              "power": 2,
-              "toughness": 2,
-              "rules": [
-                "Whenever an Equipment you control enters, you may draw a card.",
-                "<i>Metalcraft</i> &mdash; Equipment you control have equip {0} as long as you control three or more artifacts.",
-                "<br/><hintstart/>",
-                "ICON_BADYou control three or more artifacts (current: 2)",
-              ],
-              "visible_to": [
-                "o3 Memoir",
-              ]
-            },
-            {
-              "id": "p30",
-              "name": "Puresteel Paladin",
-              "mana_cost": "{W}{W}",
-              "type_line": "Creature — Human Knight",
-              "power": 2,
-              "toughness": 2,
-              "rules": [
-                "Whenever an Equipment you control enters, you may draw a card.",
-                "<i>Metalcraft</i> &mdash; Equipment you control have equip {0} as long as you control three or more artifacts.",
-                "<br/><hintstart/>",
-                "ICON_BADYou control three or more artifacts (current: 2)",
-              ],
-              "visible_to": [
-                "o3 Memoir",
-              ]
-            },
-          ],
-          "battlefield": [
-            {
-              "id": "p33",
-              "name": "Colossus Hammer",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p11",
-              "name": "Inkmoth Nexus",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p14",
-              "name": "Sacred Foundry",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p15",
-              "name": "Shadowspear",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p26",
-              "name": "Sunbaked Canyon",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": true,
-            }
-          ],
-          "graveyard": [
-            {
-              "id": "p10",
-              "name": "Battlefield Improvisation",
-            },
-            {
-              "id": "p16",
-              "name": "Urza's Saga",
-            }
-          ],
-          "exile": [],
-        }
-      ],
-      "stack": [],
-      "seq": 154,
     },
     {
       "turn": 9,
@@ -33284,7 +33284,7 @@ Waiting for opponent to choose blocks or responses.",
       "type": "blunder",
       "snapshot_index": 10,
       "player": "GPT5m Trash",
-      "decision_index": 13,
+      "decision_index": 15,
     },
     {
       "severity": "minor",
@@ -33334,7 +33334,7 @@ Waiting for opponent to choose blocks or responses.",
       "type": "blunder",
       "snapshot_index": 58,
       "player": "GPT5m Trash",
-      "decision_index": 46,
+      "decision_index": 47,
     },
     {
       "severity": "major",
@@ -33342,7 +33342,7 @@ Waiting for opponent to choose blocks or responses.",
       "action_taken": "Activated Inkmoth Nexus during combat without first casting Mox Opal in the main phase",
       "better_line": "During pre-combat main phase: cast Mox Opal (free, achieving metalcraft with Colossus Hammer + Shadowspear + Mox Opal), then enter combat, activate Inkmoth Nexus (tap Sacred Foundry), attack with Inkmoth, cast Battlefield Improvisation (tap Mox Opal + Sunbaked Canyon for {W}{W} covering {1}{W}), attach Colossus Hammer + Shadowspear for lethal 14 infect damage",
       "type": "blunder",
-      "snapshot_index": 76,
+      "snapshot_index": 77,
       "player": "o3 Memoir",
       "decision_index": 52,
     },
@@ -33354,7 +33354,7 @@ Waiting for opponent to choose blocks or responses.",
       "type": "blunder",
       "snapshot_index": 77,
       "player": "o3 Memoir",
-      "decision_index": 55,
+      "decision_index": 53,
     },
     {
       "severity": "questionable",
@@ -33362,7 +33362,7 @@ Waiting for opponent to choose blocks or responses.",
       "action_taken": "Cast Puresteel Paladin using Sunbaked Canyon (paying 1 life) as one of the mana sources.",
       "better_line": "Tap Mox Opal (metalcraft active) for {W} and Sacred Foundry for {W} to cast Puresteel Paladin without losing any life, preserving Sunbaked Canyon for future card draw.",
       "type": "blunder",
-      "snapshot_index": 78,
+      "snapshot_index": 79,
       "player": "o3 Memoir",
       "decision_index": 56,
     },
@@ -33374,7 +33374,7 @@ Waiting for opponent to choose blocks or responses.",
       "type": "blunder",
       "snapshot_index": 83,
       "player": "o3 Memoir",
-      "decision_index": 57,
+      "decision_index": 61,
     },
     {
       "severity": "minor",
@@ -33382,9 +33382,9 @@ Waiting for opponent to choose blocks or responses.",
       "action_taken": "Played Boseiju, Who Endures as a land",
       "better_line": "Play Misty Rainforest as the land drop (fetching a Forest or keeping it uncracked), keeping Boseiju in hand to Channel-destroy Colossus Hammer or another artifact at instant speed before the opponent can use the free equip from Puresteel Paladin's Metalcraft.",
       "type": "blunder",
-      "snapshot_index": 88,
+      "snapshot_index": 87,
       "player": "GPT5m Trash",
-      "decision_index": 64,
+      "decision_index": 63,
     },
     {
       "severity": "minor",
@@ -33402,9 +33402,9 @@ Waiting for opponent to choose blocks or responses.",
       "action_taken": "Activated Inkmoth Nexus before casting Paradise Mantle",
       "better_line": "Cast Paradise Mantle first ({0} cost, draws a card from Puresteel Paladin), then activate Inkmoth Nexus and equip Colossus Hammer + Shadowspear for the infect kill with more information.",
       "type": "blunder",
-      "snapshot_index": 102,
+      "snapshot_index": 101,
       "player": "o3 Memoir",
-      "decision_index": 71,
+      "decision_index": 70,
     },
     {
       "severity": "minor",
@@ -33424,7 +33424,7 @@ Waiting for opponent to choose blocks or responses.",
       "type": "blunder",
       "snapshot_index": 113,
       "player": "o3 Memoir",
-      "decision_index": 73,
+      "decision_index": 77,
     }
   ],
   "blunder_script_version": 18,
@@ -36478,7 +36478,7 @@ Waiting for opponent to choose blocks or responses.",
     },
     {
       "index": 50,
-      "snapshot_index": 74,
+      "snapshot_index": 75,
       "player": "GPT5m Trash",
       "turn": 9,
       "phase": "PRECOMBAT_MAIN",
@@ -36501,7 +36501,7 @@ Waiting for opponent to choose blocks or responses.",
     },
     {
       "index": 51,
-      "snapshot_index": 74,
+      "snapshot_index": 75,
       "player": "GPT5m Trash",
       "turn": 9,
       "phase": "PRECOMBAT_MAIN",
@@ -36541,7 +36541,7 @@ Waiting for opponent to choose blocks or responses.",
     },
     {
       "index": 52,
-      "snapshot_index": 75,
+      "snapshot_index": 76,
       "player": "o3 Memoir",
       "turn": 9,
       "phase": "COMBAT",
@@ -36626,7 +36626,7 @@ Waiting for opponent to choose blocks or responses.",
     },
     {
       "index": 53,
-      "snapshot_index": 75,
+      "snapshot_index": 76,
       "player": "o3 Memoir",
       "turn": 9,
       "phase": "COMBAT",
@@ -36710,7 +36710,7 @@ Waiting for opponent to choose blocks or responses.",
     },
     {
       "index": 54,
-      "snapshot_index": 75,
+      "snapshot_index": 76,
       "player": "o3 Memoir",
       "turn": 9,
       "phase": "COMBAT",
@@ -36831,7 +36831,7 @@ Waiting for opponent to choose blocks or responses.",
     },
     {
       "index": 55,
-      "snapshot_index": 76,
+      "snapshot_index": 77,
       "player": "o3 Memoir",
       "turn": 9,
       "phase": "POSTCOMBAT_MAIN",
@@ -36956,7 +36956,7 @@ Waiting for opponent to choose blocks or responses.",
     },
     {
       "index": 56,
-      "snapshot_index": 77,
+      "snapshot_index": 78,
       "player": "o3 Memoir",
       "turn": 9,
       "phase": "POSTCOMBAT_MAIN",
@@ -37074,7 +37074,7 @@ Waiting for opponent to choose blocks or responses.",
     },
     {
       "index": 57,
-      "snapshot_index": 81,
+      "snapshot_index": 82,
       "player": "o3 Memoir",
       "turn": 9,
       "phase": "POSTCOMBAT_MAIN",
@@ -37168,7 +37168,7 @@ Waiting for opponent to choose blocks or responses.",
     },
     {
       "index": 58,
-      "snapshot_index": 81,
+      "snapshot_index": 82,
       "player": "o3 Memoir",
       "turn": 9,
       "phase": "POSTCOMBAT_MAIN",
@@ -37263,7 +37263,7 @@ Waiting for opponent to choose blocks or responses.",
     },
     {
       "index": 59,
-      "snapshot_index": 81,
+      "snapshot_index": 82,
       "player": "o3 Memoir",
       "turn": 9,
       "phase": "POSTCOMBAT_MAIN",
@@ -37358,7 +37358,7 @@ Waiting for opponent to choose blocks or responses.",
     },
     {
       "index": 60,
-      "snapshot_index": 81,
+      "snapshot_index": 82,
       "player": "o3 Memoir",
       "turn": 9,
       "phase": "POSTCOMBAT_MAIN",
@@ -37455,7 +37455,7 @@ Waiting for opponent to choose blocks or responses.",
     },
     {
       "index": 61,
-      "snapshot_index": 81,
+      "snapshot_index": 82,
       "player": "o3 Memoir",
       "turn": 9,
       "phase": "POSTCOMBAT_MAIN",

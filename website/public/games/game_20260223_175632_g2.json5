@@ -415,6 +415,137 @@
       "phase": "PRECOMBAT_MAIN",
       "step": "PRECOMBAT_MAIN",
       "active_player": "GPT5n Vet",
+      "priority_player": "GPT5n Vet",
+      "players": [
+        {
+          "name": "GPT5n Vet",
+          "life": 20,
+          "library_size": 50,
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Batterskull",
+              "visible_to": [
+                "GPT5n Vet",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Cryptic Coat",
+              "visible_to": [
+                "GPT5n Vet",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Marsh Flats",
+              "visible_to": [
+                "GPT5n Vet",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Stifle",
+              "visible_to": [
+                "GPT5n Vet",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Stoneforge Mystic",
+              "visible_to": [
+                "GPT5n Vet",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Stoneforge Mystic",
+              "visible_to": [
+                "GPT5n Vet",
+              ]
+            },
+          ],
+          "battlefield": [
+            {
+              "id": "p5",
+              "name": "Flooded Strand",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": true,
+            }
+          ],
+          "graveyard": [],
+          "exile": [],
+        },
+        {
+          "name": "Qwen3L ESPN",
+          "life": 20,
+          "library_size": 56,
+          "hand": [
+            {
+              "id": "p10",
+              "name": "Bojuka Bog",
+              "visible_to": [
+                "Qwen3L ESPN",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Green Sun's Zenith",
+              "visible_to": [
+                "Qwen3L ESPN",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Lush Portico",
+              "visible_to": [
+                "Qwen3L ESPN",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Mox Diamond",
+              "visible_to": [
+                "Qwen3L ESPN",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Shadowspear",
+              "visible_to": [
+                "Qwen3L ESPN",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Urza's Saga",
+              "visible_to": [
+                "Qwen3L ESPN",
+              ]
+            },
+            {
+              "id": "p16",
+              "name": "Windswept Heath",
+              "visible_to": [
+                "Qwen3L ESPN",
+              ]
+            },
+          ],
+          "battlefield": [],
+          "graveyard": [],
+          "exile": [],
+        }
+      ],
+      "stack": [],
+      "seq": 12,
+    },
+    {
+      "turn": 1,
+      "phase": "PRECOMBAT_MAIN",
+      "step": "PRECOMBAT_MAIN",
+      "active_player": "GPT5n Vet",
       "priority_player": "Qwen3L ESPN",
       "players": [
         {
@@ -1216,137 +1347,6 @@
       ],
       "stack": [],
       "seq": 25,
-    },
-    {
-      "turn": 1,
-      "phase": "PRECOMBAT_MAIN",
-      "step": "PRECOMBAT_MAIN",
-      "active_player": "GPT5n Vet",
-      "priority_player": "GPT5n Vet",
-      "players": [
-        {
-          "name": "GPT5n Vet",
-          "life": 20,
-          "library_size": 50,
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Batterskull",
-              "visible_to": [
-                "GPT5n Vet",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Cryptic Coat",
-              "visible_to": [
-                "GPT5n Vet",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Marsh Flats",
-              "visible_to": [
-                "GPT5n Vet",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Stifle",
-              "visible_to": [
-                "GPT5n Vet",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Stoneforge Mystic",
-              "visible_to": [
-                "GPT5n Vet",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Stoneforge Mystic",
-              "visible_to": [
-                "GPT5n Vet",
-              ]
-            },
-          ],
-          "battlefield": [
-            {
-              "id": "p5",
-              "name": "Flooded Strand",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": true,
-            }
-          ],
-          "graveyard": [],
-          "exile": [],
-        },
-        {
-          "name": "Qwen3L ESPN",
-          "life": 20,
-          "library_size": 56,
-          "hand": [
-            {
-              "id": "p10",
-              "name": "Bojuka Bog",
-              "visible_to": [
-                "Qwen3L ESPN",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Green Sun's Zenith",
-              "visible_to": [
-                "Qwen3L ESPN",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Lush Portico",
-              "visible_to": [
-                "Qwen3L ESPN",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Mox Diamond",
-              "visible_to": [
-                "Qwen3L ESPN",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Shadowspear",
-              "visible_to": [
-                "Qwen3L ESPN",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Urza's Saga",
-              "visible_to": [
-                "Qwen3L ESPN",
-              ]
-            },
-            {
-              "id": "p16",
-              "name": "Windswept Heath",
-              "visible_to": [
-                "Qwen3L ESPN",
-              ]
-            },
-          ],
-          "battlefield": [],
-          "graveyard": [],
-          "exile": [],
-        }
-      ],
-      "stack": [],
-      "seq": 12,
     },
     {
       "turn": 2,
@@ -10591,6 +10591,221 @@
       "seq": 135,
     },
     {
+      "turn": 11,
+      "phase": "PRECOMBAT_MAIN",
+      "step": "PRECOMBAT_MAIN",
+      "active_player": "GPT5n Vet",
+      "priority_player": "GPT5n Vet",
+      "players": [
+        {
+          "name": "GPT5n Vet",
+          "life": 14,
+          "library_size": 45,
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Batterskull",
+              "visible_to": [
+                "GPT5n Vet",
+              ]
+            },
+            {
+              "id": "p30",
+              "name": "Quantum Riddler",
+              "visible_to": [
+                "GPT5n Vet",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Stifle",
+              "visible_to": [
+                "GPT5n Vet",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Stoneforge Mystic",
+              "visible_to": [
+                "GPT5n Vet",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Stoneforge Mystic",
+              "visible_to": [
+                "GPT5n Vet",
+              ]
+            },
+            {
+              "id": "p40",
+              "name": "Stoneforge Mystic",
+              "visible_to": [
+                "GPT5n Vet",
+              ]
+            },
+            {
+              "id": "p27",
+              "name": "Swords to Plowshares",
+              "visible_to": [
+                "GPT5n Vet",
+              ]
+            },
+          ],
+          "battlefield": [
+            {
+              "id": "p5",
+              "name": "Flooded Strand",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p6",
+              "name": "Marsh Flats",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p43",
+              "name": "Plains",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": true,
+            }
+          ],
+          "graveyard": [
+            {
+              "id": "p33",
+              "name": "Scalding Tarn",
+            }
+          ],
+          "exile": [
+            {
+              "id": "p4",
+              "name": "Cryptic Coat",
+            }
+          ],
+        },
+        {
+          "name": "Qwen3L ESPN",
+          "life": 20,
+          "library_size": 50,
+          "hand": [
+            {
+              "id": "p34",
+              "name": "Green Sun's Zenith",
+              "visible_to": [
+                "Qwen3L ESPN",
+              ]
+            },
+            {
+              "id": "p28",
+              "name": "Knight of the Reliquary",
+              "visible_to": [
+                "Qwen3L ESPN",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Lush Portico",
+              "visible_to": [
+                "Qwen3L ESPN",
+              ]
+            },
+            {
+              "id": "p41",
+              "name": "Sylvan Safekeeper",
+              "visible_to": [
+                "Qwen3L ESPN",
+              ]
+            },
+          ],
+          "battlefield": [
+            {
+              "id": "p10",
+              "name": "Bojuka Bog",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p26",
+              "name": "Dryad Arbor",
+              "tapped": true,
+              "power": 1,
+              "toughness": 1,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p23",
+              "name": "Elvish Reclaimer",
+              "tapped": true,
+              "power": 3,
+              "toughness": 4,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+              "type_line": "Creature — Elf Warrior",
+              "mana_cost": "{G}",
+              "rules": [
+                "{this} gets +2/+2 as long as there are three or more land cards in your graveyard.",
+                "{2}, {T}, Sacrifice a land: Search your library for a land card, put it onto the battlefield tapped, then shuffle.",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Mox Diamond",
+              "tapped": true,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p37",
+              "name": "Mox Diamond",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p14",
+              "name": "Shadowspear",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": true,
+            }
+          ],
+          "graveyard": [
+            {
+              "id": "p15",
+              "name": "Urza's Saga",
+            },
+            {
+              "id": "p31",
+              "name": "Wasteland",
+            },
+            {
+              "id": "p16",
+              "name": "Windswept Heath",
+            }
+          ],
+          "exile": [],
+        }
+      ],
+      "stack": [],
+      "seq": 137,
+    },
+    {
       "turn": 12,
       "phase": "PRECOMBAT_MAIN",
       "step": "PRECOMBAT_MAIN",
@@ -11041,221 +11256,6 @@
         }
       ],
       "seq": 143,
-    },
-    {
-      "turn": 11,
-      "phase": "PRECOMBAT_MAIN",
-      "step": "PRECOMBAT_MAIN",
-      "active_player": "GPT5n Vet",
-      "priority_player": "GPT5n Vet",
-      "players": [
-        {
-          "name": "GPT5n Vet",
-          "life": 14,
-          "library_size": 45,
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Batterskull",
-              "visible_to": [
-                "GPT5n Vet",
-              ]
-            },
-            {
-              "id": "p30",
-              "name": "Quantum Riddler",
-              "visible_to": [
-                "GPT5n Vet",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Stifle",
-              "visible_to": [
-                "GPT5n Vet",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Stoneforge Mystic",
-              "visible_to": [
-                "GPT5n Vet",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Stoneforge Mystic",
-              "visible_to": [
-                "GPT5n Vet",
-              ]
-            },
-            {
-              "id": "p40",
-              "name": "Stoneforge Mystic",
-              "visible_to": [
-                "GPT5n Vet",
-              ]
-            },
-            {
-              "id": "p27",
-              "name": "Swords to Plowshares",
-              "visible_to": [
-                "GPT5n Vet",
-              ]
-            },
-          ],
-          "battlefield": [
-            {
-              "id": "p5",
-              "name": "Flooded Strand",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p6",
-              "name": "Marsh Flats",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p43",
-              "name": "Plains",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": true,
-            }
-          ],
-          "graveyard": [
-            {
-              "id": "p33",
-              "name": "Scalding Tarn",
-            }
-          ],
-          "exile": [
-            {
-              "id": "p4",
-              "name": "Cryptic Coat",
-            }
-          ],
-        },
-        {
-          "name": "Qwen3L ESPN",
-          "life": 20,
-          "library_size": 50,
-          "hand": [
-            {
-              "id": "p34",
-              "name": "Green Sun's Zenith",
-              "visible_to": [
-                "Qwen3L ESPN",
-              ]
-            },
-            {
-              "id": "p28",
-              "name": "Knight of the Reliquary",
-              "visible_to": [
-                "Qwen3L ESPN",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Lush Portico",
-              "visible_to": [
-                "Qwen3L ESPN",
-              ]
-            },
-            {
-              "id": "p41",
-              "name": "Sylvan Safekeeper",
-              "visible_to": [
-                "Qwen3L ESPN",
-              ]
-            },
-          ],
-          "battlefield": [
-            {
-              "id": "p10",
-              "name": "Bojuka Bog",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p26",
-              "name": "Dryad Arbor",
-              "tapped": true,
-              "power": 1,
-              "toughness": 1,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p23",
-              "name": "Elvish Reclaimer",
-              "tapped": true,
-              "power": 3,
-              "toughness": 4,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-              "type_line": "Creature — Elf Warrior",
-              "mana_cost": "{G}",
-              "rules": [
-                "{this} gets +2/+2 as long as there are three or more land cards in your graveyard.",
-                "{2}, {T}, Sacrifice a land: Search your library for a land card, put it onto the battlefield tapped, then shuffle.",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Mox Diamond",
-              "tapped": true,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p37",
-              "name": "Mox Diamond",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p14",
-              "name": "Shadowspear",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": true,
-            }
-          ],
-          "graveyard": [
-            {
-              "id": "p15",
-              "name": "Urza's Saga",
-            },
-            {
-              "id": "p31",
-              "name": "Wasteland",
-            },
-            {
-              "id": "p16",
-              "name": "Windswept Heath",
-            }
-          ],
-          "exile": [],
-        }
-      ],
-      "stack": [],
-      "seq": 137,
     },
     {
       "turn": 12,
@@ -35282,7 +35282,7 @@ Final narration complete.",
       "type": "blunder",
       "snapshot_index": 9,
       "player": "Qwen3L ESPN",
-      "decision_index": 10,
+      "decision_index": 9,
     },
     {
       "severity": "minor",
@@ -35350,9 +35350,9 @@ Final narration complete.",
       "action_taken": "Discarded Wasteland to Mox Diamond",
       "better_line": "Discard Lush Portico to Mox Diamond, preserving Wasteland to play and threaten opponent's nonbasic lands. Lush Portico enters tapped anyway and provides colors already covered by Mox Diamond, while Wasteland provides crucial mana denial against the opponent's fetch-heavy mana base.",
       "type": "blunder",
-      "snapshot_index": 38,
+      "snapshot_index": 37,
       "player": "Qwen3L ESPN",
-      "decision_index": 24,
+      "decision_index": 23,
     },
     {
       "severity": "minor",
@@ -35390,7 +35390,7 @@ Final narration complete.",
       "action_taken": "Activated Elvish Reclaimer's ability, spending {2} from Mox Diamonds and sacrificing a land to search for a tapped land.",
       "better_line": "Play Lush Portico (land drop), then cast Knight of the Reliquary for {1}{G}{W} using Dryad Arbor + 2 Mox Diamonds, deploying a 5/5 threat that also has land tutoring capability.",
       "type": "blunder",
-      "snapshot_index": 62,
+      "snapshot_index": 63,
       "player": "Qwen3L ESPN",
       "decision_index": 33,
     },
@@ -35500,9 +35500,9 @@ Final narration complete.",
       "action_taken": "Discarded Ponder",
       "better_line": "Discard the third Stoneforge Mystic (most redundant card), keeping Ponder for crucial card selection at 2 life",
       "type": "blunder",
-      "snapshot_index": 113,
+      "snapshot_index": 112,
       "player": "GPT5n Vet",
-      "decision_index": 59,
+      "decision_index": 56,
     },
     {
       "severity": "moderate",
@@ -35721,7 +35721,7 @@ Final narration complete.",
     },
     {
       "index": 4,
-      "snapshot_index": 6,
+      "snapshot_index": 7,
       "player": "Qwen3L ESPN",
       "turn": 2,
       "phase": "PRECOMBAT_MAIN",
@@ -35828,7 +35828,7 @@ Final narration complete.",
     },
     {
       "index": 5,
-      "snapshot_index": 6,
+      "snapshot_index": 7,
       "player": "Qwen3L ESPN",
       "turn": 2,
       "phase": "PRECOMBAT_MAIN",
@@ -35914,7 +35914,7 @@ Final narration complete.",
     },
     {
       "index": 6,
-      "snapshot_index": 6,
+      "snapshot_index": 7,
       "player": "Qwen3L ESPN",
       "turn": 2,
       "phase": "PRECOMBAT_MAIN",
@@ -35964,7 +35964,7 @@ Final narration complete.",
     },
     {
       "index": 7,
-      "snapshot_index": 7,
+      "snapshot_index": 8,
       "player": "Qwen3L ESPN",
       "turn": 2,
       "phase": "PRECOMBAT_MAIN",
@@ -36001,7 +36001,7 @@ Final narration complete.",
     },
     {
       "index": 8,
-      "snapshot_index": 7,
+      "snapshot_index": 8,
       "player": "Qwen3L ESPN",
       "turn": 2,
       "phase": "PRECOMBAT_MAIN",
@@ -36040,7 +36040,7 @@ Final narration complete.",
     },
     {
       "index": 9,
-      "snapshot_index": 7,
+      "snapshot_index": 8,
       "player": "Qwen3L ESPN",
       "turn": 2,
       "phase": "PRECOMBAT_MAIN",
@@ -36118,7 +36118,7 @@ Final narration complete.",
       "index": 10,
       "snapshot_index": 9,
       "player": "Qwen3L ESPN",
-      "turn": 1,
+      "turn": 2,
       "phase": "PRECOMBAT_MAIN",
       "step": "PRECOMBAT_MAIN",
       "action_type": "GAME_SELECT",
@@ -37674,7 +37674,7 @@ Final narration complete.",
     },
     {
       "index": 32,
-      "snapshot_index": 60,
+      "snapshot_index": 61,
       "player": "Qwen3L ESPN",
       "turn": 11,
       "phase": "PRECOMBAT_MAIN",
@@ -37699,7 +37699,7 @@ Final narration complete.",
     },
     {
       "index": 33,
-      "snapshot_index": 61,
+      "snapshot_index": 62,
       "player": "Qwen3L ESPN",
       "turn": 12,
       "phase": "PRECOMBAT_MAIN",

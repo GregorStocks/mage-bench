@@ -8931,6 +8931,189 @@
       "seq": 107,
     },
     {
+      "turn": 8,
+      "phase": "POSTCOMBAT_MAIN",
+      "step": "POSTCOMBAT_MAIN",
+      "active_player": "Sonnet Critic",
+      "priority_player": "Sonnet Critic",
+      "players": [
+        {
+          "name": "MiMo Minimal",
+          "life": 19,
+          "library_size": 51,
+          "hand": [
+            {
+              "id": "p17",
+              "name": "Ephemerate",
+              "visible_to": [
+                "MiMo Minimal",
+              ]
+            },
+            {
+              "id": "p34",
+              "name": "Ephemerate",
+              "visible_to": [
+                "MiMo Minimal",
+              ]
+            },
+            {
+              "id": "p40",
+              "name": "Quantum Riddler",
+              "visible_to": [
+                "MiMo Minimal",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Solitude",
+              "visible_to": [
+                "MiMo Minimal",
+              ]
+            },
+            {
+              "id": "p31",
+              "name": "Thoughtseize",
+              "visible_to": [
+                "MiMo Minimal",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Winternight Stories",
+              "visible_to": [
+                "MiMo Minimal",
+              ]
+            },
+          ],
+          "battlefield": [],
+          "graveyard": [
+            {
+              "id": "p18",
+              "name": "Goryo's Vengeance",
+            },
+            {
+              "id": "p19",
+              "name": "Goryo's Vengeance",
+            },
+            {
+              "id": "p20",
+              "name": "Polluted Delta",
+            }
+          ],
+          "exile": [],
+        },
+        {
+          "name": "Sonnet Critic",
+          "life": 16,
+          "library_size": 47,
+          "hand": [
+            {
+              "id": "p11",
+              "name": "Counterspell",
+              "visible_to": [
+                "Sonnet Critic",
+              ]
+            },
+            {
+              "id": "p35",
+              "name": "Counterspell",
+              "visible_to": [
+                "Sonnet Critic",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Death's Shadow",
+              "visible_to": [
+                "Sonnet Critic",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Moonshadow",
+              "visible_to": [
+                "Sonnet Critic",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Nethergoyf",
+              "mana_cost": "{B}",
+              "type_line": "Creature — Lhurgoyf",
+              "power": 2,
+              "toughness": 3,
+              "rules": [
+                "{this}'s power is equal to the number of the number of card types among cards in your graveyard and its toughness is equal to that number plus 1.",
+                "",
+                "Escape&mdash;{2}{B}, Exile any number of other cards from your graveyard with four or more card types among them. <i>(You may cast this card from your graveyard for its escape cost.)</i>",
+                "<br/><hintstart/>",
+                "Card types in the number of card types among cards in your graveyard: 2 (Creature, Sorcery)",
+              ],
+              "visible_to": [
+                "Sonnet Critic",
+              ]
+            },
+          ],
+          "battlefield": [
+            {
+              "id": "p10",
+              "name": "Blood Crypt",
+              "tapped": true,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p30",
+              "name": "Seal of Fire",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p37",
+              "name": "Undercity Sewers",
+              "tapped": true,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": true,
+            }
+          ],
+          "graveyard": [
+            {
+              "id": "p32",
+              "name": "Expressive Iteration",
+            },
+            {
+              "id": "p16",
+              "name": "Street Wraith",
+            },
+            {
+              "id": "p41",
+              "name": "Thoughtseize",
+            }
+          ],
+          "exile": [
+            {
+              "id": "p39",
+              "name": "Moonshadow",
+            }
+          ],
+        }
+      ],
+      "stack": [],
+      "seq": 111,
+    },
+    {
       "turn": 9,
       "phase": "PRECOMBAT_MAIN",
       "step": "PRECOMBAT_MAIN",
@@ -9701,189 +9884,6 @@
       ],
       "stack": [],
       "seq": 124,
-    },
-    {
-      "turn": 8,
-      "phase": "POSTCOMBAT_MAIN",
-      "step": "POSTCOMBAT_MAIN",
-      "active_player": "Sonnet Critic",
-      "priority_player": "Sonnet Critic",
-      "players": [
-        {
-          "name": "MiMo Minimal",
-          "life": 19,
-          "library_size": 51,
-          "hand": [
-            {
-              "id": "p17",
-              "name": "Ephemerate",
-              "visible_to": [
-                "MiMo Minimal",
-              ]
-            },
-            {
-              "id": "p34",
-              "name": "Ephemerate",
-              "visible_to": [
-                "MiMo Minimal",
-              ]
-            },
-            {
-              "id": "p40",
-              "name": "Quantum Riddler",
-              "visible_to": [
-                "MiMo Minimal",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Solitude",
-              "visible_to": [
-                "MiMo Minimal",
-              ]
-            },
-            {
-              "id": "p31",
-              "name": "Thoughtseize",
-              "visible_to": [
-                "MiMo Minimal",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Winternight Stories",
-              "visible_to": [
-                "MiMo Minimal",
-              ]
-            },
-          ],
-          "battlefield": [],
-          "graveyard": [
-            {
-              "id": "p18",
-              "name": "Goryo's Vengeance",
-            },
-            {
-              "id": "p19",
-              "name": "Goryo's Vengeance",
-            },
-            {
-              "id": "p20",
-              "name": "Polluted Delta",
-            }
-          ],
-          "exile": [],
-        },
-        {
-          "name": "Sonnet Critic",
-          "life": 16,
-          "library_size": 47,
-          "hand": [
-            {
-              "id": "p11",
-              "name": "Counterspell",
-              "visible_to": [
-                "Sonnet Critic",
-              ]
-            },
-            {
-              "id": "p35",
-              "name": "Counterspell",
-              "visible_to": [
-                "Sonnet Critic",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Death's Shadow",
-              "visible_to": [
-                "Sonnet Critic",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Moonshadow",
-              "visible_to": [
-                "Sonnet Critic",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Nethergoyf",
-              "mana_cost": "{B}",
-              "type_line": "Creature — Lhurgoyf",
-              "power": 2,
-              "toughness": 3,
-              "rules": [
-                "{this}'s power is equal to the number of the number of card types among cards in your graveyard and its toughness is equal to that number plus 1.",
-                "",
-                "Escape&mdash;{2}{B}, Exile any number of other cards from your graveyard with four or more card types among them. <i>(You may cast this card from your graveyard for its escape cost.)</i>",
-                "<br/><hintstart/>",
-                "Card types in the number of card types among cards in your graveyard: 2 (Creature, Sorcery)",
-              ],
-              "visible_to": [
-                "Sonnet Critic",
-              ]
-            },
-          ],
-          "battlefield": [
-            {
-              "id": "p10",
-              "name": "Blood Crypt",
-              "tapped": true,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p30",
-              "name": "Seal of Fire",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p37",
-              "name": "Undercity Sewers",
-              "tapped": true,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": true,
-            }
-          ],
-          "graveyard": [
-            {
-              "id": "p32",
-              "name": "Expressive Iteration",
-            },
-            {
-              "id": "p16",
-              "name": "Street Wraith",
-            },
-            {
-              "id": "p41",
-              "name": "Thoughtseize",
-            }
-          ],
-          "exile": [
-            {
-              "id": "p39",
-              "name": "Moonshadow",
-            }
-          ],
-        }
-      ],
-      "stack": [],
-      "seq": 111,
     },
     {
       "turn": 9,
@@ -30074,6 +30074,263 @@
       "phase": "POSTCOMBAT_MAIN",
       "step": "POSTCOMBAT_MAIN",
       "active_player": "Sonnet Critic",
+      "priority_player": "Sonnet Critic",
+      "players": [
+        {
+          "name": "MiMo Minimal",
+          "life": 3,
+          "library_size": 46,
+          "hand": [
+            {
+              "id": "p21",
+              "name": "Quantum Riddler",
+              "visible_to": [
+                "MiMo Minimal",
+              ]
+            },
+            {
+              "id": "p40",
+              "name": "Quantum Riddler",
+              "visible_to": [
+                "MiMo Minimal",
+              ]
+            },
+            {
+              "id": "p57",
+              "name": "Quantum Riddler",
+              "visible_to": [
+                "MiMo Minimal",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Winternight Stories",
+              "visible_to": [
+                "MiMo Minimal",
+              ]
+            },
+          ],
+          "battlefield": [
+            {
+              "id": "p51",
+              "name": "Meticulous Archive",
+              "tapped": true,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p8",
+              "name": "Solitude",
+              "tapped": false,
+              "power": 3,
+              "toughness": 2,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": true,
+            },
+            {
+              "id": "p47",
+              "name": "Swamp",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            }
+          ],
+          "graveyard": [
+            {
+              "id": "p18",
+              "name": "Goryo's Vengeance",
+            },
+            {
+              "id": "p19",
+              "name": "Goryo's Vengeance",
+            },
+            {
+              "id": "p20",
+              "name": "Polluted Delta",
+            },
+            {
+              "id": "p44",
+              "name": "Polluted Delta",
+            },
+            {
+              "id": "p31",
+              "name": "Thoughtseize",
+            }
+          ],
+          "exile": [
+            {
+              "id": "p17",
+              "name": "Ephemerate",
+            },
+            {
+              "id": "p34",
+              "name": "Ephemerate",
+            }
+          ],
+        },
+        {
+          "name": "Sonnet Critic",
+          "life": 20,
+          "library_size": 43,
+          "hand": [
+            {
+              "id": "p11",
+              "name": "Counterspell",
+              "visible_to": [
+                "Sonnet Critic",
+              ]
+            },
+            {
+              "id": "p35",
+              "name": "Counterspell",
+              "visible_to": [
+                "Sonnet Critic",
+              ]
+            },
+            {
+              "id": "p55",
+              "name": "Scalding Tarn",
+              "visible_to": [
+                "Sonnet Critic",
+              ]
+            },
+          ],
+          "battlefield": [
+            {
+              "id": "p10",
+              "name": "Blood Crypt",
+              "tapped": true,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p54",
+              "name": "Bloodstained Mire",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p13",
+              "name": "Island",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p14",
+              "name": "Moonshadow",
+              "tapped": true,
+              "power": 1,
+              "toughness": 1,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+              "type_line": "Creature — Elemental",
+              "mana_cost": "{B}",
+              "rules": [
+                "Menace <i>(This creature can't be blocked except by two or more creatures.)</i>",
+                "{this} enters with six -1/-1 counters on it.",
+                "Whenever one or more permanent cards are put into your graveyard from anywhere while this creature has a -1/-1 counter on it, remove a -1/-1 counter from {this}.",
+              ],
+              "counters": {
+                "-1/-1": 6,
+              }
+            },
+            {
+              "id": "p30",
+              "name": "Seal of Fire",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p37",
+              "name": "Undercity Sewers",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            }
+          ],
+          "graveyard": [
+            {
+              "id": "p12",
+              "name": "Death's Shadow",
+            },
+            {
+              "id": "p32",
+              "name": "Expressive Iteration",
+            },
+            {
+              "id": "p16",
+              "name": "Street Wraith",
+            },
+            {
+              "id": "p41",
+              "name": "Thoughtseize",
+            }
+          ],
+          "exile": [
+            {
+              "id": "p39",
+              "name": "Moonshadow",
+            },
+            {
+              "id": "p15",
+              "name": "Nethergoyf",
+              "mana_cost": "{B}",
+              "type_line": "Creature — Lhurgoyf",
+              "power": 2,
+              "toughness": 3,
+              "rules": [
+                "{this}'s power is equal to the number of the number of card types among cards in your graveyard and its toughness is equal to that number plus 1.",
+                "",
+                "Escape&mdash;{2}{B}, Exile any number of other cards from your graveyard with four or more card types among them. <i>(You may cast this card from your graveyard for its escape cost.)</i>",
+                "<br/><hintstart/>",
+                "Card types in the number of card types among cards in your graveyard: 2 (Creature, Sorcery)",
+              ]
+            },
+            {
+              "id": "p48",
+              "name": "Nethergoyf",
+              "mana_cost": "{B}",
+              "type_line": "Creature — Lhurgoyf",
+              "power": 2,
+              "toughness": 3,
+              "rules": [
+                "{this}'s power is equal to the number of the number of card types among cards in your graveyard and its toughness is equal to that number plus 1.",
+                "",
+                "Escape&mdash;{2}{B}, Exile any number of other cards from your graveyard with four or more card types among them. <i>(You may cast this card from your graveyard for its escape cost.)</i>",
+                "<br/><hintstart/>",
+                "Card types in the number of card types among cards in your graveyard: 2 (Creature, Sorcery)",
+              ]
+            },
+          ]
+        },
+      ],
+      "stack": [
+        {
+          "id": "p65",
+          "name": "Nethergoyf",
+          "controller": "Sonnet Critic",
+          "mana_cost": "{B}",
+        }
+      ],
+      "seq": 268,
+    },
+    {
+      "turn": 16,
+      "phase": "POSTCOMBAT_MAIN",
+      "step": "POSTCOMBAT_MAIN",
+      "active_player": "Sonnet Critic",
       "priority_player": "MiMo Minimal",
       "players": [
         {
@@ -33082,263 +33339,6 @@
       ],
       "stack": [],
       "seq": 298,
-    },
-    {
-      "turn": 16,
-      "phase": "POSTCOMBAT_MAIN",
-      "step": "POSTCOMBAT_MAIN",
-      "active_player": "Sonnet Critic",
-      "priority_player": "Sonnet Critic",
-      "players": [
-        {
-          "name": "MiMo Minimal",
-          "life": 3,
-          "library_size": 46,
-          "hand": [
-            {
-              "id": "p21",
-              "name": "Quantum Riddler",
-              "visible_to": [
-                "MiMo Minimal",
-              ]
-            },
-            {
-              "id": "p40",
-              "name": "Quantum Riddler",
-              "visible_to": [
-                "MiMo Minimal",
-              ]
-            },
-            {
-              "id": "p57",
-              "name": "Quantum Riddler",
-              "visible_to": [
-                "MiMo Minimal",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Winternight Stories",
-              "visible_to": [
-                "MiMo Minimal",
-              ]
-            },
-          ],
-          "battlefield": [
-            {
-              "id": "p51",
-              "name": "Meticulous Archive",
-              "tapped": true,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p8",
-              "name": "Solitude",
-              "tapped": false,
-              "power": 3,
-              "toughness": 2,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": true,
-            },
-            {
-              "id": "p47",
-              "name": "Swamp",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            }
-          ],
-          "graveyard": [
-            {
-              "id": "p18",
-              "name": "Goryo's Vengeance",
-            },
-            {
-              "id": "p19",
-              "name": "Goryo's Vengeance",
-            },
-            {
-              "id": "p20",
-              "name": "Polluted Delta",
-            },
-            {
-              "id": "p44",
-              "name": "Polluted Delta",
-            },
-            {
-              "id": "p31",
-              "name": "Thoughtseize",
-            }
-          ],
-          "exile": [
-            {
-              "id": "p17",
-              "name": "Ephemerate",
-            },
-            {
-              "id": "p34",
-              "name": "Ephemerate",
-            }
-          ],
-        },
-        {
-          "name": "Sonnet Critic",
-          "life": 20,
-          "library_size": 43,
-          "hand": [
-            {
-              "id": "p11",
-              "name": "Counterspell",
-              "visible_to": [
-                "Sonnet Critic",
-              ]
-            },
-            {
-              "id": "p35",
-              "name": "Counterspell",
-              "visible_to": [
-                "Sonnet Critic",
-              ]
-            },
-            {
-              "id": "p55",
-              "name": "Scalding Tarn",
-              "visible_to": [
-                "Sonnet Critic",
-              ]
-            },
-          ],
-          "battlefield": [
-            {
-              "id": "p10",
-              "name": "Blood Crypt",
-              "tapped": true,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p54",
-              "name": "Bloodstained Mire",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p13",
-              "name": "Island",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p14",
-              "name": "Moonshadow",
-              "tapped": true,
-              "power": 1,
-              "toughness": 1,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-              "type_line": "Creature — Elemental",
-              "mana_cost": "{B}",
-              "rules": [
-                "Menace <i>(This creature can't be blocked except by two or more creatures.)</i>",
-                "{this} enters with six -1/-1 counters on it.",
-                "Whenever one or more permanent cards are put into your graveyard from anywhere while this creature has a -1/-1 counter on it, remove a -1/-1 counter from {this}.",
-              ],
-              "counters": {
-                "-1/-1": 6,
-              }
-            },
-            {
-              "id": "p30",
-              "name": "Seal of Fire",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p37",
-              "name": "Undercity Sewers",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            }
-          ],
-          "graveyard": [
-            {
-              "id": "p12",
-              "name": "Death's Shadow",
-            },
-            {
-              "id": "p32",
-              "name": "Expressive Iteration",
-            },
-            {
-              "id": "p16",
-              "name": "Street Wraith",
-            },
-            {
-              "id": "p41",
-              "name": "Thoughtseize",
-            }
-          ],
-          "exile": [
-            {
-              "id": "p39",
-              "name": "Moonshadow",
-            },
-            {
-              "id": "p15",
-              "name": "Nethergoyf",
-              "mana_cost": "{B}",
-              "type_line": "Creature — Lhurgoyf",
-              "power": 2,
-              "toughness": 3,
-              "rules": [
-                "{this}'s power is equal to the number of the number of card types among cards in your graveyard and its toughness is equal to that number plus 1.",
-                "",
-                "Escape&mdash;{2}{B}, Exile any number of other cards from your graveyard with four or more card types among them. <i>(You may cast this card from your graveyard for its escape cost.)</i>",
-                "<br/><hintstart/>",
-                "Card types in the number of card types among cards in your graveyard: 2 (Creature, Sorcery)",
-              ]
-            },
-            {
-              "id": "p48",
-              "name": "Nethergoyf",
-              "mana_cost": "{B}",
-              "type_line": "Creature — Lhurgoyf",
-              "power": 2,
-              "toughness": 3,
-              "rules": [
-                "{this}'s power is equal to the number of the number of card types among cards in your graveyard and its toughness is equal to that number plus 1.",
-                "",
-                "Escape&mdash;{2}{B}, Exile any number of other cards from your graveyard with four or more card types among them. <i>(You may cast this card from your graveyard for its escape cost.)</i>",
-                "<br/><hintstart/>",
-                "Card types in the number of card types among cards in your graveyard: 2 (Creature, Sorcery)",
-              ]
-            },
-          ]
-        },
-      ],
-      "stack": [
-        {
-          "id": "p65",
-          "name": "Nethergoyf",
-          "controller": "Sonnet Critic",
-          "mana_cost": "{B}",
-        }
-      ],
-      "seq": 268,
     },
     {
       "turn": 17,
@@ -43863,9 +43863,9 @@ The opponent has 4 cards in hand. They might have a counterspell or some other a
       "action_taken": "Discarded Death's Shadow, which is currently unplayable at 16 life, leaving both Counterspells in opponent's hand.",
       "better_line": "Discard one of the Counterspells to clear the way for resolving Solitude or Quantum Riddler. With two Counterspells, the opponent can counter MiMo's next two key spells; removing one significantly improves the chances of resolving a threat.",
       "type": "blunder",
-      "snapshot_index": 83,
+      "snapshot_index": 82,
       "player": "MiMo Minimal",
-      "decision_index": 48,
+      "decision_index": 47,
     },
     {
       "severity": "minor",
@@ -45940,7 +45940,7 @@ The opponent has 4 cards in hand. They might have a counterspell or some other a
     },
     {
       "index": 35,
-      "snapshot_index": 55,
+      "snapshot_index": 56,
       "player": "MiMo Minimal",
       "turn": 9,
       "phase": "PRECOMBAT_MAIN",
@@ -46002,7 +46002,7 @@ The opponent has 4 cards in hand. They might have a counterspell or some other a
     },
     {
       "index": 36,
-      "snapshot_index": 57,
+      "snapshot_index": 58,
       "player": "MiMo Minimal",
       "turn": 9,
       "phase": "PRECOMBAT_MAIN",
@@ -48449,7 +48449,7 @@ The opponent has 4 cards in hand. They might have a counterspell or some other a
     },
     {
       "index": 77,
-      "snapshot_index": 140,
+      "snapshot_index": 141,
       "player": "MiMo Minimal",
       "turn": 17,
       "phase": "BEGINNING",
@@ -48485,7 +48485,7 @@ The opponent has 4 cards in hand. They might have a counterspell or some other a
     },
     {
       "index": 78,
-      "snapshot_index": 141,
+      "snapshot_index": 142,
       "player": "MiMo Minimal",
       "turn": 17,
       "phase": "BEGINNING",
@@ -48535,7 +48535,7 @@ The opponent has 4 cards in hand. They might have a counterspell or some other a
     },
     {
       "index": 79,
-      "snapshot_index": 143,
+      "snapshot_index": 144,
       "player": "MiMo Minimal",
       "turn": 17,
       "phase": "BEGINNING",
@@ -48593,7 +48593,7 @@ The opponent has 4 cards in hand. They might have a counterspell or some other a
     },
     {
       "index": 80,
-      "snapshot_index": 144,
+      "snapshot_index": 145,
       "player": "MiMo Minimal",
       "turn": 17,
       "phase": "BEGINNING",
@@ -48632,7 +48632,7 @@ The opponent has 4 cards in hand. They might have a counterspell or some other a
     },
     {
       "index": 81,
-      "snapshot_index": 145,
+      "snapshot_index": 146,
       "player": "MiMo Minimal",
       "turn": 17,
       "phase": "PRECOMBAT_MAIN",
@@ -48711,7 +48711,7 @@ The opponent has 4 cards in hand. They might have a counterspell or some other a
     },
     {
       "index": 82,
-      "snapshot_index": 146,
+      "snapshot_index": 147,
       "player": "MiMo Minimal",
       "turn": 17,
       "phase": "PRECOMBAT_MAIN",
@@ -48762,7 +48762,7 @@ The opponent has 4 cards in hand. They might have a counterspell or some other a
     },
     {
       "index": 83,
-      "snapshot_index": 147,
+      "snapshot_index": 148,
       "player": "MiMo Minimal",
       "turn": 17,
       "phase": "PRECOMBAT_MAIN",
@@ -48801,7 +48801,7 @@ The opponent has 4 cards in hand. They might have a counterspell or some other a
     },
     {
       "index": 84,
-      "snapshot_index": 147,
+      "snapshot_index": 148,
       "player": "MiMo Minimal",
       "turn": 17,
       "phase": "PRECOMBAT_MAIN",
@@ -48900,9 +48900,9 @@ The opponent has 4 cards in hand. They might have a counterspell or some other a
       "index": 85,
       "snapshot_index": 149,
       "player": "MiMo Minimal",
-      "turn": 16,
-      "phase": "POSTCOMBAT_MAIN",
-      "step": "POSTCOMBAT_MAIN",
+      "turn": 17,
+      "phase": "PRECOMBAT_MAIN",
+      "step": "PRECOMBAT_MAIN",
       "action_type": "GAME_SELECT",
       "response_type": "select",
       "message": "Play spells and abilities",

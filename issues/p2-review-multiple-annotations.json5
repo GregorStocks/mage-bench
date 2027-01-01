@@ -1,0 +1,21 @@
+{
+  "title": "Identify the critique copied when several share a decision",
+  "description": "The ordinary replay shows every critique linked to the selected play in audit-panel.ts. \
+The clipboard format has a single annotation_description and annotation_severity per human verdict. reviewJson in website/src/utils/review-decisions.ts uses the first matching critique without telling the reviewer which one will accompany the vote. \
+For example, open /games/game_20260210_074307/?d=29 and compare Existing analysis with Export decisions. \
+On the archive at 3fd385742e, 865 decisions across 215 games had more than one linked annotation. 589 were queued and two had verdicts. \
+Some historical mappings attach critiques of different plays to one decision. \
+Make this discrepancy visible while retaining one human verdict per decision and the existing JSON reader contract. \
+Preserve stored labels and the page-only, clipboard-only workflow. \
+Test a real collision as well as single and unannotated plays.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "blunder",
+    "website",
+    "replay",
+  ],
+  "created_at": "2026-12-31T20:29:10-08:00",
+  "updated_at": "2026-12-31T20:29:10-08:00",
+}

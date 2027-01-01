@@ -1868,6 +1868,167 @@
       "phase": "PRECOMBAT_MAIN",
       "step": "PRECOMBAT_MAIN",
       "active_player": "GPT52 Proud",
+      "priority_player": "GPT52 Proud",
+      "players": [
+        {
+          "name": "GPT52 Proud",
+          "life": 20,
+          "library_size": 52,
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Ancient Tomb",
+              "visible_to": [
+                "GPT52 Proud",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Atraxa, Grand Unifier",
+              "visible_to": [
+                "GPT52 Proud",
+              ]
+            },
+            {
+              "id": "p25",
+              "name": "Emrakul, the Aeons Torn",
+              "visible_to": [
+                "GPT52 Proud",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Force of Will",
+              "visible_to": [
+                "GPT52 Proud",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Omniscience",
+              "visible_to": [
+                "GPT52 Proud",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Ponder",
+              "visible_to": [
+                "GPT52 Proud",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Ponder",
+              "visible_to": [
+                "GPT52 Proud",
+              ]
+            },
+          ],
+          "battlefield": [
+            {
+              "id": "p9",
+              "name": "Scalding Tarn",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            }
+          ],
+          "graveyard": [],
+          "exile": [],
+        },
+        {
+          "name": "GPT5n Snark",
+          "life": 20,
+          "library_size": 52,
+          "hand": [
+            {
+              "id": "p23",
+              "name": "Broadside Bombardiers",
+              "mana_cost": "{2}{R}",
+              "type_line": "Creature — Goblin Pirate",
+              "power": 2,
+              "toughness": 2,
+              "rules": [
+                "Menace",
+                "Haste",
+                "Boast &mdash; Sacrifice another creature or artifact: {this} deals damage equal to 2 plus the sacrificed permanent's mana value to any target. <i>(Activate only if this creature attacked this turn and only once each turn.)</i>",
+                "<br/><hintstart/>",
+                "ICON_BADCan activate Boast ability",
+              ],
+              "visible_to": [
+                "GPT5n Snark",
+              ]
+            },
+            {
+              "id": "p10",
+              "name": "Cavern of Souls",
+              "visible_to": [
+                "GPT5n Snark",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Cavern of Souls",
+              "visible_to": [
+                "GPT5n Snark",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Goblin Matron",
+              "visible_to": [
+                "GPT5n Snark",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Munitions Expert",
+              "visible_to": [
+                "GPT5n Snark",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Munitions Expert",
+              "visible_to": [
+                "GPT5n Snark",
+              ]
+            },
+          ],
+          "battlefield": [
+            {
+              "id": "p13",
+              "name": "Mountain",
+              "tapped": true,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": true,
+            },
+            {
+              "id": "p16",
+              "name": "Skirk Prospector",
+              "tapped": false,
+              "power": 1,
+              "toughness": 1,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": true,
+            }
+          ],
+          "graveyard": [],
+          "exile": [],
+        }
+      ],
+      "stack": [],
+      "seq": 29,
+    },
+    {
+      "turn": 3,
+      "phase": "PRECOMBAT_MAIN",
+      "step": "PRECOMBAT_MAIN",
+      "active_player": "GPT52 Proud",
       "priority_player": "GPT5n Snark",
       "players": [
         {
@@ -3398,167 +3559,6 @@
         }
       ],
       "seq": 49,
-    },
-    {
-      "turn": 3,
-      "phase": "PRECOMBAT_MAIN",
-      "step": "PRECOMBAT_MAIN",
-      "active_player": "GPT52 Proud",
-      "priority_player": "GPT52 Proud",
-      "players": [
-        {
-          "name": "GPT52 Proud",
-          "life": 20,
-          "library_size": 52,
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Ancient Tomb",
-              "visible_to": [
-                "GPT52 Proud",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Atraxa, Grand Unifier",
-              "visible_to": [
-                "GPT52 Proud",
-              ]
-            },
-            {
-              "id": "p25",
-              "name": "Emrakul, the Aeons Torn",
-              "visible_to": [
-                "GPT52 Proud",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Force of Will",
-              "visible_to": [
-                "GPT52 Proud",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Omniscience",
-              "visible_to": [
-                "GPT52 Proud",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Ponder",
-              "visible_to": [
-                "GPT52 Proud",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Ponder",
-              "visible_to": [
-                "GPT52 Proud",
-              ]
-            },
-          ],
-          "battlefield": [
-            {
-              "id": "p9",
-              "name": "Scalding Tarn",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            }
-          ],
-          "graveyard": [],
-          "exile": [],
-        },
-        {
-          "name": "GPT5n Snark",
-          "life": 20,
-          "library_size": 52,
-          "hand": [
-            {
-              "id": "p23",
-              "name": "Broadside Bombardiers",
-              "mana_cost": "{2}{R}",
-              "type_line": "Creature — Goblin Pirate",
-              "power": 2,
-              "toughness": 2,
-              "rules": [
-                "Menace",
-                "Haste",
-                "Boast &mdash; Sacrifice another creature or artifact: {this} deals damage equal to 2 plus the sacrificed permanent's mana value to any target. <i>(Activate only if this creature attacked this turn and only once each turn.)</i>",
-                "<br/><hintstart/>",
-                "ICON_BADCan activate Boast ability",
-              ],
-              "visible_to": [
-                "GPT5n Snark",
-              ]
-            },
-            {
-              "id": "p10",
-              "name": "Cavern of Souls",
-              "visible_to": [
-                "GPT5n Snark",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Cavern of Souls",
-              "visible_to": [
-                "GPT5n Snark",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Goblin Matron",
-              "visible_to": [
-                "GPT5n Snark",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Munitions Expert",
-              "visible_to": [
-                "GPT5n Snark",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Munitions Expert",
-              "visible_to": [
-                "GPT5n Snark",
-              ]
-            },
-          ],
-          "battlefield": [
-            {
-              "id": "p13",
-              "name": "Mountain",
-              "tapped": true,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": true,
-            },
-            {
-              "id": "p16",
-              "name": "Skirk Prospector",
-              "tapped": false,
-              "power": 1,
-              "toughness": 1,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": true,
-            }
-          ],
-          "graveyard": [],
-          "exile": [],
-        }
-      ],
-      "stack": [],
-      "seq": 29,
     },
     {
       "turn": 4,
@@ -5470,6 +5470,192 @@
       "phase": "PRECOMBAT_MAIN",
       "step": "PRECOMBAT_MAIN",
       "active_player": "GPT52 Proud",
+      "priority_player": "GPT52 Proud",
+      "players": [
+        {
+          "name": "GPT52 Proud",
+          "life": 19,
+          "library_size": 51,
+          "hand": [
+            {
+              "id": "p4",
+              "name": "Atraxa, Grand Unifier",
+              "visible_to": [
+                "GPT52 Proud",
+              ]
+            },
+            {
+              "id": "p25",
+              "name": "Emrakul, the Aeons Torn",
+              "visible_to": [
+                "GPT52 Proud",
+              ]
+            },
+            {
+              "id": "p5",
+              "name": "Force of Will",
+              "visible_to": [
+                "GPT52 Proud",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Omniscience",
+              "visible_to": [
+                "GPT52 Proud",
+              ]
+            },
+            {
+              "id": "p7",
+              "name": "Ponder",
+              "visible_to": [
+                "GPT52 Proud",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Ponder",
+              "visible_to": [
+                "GPT52 Proud",
+              ]
+            },
+            {
+              "id": "p31",
+              "name": "Show and Tell",
+              "visible_to": [
+                "GPT52 Proud",
+              ]
+            },
+          ],
+          "battlefield": [
+            {
+              "id": "p3",
+              "name": "Ancient Tomb",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": true,
+            },
+            {
+              "id": "p9",
+              "name": "Scalding Tarn",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            }
+          ],
+          "graveyard": [],
+          "exile": [],
+        },
+        {
+          "name": "GPT5n Snark",
+          "life": 20,
+          "library_size": 51,
+          "hand": [
+            {
+              "id": "p23",
+              "name": "Broadside Bombardiers",
+              "mana_cost": "{2}{R}",
+              "type_line": "Creature — Goblin Pirate",
+              "power": 2,
+              "toughness": 2,
+              "rules": [
+                "Menace",
+                "Haste",
+                "Boast &mdash; Sacrifice another creature or artifact: {this} deals damage equal to 2 plus the sacrificed permanent's mana value to any target. <i>(Activate only if this creature attacked this turn and only once each turn.)</i>",
+                "<br/><hintstart/>",
+                "ICON_BADCan activate Boast ability",
+              ],
+              "visible_to": [
+                "GPT5n Snark",
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Cavern of Souls",
+              "visible_to": [
+                "GPT5n Snark",
+              ]
+            },
+            {
+              "id": "p12",
+              "name": "Goblin Matron",
+              "visible_to": [
+                "GPT5n Snark",
+              ]
+            },
+            {
+              "id": "p14",
+              "name": "Munitions Expert",
+              "visible_to": [
+                "GPT5n Snark",
+              ]
+            },
+            {
+              "id": "p15",
+              "name": "Munitions Expert",
+              "visible_to": [
+                "GPT5n Snark",
+              ]
+            },
+          ],
+          "battlefield": [
+            {
+              "id": "p26",
+              "name": "Aether Vial",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": true,
+            },
+            {
+              "id": "p10",
+              "name": "Cavern of Souls",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": true,
+              "type_line": "Land",
+              "mana_cost": "",
+              "rules": [
+                "As {this} enters, choose a creature type.",
+                "{T}: Add {C}.",
+                "{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type, and that spell can't be countered.",
+                "<font color = 'blue'>Chosen type: Shapeshifter</font>",
+              ]
+            },
+            {
+              "id": "p13",
+              "name": "Mountain",
+              "tapped": true,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p16",
+              "name": "Skirk Prospector",
+              "tapped": true,
+              "power": 1,
+              "toughness": 1,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            }
+          ],
+          "graveyard": [],
+          "exile": [],
+        }
+      ],
+      "stack": [],
+      "seq": 71,
+    },
+    {
+      "turn": 5,
+      "phase": "PRECOMBAT_MAIN",
+      "step": "PRECOMBAT_MAIN",
+      "active_player": "GPT52 Proud",
       "priority_player": "GPT5n Snark",
       "players": [
         {
@@ -6965,192 +7151,6 @@
       ],
       "stack": [],
       "seq": 94,
-    },
-    {
-      "turn": 5,
-      "phase": "PRECOMBAT_MAIN",
-      "step": "PRECOMBAT_MAIN",
-      "active_player": "GPT52 Proud",
-      "priority_player": "GPT52 Proud",
-      "players": [
-        {
-          "name": "GPT52 Proud",
-          "life": 19,
-          "library_size": 51,
-          "hand": [
-            {
-              "id": "p4",
-              "name": "Atraxa, Grand Unifier",
-              "visible_to": [
-                "GPT52 Proud",
-              ]
-            },
-            {
-              "id": "p25",
-              "name": "Emrakul, the Aeons Torn",
-              "visible_to": [
-                "GPT52 Proud",
-              ]
-            },
-            {
-              "id": "p5",
-              "name": "Force of Will",
-              "visible_to": [
-                "GPT52 Proud",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Omniscience",
-              "visible_to": [
-                "GPT52 Proud",
-              ]
-            },
-            {
-              "id": "p7",
-              "name": "Ponder",
-              "visible_to": [
-                "GPT52 Proud",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Ponder",
-              "visible_to": [
-                "GPT52 Proud",
-              ]
-            },
-            {
-              "id": "p31",
-              "name": "Show and Tell",
-              "visible_to": [
-                "GPT52 Proud",
-              ]
-            },
-          ],
-          "battlefield": [
-            {
-              "id": "p3",
-              "name": "Ancient Tomb",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": true,
-            },
-            {
-              "id": "p9",
-              "name": "Scalding Tarn",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            }
-          ],
-          "graveyard": [],
-          "exile": [],
-        },
-        {
-          "name": "GPT5n Snark",
-          "life": 20,
-          "library_size": 51,
-          "hand": [
-            {
-              "id": "p23",
-              "name": "Broadside Bombardiers",
-              "mana_cost": "{2}{R}",
-              "type_line": "Creature — Goblin Pirate",
-              "power": 2,
-              "toughness": 2,
-              "rules": [
-                "Menace",
-                "Haste",
-                "Boast &mdash; Sacrifice another creature or artifact: {this} deals damage equal to 2 plus the sacrificed permanent's mana value to any target. <i>(Activate only if this creature attacked this turn and only once each turn.)</i>",
-                "<br/><hintstart/>",
-                "ICON_BADCan activate Boast ability",
-              ],
-              "visible_to": [
-                "GPT5n Snark",
-              ]
-            },
-            {
-              "id": "p11",
-              "name": "Cavern of Souls",
-              "visible_to": [
-                "GPT5n Snark",
-              ]
-            },
-            {
-              "id": "p12",
-              "name": "Goblin Matron",
-              "visible_to": [
-                "GPT5n Snark",
-              ]
-            },
-            {
-              "id": "p14",
-              "name": "Munitions Expert",
-              "visible_to": [
-                "GPT5n Snark",
-              ]
-            },
-            {
-              "id": "p15",
-              "name": "Munitions Expert",
-              "visible_to": [
-                "GPT5n Snark",
-              ]
-            },
-          ],
-          "battlefield": [
-            {
-              "id": "p26",
-              "name": "Aether Vial",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": true,
-            },
-            {
-              "id": "p10",
-              "name": "Cavern of Souls",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": true,
-              "type_line": "Land",
-              "mana_cost": "",
-              "rules": [
-                "As {this} enters, choose a creature type.",
-                "{T}: Add {C}.",
-                "{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type, and that spell can't be countered.",
-                "<font color = 'blue'>Chosen type: Shapeshifter</font>",
-              ]
-            },
-            {
-              "id": "p13",
-              "name": "Mountain",
-              "tapped": true,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p16",
-              "name": "Skirk Prospector",
-              "tapped": true,
-              "power": 1,
-              "toughness": 1,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            }
-          ],
-          "graveyard": [],
-          "exile": [],
-        }
-      ],
-      "stack": [],
-      "seq": 71,
     },
     {
       "turn": 6,
@@ -22469,7 +22469,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
       "action_taken": "Cast Aether Vial before playing a land drop, using the only available mana from Mountain.",
       "better_line": "Play Cavern of Souls (naming Goblin) first, then cast Aether Vial with the Mountain. This preserves the option to use Cavern of Souls mana for a Goblin creature spell this turn or leaves open more flexible sequencing.",
       "type": "blunder",
-      "snapshot_index": 17,
+      "snapshot_index": 18,
       "player": "GPT5n Snark",
       "decision_index": 5,
     },
@@ -22479,7 +22479,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
       "action_taken": "Activated Aether Vial (with 1 counter) before playing a land.",
       "better_line": "Play Cavern of Souls (naming Goblin) first, then use Mountain + Cavern to cast Munitions Expert (which with Flash could also be held). Vial activation with only 1-MV creatures available (none particularly needed on board right now) is less valuable than establishing the mana base and potentially deploying a 2-drop.",
       "type": "blunder",
-      "snapshot_index": 19,
+      "snapshot_index": 20,
       "player": "GPT5n Snark",
       "decision_index": 6,
     },
@@ -22509,7 +22509,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
       "action_taken": "Passed priority, unable to cast any spells due to mana constraints partly caused by Cavern of Souls naming Shapeshifter instead of Goblin.",
       "better_line": "The Cavern of Souls should have been named Goblin when it entered the battlefield, which would have allowed casting Goblin Matron (with Cavern + Mountain + Skirk Prospector sacrifice for the third mana) or enabled future Goblin casting. This was a prior decision error that is now causing downstream problems.",
       "type": "blunder",
-      "snapshot_index": 34,
+      "snapshot_index": 35,
       "player": "GPT5n Snark",
       "decision_index": 17,
     },
@@ -22519,7 +22519,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
       "action_taken": "Cast Munitions Expert during combat with no enemy creatures or planeswalkers to target",
       "better_line": "Hold Munitions Expert in hand to use as flash removal when the opponent deploys a threat. Could instead activate Aether Vial to start ticking up counters, or simply pass.",
       "type": "blunder",
-      "snapshot_index": 35,
+      "snapshot_index": 36,
       "player": "GPT5n Snark",
       "decision_index": 18,
     },
@@ -22529,7 +22529,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
       "action_taken": "Passed priority instead of activating Cavern of Souls for mana while Munitions Expert was on the stack.",
       "better_line": "Should have tapped Cavern of Souls for {C} (option 1) to have mana available. The earlier mistake of naming 'Shapeshifter' instead of 'Goblin' for Cavern of Souls also compounded this issue.",
       "type": "blunder",
-      "snapshot_index": 37,
+      "snapshot_index": 38,
       "player": "GPT5n Snark",
       "decision_index": 19,
     },
@@ -22539,7 +22539,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
       "action_taken": "Named 'Shapeshifter' as the creature type for Cavern of Souls instead of 'Goblin'",
       "better_line": "Should have named 'Goblin' when Cavern of Souls entered the battlefield, enabling uncounterable casting of all Goblin creatures in the deck",
       "type": "blunder",
-      "snapshot_index": 37,
+      "snapshot_index": 38,
       "player": "GPT5n Snark",
       "decision_index": 19,
     },
@@ -22549,7 +22549,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
       "action_taken": "Chose Cavern of Souls's colored mana ability (restricted to Shapeshifter creatures) while trying to cast Munitions Expert, a Goblin.",
       "better_line": "Should have chosen option 1 ({T}: Add {C}) since neither option can pay for {B} in Munitions Expert's cost, but colorless mana is less restricted. The root issue is the Cavern was named Shapeshifter instead of Goblin earlier.",
       "type": "blunder",
-      "snapshot_index": 37,
+      "snapshot_index": 38,
       "player": "GPT5n Snark",
       "decision_index": 19,
     },
@@ -22619,7 +22619,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
       "action_taken": "Discarded Atraxa, Grand Unifier to hand size",
       "better_line": "Discard a duplicate Ponder or duplicate Show and Tell instead — Atraxa is a critical payoff after resolving Omniscience via Show and Tell, providing massive card advantage and a 7/7 lifelink/deathtouch/vigilance/flying body",
       "type": "blunder",
-      "snapshot_index": 54,
+      "snapshot_index": 53,
       "player": "GPT52 Proud",
       "decision_index": 37,
     },
@@ -22639,9 +22639,9 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
       "action_taken": "Passed priority without activating Aether Vial, letting Skirk Prospector deal 1 damage alone.",
       "better_line": "Activate Aether Vial to put Munitions Expert onto the battlefield for free, growing the Goblin count and adding a body at no cost.",
       "type": "blunder",
-      "snapshot_index": 63,
+      "snapshot_index": 62,
       "player": "GPT5n Snark",
-      "decision_index": 44,
+      "decision_index": 43,
     },
     {
       "severity": "minor",
@@ -22801,7 +22801,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
       "type": "blunder",
       "snapshot_index": 83,
       "player": "GPT5n Snark",
-      "decision_index": 72,
+      "decision_index": 74,
     }
   ],
   "blunder_script_version": 18,
@@ -23122,7 +23122,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
     },
     {
       "index": 5,
-      "snapshot_index": 16,
+      "snapshot_index": 17,
       "player": "GPT5n Snark",
       "turn": 4,
       "phase": "PRECOMBAT_MAIN",
@@ -23198,7 +23198,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
     },
     {
       "index": 6,
-      "snapshot_index": 18,
+      "snapshot_index": 19,
       "player": "GPT5n Snark",
       "turn": 4,
       "phase": "PRECOMBAT_MAIN",
@@ -23271,7 +23271,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
     },
     {
       "index": 7,
-      "snapshot_index": 18,
+      "snapshot_index": 19,
       "player": "GPT5n Snark",
       "turn": 4,
       "phase": "PRECOMBAT_MAIN",
@@ -23344,7 +23344,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
     },
     {
       "index": 8,
-      "snapshot_index": 18,
+      "snapshot_index": 19,
       "player": "GPT5n Snark",
       "turn": 4,
       "phase": "PRECOMBAT_MAIN",
@@ -23388,7 +23388,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
     },
     {
       "index": 9,
-      "snapshot_index": 18,
+      "snapshot_index": 19,
       "player": "GPT5n Snark",
       "turn": 4,
       "phase": "PRECOMBAT_MAIN",
@@ -23456,7 +23456,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
     },
     {
       "index": 10,
-      "snapshot_index": 20,
+      "snapshot_index": 21,
       "player": "GPT5n Snark",
       "turn": 4,
       "phase": "COMBAT",
@@ -23908,7 +23908,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
     },
     {
       "index": 17,
-      "snapshot_index": 33,
+      "snapshot_index": 34,
       "player": "GPT5n Snark",
       "turn": 5,
       "phase": "PRECOMBAT_MAIN",
@@ -23969,7 +23969,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
     },
     {
       "index": 18,
-      "snapshot_index": 34,
+      "snapshot_index": 35,
       "player": "GPT5n Snark",
       "turn": 5,
       "phase": "COMBAT",
@@ -24049,7 +24049,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
     },
     {
       "index": 19,
-      "snapshot_index": 35,
+      "snapshot_index": 36,
       "player": "GPT5n Snark",
       "turn": 5,
       "phase": "COMBAT",
@@ -24089,7 +24089,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
     },
     {
       "index": 20,
-      "snapshot_index": 35,
+      "snapshot_index": 36,
       "player": "GPT5n Snark",
       "turn": 5,
       "phase": "COMBAT",
@@ -24159,7 +24159,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
     },
     {
       "index": 21,
-      "snapshot_index": 35,
+      "snapshot_index": 36,
       "player": "GPT5n Snark",
       "turn": 5,
       "phase": "COMBAT",
@@ -24198,7 +24198,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
     },
     {
       "index": 22,
-      "snapshot_index": 35,
+      "snapshot_index": 36,
       "player": "GPT5n Snark",
       "turn": 5,
       "phase": "COMBAT",
@@ -24237,7 +24237,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
     },
     {
       "index": 23,
-      "snapshot_index": 35,
+      "snapshot_index": 36,
       "player": "GPT5n Snark",
       "turn": 5,
       "phase": "COMBAT",
@@ -24295,7 +24295,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
     },
     {
       "index": 24,
-      "snapshot_index": 38,
+      "snapshot_index": 39,
       "player": "GPT5n Snark",
       "turn": 5,
       "phase": "POSTCOMBAT_MAIN",
@@ -24347,7 +24347,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
     },
     {
       "index": 25,
-      "snapshot_index": 38,
+      "snapshot_index": 39,
       "player": "GPT5n Snark",
       "turn": 5,
       "phase": "POSTCOMBAT_MAIN",
@@ -24457,7 +24457,7 @@ If you want a specific Goblin to fetch with Matron (e.g., fetch Broadside Bombar
     },
     {
       "index": 26,
-      "snapshot_index": 39,
+      "snapshot_index": 40,
       "player": "GPT5n Snark",
       "turn": 6,
       "phase": "BEGINNING",
