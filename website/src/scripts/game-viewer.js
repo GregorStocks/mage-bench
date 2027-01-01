@@ -359,6 +359,7 @@ import { formatKeyForDeckType } from "../utils/competitors.ts";
     // State
     var currentIndex = 0;
     var autoPlayInterval = null;
+    var logHeightTimer = null;
     var playerColorMap = {};
     var playerMeta = {};
     var turnStartIndices = [];
@@ -983,7 +984,12 @@ import { formatKeyForDeckType } from "../utils/competitors.ts";
 
       } // end legacy action log path
 
-      setTimeout(syncLogHeight, 50);
+      if (logHeightTimer === null) {
+        logHeightTimer = setTimeout(function () {
+          logHeightTimer = null;
+          syncLogHeight();
+        }, 50);
+      }
 
       // Update transport
       dom.slider.value = String(index);
@@ -1218,7 +1224,7 @@ import { formatKeyForDeckType } from "../utils/competitors.ts";
     // Keyboard shortcuts — bound on container so they don't conflict with other UI
     container.setAttribute("tabindex", "0");
     container.style.outline = "none";
-    container.addEventListener("keydown", function (e) {
+    function handleShortcut(e) {
       if (e.key === "ArrowRight") { e.preventDefault(); goTo(currentIndex + 1); }
       if (e.key === "ArrowLeft") { e.preventDefault(); goTo(currentIndex - 1); }
       if (e.key === "Home") { e.preventDefault(); goTo(0); }
@@ -1249,10 +1255,7 @@ import { formatKeyForDeckType } from "../utils/competitors.ts";
           if (decisionSnapshotIndices[i] > currentIndex) { goTo(decisionSnapshotIndices[i]); break; }
         }
       }
-    });
-
-    // Set up mouse-following card preview
-    R.setupMousePreview(dom.previewEls.container);
+    }
 
     // Render turn boundary markers and annotation markers on slider
     renderTurnMarkers(turnStartIndices, game.snapshots.length);
@@ -1263,17 +1266,24 @@ import { formatKeyForDeckType } from "../utils/competitors.ts";
     // Render initial snapshot
     goTo(initialSnapshot);
 
-    // ── Cleanup ──
+    // Only bind listeners outside the viewer subtree after the first render
+    // succeeds. They outlive the board elements unless destroy() removes them.
+    var listeners = new AbortController();
+    var listenerOptions = { signal: listeners.signal };
 
-    var blurHandler = function () { R.hidePreview(dom.previewEls); };
-    root.addEventListener("blur", blurHandler);
+    container.addEventListener("keydown", handleShortcut, listenerOptions);
+    R.setupMousePreview(dom.previewEls.container, listenerOptions);
+    root.addEventListener("blur", function () { R.hidePreview(dom.previewEls); }, listenerOptions);
+
+    // ── Cleanup ──
 
     function destroy() {
       if (autoPlayInterval) {
         clearInterval(autoPlayInterval);
         autoPlayInterval = null;
       }
-      root.removeEventListener("blur", blurHandler);
+      clearTimeout(logHeightTimer);
+      listeners.abort();
       container.innerHTML = "";
     }
 
