@@ -11,6 +11,7 @@ Supplement to global `/solve-issue`.
 - Don't run `make check` concurrently with `make test-golden` or a live game in the same worktree (Maven overwrites `target/classes` mid-run).
 - For `Mage.GameService` changes, also verify the packaged example in [doc/game-service.md](../../../doc/game-service.md) after `make build-game-service`.
 - Without a TTY, `make website` can exit successfully with Astro running in the background. Check `cd website && npx astro dev status` and use `npx astro dev stop` there to clean up a server you started just for testing.
+- In browser tests of decision review, wait for `#review-toggle:enabled` or the visible `#review-message` on a valid `?d=` link. The board can render before the review module loads.
 - For stalled goldens, inspect observer snapshots with the `uv run mage-watch` command printed in `service.log` (keep `service.json` and `watch.json` out of artifacts).
 - For historical decision reviews, check the seat's source tool result against the board. Even matching `game_seq` can show a different hand or combat step (game_20260309_003722_g1, decisions 47 and 174).
 - If prompt/bridge/MCP/replay/export behavior changed, regenerate affected goldens, pass `check_export`, and include the [golden-test/references/pr-review.md](../golden-test/references/pr-review.md) verdict in the PR body.

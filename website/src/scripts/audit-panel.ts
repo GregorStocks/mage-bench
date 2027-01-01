@@ -262,8 +262,6 @@ export function attachReviewPanel(
   });
 
   function open(decision: LinkedDecision) {
-    panel.hidden = false;
-    toggle.setAttribute('aria-expanded', 'true');
     if (select.options.length === 1) {
       for (const d of game.decisions) {
         const option = document.createElement('option');
@@ -280,6 +278,8 @@ export function attachReviewPanel(
     } else {
       choose(decision, 'current');
     }
+    panel.hidden = false;
+    toggle.setAttribute('aria-expanded', 'true');
   }
 
   toggle.addEventListener('click', () => {
@@ -307,4 +307,5 @@ export function attachReviewPanel(
   });
 
   if (linkedDecision !== null) open(linkedDecision);
+  toggle.disabled = false;
 }
