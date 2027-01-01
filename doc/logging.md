@@ -100,6 +100,7 @@ inspect the request in `{name}_llm_trace.jsonl`.
 | --- | --- | --- |
 | Pilot | Request messages and tools, provider response including any opaque blocks | Assistant text, explicitly returned reasoning text and summaries, usage, costs, timing and game calls |
 | [Pi](game-service.md#play-pi-against-the-pilot) | Native assistant, local tool and compaction events, including opaque replay metadata | Assistant text, visible reasoning and summaries, usage, costs, timing, activity categories and game calls |
+| [Codex](game-service.md#run-codex-locally) | Completed CLI messages and summaries, tool events and turn usage in the seat trace | Assistant messages, returned reasoning summaries, aggregate usage and game calls |
 | Trusted external adapter | Credential-free native events selected by the adapter | Explicitly approved game text and metrics, activity categories and game calls |
 | CLI without trace support, replay or sleepwalker | Process diagnostics and the bridge log | Game calls. Reasoning is unavailable. |
 
@@ -126,6 +127,17 @@ details. Signatures, encrypted blocks and private request transcripts remain
 outside the export.
 
 ### Querying with jq
+
+For a Codex seat named `Codex`, count the CLI items before the replay export. The
+runner uses `codex exec --ephemeral`, so the CLI does not write a separate session
+file. A `reasoning` item carries summary text. An `agent_message` is assistant
+output, even when it describes a move. A positive reasoning token count does
+not guarantee any summary items.
+
+```bash
+jq -s '[.[].record | select(.type == "llm_response") | .native.items[].type]
+  | group_by(.) | map({item: .[0], count: length})' Codex_llm_trace.jsonl
+```
 
 ```bash
 # All game actions

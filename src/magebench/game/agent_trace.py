@@ -80,7 +80,7 @@ def _project(event: dict) -> dict:
 
 
 @contextmanager
-def external_trace(game_dir: Path, player: str, secrets: tuple[str, ...]) -> Iterator[Callable[[str], None]]:
+def external_trace(game_dir: Path, player: str, secrets: tuple[str, ...]) -> Iterator[Callable[[str], int]]:
     """Consume only this seat's trace frames, in the order supplied by the adapter."""
     sessions: dict[str, int] = {}
     turns: dict[int | None, dict[str, int]] = {}
@@ -90,7 +90,7 @@ def external_trace(game_dir: Path, player: str, secrets: tuple[str, ...]) -> Ite
         GameLogWriter(game_dir, player, secrets=secrets) as log,
     ):
 
-        def capture(line: str) -> None:
+        def capture(line: str) -> int:
             nonlocal line_number
             line_number += 1
             try:
@@ -110,7 +110,7 @@ def external_trace(game_dir: Path, player: str, secrets: tuple[str, ...]) -> Ite
                     fields["cumulative_cost_usd"] = total
                     write_cost_file(game_dir, player, total)
                 trace.emit("native_event", record=record)
-                log.emit("agent_activity" if "activity" in fields else "llm_response", **fields)
+                return log.emit("agent_activity" if "activity" in fields else "llm_response", **fields)
             except (KeyError, TypeError, ValueError, OverflowError):
                 raise ValueError(f"Invalid native trace for {player} at line {line_number}") from None
 

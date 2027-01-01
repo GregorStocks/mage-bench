@@ -22,6 +22,7 @@ from magebench.game.presets import (
     resolve_harness,
 )
 from magebench.orchestration.config import (
+    CodexPlayer,
     Config,
     CpuPlayer,
     ExternalPlayer,
@@ -67,7 +68,7 @@ def write_error_log(game_dir: Path) -> None:
         error_log.write_text("No errors detected.\n")
 
 
-def _seat_harness(player: PilotPlayer | ExternalPlayer | CpuPlayer, project_root: Path) -> Harness:
+def _seat_harness(player: PilotPlayer | ExternalPlayer | CodexPlayer | CpuPlayer, project_root: Path) -> Harness:
     if isinstance(player, CpuPlayer):
         return cpu_harness(player.ai, project_root)
     if isinstance(player, PilotPlayer):
@@ -96,10 +97,15 @@ def write_game_meta(game_dir: Path, config: Config, project_root: Path) -> None:
             entry["deck_name"] = player.deck_name
         if player.deck_strategy:
             entry["deck_strategy"] = player.deck_strategy
-        if isinstance(player, (PilotPlayer, ExternalPlayer, CpuPlayer)):
+        if isinstance(player, (PilotPlayer, ExternalPlayer, CodexPlayer, CpuPlayer)):
             entry["harness"] = _seat_harness(player, project_root)
         if isinstance(player, CpuPlayer):
             entry["ai"] = player.ai
+        if isinstance(player, CodexPlayer):
+            entry["tools"] = player.tools
+            entry["model"] = player.route.model
+            entry["inference"] = player.route.inference
+            entry["reasoning_effort"] = player.route.effort
         if isinstance(player, ExternalPlayer):
             entry["tools"] = player.tools
             if player.inference is not None:
@@ -177,7 +183,10 @@ def print_game_summary(game_dir: Path, winner: str | None) -> float:
             logger.info("  %s: $%.4f%s", player, cost, calls_str)
         for player, calls in player_calls.items():
             logger.info("  %s: %d calls", player, calls)
-        logger.info("  Total: $%.4f", total_cost)
+        if cost_files:
+            logger.info("  Total: $%.4f in reported charges", total_cost)
+        else:
+            logger.info("  No dollar costs reported")
 
     logger.info("=" * 60)
     return total_cost
@@ -193,6 +202,12 @@ def print_run_cost_summary(
     logger.info("=" * 60)
     logger.info("COST SUMMARY")
     logger.info("=" * 60)
+    if any(isinstance(p, CodexPlayer) for session in sessions for p in session.config.external_players):
+        logger.info("  Codex reports token usage without a dollar cost. Totals exclude Codex.")
+        if not any(pilot_costs.values()) and not any(blunder_costs.values()):
+            logger.info("  No other charges reported")
+            logger.info("=" * 60)
+            return
 
     grand_pilot = 0.0
     grand_blunder = 0.0

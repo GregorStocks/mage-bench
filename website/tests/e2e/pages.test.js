@@ -231,6 +231,16 @@ describe("game pages", () => {
     expect(html).toContain("PiAgent</span> wins the game!");
   });
 
+  test("the scripted Codex game opens in the standard replay without entering the season", () => {
+    expect(readPage("internals")).toContain('href="/golden/codex_jumpstart"');
+    expect(readPage("games")).not.toContain("codex_jumpstart");
+    const html = readPage("golden/codex_jumpstart");
+    expect(html).toContain('data-spectator-mode="replay"');
+    expect(html).toContain('Plan 2</div><div class="agent-tools">MCP #2 choose_action</div>');
+    expect(html).toContain("Codex</span> wins the game!");
+    expect(html).not.toContain("offline-only");
+  });
+
   test("the scripted Pi duel uses the standard replay from Internals and stays out of Games", () => {
     expect(readPage("internals")).toContain('href="/golden/pi_jumpstart"');
     expect(readPage("games")).not.toContain("pi_jumpstart");
