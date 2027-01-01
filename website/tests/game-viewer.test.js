@@ -1,8 +1,59 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import "../src/scripts/game-renderer.js";
 
 const gameViewerModule = await import("../src/scripts/game-viewer.js");
 const GV = gameViewerModule.default ?? gameViewerModule.GameViewer ?? window.GameViewer;
+
+describe("replay card images", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it.each([true, false])("loads only rendered cards and previews (idle callbacks available: %s)", (idle) => {
+    vi.useFakeTimers();
+    vi.stubGlobal("requestIdleCallback", idle ? callback => setTimeout(callback, 10) : undefined);
+    // Watch src assignments even on detached images that never reach the board.
+    const images = vi.spyOn(HTMLImageElement.prototype, "src", "set");
+    const requested = () => new Set(images.mock.calls.map(([url]) => url));
+    const root = document.createElement("div");
+    const player = { name: "Alice", life: 20, hand: [], battlefield: [], graveyard: [] };
+    const island = { name: "Island", id: "p1" };
+    const board = { turn: 1, active_player: player.name };
+    const cardImages = {
+      Island: "https://example.org/island?version=small",
+      Opt: "https://example.org/opt?version=small",
+      Swamp: "https://example.org/swamp?version=small",
+    };
+    const viewer = GV.create(root, {
+      version: 9, deck_type: "Limited", players: [{ name: player.name }], actions: [], llm_events: [],
+      card_images: cardImages, card_data: { Opt: { oracle_text: "Scry 1. Draw a card." } },
+      snapshots: [
+        { ...board, seq: 1, players: [{ ...player, hand: [island] }], stack: [] },
+        { ...board, seq: 2, players: [{ ...player, battlefield: [island] }], stack: [{ name: "Opt" }] },
+      ],
+    });
+    try {
+      vi.advanceTimersByTime(1000);
+      expect(root.querySelector(".hand-zone img").src).toBe(cardImages.Island);
+      expect(requested()).toEqual(new Set([cardImages.Island]));
+      viewer.goTo(1);
+      expect(root.querySelector(".battlefield-zone img").src).toBe(cardImages.Island);
+      expect(root.querySelector("#stack-cards img").src).toBe(cardImages.Opt);
+      expect(requested()).toEqual(new Set([cardImages.Island, cardImages.Opt]));
+      root.querySelector("#stack-cards .card-thumb").dispatchEvent(new MouseEvent("mouseenter"));
+      expect(root.querySelector("#preview-image").src).toBe("https://example.org/opt?version=normal");
+      expect(root.querySelector("#preview-rules").textContent).toBe("Scry 1. Draw a card.");
+      viewer.goTo(0);
+      expect(root.querySelector(".hand-zone img").src).toBe(cardImages.Island);
+    } finally {
+      viewer.destroy();
+    }
+    vi.advanceTimersByTime(1000);
+    expect(requested()).not.toContain(cardImages.Swamp);
+  });
+});
 
 describe("replay command zones", () => {
   const player = { name: "Alice", life: 40, hand: [], battlefield: [], graveyard: [] };
