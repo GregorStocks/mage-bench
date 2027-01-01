@@ -106,8 +106,8 @@ Cache reuse and game length can vary, so keep the spending limit in place.
 
 [The example duel](../configs/jumpstart-codex.json) pairs GPT-6.3 Astra through Codex CLI
 0.180.0 with XMage MAD on random Jumpstart decks. It uses the host's existing ChatGPT
-login. Install the pinned CLI and run
-the scripted integration test first. These commands require no model credentials or credits.
+login at `xhigh` effort to get more summary coverage. Set `reasoningEffort` to `medium`
+to reduce plan usage. Install the pinned CLI and run the scripted integration test first. These commands require no model credentials or credits.
 
 ```sh
 npm ci --prefix agents/codex --ignore-scripts --no-audit --no-fund
@@ -120,7 +120,7 @@ It checks both seats against the replay and sends a synthetic position through t
 analysis path. No game or verdict is published.
 
 Choose one route explicitly in the player config. Each invocation starts in an empty directory
-and uses [non-interactive Codex](https://developers.openai.com/codex/noninteractive/) with
+and runs the [Codex app server](https://developers.openai.com/codex/app-server/) over stdio with
 a read-only sandbox, shell and image tools disabled, no subagents or web search and no user
 configuration. The only configured MCP server in play is a fixed stdio adapter to the assigned
 seat. Java enforces the seat's tool list. The adapter forwards the rendered decision text because
@@ -133,7 +133,8 @@ sequence and native call ID. This lets the viewer connect each decision to its a
   Run the orchestrator as the signed-in user on the Docker host. The pinned CLI runs on
   the host and reads its own login from `~/.codex` or the explicitly selected absolute
   `CODEX_HOME`. The runner checks `codex login status` and requires a ChatGPT login.
-  It never copies tokens or mounts the login directory in a player container. The game
+  Games require file-based sign-in. The runner links only the host's `auth.json` into
+  a temporary Codex home. No login directory enters a player container. The game
   disables user configuration, hooks, project instructions and host skill discovery.
 - `openrouter` uses the [OpenRouter Responses provider](https://openrouter.ai/docs/cookbook/coding-agents/codex-cli)
   and requires `OPENROUTER_API_KEY`. This route **spends API credits**. Use a capped key.
@@ -149,8 +150,9 @@ agents/codex/node_modules/.bin/codex login status
 uv run python -m magebench.cli --config configs/jumpstart-codex.json
 ```
 
-The ChatGPT route accepts `openai/gpt-6.3-astra` and `openai/gpt-5.5`. The OpenRouter route
-accepts `openai/gpt-5.5`. Select `low`, `medium` or `high` effort. The runner checks the pinned
+The ChatGPT route accepts `openai/gpt-6.3-astra`, `openai/gpt-6.1-sol` and `openai/gpt-5.5`
+when available to the account. The OpenRouter route accepts `openai/gpt-5.5`.
+Both support `low`, `medium` and `high` effort. ChatGPT also allows `xhigh`. The runner checks the pinned
 CLI's bundled model metadata before attaching credentials and stops if the model or effort
 is missing. It uses the qualified ID for OpenRouter and removes `openai/` for ChatGPT.
 Game tools are exposed directly. The runner disables code mode, the Node REPL, tool search
@@ -167,10 +169,15 @@ and credit settings before playing. The CLI reports aggregate usage for one turn
 many game actions. It supplies no dollar receipt. Missing cost data does not mean zero cost.
 
 The ChatGPT route requests detailed [reasoning summaries](https://developers.openai.com/api/docs/guides/reasoning/).
-It disables concurrent summary delivery because [Codex 0.180.0 JSONL output](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec/src/event_processor_with_jsonl_output.rs#L517-L529)
-only records a summary if the completed item contains text. Waiting for summaries can add latency.
-The CLI can report reasoning tokens without emitting any summary text. Check the
-[private seat trace](logging.md#querying-with-jq) before drawing conclusions from a replay.
+The runner records public summary fragments by item and part number. It merges the fragments
+with completed summaries so a part streamed and repeated at completion appears once. A part
+that appears only in the stream still reaches the replay. Concurrent summary delivery is
+disabled on ChatGPT to avoid an early cutoff. Waiting for summaries can add latency.
+Higher effort can increase plan usage and still produce only short headings or no text.
+
+Each game keeps its [private session files and seat trace](logging.md#querying-with-jq)
+in the game log directory. They can contain prompts, card choices and personal session
+metadata. Keep them out of the website and out of Git.
 
 Keep `skipPostGamePrompts` enabled. These are private, non-tournament runs. Review the
 [Terms of Use](https://openai.com/policies/terms-of-use/) and your account terms before

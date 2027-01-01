@@ -1,4 +1,4 @@
-"""Recorded exec event shapes, without a user login, inference or a game service."""
+"""Codex seat and analysis events, without a user login, inference or a game service."""
 
 import json
 import subprocess
@@ -56,6 +56,7 @@ VERDICT = {
 def login(tmp_path, monkeypatch):
     home = tmp_path / "account"
     home.mkdir()
+    (home / "auth.json").write_text("file-login")
     monkeypatch.setenv("CODEX_HOME", str(home))
     monkeypatch.setenv("OPENROUTER_API_KEY", "router-only")
     monkeypatch.setenv("OPENAI_API_KEY", "never")
@@ -87,7 +88,9 @@ def login(tmp_path, monkeypatch):
     monkeypatch.setattr(
         subprocess,
         "run",
-        lambda *_args, **_kwargs: subprocess.CompletedProcess([], 0, stdout="", stderr="Logged in using ChatGPT\n"),
+        lambda *_args, **_kwargs: subprocess.CompletedProcess(
+            [], 0, stdout="", stderr="WARNING: no PATH aliases\nLogged in using ChatGPT\n"
+        ),
     )
     return home
 
@@ -95,12 +98,11 @@ def login(tmp_path, monkeypatch):
 @pytest.mark.parametrize("route", [CHATGPT, OPENROUTER])
 def test_codex_invocation_and_trace(route, tmp_path, login):
     argv, env = command(route, tmp_path, ["pass_priority", "choose_action"])
-    assert argv[1:3] == ["exec", "--json"]
-    assert argv[argv.index("--reasoning-summary") + 1] == ("detailed" if route == CHATGPT else "auto")
+    assert argv[1:3] == ["app-server", "--stdio"]
     disabled = {argv[i + 1] for i, arg in enumerate(argv) if arg == "--disable"}
     assert ("concurrent_reasoning_summaries" in disabled) == (route == CHATGPT)
-    assert "--ignore-user-config" in argv and "--ephemeral" in argv
-    assert "--no-subagents" in argv and argv[argv.index("--sandbox") + 1] == "read-only"
+    assert "multi_agent" in disabled and "memories" in disabled
+    assert 'web_search="disabled"' in argv
     assert "shell_tool" in argv and "view_image" in argv
     assert env["MAGEBENCH_SEAT_ENDPOINT"] == ENDPOINT
     assert "never" not in env.values()
@@ -108,22 +110,23 @@ def test_codex_invocation_and_trace(route, tmp_path, login):
     catalog = tmp_path / "catalog.json"
     assert f"model_catalog_json={json.dumps(str(catalog))}" in argv
     (model,) = json.loads(catalog.read_text())["models"]
-    assert model["slug"] == argv[argv.index("--model") + 1]
+    assert model["slug"] == route.model_id
     assert model["context_window"] == (456 if route == CHATGPT else 123)
     assert model["tool_mode"] is None and model["node_repl_disabled"] is True
     assert model["apply_patch_tool_type"] is None and model["supports_search_tool"] is False
     if route == CHATGPT:
-        assert env["CODEX_HOME"] == str(login)
+        assert env["CODEX_HOME"] == str(tmp_path)
+        assert (tmp_path / "auth.json").readlink() == login / "auth.json"
         assert "OPENROUTER_API_KEY" not in env
-        assert 'forced_login_method="chatgpt"' in argv and "gpt-6.3-astra" in argv
+        assert 'forced_login_method="chatgpt"' in argv
         assert "openrouter" not in str(argv)
     else:
         assert env["CODEX_HOME"] == str(tmp_path)
         assert env["OPENROUTER_API_KEY"] == "router-only"
         assert 'wire_api="responses"' in str(argv) and "https://openrouter.ai/api/v1" in str(argv)
-        assert "openai/gpt-5.5" in argv
+        assert not (tmp_path / "auth.json").exists()
     with external_trace(tmp_path, "Codex", (ENDPOINT,)) as capture:
-        assert consume(map(json.dumps, PLAY), ["pass_priority"], capture) == "Done."
+        assert consume(PLAY, ["pass_priority"], capture) == "Done."
     events = [json.loads(line) for line in (tmp_path / "Codex_llm.jsonl").read_text().splitlines()]
     assert {event["player"] for event in events} == {"Codex"}
     assert events[0]["reasoning_summary"] == "Pass here."
@@ -137,7 +140,7 @@ def test_reasoning_tokens_do_not_imply_recorded_summary(tmp_path):
     # The live CLI sent public messages and tool calls but no reasoning items.
     play = [*START, *PLAY[3:]]
     with external_trace(tmp_path, "Codex", ()) as capture:
-        consume(map(json.dumps, play), ["pass_priority"], capture)
+        consume(play, ["pass_priority"], capture)
     records = [json.loads(line)["record"] for line in (tmp_path / "Codex_llm_trace.jsonl").read_text().splitlines()]
     assert records[0]["native"]["items"] == []
     assert records[-1]["public"]["assistant_text"] == "Done."
@@ -162,8 +165,14 @@ def test_reject_runtime_metadata_warning():
     item = {"type": "error", "severity": "warning", "message": "Model metadata for private-text not found"}
     events = [START[0], {"type": "item.completed", "item": item}, *PLAY[1:]]
     with pytest.raises(RuntimeError, match="no metadata") as exc:
-        consume(map(json.dumps, events), ["pass_priority"], None)
+        consume(events, ["pass_priority"], None)
     assert "private-text" not in str(exc.value)
+
+
+def test_require_file_login_for_app_server(tmp_path, login):
+    (login / "auth.json").unlink()
+    with pytest.raises(ValueError, match="file-based ChatGPT"):
+        command(CHATGPT, tmp_path, ["pass_priority", "choose_action"])
 
 
 def test_existing_host_login(tmp_path, monkeypatch, login):
@@ -171,22 +180,25 @@ def test_existing_host_login(tmp_path, monkeypatch, login):
     monkeypatch.setenv("HOME", str(login))
     home = login / ".codex"
     home.mkdir()
+    (home / "auth.json").write_text("file-login")
     (home / "config.toml").write_text('model_provider="openrouter"')
     seen = []
 
     def check_status(args, *, env, **_kwargs):
         assert args[1:] == ["login", "status"]
         seen.append(env.copy())
-        return subprocess.CompletedProcess(args, 0, stdout="", stderr="Logged in using ChatGPT\n")
+        return subprocess.CompletedProcess(
+            args, 0, stdout="", stderr="WARNING: no PATH aliases\nLogged in using ChatGPT\n"
+        )
 
     monkeypatch.setattr(subprocess, "run", check_status)
     args, env = command(CHATGPT, tmp_path, ["pass_priority", "choose_action"])
-    assert seen == [{"CODEX_HOME": str(home), "HOME": str(tmp_path), "PATH": env["PATH"]}]
+    assert seen == [{"CODEX_HOME": str(tmp_path), "HOME": str(tmp_path), "PATH": env["PATH"]}]
     assert env == {**seen[0], "MAGEBENCH_SEAT_ENDPOINT": ENDPOINT}
-    assert "--ignore-user-config" in args and "project_doc_max_bytes=0" in args
+    assert not (tmp_path / "config.toml").exists() and "project_doc_max_bytes=0" in args
     assert "skip_host_skill_discovery" in args and "hooks" in args
     assert "openrouter" not in str(args) and "router-only" not in str(env)
-    assert list(home.iterdir()) == [home / "config.toml"]
+    assert set(home.iterdir()) == {home / "config.toml", home / "auth.json"}
 
 
 @pytest.mark.usefixtures("login")
@@ -222,7 +234,7 @@ def test_refuse_missing_or_wrong_account(tmp_path, monkeypatch):
 )
 def test_stop_on_incomplete_or_failed_stream(events, error):
     with pytest.raises((ValueError, RuntimeError), match=error) as exc:
-        consume(map(json.dumps, events), ["pass_priority"], None)
+        consume(events, ["pass_priority"], None)
     assert "private-text" not in str(exc.value)
 
 
@@ -231,6 +243,7 @@ def test_meta_records_actual_route(tmp_path, project_root, route):
     config = json.loads(GAME.read_text())
     config["players"][0]["route"] = route.name
     config["players"][0]["model"] = route.model
+    config["players"][0]["reasoningEffort"] = route.effort
     for player in config["players"]:
         player["deck"] = "tests/decks/goblins_lightning.dck"
     path = tmp_path / "config.json"
@@ -274,8 +287,9 @@ def test_analysis_no_game_access(tmp_path, login, monkeypatch):
     argv, env = command(CHATGPT, tmp_path, None)
     assert "MAGEBENCH_SEAT_ENDPOINT" not in env and "mcp_servers" not in str(argv)
     assert login.is_dir()
+    assert argv[1:3] == ["exec", "--json"] and "--ephemeral" in argv and "--ignore-user-config" in argv
     with pytest.raises(ValueError, match="Unexpected Codex tool"):
-        consume(map(json.dumps, PLAY), None, None)
+        consume(PLAY, None, None)
 
     def respond(route, prompt, *, schema):
         assert route == OPENROUTER and "sample board" in prompt

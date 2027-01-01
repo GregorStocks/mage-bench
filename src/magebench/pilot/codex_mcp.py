@@ -31,7 +31,7 @@ def forward(port: int | None, path: str, links: socket.socket) -> None:
             print(json.dumps({"jsonrpc": "2.0", "id": request["id"], "error": error}), flush=True)
             continue
         if request["method"] == "tools/call":
-            # The JSONL item ID differs from the wire call ID. Match both
+            # The app-server event and MCP request travel on separate streams. Match both
             # streams before forwarding only the two private trace references.
             seq, tool, arguments = json.loads(links.recv(1024 * 1024))
             params = request["params"]
@@ -45,7 +45,7 @@ def forward(port: int | None, path: str, links: socket.socket) -> None:
                 if response.status == 202 and "id" not in request:
                     continue
                 if response.status != 200:
-                    # The controller owns the outcome. Stop exec before it can
+                    # The controller owns the outcome. Stop Codex before it can
                     # send another request with a failed or invented tool result.
                     links.sendto(str(response.status).encode(), "runner.sock")
                     sys.stdin.read()

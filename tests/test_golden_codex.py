@@ -84,7 +84,22 @@ class Responses(BaseHTTPRequestHandler):
         self.end_headers()
         self.send_event("response.created", response={"id": f"resp_{seq}"})
         for index, item in enumerate(items):
-            self.send_event("response.output_item.added", item=item, output_index=index)
+            if item["type"] == "reasoning" and seq in (1, 2):
+                # First summary is stream-only. The second is also in the completed
+                # item. Both must reach the standard replay exactly once.
+                self.send_event("response.output_item.added", item={**item, "summary": []}, output_index=index)
+                part = {"item_id": item["id"], "output_index": index, "summary_index": 0}
+                self.send_event(
+                    "response.reasoning_summary_part.added", **part, part={"type": "summary_text", "text": ""}
+                )
+                for text in ("Plan ", str(seq)):
+                    self.send_event("response.reasoning_summary_text.delta", **part, delta=text)
+                self.send_event("response.reasoning_summary_text.done", **part, text=f"Plan {seq}")
+                self.send_event("response.reasoning_summary_part.done", **part, part=item["summary"][0])
+                if seq == 1:
+                    item["summary"] = []
+            else:
+                self.send_event("response.output_item.added", item=item, output_index=index)
             self.send_event("response.output_item.done", item=item, output_index=index)
         self.send_event(
             "response.completed",
@@ -194,6 +209,7 @@ def test_codex_jumpstart(game_service, tmp_path, monkeypatch):
     codex, _ = source["players"]
     codex["route"] = "openrouter"
     codex["model"] = "openai/gpt-5.5"
+    codex["reasoningEffort"] = "medium"
     deck = "tests/decks/goblins_lightning.dck"
     codex["deck"] = deck
     source["players"][1] = {"type": "pilot", "name": "Pilot", "preset": "gpt54n-low", "deck": deck}
@@ -262,7 +278,14 @@ def test_codex_jumpstart(game_service, tmp_path, monkeypatch):
     issued = [e for e in replay.llm_events if e.player == player.name and e.type == "tool_call"]
     assert [e.response_seq for e in issued] == [e.seq for e in events[:-1]]
     assert [c["model_call_id"] for c in calls] == [f"call_{i + 1}" for i in range(len(calls))]
-    assert any(e.reasoning_summary == "Plan 1" for e in events)
+    assert [e.reasoning_summary for e in events[:-1]] == [f"Plan {i + 1}" for i in range(len(calls))]
+    (rollout,) = (directory / "Codex_sessions").rglob("rollout-*.jsonl")
+    records = [json.loads(line) for line in rollout.read_text().splitlines()]
+    summaries = [
+        r["payload"]["summary"] for r in records if r["type"] == "response_item" and r["payload"]["type"] == "reasoning"
+    ]
+    assert summaries[:2] == [[], [{"type": "summary_text", "text": "Plan 2"}]]
+    assert sum(e.usage.reasoning_tokens for e in events if e.usage) == 4 * len(requests)
     assert sum(e.usage.prompt_tokens for e in events if e.usage) == 65 * len(requests)
     assert "offline-only" not in json.dumps(game_export_to_jsonable(replay))
     assert_golden_export("codex_jumpstart", replace(replay, id="codex_jumpstart"))
