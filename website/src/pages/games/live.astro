@@ -24,6 +24,7 @@ const sample = {
     name: p.name, life: p.life, libraryCount: p.library_size,
     hand: p.hand, handCount: p.hand.length, battlefield: p.battlefield, graveyard: p.graveyard,
     isActive: p.name === board.active_player, hasPriority: p.name === board.priority_player,
+    command_zone: [],
   })),
   stack: board.stack.map(card => {
     if (typeof card === 'string' || !card.targets) throw new Error('Missing Bolt target in bolt_on_stack');

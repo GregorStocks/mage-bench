@@ -25,7 +25,11 @@
       defense: c.defense,
       layout: c.layout || null,
       owner: c.owner,
+      // ObserverGameEventLogger sends a stack item's controller as "owner".
+      controller: c.owner,
       targets: c.targets,
+      source_card: c.source_card,
+      ability_text: c.ability_text,
       original_card: c.originalCard || c.original_card,
       back_face: c.back_face || c.backFace,
       copy: c.copy,
@@ -35,6 +39,9 @@
   }
 
   function normalizeLivePlayer(p) {
+    if (!Array.isArray(p.command_zone)) {
+      throw new Error("Expected command_zone on live player " + p.name);
+    }
     return {
       name: p.name,
       life: p.life,
@@ -44,7 +51,8 @@
       has_priority: p.hasPriority,
       has_left: p.hasLeft,
       counters: p.counters || [],
-      commanders: (p.commanders || []).map(normalizeCard),
+      // The observer also puts emblems and planes in this array.
+      commanders: p.command_zone.filter(card => card.type === "commander").map(normalizeCard),
       battlefield: (p.battlefield || []).map(normalizeCard),
       hand: (p.hand || []).map(normalizeCard),
       graveyard: (p.graveyard || []).map(normalizeCard),

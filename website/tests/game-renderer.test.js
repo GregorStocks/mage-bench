@@ -27,7 +27,7 @@ describe("normalizeLiveState", () => {
           timerActive: true,
           priorityTimeLeftSecs: 900,
           counters: [{ name: "poison", count: 3 }],
-          commanders: [],
+          command_zone: [],
           battlefield: [],
           hand: [],
           graveyard: [],
@@ -53,14 +53,40 @@ describe("normalizeLiveState", () => {
     expect(p.counters).toEqual([{ name: "poison", count: 3 }]);
   });
 
+  it("rejects a missing command zone instead of showing an empty one", () => {
+    expect(() => R.normalizeLiveState({ players: [{ name: "Alpha" }] }))
+      .toThrow("Expected command_zone on live player Alpha");
+  });
+
+  it("keeps commander identities and stack ability text from an observer snapshot", () => {
+    const command_zone = [
+      { type: "commander", id: "p3", name: "Savannah Lions" },
+      { type: "emblem", name: "Emblem Kaito" },
+      { type: "plane", name: "Academy at Tolaria West" },
+      { type: "commander", id: "p4", name: "Grizzly Bears" },
+    ];
+    const trigger = {
+      id: "p25", name: "Emancipation Angel", source_card: "Emancipation Angel",
+      ability_text: "When Emancipation Angel enters, return a permanent you control to its owner's hand.",
+    };
+    const state = R.normalizeLiveState({
+      players: [{ name: "Alpha", command_zone }],
+      stack: [trigger],
+    });
+    expect(state.players[0].commanders.map(c => [c.id, c.name])).toEqual([
+      ["p3", "Savannah Lions"], ["p4", "Grizzly Bears"],
+    ]);
+    expect(state.stack[0]).toMatchObject(trigger);
+  });
+
   it("normalizes hasPriority to has_priority", () => {
     const input = {
       turn: 1,
       activePlayer: "A",
       priorityPlayer: "B",
       players: [
-        { name: "A", life: 20, libraryCount: 30, handCount: 5, isActive: true, hasPriority: false, hasLeft: false, counters: [], commanders: [], battlefield: [], hand: [], graveyard: [], exile: [] },
-        { name: "B", life: 20, libraryCount: 30, handCount: 5, isActive: false, hasPriority: true, hasLeft: false, counters: [], commanders: [], battlefield: [], hand: [], graveyard: [], exile: [] },
+        { name: "A", life: 20, libraryCount: 30, handCount: 5, isActive: true, hasPriority: false, hasLeft: false, counters: [], command_zone: [], battlefield: [], hand: [], graveyard: [], exile: [] },
+        { name: "B", life: 20, libraryCount: 30, handCount: 5, isActive: false, hasPriority: true, hasLeft: false, counters: [], command_zone: [], battlefield: [], hand: [], graveyard: [], exile: [] },
       ],
       stack: [],
     };
@@ -86,7 +112,7 @@ describe("normalizeLiveState", () => {
           isActive: true,
           hasLeft: false,
           counters: [],
-          commanders: [],
+          command_zone: [],
           battlefield: [
             {
               name: "Sol Ring",
@@ -140,6 +166,7 @@ describe("normalizeLiveState", () => {
           handCount: 5,
           isActive: true,
           hasLeft: false,
+          command_zone: [],
         },
       ],
     });
