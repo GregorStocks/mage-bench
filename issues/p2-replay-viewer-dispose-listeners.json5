@@ -1,10 +1,11 @@
 {
-  "title": "Release replay handlers when changing games in the audit tool",
+  "title": "Release replay handlers and timers when destroying a viewer",
   "description": "GameViewer.create registers a keydown listener on the reused viewer container and GameRenderer.setupMousePreview registers a mousemove listener on document. \
 GameViewer.destroy clears HTML and the blur handler but leaves those two listeners alive. \
-Opening successive games in the standalone audit tool retains old boards and their full game objects. \
+The standalone audit tool has been retired, but a reused viewer container still retains old boards and their full game objects. \
 Space on a newly loaded board can restart autoplay for a destroyed game. \
-Release those listeners and pending image preloads as part of destroy. \
+The speculative image queue is gone. \
+Release the listeners and cancel pending syncLogHeight work as part of destroy. \
 Exercise create, destroy and create again on a single container in a test.",
   "status": "open",
   "priority": 2,
@@ -15,5 +16,5 @@ Exercise create, destroy and create again on a single container in a test.",
     "performance",
   ],
   "created_at": "2026-12-31T14:20:15.657742-08:00",
-  "updated_at": "2026-12-31T14:20:15.657742-08:00",
+  "updated_at": "2026-12-31T17:43:28-08:00",
 }
