@@ -1,0 +1,21 @@
+{
+  "title": "Evaluate existing MTG battlefield renderers for replay and live games",
+  "description": "Can we reuse a maintained game-state display library or viewer instead of maintaining most of website/src/scripts/game-renderer.js ourselves? \
+The shared renderer previously dropped Auras when stacking lands, and the pilot had to recover attachment links missing from player prompts. \
+Separate missing input data from display bugs. \
+Compare credible existing options for license, maintenance, dependencies, mobile and desktop readability, accessibility, card previews, and integration with Astro and our exported states without adopting another rules engine. \
+Try the strongest candidate on real positions, including multiple Forests with Wolfwillow Haven on a specific tapped Forest, Presence of Gond on a token, a creature with two Auras, combat, counters, hidden hands and multiplayer. \
+Check replay and live updates without revealing hidden information or uploading a game to another service. \
+Document the result with source links, side-by-side screenshots or concrete blockers, the required adapter work and a recommendation on reuse versus retaining the current renderer. \
+Leave production migration to a follow-up.",
+  "status": "open",
+  "priority": 2,
+  "type": "task",
+  "labels": [
+    "website",
+    "replay",
+    "research",
+  ],
+  "created_at": "2027-01-01T09:17:07-08:00",
+  "updated_at": "2027-01-01T09:17:07-08:00",
+}

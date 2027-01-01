@@ -7,7 +7,8 @@ Include a condition where the judge proposes a line before seeing the actual cho
 Keep hidden hands, future outcomes, player identities, prior annotations and human verdicts out of the judge inputs. \
 Validate alternative lines and explanations, with specific attention to false positives. \
 Save model, prompt, harness and version, structured verdicts, usage, cost and elapsed time. \
-Start on the existing examples. \
+Hold off on annotation experiments until we have a few games with current models on the new harnesses. \
+Start with fresh games and use existing examples for regression checks. \
 Use blunder-01 for the held-out comparison. \
 Report precision, recall, severity agreement, stability and cost per game with uncertainty. \
 Set a spend limit before live runs. \
@@ -22,5 +23,5 @@ Recommend and validate a production choice against the baseline before changing 
     "harness",
   ],
   "created_at": "2026-12-29T15:30:09.781-08:00",
-  "updated_at": "2026-12-29T15:30:22.885-08:00",
+  "updated_at": "2027-01-01T09:17:07-08:00",
 }
