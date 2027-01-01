@@ -17,6 +17,7 @@ const call = {
 function gameFixture() {
   return {
     version: 9,
+    deck_type: "Limited",
     players: [{ name: "Alice" }, { name: "Bob" }],
     actions: [],
     snapshots: [5, 7, 9].map(seq => ({ seq, turn: 1, players: [], stack: [], active_player: "Alice" })),

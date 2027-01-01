@@ -1069,8 +1069,6 @@
       }
 
       // Zones
-      var isCommander = opts.isCommander || false;
-
       var bfDiff = playerDiff ? {
         enteredNames: (playerDiff.battlefield.entered || []).slice(),
         tapChangedNames: playerDiff.battlefield.tapChanged || [],
@@ -1105,15 +1103,15 @@
       libZone.appendChild(libThumb);
       sideCol.appendChild(libZone);
 
-      var commanders = player.commanders || [];
-      if (commanders.length === 0 && player.commander) {
-        commanders = [typeof player.commander === "string" ? player.commander : player.commander];
-      }
-
-      if (isCommander) {
-        var cmdZone = makeZone("Commander", commanders, {
+      // Both snapshot fields can hold command objects, including emblems
+      // and dungeons. Deck metadata cannot tell us which cards are here.
+      var commandZone = [];
+      if (player.commanders) commandZone.push(...player.commanders);
+      if (player.command_zone) commandZone.push(...player.command_zone);
+      if (opts.isCommander || commandZone.length > 0) {
+        var cmdZone = makeZone("Command zone", commandZone, {
           cardImages: cardImages, previewEls: previewEls,
-          useThumbnails: commanders.length > 0, smallThumbs: true,
+          useThumbnails: true, smallThumbs: true,
         });
         cmdZone.classList.add("commander-zone");
         sideCol.appendChild(cmdZone);

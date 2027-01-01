@@ -1,7 +1,68 @@
 import { describe, it, expect } from "vitest";
+import "../src/scripts/game-renderer.js";
 
 const gameViewerModule = await import("../src/scripts/game-viewer.js");
 const GV = gameViewerModule.default ?? gameViewerModule.GameViewer ?? window.GameViewer;
+
+describe("replay command zones", () => {
+  const player = { name: "Alice", life: 40, hand: [], battlefield: [], graveyard: [] };
+
+  function create(root, deckType, boards, metadata) {
+    const snapshots = boards.map((fields, seq) => ({
+      seq, turn: 1, active_player: player.name, players: [{ ...player, ...fields }], stack: [],
+    }));
+    return GV.create(root, {
+      version: 9, deck_type: deckType, players: [metadata], snapshots, actions: [], llm_events: [],
+    });
+  }
+
+  it("uses each board's recorded cards and keeps an empty command zone after casting", () => {
+    const root = document.createElement("div");
+    const card = { name: "Daxos the Returned", id: "p5" };
+    const viewer = create(root, "Variant Magic - Freeform Commander", [
+      { command_zone: [card] },
+      { battlefield: [card] },
+    ], { name: "Alice", deck_name: "Call the Spirits" });
+    try {
+      const zone = () => root.querySelector(".commander-zone");
+      expect(zone().querySelector("img").alt).toBe(card.name);
+      expect(zone().querySelector(".card-thumb").dataset.cardId).toBe(card.id);
+      viewer.goTo(1);
+      expect(zone().textContent).toBe("Command zone (0)");
+      expect(zone().querySelector(".card-thumb")).toBeNull();
+      expect(root.querySelector(".battlefield-zone img").alt).toBe(card.name);
+      viewer.goTo(0);
+      expect(zone().querySelector("img").alt).toBe(card.name);
+    } finally {
+      viewer.destroy();
+    }
+  });
+
+  it("shows all named command objects, including a dungeon", () => {
+    const root = document.createElement("div");
+    const commanders = ["Sefris of the Hidden Ways", "Dungeon of the Mad Mage"];
+    const viewer = create(root, "Variant Magic - Commander", [{ commanders }], { name: "Alice" });
+    try {
+      expect([...root.querySelectorAll(".commander-zone img")].map(img => img.alt)).toEqual(commanders);
+      expect(root.querySelector(".commander-zone .zone-title").textContent).toBe("Command zone (2)");
+    } finally {
+      viewer.destroy();
+    }
+  });
+
+  it("shows an emblem only while present in a duel, regardless of old deck metadata", () => {
+    const root = document.createElement("div");
+    const viewer = create(root, "Constructed - Standard", [{}, { commanders: ["Emblem Kaito"] }],
+      { name: "Alice", commander: "A deck name" });
+    try {
+      expect(root.querySelector(".commander-zone")).toBeNull();
+      viewer.goTo(1);
+      expect(root.querySelector(".commander-zone img").alt).toBe("Emblem Kaito");
+    } finally {
+      viewer.destroy();
+    }
+  });
+});
 
 // ── chosenDisplayText ─────────────────────────────────────────
 

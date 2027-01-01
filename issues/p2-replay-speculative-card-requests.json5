@@ -1,0 +1,22 @@
+{
+  "title": "Stop loading entire deck image catalogs when opening a replay",
+  "description": "GameViewer.create queues every URL in game.card_images in batches of four with requestIdleCallback or timers. \
+This runs even when the page stays on the first board. \
+With all third-party traffic intercepted in Chromium, game_20260225_174042_g2 requested 310 unique images in 2.64s for three distinct cards on the opening board. \
+The first second alone included 134. game_20260327_070751_g2 and game_20261231_080407 requested 56 and 26 with no card images on their opening boards. \
+While checking several replays with art enabled the image provider returned HTTP 429 and Chromium blocked the error documents. \
+Avoid speculative requests for unseen cards. \
+Keep board and hover images working when navigating forward, backward and into a review link. \
+Verify request counts with locally intercepted responses. \
+See also replay-viewer-dispose-listeners for stale work after teardown.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "website",
+    "performance",
+    "replay",
+  ],
+  "created_at": "2026-12-31T17:27:14-08:00",
+  "updated_at": "2026-12-31T17:27:14-08:00",
+}
