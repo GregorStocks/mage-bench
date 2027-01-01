@@ -100,7 +100,7 @@ inspect the request in `{name}_llm_trace.jsonl`.
 | --- | --- | --- |
 | Pilot | Request messages and tools, provider response including any opaque blocks | Assistant text, explicitly returned reasoning text and summaries, usage, costs, timing and game calls |
 | [Pi](game-service.md#play-pi-against-the-pilot) | Native assistant, local tool and compaction events, including opaque replay metadata | Assistant text, visible reasoning and summaries, usage, costs, timing, activity categories and game calls |
-| [Codex](game-service.md#run-codex-locally) | Completed CLI messages and summaries, tool events and turn usage in the seat trace | Assistant messages, returned reasoning summaries, aggregate usage and game calls |
+| [Codex](game-service.md#run-codex-locally) | App-server summaries, tool events, messages, turn usage and a separate session rollout | Assistant messages, returned reasoning summaries, aggregate usage and game calls |
 | Trusted external adapter | Credential-free native events selected by the adapter | Explicitly approved game text and metrics, activity categories and game calls |
 | CLI without trace support, replay or sleepwalker | Process diagnostics and the bridge log | Game calls. Reasoning is unavailable. |
 
@@ -141,10 +141,19 @@ jq -s '[.[].record.native.items[]? | select(.type == "reasoning")
   | {streamed: (.streamed_summary | length), completed: (.completed_summary | length)}]
   | group_by(.) | map({parts: .[0], count: length})' Codex_llm_trace.jsonl
 
+# Check the settings Codex applied before inference.
+find Codex_sessions -name 'rollout-*.jsonl' -exec jq -c '
+  select(.type == "event_msg" and .payload.type == "thread_settings_applied")
+  | .payload.thread_settings | {model, reasoning_effort, reasoning_summary}' {} +
+
 # Per-response usage reported by Codex. The seat records the turn total once.
 find Codex_sessions -name 'rollout-*.jsonl' -exec jq -c '
   select(.type == "token_usage_record") | .payload.usage.reasoning_output_tokens' {} +
 ```
+
+Use `thread_settings_applied` to verify summary mode. Codex 0.180.0
+[hardcodes `turn_context.summary` to `none`](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/src/session/turn_context.rs#L1061)
+even when the thread requests detailed summaries.
 
 The [pinned Codex client](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/codex-api/src/sse/responses.rs#L139-L152)
 records zero when the provider omits output token details. A zero cannot distinguish
