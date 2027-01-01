@@ -91,6 +91,8 @@ Each annotation includes the severity, a description of what went wrong, what th
 
 Choose **Internals → Blunder Analysis → Review decisions** to browse the queue, or select **Review decisions** on a game replay. A link such as `/games/game_20260327_070751_g2/?d=101` opens decision 101. **Before** and **After** move the board without changing the selected decision. **At this board** lists decisions at the current snapshot.
 
+If several critiques are linked to a play, open **Existing analysis** to choose which one to export. The first is selected initially. Check that it describes the play, especially in older games. Changing the selection keeps your verdict and notes and updates the severity and description in the clipboard export.
+
 Choose a verdict to add it to the current game's batch. You can edit the notes, change your verdict or remove an entry. Use **Export decisions → Copy to clipboard** before leaving the replay. On a plain HTTP LAN address, copy the selected text with Ctrl+C or ⌘C.
 
 The replay keeps the batch in page memory. It never sends verdicts to a server or runs a new model call. The JSON groups entries by game ID and uses the same fields as `load_ground_truth()`, including the recorded annotation version. Each export contains only your selections. The static queue reads the checked-in candidates at build time and exposes decision numbers and review status without publishing human verdicts or notes. The build rejects references to missing games or decisions. When replacing an export, verify each reviewed action against its original events before updating any decision numbers.

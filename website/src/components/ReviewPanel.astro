@@ -31,7 +31,11 @@ import '../styles/audit-panel.css';
         <p id="review-hand"></p>
       </details>
       <details id="review-analysis">
-        <summary>Existing analysis</summary>
+        <summary id="review-analysis-summary">Existing analysis</summary>
+        <label id="review-critique-picker" hidden>
+          Critique to export with your verdict. Check that it describes this play.
+          <select id="review-critique" autocomplete="off"></select>
+        </label>
         <div id="review-annotations"></div>
       </details>
     </div>
@@ -52,7 +56,7 @@ import '../styles/audit-panel.css';
   </div>
   <dialog id="review-dialog" aria-labelledby="review-export-title">
     <h2 id="review-export-title">Export decisions</h2>
-    <p>Copy your verdicts and notes for this game along with the recorded analysis.</p>
+    <p>Copy your verdicts, notes and the selected critique’s description and severity where available.</p>
     <textarea id="review-json" autocomplete="off" rows="12" aria-label="Decision JSON" readonly spellcheck="false"></textarea>
     <p id="review-copy-status" role="status"></p>
     <form method="dialog">

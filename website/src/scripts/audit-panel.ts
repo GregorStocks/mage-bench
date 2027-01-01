@@ -1,5 +1,5 @@
 import type { Decision } from '../types/game-export';
-import { aftermathIndex, decisionsAtBoard, reviewJson } from '../utils/review-decisions';
+import { aftermathIndex, decisionsAtBoard, indexCritiques, reviewJson, selectedCritique } from '../utils/review-decisions';
 import type { LinkedDecision, Review, ReviewGame, Verdict } from '../utils/review-decisions';
 import { getRequiredElement } from './internals/dom';
 
@@ -41,12 +41,17 @@ export function attachReviewPanel(
   // One page owns one game. The selected decision is independent of the
   // transport so inspecting the board never retargets a note or verdict.
   const reviews = new Map<number, Review>();
+  const critiques = indexCritiques(game);
   let selected: Decision | undefined;
   let copied: string | undefined;
   let copyPending = false;
 
   function uncopied() {
-    return reviews.size > 0 && reviewJson(game, reviews) !== copied;
+    return reviews.size > 0 && reviewJson(game, reviews, critiques) !== copied;
+  }
+
+  function updateCopyStatus() {
+    status.textContent = uncopied() ? 'Changed since last copy' : 'Copied';
   }
 
   function protectBatch(event: BeforeUnloadEvent) {
@@ -77,6 +82,46 @@ export function attachReviewPanel(
     if (url.href !== window.location.href) history.replaceState(null, '', url);
   }
 
+  function showAnalysis(index: number) {
+    const analysis = find<HTMLDetailsElement>('analysis');
+    const summary = find('analysis-summary');
+    const picker = find<HTMLSelectElement>('critique');
+    const annotations = find('annotations');
+    const group = critiques.get(index);
+    analysis.open = false;
+    analysis.hidden = !group;
+    picker.onchange = null;
+    picker.replaceChildren();
+    annotations.replaceChildren();
+    summary.textContent = 'Existing analysis';
+    find('critique-picker').hidden = !group || group.annotations.length === 1;
+    if (!group) return;
+
+    const text = document.createElement('p');
+    annotations.append(text);
+    const render = () => {
+      const a = selectedCritique(index, group);
+      text.textContent = [a.severity, a.description, a.action_taken, a.better_line].join('\n');
+      if (group.annotations.length > 1) {
+        summary.textContent = `Existing analysis · Export critique ${group.selected + 1} of ${group.annotations.length}`;
+      }
+    };
+    render();
+    if (group.annotations.length === 1) return;
+    for (const [i, a] of group.annotations.entries()) {
+      const option = document.createElement('option');
+      option.value = String(i);
+      option.textContent = `${i + 1} · ${a.severity} · ${a.action_taken}`;
+      picker.append(option);
+    }
+    picker.selectedIndex = group.selected;
+    picker.onchange = () => {
+      group.selected = picker.selectedIndex;
+      render();
+      if (reviews.has(index) && copied !== undefined) updateCopyStatus();
+    };
+  }
+
   function choose(d: Decision, board: 'after' | 'current' = 'after') {
     const after = aftermathIndex(d, game.snapshots);
     const player = game.snapshots[d.snapshot_index].players.find(p => p.name === d.player);
@@ -95,16 +140,7 @@ export function attachReviewPanel(
     afterButton.textContent = `After · ${after + 1}`;
     beforeButton.onclick = () => viewer.goTo(d.snapshot_index);
     afterButton.onclick = () => viewer.goTo(after);
-    const analysis = find<HTMLDetailsElement>('analysis');
-    const annotations = find('annotations');
-    annotations.replaceChildren();
-    for (const a of game.annotations.filter(a => a.decision_index === d.index)) {
-      const text = document.createElement('p');
-      text.textContent = [a.severity, a.description, a.action_taken, a.better_line].join('\n');
-      annotations.append(text);
-    }
-    analysis.hidden = !annotations.childElementCount;
-    analysis.open = false;
+    showAnalysis(d.index);
     const review = reviews.get(d.index);
     notes.value = review ? review.notes : '';
     form.hidden = false;
@@ -183,7 +219,7 @@ export function attachReviewPanel(
   // Always show the exact JSON. Browsers on a plain HTTP LAN address do
   // not offer the secure Clipboard API, but users can copy selected text.
   exportButton.addEventListener('click', () => {
-    json.value = reviewJson(game, reviews);
+    json.value = reviewJson(game, reviews, critiques);
     const canCopy = typeof navigator.clipboard?.writeText === 'function';
     copyButton.disabled = copyPending || !canCopy;
     copyStatus.textContent = copyPending ? 'Copy in progress…'
@@ -196,7 +232,7 @@ export function attachReviewPanel(
 
   function markCopied(batch: string) {
     copied = batch;
-    status.textContent = uncopied() ? 'Changed since last copy' : 'Copied';
+    updateCopyStatus();
     copyStatus.textContent = batch === json.value ? 'Copied to clipboard.' : 'The batch has changed. Copy again.';
   }
 
