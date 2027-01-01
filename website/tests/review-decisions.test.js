@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import batch from "../../tests/fixtures/blunder_review.json";
-import { aftermathIndex, decisionsAtBoard, reviewJson } from "../src/utils/review-decisions.ts";
+import { aftermathIndex, decisionsAtBoard, indexCritiques, reviewJson } from "../src/utils/review-decisions.ts";
 import { loadReviewQueue } from "../src/utils/review-queue.ts";
 
 const id = Object.keys(batch)[0];
@@ -48,10 +48,23 @@ describe("replay review", () => {
       [2, { verdict: "not_blunder", notes: " " }],
       [0, { verdict: "blunder", notes: " Both blockers were tapped. " }],
     ]);
-    expect(JSON.parse(reviewJson(game, reviews))).toEqual(batch);
-    expect(JSON.parse(reviewJson(game, new Map()))).toEqual({ [id]: [] });
+    const critiques = indexCritiques(game);
+    expect(JSON.parse(reviewJson(game, reviews, critiques))).toEqual(batch);
+    expect(JSON.parse(reviewJson(game, new Map(), critiques))).toEqual({ [id]: [] });
+    critiques.get(0).selected = 1;
+    const [changed, unannotated] = JSON.parse(reviewJson(game, reviews, critiques))[id];
+    expect(changed).toEqual({ ...batch[id][0], annotation_severity: "major", annotation_description: "Second annotation" });
+    expect(unannotated).toEqual(batch[id][1]);
+    expect(JSON.parse(reviewJson(game, reviews, indexCritiques(game)))).toEqual(batch);
     reviews.set(10, { verdict: "questionable", notes: "" });
-    expect(() => reviewJson(game, reviews)).toThrow("Unknown decision #10");
+    expect(() => reviewJson(game, reviews, critiques)).toThrow("Unknown decision #10");
+  });
+
+  it("rejects a critique that does not belong to the reviewed play", () => {
+    const reviews = new Map([[2, { verdict: "blunder", notes: "" }]]);
+    const critiques = indexCritiques(game);
+    critiques.set(2, critiques.get(0));
+    expect(() => reviewJson(game, reviews, critiques)).toThrow("Invalid critique for decision #2");
   });
 });
 

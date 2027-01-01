@@ -72,6 +72,74 @@ test("the panel is opt-in and the ordinary replay keeps its own navigation", asy
   expect(new URL(location.href).searchParams.has("d")).toBe(false);
 });
 
+test("the selected critique follows one verdict through edits, navigation and copying", async () => {
+  const gameId = "game_20260210_074307";
+  const replay = replayTemplate(readFileSync(`dist/games/${gameId}/index.html`, "utf8"));
+  const viewer = await open("?d=29", replay);
+  const board = viewer.getCurrentIndex();
+  const game = JSON.parse(document.getElementById("game-data").textContent);
+  const [first, second] = game.annotations.filter(a => a.decision_index === 29);
+  const picker = byId("critique");
+  const select = (input, value) => {
+    input.value = String(value);
+    input.dispatchEvent(new Event("change"));
+  };
+  const exportRows = () => {
+    byId("export").click();
+    return JSON.parse(byId("json").value)[gameId];
+  };
+  expect(byId("analysis").open).toBe(false);
+  expect(byId("analysis-summary").textContent).toContain("1 of 2");
+  expect(picker.options).toHaveLength(2);
+  expect(byId("annotations").textContent).toContain(first.description);
+  select(picker, 1);
+  expect(byId("export").disabled).toBe(true);
+  expect(viewer.getCurrentIndex()).toBe(board);
+  expect(byId("analysis-summary").textContent).toContain("2 of 2");
+  expect(byId("annotations").textContent).toContain(second.description);
+  expect(byId("annotations").textContent).not.toContain(first.description);
+
+  vote("questionable");
+  byId("notes").value = "Keep this note";
+  byId("notes").dispatchEvent(new Event("input"));
+  select(byId("decision"), 30);
+  expect(byId("critique-picker").hidden).toBe(true);
+  expect(byId("analysis-summary").textContent).toBe("Existing analysis");
+  const unannotated = game.decisions.find(d => !game.annotations.some(a => a.decision_index === d.index));
+  select(byId("decision"), unannotated.index);
+  expect(byId("analysis").hidden).toBe(true);
+  expect(byId("annotations").textContent).toBe("");
+  expect(picker.options).toHaveLength(0);
+  select(byId("decision"), 29);
+  expect(picker.value).toBe("1");
+  vote("not_blunder");
+  const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+  expect(exportRows()).toEqual([{
+    decision_index: 29, verdict: "not_blunder", human_notes: "Keep this note",
+    annotation_version: game.blunder_script_version,
+    annotation_severity: second.severity, annotation_description: second.description,
+  }]);
+  byId("copy").click();
+  await vi.waitFor(() => expect(byId("status").textContent).toBe("Copied"));
+  expect(write).toHaveBeenCalledWith(byId("json").value);
+  byId("dialog").close();
+  select(picker, 0);
+  expect(byId("status").textContent).toBe("Changed since last copy");
+  expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
+  select(picker, 1);
+  expect(byId("status").textContent).toBe("Copied");
+  expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
+  select(picker, 0);
+  expect(exportRows()).toMatchObject([{
+    decision_index: 29, verdict: "not_blunder", human_notes: "Keep this note",
+    annotation_severity: first.severity, annotation_description: first.description,
+  }]);
+  byId("dialog").close();
+  byId("remove").click();
+  expect(byId("export").disabled).toBe(true);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
 test("the Mox Diamond discard and the following Zenith cast keep their own boards and critiques", async () => {
   const gameId = "game_20260223_175632_g2";
   const replay = replayTemplate(readFileSync(`dist/games/${gameId}/index.html`, "utf8"));

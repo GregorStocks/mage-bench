@@ -50,6 +50,8 @@
 .review-play details { display: inline-block; vertical-align: top; margin-right: 0.7rem; }
 .review-play details[open] { display: block; }
 .review-play details p { margin: 0.3rem 0 0.4rem 0.8rem; white-space: pre-line; }
+#review-critique-picker { display: block; margin: 0.45rem 0 0.3rem 0.8rem; }
+#review-critique { display: block; width: 100%; margin-top: 0.2rem; cursor: pointer; }
 #review-panel textarea { display: block; resize: vertical; width: 100%; margin-top: 0.4rem; }
 #review-panel [data-verdict="blunder"] { --verdict: #ff7080; }
 #review-panel [data-verdict="not_blunder"] { --verdict: var(--color-success); }

@@ -1,4 +1,4 @@
-import type { Decision, GameExportV9, Snapshot } from '../types/game-export';
+import type { Annotation, Decision, GameExportV9, Snapshot } from '../types/game-export';
 
 export type ReviewGame = GameExportV9 & { decisions: Decision[] };
 export type Verdict = 'blunder' | 'not_blunder' | 'questionable';
@@ -57,12 +57,39 @@ export function decisionsAtBoard(game: ReviewGame, index: number) {
     && (d.snapshot_index === index || aftermathIndex(d, game.snapshots) === index));
 }
 
+interface Critiques {
+  annotations: Annotation[];
+  selected: number;
+}
+
+// The clipboard format stores one critique per verdict. Preserve the first
+// linked critique as the initial selection and keep edits local to this replay.
+export function indexCritiques(game: ReviewGame) {
+  const groups = new Map<number, Critiques>();
+  for (const annotation of game.annotations) {
+    const index = annotation.decision_index;
+    const group = groups.get(index);
+    if (group) group.annotations.push(annotation);
+    else groups.set(index, { annotations: [annotation], selected: 0 });
+  }
+  return groups;
+}
+
+export function selectedCritique(index: number, group: Critiques) {
+  const annotation = group.annotations[group.selected];
+  if (annotation?.decision_index !== index) throw new Error(`Invalid critique for decision #${index}`);
+  return annotation;
+}
+
 // Match load_ground_truth() exactly. Use the recorded annotation version, even
 // for old games. No new analysis runs when a reviewer selects a verdict.
-export function reviewJson(game: ReviewGame, reviews: ReadonlyMap<number, Review>): string {
+export function reviewJson(
+  game: ReviewGame, reviews: ReadonlyMap<number, Review>, critiques: ReadonlyMap<number, Critiques>,
+): string {
   const entries = [...reviews].sort(([a], [b]) => a - b).map(([index, review]) => {
     if (game.decisions[index]?.index !== index) throw new Error(`Unknown decision #${index} in ${game.id}`);
-    const annotation = game.annotations.find(a => a.decision_index === index);
+    const group = critiques.get(index);
+    const annotation = group && selectedCritique(index, group);
     return {
       decision_index: index,
       annotation_version: game.blunder_script_version,
