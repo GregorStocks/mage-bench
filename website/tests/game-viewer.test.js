@@ -4,6 +4,93 @@ import "../src/scripts/game-renderer.js";
 const gameViewerModule = await import("../src/scripts/game-viewer.js");
 const GV = gameViewerModule.default ?? gameViewerModule.GameViewer ?? window.GameViewer;
 
+describe("replay viewer lifetime", () => {
+  function create(root) {
+    const player = { name: "Alice", life: 20, battlefield: [], hand: [], graveyard: [] };
+    const snapshots = [1, 2, 3].map(seq => ({
+      seq, turn: 1, active_player: player.name, players: [player], stack: [],
+    }));
+    return GV.create(root, {
+      version: 9, deck_type: "Limited", players: [{ name: player.name }], actions: [], llm_events: [], snapshots,
+    });
+  }
+
+  afterEach(() => vi.useRealTimers());
+
+  it("leaves no keyboard handler behind if the initial render fails", () => {
+    const root = document.createElement("div");
+    const render = vi.spyOn(window.GameRenderer, "renderPlayers").mockImplementationOnce(() => {
+      throw new Error("bad board");
+    });
+    try {
+      expect(() => create(root)).toThrow("bad board");
+      const event = new KeyboardEvent("keydown", { key: "ArrowRight", cancelable: true });
+      root.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    } finally {
+      render.mockRestore();
+    }
+  });
+
+  it("only sends shortcuts and autoplay to the new game in a reused container", () => {
+    vi.useFakeTimers();
+    const root = document.createElement("div");
+    const first = create(root);
+    first.destroy();
+    const second = create(root);
+    try {
+      root.dispatchEvent(new KeyboardEvent("keydown", { key: " " }));
+      vi.advanceTimersByTime(500);
+      expect(second.getCurrentIndex()).toBe(1);
+      expect(first.getCurrentIndex()).toBe(0);
+    } finally {
+      second.destroy();
+    }
+    root.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    vi.advanceTimersByTime(500);
+    expect(second.getCurrentIndex()).toBe(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("stops moving a detached preview without disabling the current one", () => {
+    const root = document.createElement("div");
+    const first = create(root);
+    const previous = root.querySelector("#card-preview");
+    previous.classList.remove("hidden");
+    first.destroy();
+    const second = create(root);
+    try {
+      const active = root.querySelector("#card-preview");
+      active.classList.remove("hidden");
+      document.dispatchEvent(new MouseEvent("mousemove", { clientX: 40, clientY: 60 }));
+      expect(active.style.left).toBe("60px");
+      expect(previous.style.left).toBe("");
+      window.dispatchEvent(new Event("blur"));
+      expect(active.classList.contains("hidden")).toBe(true);
+      expect(previous.classList.contains("hidden")).toBe(false);
+    } finally {
+      second.destroy();
+    }
+  });
+
+  it("coalesces pending log layout and cancels it when the board is destroyed", () => {
+    vi.useFakeTimers();
+    const root = document.createElement("div");
+    const viewer = create(root);
+    try {
+      viewer.goTo(1);
+      viewer.goTo(2);
+      expect(vi.getTimerCount()).toBe(1);
+      vi.advanceTimersByTime(50);
+      expect(root.querySelector("#action-list").style.minHeight).toBe("400px");
+      viewer.goTo(0);
+    } finally {
+      viewer.destroy();
+    }
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
 describe("replay card images", () => {
   afterEach(() => {
     vi.restoreAllMocks();

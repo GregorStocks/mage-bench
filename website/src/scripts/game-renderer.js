@@ -1612,7 +1612,7 @@
 
   // ── Mouse-following card preview ──
 
-  function setupMousePreview(container) {
+  function setupMousePreview(container, options) {
     if (typeof document === "undefined") return;
     document.addEventListener("mousemove", function (e) {
       if (!container || container.classList.contains("hidden")) return;
@@ -1627,7 +1627,7 @@
       if (y < 8) y = 8;
       container.style.left = x + "px";
       container.style.top = y + "px";
-    });
+    }, options);
   }
 
   // ── Target arrows from stack items ──
