@@ -150,6 +150,9 @@ def command(route: CodexRoute, work: Path, tools: list[str] | None) -> tuple[lis
         if status.returncode or (status.stdout + status.stderr).strip() != "Logged in using ChatGPT":
             raise ValueError("Run codex login with ChatGPT on the host")
         args.extend(["-c", 'forced_login_method="chatgpt"'])
+        # exec --json only emits summaries on completed items. Avoid the
+        # concurrent stream's sequential_cutoff for short game actions.
+        args.extend(["--disable", "concurrent_reasoning_summaries"])
     else:
         env["OPENROUTER_API_KEY"] = _router_key()
         provider = (
