@@ -1,0 +1,23 @@
+{
+  "title": "Enable Review decisions only after the panel is ready",
+  "description": "On a slow connection the normal replay displays a working board before the dynamic audit-panel module has loaded. \
+The static Review decisions button is already enabled. \
+A click during that gap does nothing. \
+Reproduced on the #1661 deployed build by holding the /_astro/audit-panel.*.js request during navigation to /games/game_20260214_142305_g3/. \
+Wait for the first player heading, click Review decisions, then release the script. \
+The review panel stays closed. \
+The same request during ?d=3 reveals a brief enabled control before the linked decision is ready. \
+Disable it until the panel has registered its handlers and restored any linked decision. \
+Test cold page startup, a failed initialization, an ordinary replay, a direct link and the lack of review controls on scripted pages. \
+Keep the board usable while waiting and the export in memory.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "website",
+    "replay",
+    "blunder",
+  ],
+  "created_at": "2026-12-31T22:11:32-08:00",
+  "updated_at": "2026-12-31T22:11:32-08:00",
+}
