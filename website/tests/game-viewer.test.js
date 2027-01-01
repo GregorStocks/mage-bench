@@ -297,6 +297,100 @@ describe("chosenDisplayText", () => {
     })).toBe("No blocks");
   });
 
+  it("keeps a chosen card when the other arguments include empty combat lists", () => {
+    const decision = {
+      chosen: 1,
+      chosen_args: { index: 1, id: "p16", attackers: [], blockers: [], answer: false },
+      message: "Select a land card",
+      choices: [{ name: "Bojuka Bog" }, { name: "Windswept Heath", id: "p16" }],
+    };
+    expect(GV.chosenDisplayText(decision)).toBe("Windswept Heath");
+    decision.action_result = { success: true, action_taken: "selected_target_1" };
+    expect(GV.chosenDisplayText(decision)).toBe("Windswept Heath");
+  });
+
+  it.each([
+    ["yes", "Mulligan down to 6 cards?", "Mulligan"],
+    ["no", "Mulligan down to 6 cards?", "Keep hand"],
+    ["no", "Pay 2 life?", "No"],
+    ["confirmed", "Select attackers", "Confirm"],
+    ["passed_priority", "Play spells and abilities", "Pass"],
+    ["auto_passed_loop_detected", "Play spells and abilities", "Auto-pass (loop detected)"],
+    ["selected_choice_text_Blue", "Choose a color", "Blue"],
+    ["amount_5", "Announce the value of X", "5"],
+    ["multi_amount", "Assign damage", "Amounts 1, 0"],
+  ])("uses %s before interpreting a default index as a choice", (taken, message, expected) => {
+    expect(GV.chosenDisplayText({
+      chosen: 0, message, choices: [{ name: "Forest", action: "land" }],
+      chosen_args: { index: 0, attackers: [], blockers: [], amounts: [1, 0] },
+      action_result: { success: true, action_taken: taken },
+    })).toBe(expected);
+  });
+
+  it("keeps the server index visible when the recorded prompt and response disagree", () => {
+    const decision = {
+      chosen: 1, chosen_args: { index: 0, id: "p14", attackers: [], blockers: [] },
+      choices: [{ name: "Forest" }, { name: "Shadowspear", id: "p14" }],
+      action_result: { success: true, action_taken: "selected_4" },
+    };
+    expect(GV.chosenDisplayText(decision)).toBe("Selected index 4 (no matching recorded choice)");
+    decision.action_result.action_taken = "selected_0";
+    expect(GV.chosenDisplayText(decision)).toBe("Selected index 0 (no matching recorded choice)");
+  });
+
+  it("keeps a real attack separate from a stray attacker argument on a pass", () => {
+    const decision = {
+      chosen_args: { attackers: ["p1", "p2"], blockers: [] },
+      choices: [{ name: "Bear", id: "p1" }, { name: "Fox", id: "p2" }],
+      action_result: { success: true, action_taken: "batch_attack", declared: ["p2"] },
+    };
+    expect(GV.chosenDisplayText(decision)).toBe("Attack with Fox");
+    decision.action_result = { success: true, action_taken: "passed_priority" };
+    expect(GV.chosenDisplayText(decision)).toBe("Pass");
+  });
+
+  it.each([
+    [{ action_taken: "batch_attack" }, "no combat declarations"],
+    [{ action_taken: "batch_block", declared: [{ id: "p1" }] }, "Invalid combat blocks"],
+    [{ error_code: "batch_failed", declared: [] }, "no rejections"],
+    [{ action_taken: "multi_amount" }, "no amounts"],
+  ])("rejects incomplete recorded results %j", (result, message) => {
+    expect(() => GV.chosenDisplayText({ index: 7, action_result: result, choices: [] })).toThrow(message);
+  });
+
+  it("uses the declared blockers even when the request contained a default attacker list", () => {
+    const decision = {
+      chosen: 0, message: "Select blockers",
+      choices: [{ name: "Bear", id: "p1" }], pilot_context: { incoming_attackers: [{ name: "Fox", id: "p2" }] },
+      chosen_args: { attackers: [], blockers: ['{"id":"p1","blocks":"p2"}'] },
+      action_result: { success: true, action_taken: "batch_block", declared: [{ id: "p1", blocks: "p2" }] },
+    };
+    expect(GV.chosenDisplayText(decision)).toBe("Bear blocks Fox");
+    decision.action_result.declared = [];
+    expect(GV.chosenDisplayText(decision)).toBe("No blocks");
+    decision.action_result.failed = [{ id: "p1", reason: "unknown short ID" }];
+    expect(GV.chosenDisplayText(decision)).toBe("Rejected p1 (unknown short ID)");
+  });
+
+  it("preserves partial results with string attacker IDs from early games", () => {
+    expect(GV.chosenDisplayText({
+      message: "Select attackers", choices: [{ id: "p2", name: "Fox" }],
+      chosen_args: { attackers: ["p2", "p5"], blockers: [] },
+      action_result: {
+        success: true, action_taken: "batch_attack",
+        declared: ["p2"], failed: [{ id: "p5", reason: "not a valid attacker" }],
+      },
+    })).toBe("Attack with Fox · Rejected p5 (not a valid attacker)");
+  });
+
+  it("does not show a requested card as played on a failed call", () => {
+    expect(GV.chosenDisplayText({
+      message: "Play spells and abilities", chosen: 0, choices: [{ name: "Forest", action: "land" }],
+      chosen_args: { attackers: [], blockers: [], index: 0 },
+      action_result: { success: false, error_code: "no_pending_action", error: "No pending action" },
+    })).toBe("Rejected (no pending action)");
+  });
+
   it("renders batch attack with names and stats", () => {
     expect(GV.chosenDisplayText({
       chosen: null,

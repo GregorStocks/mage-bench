@@ -2,8 +2,7 @@
 // and prerender-timeline.  Deduplicated here so changes stay in sync.
 
 import { characterEntitiesHtml4 } from 'character-entities-html4';
-import type { Decision } from '../types/game-export';
-import { failedCombatText } from './agent-trace.js';
+import type { Choice, Decision } from '../types/game-export';
 
 export function escapeHtml(str: string): string {
   return str
@@ -51,149 +50,150 @@ export function tryFormatJson(str: string | undefined | null): string {
   }
 }
 
-/**
- * Convert a canonical decision into human-readable text describing what
- * the player chose.
- */
-export function chosenDisplayText(decision: Decision): string {
-  const chosen = decision.chosen as unknown;
-  const chosen_args = (decision.chosen_args || {}) as Record<string, unknown>;
-  const choices = (decision.choices || []) as Array<Record<string, unknown>>;
-  const message = (decision.message || '') as string;
-  const pilotCtx = (decision.pilot_context || {}) as Record<string, unknown>;
+function choiceText(choice: Choice, token: string): string {
+  const name = choice.name || choice.description || token;
+  if (choice.action === 'cast') return 'Cast ' + name + (choice.mana_cost ? ' ' + choice.mana_cost : '');
+  if (choice.action === 'land') return 'Play ' + name;
+  if (choice.action === 'activate') return 'Activate ' + name;
+  return name;
+}
 
-  const choiceById: Record<string, Record<string, unknown>> = {};
+function hasEntries(list: unknown): list is string | unknown[] {
+  return (Array.isArray(list) || typeof list === 'string') && list.length > 0;
+}
+
+function combatText(decision: Decision, attack: boolean, entries: unknown): string {
+  const { choices, pilot_context, action_result } = decision;
+  const cards = new Map<string, Choice>();
   for (const c of choices) {
-    if (c && typeof c === 'object' && c.id) {
-      choiceById[c.id as string] = c;
+    if (c.id) cards.set(c.id, c);
+  }
+  if (pilot_context?.incoming_attackers) {
+    for (const a of pilot_context.incoming_attackers) {
+      if (typeof a !== 'string' && a.id && !cards.has(a.id)) cards.set(a.id, a);
     }
   }
-  const incoming = (pilotCtx.incoming_attackers || []) as Array<Record<string, unknown>>;
-  for (const a of incoming) {
-    if (a && a.id && !choiceById[a.id as string]) {
-      choiceById[a.id as string] = a;
-    }
-  }
-
   function nameOf(id: string): string {
-    const c = choiceById[id];
-    return c ? ((c.name || c.description || id) as string) : id;
+    const c = cards.get(id);
+    return c?.name || c?.description || id;
+  }
+  function attackerName(id: string): string {
+    const c = cards.get(id);
+    const name = nameOf(id);
+    return c?.power != null && c.toughness != null ? `${name} ${c.power}/${c.toughness}` : name;
   }
 
-  if (decision.action_result?.error_code === 'batch_failed') {
-    return failedCombatText(decision.action_result, nameOf);
+  function field(entry: unknown, key: 'id' | 'blocks' | 'reason'): string {
+    if (entry && typeof entry === 'object') {
+      const value = (entry as Record<string, unknown>)[key];
+      if (typeof value === 'string' && value) return value;
+    }
+    throw new Error(`Invalid combat ${key} at decision #${decision.index}`);
   }
 
-  function nameWithStats(id: string): string {
-    const c = choiceById[id];
-    if (!c) return id;
-    let n = (c.name || c.description || id) as string;
-    if (c.power != null && c.toughness != null) {
-      n += ' ' + c.power + '/' + c.toughness;
-    }
-    return n;
+  if (typeof entries === 'string') {
+    entries = entries.trimStart().startsWith('[') ? JSON.parse(entries) : entries.split(',').map(s => s.trim());
   }
+  if (!Array.isArray(entries)) throw new Error(`Decision #${decision.index} has no combat declarations`);
 
-  // Batch attacks
-  if (chosen_args.attackers) {
-    let attackers = chosen_args.attackers;
-    if (typeof attackers === 'string') {
-      attackers = attackers.split(',').map((s: string) => s.trim());
+  // Earlier servers could mark a batch successful even with individual rejections.
+  const failed = action_result?.failed;
+  if (action_result?.error_code === 'batch_failed' && (!Array.isArray(failed) || !failed.length)) {
+    throw new Error(`Decision #${decision.index} has a failed batch with no rejections`);
+  }
+  const parts: string[] = [];
+  if (attack && entries.length) {
+    const ids = entries.map((entry: unknown) =>
+      typeof entry === 'string' && entry ? entry : field(entry, 'id'));
+    if (ids.length === 1 && ids[0] === 'all') {
+      const names = choices.flatMap(c => c.id && c.id !== 'all' ? [attackerName(c.id)] : []);
+      parts.push(names.length ? 'Attack with all (' + names.join(', ') + ')' : 'Attack with all creatures');
+    } else {
+      parts.push('Attack with ' + ids.map(attackerName).join(', '));
     }
-    const atkArr = attackers as Array<unknown>;
-    if (atkArr.length === 1 && atkArr[0] === 'all') {
-      const allNames = choices
-        .filter((c) => c && typeof c === 'object' && c.id !== 'all')
-        .map((c) => nameWithStats(c.id as string));
-      return allNames.length > 0
-        ? 'Attack with all (' + allNames.join(', ') + ')'
-        : 'Attack with all creatures';
-    }
-    const atkNames = atkArr.map((a) => {
-      const id = (typeof a === 'object' && a && (a as Record<string, unknown>).id)
-        ? (a as Record<string, unknown>).id as string
-        : String(a);
-      return nameWithStats(id);
+  } else if (entries.length) {
+    const blocks = entries.map((entry: unknown) => {
+      if (typeof entry === 'string') {
+        const [id, blocks] = entry.split(':', 2);
+        entry = { id, blocks };
+      }
+      return nameOf(field(entry, 'id')) + ' blocks ' + nameOf(field(entry, 'blocks'));
     });
-    return 'Attack with ' + atkNames.join(', ');
+    parts.push(blocks.join(', '));
+  }
+  if (failed != null) {
+    if (!Array.isArray(failed)) throw new Error(`Invalid combat failures at decision #${decision.index}`);
+    for (const rejection of failed as unknown[]) {
+      parts.push(`Rejected ${field(rejection, 'id')} (${field(rejection, 'reason')})`);
+    }
+  }
+  if (!parts.length) return attack ? 'No attacks' : 'No blocks';
+  return parts.join(' · ');
+}
+
+/** Show the recorded action. Historical callers filled unused arguments
+ * with empty combat lists, false answers and index zero on the same call. */
+export function chosenDisplayText(decision: Decision): string {
+  const { action_result: result, chosen_args: args, message, choices } = decision;
+  const chosen = decision.chosen as unknown;
+  const taken = result?.action_taken;
+  if (result && (taken === 'batch_attack' || taken === 'batch_block' || result.error_code === 'batch_failed')) {
+    const attack = taken === 'batch_attack' || (taken === undefined && hasEntries(args?.attackers));
+    return combatText(decision, attack, result.declared);
+  }
+  if (result && (result.success === false || 'error' in result)) {
+    return typeof result.error_code === 'string' ? `Rejected (${result.error_code.replaceAll('_', ' ')})` : 'Action failed';
   }
 
-  // Batch blocks
-  if (chosen_args.blockers) {
-    let blockers: unknown = chosen_args.blockers;
-    if (typeof blockers === 'string') {
-      try { blockers = JSON.parse(blockers) as unknown; } catch {
-        blockers = (blockers as string).split(',').map((s: string) => s.trim());
-      }
+  if (typeof taken === 'string') {
+    switch (taken) {
+      case 'yes':
+      case 'no':
+        if (/mulligan/i.test(message)) return taken === 'yes' ? 'Mulligan' : 'Keep hand';
+        return taken === 'yes' ? 'Yes' : 'No';
+      case 'confirmed': return 'Confirm';
+      case 'passed_priority': return /select blockers/i.test(message) ? 'No blocks' : 'Pass';
+      case 'auto_passed_loop_detected': return 'Auto-pass (loop detected)';
+      case 'auto_selected_required_target': return 'Target selected automatically';
+      case 'cancelled': return 'Cancel';
+      case 'cancelled_spell': return 'Cancel spell';
+      case 'multi_amount':
+        if (!Array.isArray(args?.amounts) || !args.amounts.length) {
+          throw new Error(`Decision #${decision.index} has no amounts`);
+        }
+        return (args.amounts.length === 1 ? 'Amount ' : 'Amounts ') + args.amounts.join(', ');
     }
-    const blockArr = blockers as Array<unknown>;
-    if (!blockArr || blockArr.length === 0) return 'No blocks';
-    const blockParts: string[] = [];
-    for (const entry of blockArr) {
-      if (typeof entry === 'object' && entry && (entry as Record<string, unknown>).id) {
-        const e = entry as Record<string, unknown>;
-        blockParts.push(nameOf(e.id as string) + ' blocks ' + nameOf(e.blocks as string));
-      } else if (typeof entry === 'string' && entry.indexOf(':') !== -1) {
-        const pair = entry.split(':', 2);
-        blockParts.push(nameOf(pair[0]) + ' blocks ' + nameOf(pair[1]));
-      } else {
-        blockParts.push(nameOf(String(entry)));
+    if (taken.startsWith('amount_')) return taken.slice('amount_'.length);
+    if (taken.startsWith('selected_choice_text_')) return taken.slice('selected_choice_text_'.length);
+    if (taken.startsWith('selected_pile_')) return 'Pile ' + taken.slice('selected_pile_'.length);
+
+    // Some old prompts have no choices or a different list than the one
+    // the server acted on. Only name a card when the two indices agree.
+    const match = /^selected_(?:(?:ability|target|choice)_)?(\d+)$/.exec(taken);
+    if (match) {
+      const index = Number(match[1]);
+      if (!choices[index] || String(chosen) !== match[1]) {
+        return `Selected index ${index} (no matching recorded choice)`;
       }
+      return choiceText(choices[index], match[1]);
     }
-    return blockParts.join(', ');
+  } else {
+    if (hasEntries(args?.attackers)) return combatText(decision, true, args.attackers);
+    if (hasEntries(args?.blockers)) return combatText(decision, false, args.blockers);
   }
 
-  // Boolean response
   if (typeof chosen === 'boolean') {
-    const msgLower = message.toLowerCase();
-    if (msgLower.indexOf('mulligan') !== -1) {
-      return chosen ? 'Mulligan' : 'Keep hand';
-    }
-    if (!chosen) {
-      if (msgLower.indexOf('blocker') !== -1) return 'No blocks';
-      return 'Pass';
-    }
+    if (/mulligan/i.test(message)) return chosen ? 'Mulligan' : 'Keep hand';
+    if (!chosen) return /blocker/i.test(message) ? 'No blocks' : 'Pass';
     return String(chosen);
   }
-
-  // Null chosen with a choice ID
-  if (chosen == null && chosen_args.choice && chosen_args.choice !== 'no') {
-    const resolved = choiceById[chosen_args.choice as string];
-    if (resolved) {
-      const rName = (resolved.name || resolved.description || chosen_args.choice) as string;
-      const rAction = resolved.action;
-      if (rAction === 'cast') {
-        let lbl = 'Cast ' + rName;
-        if (resolved.mana_cost) lbl += ' ' + resolved.mana_cost;
-        return lbl;
-      }
-      if (rAction === 'land') return 'Play ' + rName;
-      if (rAction === 'activate') return 'Activate ' + rName;
-      return rName;
+  if (chosen == null) {
+    if (typeof args?.choice === 'string' && args.choice && args.choice !== 'no') {
+      const choice = choices.find(c => c.id === args.choice);
+      return choice ? choiceText(choice, args.choice) : args.choice;
     }
-    return chosen_args.choice as string;
+    return 'Pass';
   }
-
-  // Null chosen, empty args = pass
-  if (chosen == null) return 'Pass';
-
-  // Index into choices
-  if (typeof chosen === 'number' && chosen >= 0 && chosen < choices.length) {
-    const c = choices[chosen];
-    if (c && typeof c === 'object') {
-      const choiceName = (c.name || c.description || String(chosen)) as string;
-      const action = c.action;
-      if (action === 'cast') {
-        let label = 'Cast ' + choiceName;
-        if (c.mana_cost) label += ' ' + c.mana_cost;
-        return label;
-      }
-      if (action === 'land') return 'Play ' + choiceName;
-      if (action === 'activate') return 'Activate ' + choiceName;
-      return choiceName;
-    }
-    return String(c);
-  }
-
+  if (typeof chosen === 'number' && choices[chosen]) return choiceText(choices[chosen], String(chosen));
   return String(chosen);
 }

@@ -1,5 +1,4 @@
 /** @typedef {import('../types/game-export').LlmEvent & {_origIdx?: number, _issuedTools?: string[]}} LlmEvent */
-/** @typedef {import('../types/game-export').Decision} Decision */
 /** @typedef {import('../utils/replay-timeline').MergedLlmEvent} MergedLlmEvent */
 
 /** @param {import('../types/game-export').Harness | undefined} harness */
@@ -12,23 +11,6 @@ export function cpuLabel(harness) {
 /** @param {import('../types/game-export').Harness} harness */
 export function harnessLabel(harness) {
   return harness.name.charAt(0).toUpperCase() + harness.name.slice(1) + " " + harness.version;
-}
-
-/**
- * A failed batch may still advance combat with some declarations applied.
- * @param {NonNullable<Decision["action_result"]>} result
- * @param {(id: string) => string} nameOf
- */
-export function failedCombatText(result, nameOf) {
-  const { declared, failed } = result;
-  if (!Array.isArray(declared) || !Array.isArray(failed) || !failed.length) {
-    throw new Error("batch_failed requires declared combatants and at least one failure");
-  }
-  const applied = declared.map(({ id, blocks }) => blocks == null
-    ? "Attack with " + nameOf(id)
-    : nameOf(id) + " blocks " + nameOf(blocks));
-  const rejected = failed.map(({ id, reason }) => "Rejected " + id + " (" + reason + ")");
-  return [...applied, ...rejected].join(" · ");
 }
 
 const activityLabels = {

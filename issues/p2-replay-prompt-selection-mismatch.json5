@@ -1,0 +1,21 @@
+{
+  "title": "Check legacy prompts whose returned choice index has no matching card",
+  "description": "A scan of all 385 replays at 829e7e067d found 208 selections in 85 games that lack a matching prompt choice or disagree with the recorded chosen field. \
+Ten are queued for blunder review. \
+In game_20260223_175632_g2 decision 27 the first pass_priority at event 177 has game_seq 111 and offers two cards. choose_action at event 207 has game_seq 121 and returns selected_4. \
+It reports using p14 and ignoring the provided index. \
+The stored chosen field is 1. \
+Inspect the intervening prompts and source calls before changing any stored decision, and separate legitimately omitted choices from incorrect pairings. \
+Check original actions, event IDs, archived human labels and baseline IDs. \
+Avoid shifting queue links or reconstructing missing prompts based on the returned number alone.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "blunder",
+    "data",
+    "replay",
+  ],
+  "created_at": "2026-12-31T21:01:54-08:00",
+  "updated_at": "2026-12-31T21:01:54-08:00",
+}

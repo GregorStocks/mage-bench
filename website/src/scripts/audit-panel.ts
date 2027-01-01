@@ -86,7 +86,7 @@ export function attachReviewPanel(
     location.textContent = '';
     select.value = String(d.index);
     find('message').textContent = d.message;
-    find('chosen').textContent = `${d.player} chose ${chosenText(d)}`;
+    find('chosen').textContent = `${d.player} · ${chosenText(d)}`;
     find('hand').textContent = player.hand.length
       ? player.hand.map(c => typeof c === 'string' ? c : c.name).join(', ') : 'Empty';
     beforeButton.textContent = `Before · ${d.snapshot_index + 1}`;
