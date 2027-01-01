@@ -2,7 +2,7 @@
 import '../styles/game-renderer.css';
 import '../styles/game-viewer.css';
 import '../styles/game-header.css';
-import '../styles/audit-panel.css';
+import ReviewPanel from './ReviewPanel.astro';
 import '../styles/shared.css';
 import type { GameEntry } from '../utils/load-games';
 import type { GameExportV9 } from '../types/game-export';
@@ -21,12 +21,13 @@ interface Props {
   fullGame: GameExportV9;
   prerendered: PrerenderResult;
   minBlunderVersion: number;
-  auditMode: boolean;
+  pending?: number[];
 }
 
-const { game, fullGame, prerendered, minBlunderVersion, auditMode } = Astro.props as Props;
+const { game, fullGame, prerendered, minBlunderVersion, pending } = Astro.props as Props;
+const canReview = pending !== undefined && fullGame.decisions !== undefined && fullGame.decisions.length > 0;
 const configJson = JSON.stringify({
-  auditMode,
+  pending,
   gameId: fullGame.id,
   source: game.asset ? { gzip: `/replay-data/${game.asset.hash}.bin` } : 'inline',
   scripted: game.collection === 'golden',
@@ -82,6 +83,11 @@ const runningCostsJson = JSON.stringify(runningCostBySnapshot).replace(/</g, '\\
           </ul>
         </details>
       )}
+      {canReview && (
+        <button type="button" id="review-toggle" aria-expanded="false" aria-controls="review-panel">
+          Review decisions
+        </button>
+      )}
       <div id="season-info">
         {game.collection === 'season' && `Season ${fullGame.season}`}
         {game.collection === 'exhibition' && 'Exhibition · Unrated'}
@@ -95,6 +101,8 @@ const runningCostsJson = JSON.stringify(runningCostBySnapshot).replace(/</g, '\\
         game was played, so its results are excluded from Season 1 ratings.
       </div>
     )}
+
+    {canReview && <ReviewPanel />}
 
     <!-- Prerendered viewer skeleton (was previously built by JS buildDOM()) -->
     <div id="viewer-container">
@@ -151,7 +159,6 @@ const runningCostsJson = JSON.stringify(runningCostBySnapshot).replace(/</g, '\\
         </div>
       </div>
     </div>
-    {auditMode && <div id="audit-container"></div>}
   </div>
 </div>
 

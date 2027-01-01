@@ -80,7 +80,6 @@ const title = duel ? `Scripted duel · ${buildReplayTitle(duel.players)}` : `Gol
       fullGame={duel}
       prerendered={prerenderTimeline(duel)}
       minBlunderVersion={loadBenchmarkResults().minBlunderVersion}
-      auditMode={false}
     />
   ) : (
   <div id="visualizer"

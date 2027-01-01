@@ -136,6 +136,7 @@ describe("top-level pages load with expected content", () => {
     expect(html).toContain('data-data-url="/internals/data/trends.json"');
     expect(html).toContain('data-data-url="/internals/data/model-stats.json"');
     expect(html).toContain('data-data-url="/internals/data/blunder.json"');
+    expect(html).toContain('href="/internals/audit/"');
     expect(html).not.toContain('id="model-stats-data"');
     expect(html).not.toContain('id="internals-data"');
     expect(html).not.toContain('id="blunder-data"');
@@ -236,6 +237,7 @@ describe("game pages", () => {
     const html = readPage("golden/pi_jumpstart");
     expect(html).toContain('data-spectator-mode="replay"');
     expect(html).toContain("Scripted duel");
+    expect(html).not.toContain('id="review-toggle"');
     expect(html).not.toContain('id="running-costs"');
     expect(html).toContain("Check the opening decision.");
     expect(html).toContain("Shell · Session 1");

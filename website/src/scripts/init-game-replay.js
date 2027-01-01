@@ -29,8 +29,7 @@ export async function initGameReplayPage(options) {
   const errorEl = getRequiredElement(visualizer, "#error");
   const viewerContainer = getRequiredElement(visualizer, "#viewer-container");
   try {
-    const { auditMode, gameId, source, scripted } = scriptData("game-replay-config");
-    if (auditMode) await import("./audit-panel.js");
+    const { pending, gameId, source, scripted } = scriptData("game-replay-config");
 
     const gameViewer = window.GameViewer;
     if (!gameViewer) throw new Error("game-viewer.js did not initialize window.GameViewer");
@@ -54,15 +53,6 @@ export async function initGameReplayPage(options) {
       }
     }
 
-    let initialDecision = null;
-    if (auditMode) {
-      const startDec = params.get("d");
-      if (startDec !== null) {
-        initialDecision = parseInt(startDec, 10);
-        if (isNaN(initialDecision)) initialDecision = null;
-      }
-    }
-
     const viewer = gameViewer.create(viewerContainer, game, {
       initialSnapshot: initialSnapshot,
       runningCostBySnapshot,
@@ -77,24 +67,10 @@ export async function initGameReplayPage(options) {
       },
     });
 
-    if (auditMode) {
-      const auditPanel = window.AuditPanel;
-      if (!auditPanel) {
-        throw new Error("audit-panel.js did not initialize window.AuditPanel");
-      }
-      const auditContainer = getRequiredElement(visualizer, "#audit-container");
-      auditPanel.create(auditContainer, viewer, gameId, {
-        initialDecision: initialDecision,
-        onDecisionChange: function (di) {
-          const url = new URL(window.location);
-          if (di != null) {
-            url.searchParams.set("d", di);
-          } else {
-            url.searchParams.delete("d");
-          }
-          history.replaceState(null, "", url);
-        },
-      });
+    if (!scripted && game.decisions?.length) {
+      if (!Array.isArray(pending)) throw new Error("Missing review queue for " + gameId);
+      const { attachReviewPanel } = await import("./audit-panel.ts");
+      attachReviewPanel(visualizer, game, viewer, pending, gameViewer.chosenDisplayText);
     }
 
     viewerContainer.focus({ preventScroll: true });

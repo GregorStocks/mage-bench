@@ -9,7 +9,7 @@ const asset = { gzip: "/replay-data/one.bin" };
 
 function page(source, scripted = false) {
   const create = vi.spyOn(window.GameViewer, "create").mockReturnValue({});
-  const config = { gameId: game.id, source, auditMode: false, scripted };
+  const config = { gameId: game.id, source, pending: [], scripted };
   document.body.innerHTML = `
     <div id="visualizer"><div class="hidden" id="error"></div><div id="viewer-container"></div></div>
     <script type="application/json" id="game-replay-config">${JSON.stringify(config)}</script>

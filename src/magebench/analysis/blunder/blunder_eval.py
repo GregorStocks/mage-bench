@@ -197,7 +197,7 @@ def main() -> None:
             validated_by_game[game_id] = v
             total_validated += len(v)
 
-    assert total_validated > 0, "No validated entries found. Run 'make blunder-audit' first."
+    assert total_validated > 0, "No validated entries found. Add reviewed decisions to the ground truth set first."
 
     if args.limit and args.limit < total_validated:
         print(f"Limiting to {args.limit} of {total_validated} validated plays")
