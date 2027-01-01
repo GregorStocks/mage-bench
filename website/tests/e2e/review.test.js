@@ -5,8 +5,13 @@ import { initGameReplayPage } from "../../src/scripts/init-game-replay.js";
 
 const id = "game_20260327_070751_g2";
 const html = readFileSync(`dist/games/${id}/index.html`, "utf8");
-const template = document.createElement("template");
-template.innerHTML = html;
+const template = replayTemplate(html);
+
+function replayTemplate(source) {
+  const page = document.createElement("template");
+  page.innerHTML = source;
+  return page;
+}
 
 const byId = name => document.getElementById("review-" + name);
 const vote = value => document.querySelector(`[data-verdict="${value}"]`).click();
@@ -14,10 +19,11 @@ const batch = () => JSON.parse(byId("json").value)[id];
 
 let currentViewer;
 
-async function open(query) {
-  history.replaceState(null, "", `/games/${id}/${query}`);
+async function open(query, page = template) {
+  const { gameId } = JSON.parse(page.content.querySelector("#game-replay-config").textContent);
+  history.replaceState(null, "", `/games/${gameId}/${query}`);
   for (const key of ["visualizer", "game-replay-config", "game-data", "running-costs"]) {
-    document.body.append(template.content.querySelector("#" + key).cloneNode(true));
+    document.body.append(page.content.querySelector("#" + key).cloneNode(true));
   }
   const create = vi.spyOn(window.GameViewer, "create");
   vi.stubGlobal("fetch", vi.fn());
@@ -64,6 +70,35 @@ test("the panel is opt-in and the ordinary replay keeps its own navigation", asy
   byId("toggle").click();
   expect(byId("panel").hidden).toBe(true);
   expect(new URL(location.href).searchParams.has("d")).toBe(false);
+});
+
+test("the last decision shows the closing log without claiming another board was captured", async () => {
+  const ending = replayTemplate(readFileSync("dist/games/game_20260211_221356/index.html", "utf8"));
+  const viewer = await open("?d=299", ending);
+  const log = () => [...document.querySelectorAll("#action-list > :not(.hidden)")].map(el => el.textContent);
+  expect(viewer.getCurrentIndex()).toBe(104);
+  expect(byId("before").textContent).toBe("Before · 105");
+  expect(byId("after").hidden).toBe(true);
+  expect(byId("no-after").hidden).toBe(false);
+  const lines = log();
+  const boundary = lines.indexOf("After the last recorded board");
+  expect(boundary).toBeGreaterThan(0);
+  const damage = line => line.includes("loses 3 life at combat from Orc Army Token");
+  expect(lines.slice(boundary + 1).filter(damage)).toHaveLength(1);
+  expect(lines.at(-1)).toContain("Gem3F Stoic wins the game!");
+
+  byId("decision").value = "298";
+  byId("decision").dispatchEvent(new Event("change"));
+  expect(byId("after").hidden).toBe(false);
+  expect(byId("no-after").hidden).toBe(true);
+  byId("before").click();
+  expect(viewer.getCurrentIndex()).toBe(103);
+  const earlier = log();
+  expect(earlier).not.toContain("After the last recorded board");
+  expect(earlier.filter(damage)).toHaveLength(2);
+  expect(earlier.some(line => line.includes("Gem3F Stoic wins the game!"))).toBe(false);
+  byId("after").click();
+  expect(log()).toEqual(lines);
 });
 
 test("a malformed decision link is rejected instead of targeting a different play", async () => {

@@ -45,8 +45,8 @@
 }
 #review-location:not(:empty), #review-matches:not(:empty) { margin-top: 0.6rem; }
 .review-play { line-height: 1.5; }
-.review-boards { display: flex; gap: 0.4rem; margin: 0.3rem 0; }
-#review-panel .review-boards button { font-size: 0.76rem; padding: 0.15rem 0.5rem; }
+.review-boards { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.3rem 0; font-size: 0.76rem; }
+#review-panel .review-boards button { padding: 0.15rem 0.5rem; }
 .review-play details { display: inline-block; vertical-align: top; margin-right: 0.7rem; }
 .review-play details[open] { display: block; }
 .review-play details p { margin: 0.3rem 0 0.4rem 0.8rem; white-space: pre-line; }

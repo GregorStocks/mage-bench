@@ -154,6 +154,7 @@ export function initGoldenViewerPage(options) {
       case "annotation":
       case "llm": return entry.data.player === filterPlayer;
       case "result": return entry.player === filterPlayer;
+      case "after-board":
       case "turn-sep":
       case "phase-sep": return true;
     }

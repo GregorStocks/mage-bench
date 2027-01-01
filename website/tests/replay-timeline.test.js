@@ -164,3 +164,66 @@ it("keeps a rejected call with the empty name the model actually sent", () => {
   delete event.tool;
   expect(() => prerenderTimeline(data)).toThrow("Missing tool name");
 });
+
+describe.each(["time", "sequence"])("events following the last captured board by %s", clock => {
+  it("keeps the final actions and chat visible before the outcome only on the final board", () => {
+    const game = gameAt(clock);
+    game.players[0].timed_out = true;
+    // The send was acknowledged earlier. The server echo and game
+    // action arrive out of file order after the last snapshot.
+    Object.assign(game.actions[2], { seq: 9, ts: time(9) });
+    game.actions.push({ seq: 8, ts: time(8), message: "Alice loses 3 life" });
+    const source = structuredClone(game);
+    const root = document.createElement("div");
+    const viewer = window.GameViewer.create(root, game);
+    const golden = goldenReplay(root, game);
+    const list = root.querySelector("#action-list");
+    const staticRows = document.createElement("div");
+    staticRows.innerHTML = prerenderTimeline(game).entries.join("");
+    try {
+      expect(viewer.getSnapshotCount()).toBe(3);
+      for (const index of [1, 2, 1, 2]) {
+        viewer.goTo(index);
+        const rows = visible(list);
+        expect(goldenText(golden, index)).toEqual(rows);
+        const expected = [...staticRows.children].filter(el => Number(el.dataset.firstSnap) <= index);
+        expect([...list.children].map(el => el.textContent)).toEqual(expected.map(el => el.textContent));
+        if (index === 2) {
+          expect(rows.slice(-5)).toEqual([
+            "After the last recorded board", "gameAlice loses 3 life", "chatBob: Fish & Chips",
+            "Bob wins the game!", "Alice ran out of time",
+          ]);
+          expect(list.querySelectorAll(".chat-line")).toHaveLength(1);
+        } else {
+          expect(rows.join(" ")).not.toMatch(/After the last|loses 3 life|wins the game|ran out of time/);
+          expect(list.querySelector(".chat-line")).toBeNull();
+        }
+      }
+      const filter = root.querySelector("#filter-game");
+      filter.checked = false;
+      filter.dispatchEvent(new Event("change"));
+      expect(list.textContent).not.toMatch(/After the last|loses 3 life|wins the game|ran out of time/);
+      expect(list.querySelector(".chat-line").textContent).toContain("Fish & Chips");
+      expect(game).toEqual(source);
+    } finally {
+      viewer.destroy();
+    }
+  });
+});
+
+it("does not require a winner or a second board and ignores filtered post-game noise", () => {
+  const game = gameAt("sequence");
+  game.snapshots = [game.snapshots[0]];
+  game.winner = null;
+  game.llm_events = [];
+  game.actions = [
+    { seq: 1, message: "At the board" },
+    { seq: 2, type: "phase_change", step: "DECLARE_ATTACKERS" },
+    { seq: 3, message: "Alice skip attack" },
+  ];
+  expect(buildTimeline(game).entries.map(row => row.kind)).toEqual(["game"]);
+  game.actions.push({ seq: 4, type: "chat", from: "Alice", message: "Game aborted" });
+  const rows = buildTimeline(game).entries;
+  expect(rows.map(row => row.firstSnap)).toEqual([0, 0, 0]);
+  expect(rows.map(row => row.kind)).toEqual(["game", "after-board", "chat"]);
+});

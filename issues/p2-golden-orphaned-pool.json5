@@ -1,0 +1,20 @@
+{
+  "title": "Shut down the golden pool and seat fixtures on interruption",
+  "description": "An interrupted local make test-golden GOLDEN_N=2 session terminated with SIGTERM (143) while pi_jumpstart was running. \
+Its pytest controller and workers disappeared without reporting a test failure. \
+The session-scoped Java GameServiceMain, XMage server, bridge seats and tests.fixtures.pi_opponent stayed alive with their supervisor processes reparented to PID 1. \
+Confirm ownership via the controller's unique tmp/golden-* log directory and the fixture's pytest basetemp, without printing service credentials. \
+Normally tests/conftest.py registers a pytest cleanup and start_game_service closes the pool. \
+Investigate controller and worker termination paths under SIGTERM, including during startup and while waiting for a seat. \
+Add an isolated interruption test with bounded shutdown and verify no unrelated pool is touched.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "golden",
+    "testing",
+    "reliability",
+  ],
+  "created_at": "2026-12-31T19:24:00-08:00",
+  "updated_at": "2026-12-31T19:24:00-08:00",
+}

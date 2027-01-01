@@ -179,6 +179,8 @@ function renderRow(
       const cls = entry.kind === 'turn-sep' ? 'turn-separator' : 'phase-separator';
       return `<div class="${cls}">— ${escapeHtml(entry.label)} —</div>`;
     }
+    case 'after-board':
+      return '<div class="after-board">After the last recorded board</div>';
     case 'result': {
       const { player, timedOut } = entry;
       const cls = colors[player] != null ? 'action-' + PLAYER_COLORS[colors[player]] : '';
@@ -206,7 +208,7 @@ export function renderTimeline(game: GameExportV9, mode: 'replay' | 'diagnostic'
 export function prerenderTimeline(game: GameExportV9): PrerenderResult {
   const { rows, hasChat, runningCostBySnapshot } = renderTimeline(game, 'replay');
   const entries = rows.map(({ entry, html }) => {
-    const kind = entry.kind === 'result' ? 'game' : entry.kind;
+    const kind = entry.kind === 'result' || entry.kind === 'after-board' ? 'game' : entry.kind;
     const hidden = entry.firstSnap > 0 ? ' class="hidden"' : '';
     return `<div data-first-snap="${entry.firstSnap}" data-kind="${kind}"${hidden}>${html}</div>`;
   });

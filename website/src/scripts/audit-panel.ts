@@ -90,6 +90,8 @@ export function attachReviewPanel(
     find('hand').textContent = player.hand.length
       ? player.hand.map(c => typeof c === 'string' ? c : c.name).join(', ') : 'Empty';
     beforeButton.textContent = `Before · ${d.snapshot_index + 1}`;
+    afterButton.hidden = d.snapshot_index === game.snapshots.length - 1;
+    find('no-after').hidden = !afterButton.hidden;
     afterButton.textContent = `After · ${after + 1}`;
     beforeButton.onclick = () => viewer.goTo(d.snapshot_index);
     afterButton.onclick = () => viewer.goTo(after);
