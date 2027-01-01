@@ -183,7 +183,10 @@ def print_game_summary(game_dir: Path, winner: str | None) -> float:
             logger.info("  %s: $%.4f%s", player, cost, calls_str)
         for player, calls in player_calls.items():
             logger.info("  %s: %d calls", player, calls)
-        logger.info("  Total: $%.4f", total_cost)
+        if cost_files:
+            logger.info("  Total: $%.4f in reported charges", total_cost)
+        else:
+            logger.info("  No dollar costs reported")
 
     logger.info("=" * 60)
     return total_cost
@@ -199,6 +202,12 @@ def print_run_cost_summary(
     logger.info("=" * 60)
     logger.info("COST SUMMARY")
     logger.info("=" * 60)
+    if any(isinstance(p, CodexPlayer) for session in sessions for p in session.config.external_players):
+        logger.info("  Codex reports token usage without a dollar cost. Totals exclude Codex.")
+        if not any(pilot_costs.values()) and not any(blunder_costs.values()):
+            logger.info("  No other charges reported")
+            logger.info("=" * 60)
+            return
 
     grand_pilot = 0.0
     grand_blunder = 0.0

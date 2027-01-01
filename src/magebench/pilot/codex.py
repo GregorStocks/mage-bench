@@ -1,4 +1,4 @@
-"""Run the pinned Codex CLI with a dedicated login or an explicit Responses provider."""
+"""Run the pinned Codex CLI with the host's ChatGPT login or an explicit Responses provider."""
 
 import argparse
 import json
@@ -20,7 +20,7 @@ from magebench.pilot.bridge_transport import SEAT_ENDPOINT
 
 CODEX_VERSION = "0.180.0"
 _CLI = str(Path(__file__).resolve().parents[3] / "agents/codex/node_modules/.bin/codex")
-_MODEL = "openai/gpt-5.5"
+_MODELS = {"chatgpt": ("openai/gpt-6.3-astra", "openai/gpt-5.5"), "openrouter": ("openai/gpt-5.5",)}
 _EFFORTS = ("low", "medium", "high")
 
 
@@ -31,8 +31,10 @@ class CodexRoute:
     effort: str
 
     def __post_init__(self) -> None:
-        if self.name not in ("chatgpt", "openrouter") or self.model != _MODEL or self.effort not in _EFFORTS:
-            raise ValueError(f"Expected chatgpt or openrouter with {_MODEL} and effort in {_EFFORTS}")
+        if self.name not in _MODELS or self.model not in _MODELS[self.name] or self.effort not in _EFFORTS:
+            raise ValueError(
+                f"Expected chatgpt or openrouter with a supported model {_MODELS} and effort in {_EFFORTS}"
+            )
 
     @property
     def inference(self) -> Inference:
@@ -60,7 +62,14 @@ def _model_catalog(route: CodexRoute, work: Path, env: dict[str, str]) -> tuple[
     # OpenRouter requires the qualified ID. Expose the game tools directly,
     # without deferred tool search or a filesystem patch tool on either route.
     model = route.model if route.name == "openrouter" else slug
-    entry = {**matches[0], "slug": model, "apply_patch_tool_type": None, "supports_search_tool": False}
+    entry = {
+        **matches[0],
+        "slug": model,
+        "apply_patch_tool_type": None,
+        "supports_search_tool": False,
+        "tool_mode": None,
+        "node_repl_disabled": True,
+    }
     path = work / "catalog.json"
     path.write_text(json.dumps({"models": [entry]}))
     return model, path
@@ -97,13 +106,19 @@ def command(route: CodexRoute, work: Path, tools: list[str] | None) -> tuple[lis
         "--effort",
         route.effort,
         "--reasoning-summary",
-        "auto",
+        "detailed" if route.name == "chatgpt" else "auto",
         "-c",
         'approval_policy="never"',
         "-c",
         'shell_environment_policy.inherit="none"',
         "-c",
         "analytics.enabled=false",
+        "-c",
+        "project_doc_max_bytes=0",
+        "--enable",
+        "skip_host_skill_discovery",
+        "-c",
+        "suppress_unstable_features_warning=true",
     ]
     for feature in (
         "shell_tool",
@@ -112,6 +127,8 @@ def command(route: CodexRoute, work: Path, tools: list[str] | None) -> tuple[lis
         "view_image",
         "image_generation",
         "plugins",
+        "hooks",
+        "skill_mcp_dependency_install",
         "apps",
         "goals",
         "multi_agent",
@@ -119,17 +136,19 @@ def command(route: CodexRoute, work: Path, tools: list[str] | None) -> tuple[lis
     ):
         args.extend(["--disable", feature])
     if route.name == "chatgpt":
-        if not os.environ.get("MAGEBENCH_CODEX_HOME"):
-            raise ValueError("ChatGPT requires a dedicated MAGEBENCH_CODEX_HOME")
-        home = Path(os.environ["MAGEBENCH_CODEX_HOME"]).resolve(strict=True)
-        if home == Path.home() / ".codex" or (home / "config.toml").exists():
-            raise ValueError("Use a dedicated MAGEBENCH_CODEX_HOME with no user config")
+        # Follow the CLI's login location while keeping HOME and cwd isolated.
+        # An explicit CODEX_HOME selects exactly one account, even when logged out.
+        home = Path.home() / ".codex"
+        if "CODEX_HOME" in os.environ:
+            home = Path(os.environ["CODEX_HOME"])
+            if not home.is_absolute():
+                raise ValueError("CODEX_HOME must be an absolute path")
         env["CODEX_HOME"] = str(home)
         status = subprocess.run(
             [_CLI, "login", "status"], cwd=work, env=env, capture_output=True, text=True, timeout=15
         )
         if status.returncode or (status.stdout + status.stderr).strip() != "Logged in using ChatGPT":
-            raise ValueError("Run codex login with ChatGPT in the dedicated MAGEBENCH_CODEX_HOME")
+            raise ValueError("Run codex login with ChatGPT on the host")
         args.extend(["-c", 'forced_login_method="chatgpt"'])
     else:
         env["OPENROUTER_API_KEY"] = _router_key()

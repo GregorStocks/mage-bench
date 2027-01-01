@@ -1,0 +1,16 @@
+{
+  "title": "Distinguish unpriced game usage from a measured zero across run consumers",
+  "description": "A live ChatGPT game recorded token usage without a dollar receipt. \
+The CLI summary now identifies unpriced Codex usage, but RunResult.pilot_costs still accumulates only known dollar amounts as floats. \
+A zero total alone cannot tell callers whether all model seats had receipts. \
+Track coverage alongside the sum and check mixed games, explicit zero receipts and missing costs in programmatic callers.",
+  "status": "open",
+  "priority": 3,
+  "type": "bug",
+  "labels": [
+    "harness",
+    "costs",
+  ],
+  "created_at": "2027-01-01T11:02:50.370412-08:00",
+  "updated_at": "2027-01-01T11:02:50.370412-08:00",
+}

@@ -1,0 +1,17 @@
+{
+  "title": "Report missing reasoning summaries without repeating empty replay rows",
+  "description": "In a real 23-turn Codex game, 87 responses produced only three assistant messages and no reasoning summaries. \
+The standard replay showed 87 Reasoning unavailable placeholders plus 86 generic Agent tool rows alongside 86 actual calls. \
+Show how much reasoning was actually recorded and keep assistant messages distinct from summaries. \
+Keep real calls, text, usage and meaningful activity at their recorded positions. \
+Cover the static and dynamic viewer and decision prompts with and without traces.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "website",
+    "replay",
+  ],
+  "created_at": "2027-01-01T11:02:50.370223-08:00",
+  "updated_at": "2027-01-01T11:08:22.339296-08:00",
+}

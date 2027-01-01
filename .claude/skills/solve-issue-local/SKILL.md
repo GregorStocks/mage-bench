@@ -8,6 +8,8 @@ description: Mage-bench repo gotchas for `/solve-issue`. Do not use solely for P
 Supplement to global `/solve-issue`.
 
 - Match CI's **Java 21** and a **Node 22** patch supported by Astro (check `npm version --json`, not just `node --version`).
+- For stacked PRs, link the PR numbers bottom to top with `gh stack link`. Verify the GitHub stack and each parent SHA. A base branch alone does not create a GitHub stack.
+- Before closing a new player harness issue, verify an authorized live game through the standard replay and reconcile its seat logs. Report scripted inference separately and keep personal login traces private.
 - Don't run `make check` concurrently with `make test-golden` or a live game in the same worktree (Maven overwrites `target/classes` mid-run).
 - For `Mage.GameService` changes, also verify the packaged example in [doc/game-service.md](../../../doc/game-service.md) after `make build-game-service`.
 - Without a TTY, `make website` can exit successfully with Astro running in the background. Check `cd website && npx astro dev status` and use `npx astro dev stop` there to clean up a server you started just for testing.

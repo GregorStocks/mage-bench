@@ -104,8 +104,9 @@ Cache reuse and game length can vary, so keep the spending limit in place.
 
 ### Run Codex locally
 
-[The example duel](../configs/jumpstart-codex.json) pairs Codex CLI 0.180.0 with XMage MAD on
-random Jumpstart decks. It uses a personal ChatGPT login. Install the pinned CLI and run
+[The example duel](../configs/jumpstart-codex.json) pairs GPT-6.3 Astra through Codex CLI
+0.180.0 with XMage MAD on random Jumpstart decks. It uses the host's existing ChatGPT
+login. Install the pinned CLI and run
 the scripted integration test first. These commands require no model credentials or credits.
 
 ```sh
@@ -113,7 +114,7 @@ npm ci --prefix agents/codex --ignore-scripts --no-audit --no-fund
 make test-golden K=test_codex_jumpstart
 ```
 
-[Watch the scripted Codex duel](https://mage-bench.com/golden/codex_jumpstart) in the standard replay viewer.
+[Watch the scripted GPT-5.5 duel](https://mage-bench.com/golden/codex_jumpstart) in the standard replay viewer.
 The test runs XMage, the production pilot and the real CLI against local scripted model replies.
 It checks both seats against the replay and sends a synthetic position through the structured
 analysis path. No game or verdict is published.
@@ -128,35 +129,46 @@ A local socket connects the CLI event stream to the MCP adapter. Before forwardi
 the adapter matches the name and arguments to the started event and supplies the response
 sequence and native call ID. This lets the viewer connect each decision to its agent trace.
 
-- `chatgpt` uses [official ChatGPT sign-in](https://developers.openai.com/codex/auth/). Create
-  a dedicated CLI home without a config file, plugins, instructions or other accounts. Keep
-  this directory private. Use the CLI to log in directly. Never copy tokens into a game config.
+- `chatgpt` uses [official ChatGPT sign-in](https://developers.openai.com/codex/auth/).
+  Run the orchestrator as the signed-in user on the Docker host. The pinned CLI runs on
+  the host and reads its own login from `~/.codex` or the explicitly selected absolute
+  `CODEX_HOME`. The runner checks `codex login status` and requires a ChatGPT login.
+  It never copies tokens or mounts the login directory in a player container. The game
+  disables user configuration, hooks, project instructions and host skill discovery.
 - `openrouter` uses the [OpenRouter Responses provider](https://openrouter.ai/docs/cookbook/coding-agents/codex-cli)
   and requires `OPENROUTER_API_KEY`. This route **spends API credits**. Use a capped key.
   The runner gives this CLI a fresh home with no saved login. Neither route retries on the other.
 
 For personal ChatGPT use, run the following from the repository root. The last command starts
-a real game and uses your plan allowance. Substitute `login --device-auth` for `login` on a
-headless machine if your account supports device authorization.
+a real game and uses your plan allowance. If the status check fails, sign in directly with
+`agents/codex/node_modules/.bin/codex login`. On a headless machine you can use
+`login --device-auth` if your account supports device authorization.
 
 ```sh
-export MAGEBENCH_CODEX_HOME="$HOME/.mage-bench/codex"
-mkdir -p -m 700 "$MAGEBENCH_CODEX_HOME"
-CODEX_HOME="$MAGEBENCH_CODEX_HOME" agents/codex/node_modules/.bin/codex login
+agents/codex/node_modules/.bin/codex login status
 uv run python -m magebench.cli --config configs/jumpstart-codex.json
 ```
 
-The adapter accepts `openai/gpt-5.5` with `low`, `medium` or `high` effort. Both routes use
-the pinned CLI's bundled GPT-5.5 metadata. The runner checks the requested effort before
-attaching credentials and stops if metadata is missing. It uses the qualified ID for
-OpenRouter and `gpt-5.5` for ChatGPT. The seat exposes its tools directly with tool search
-and file patching disabled. The scripted test checks the outgoing model ID, effort and game
-tools. It cannot verify live provider support or model quality.
+The ChatGPT route accepts `openai/gpt-6.3-astra` and `openai/gpt-5.5`. The OpenRouter route
+accepts `openai/gpt-5.5`. Select `low`, `medium` or `high` effort. The runner checks the pinned
+CLI's bundled model metadata before attaching credentials and stops if the model or effort
+is missing. It uses the qualified ID for OpenRouter and removes `openai/` for ChatGPT.
+Game tools are exposed directly. The runner disables code mode, the Node REPL, tool search
+and file patching. The scripted test checks the outgoing model ID, effort and game tools.
+
+For a live check, inspect the completed game's `game_meta.json` for the route, model and
+effort. Compare each `seat-0-mcp.jsonl` call with the corresponding CLI tool event in
+`Codex_llm_trace.jsonl` and the exported call by player and `mcp_seq`. Verify the winner
+against the server log and the final board in the standard replay. Keep personal logs private.
 
 Availability and [usage limits](https://developers.openai.com/codex/pricing/) depend on
 your account, model, context and tools. A game can exhaust your allowance. Check your usage
 and credit settings before playing. The CLI reports aggregate usage for one turn spanning
 many game actions. It supplies no dollar receipt. Missing cost data does not mean zero cost.
+
+The ChatGPT route requests detailed [reasoning summaries](https://developers.openai.com/api/docs/guides/reasoning/).
+The CLI can report reasoning tokens without emitting any summary text. Check the
+[private seat trace](logging.md#querying-with-jq) before drawing conclusions from a replay.
 
 Keep `skipPostGamePrompts` enabled. These are private, non-tournament runs. Review the
 [Terms of Use](https://openai.com/policies/terms-of-use/) and your account terms before
@@ -165,7 +177,7 @@ permission to collect outputs in bulk or publish traces. Keep the account and tr
 Use an appropriate API agreement for automated benchmarking.
 
 For an isolated analysis, supply one player-visible decision as text on stdin to
-`uv run python -m magebench.cli.analysis.codex_decision --route chatgpt --model openai/gpt-5.5 --effort medium`.
+`uv run python -m magebench.cli.analysis.codex_decision --route chatgpt --model openai/gpt-6.3-astra --effort medium`.
 This still uses the selected model. The CLI receives no game endpoint, tools or replay files.
 The command prints one JSON annotation or `null` and does not modify a game.
 

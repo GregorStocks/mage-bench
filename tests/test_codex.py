@@ -8,12 +8,13 @@ import pytest
 
 from magebench.cli.analysis import codex_decision
 from magebench.game.agent_trace import external_trace
+from magebench.orchestration.batch_coordination import GameSession
 from magebench.orchestration.config import Config
-from magebench.orchestration.game_finalization import write_game_meta
+from magebench.orchestration.game_finalization import print_game_summary, print_run_cost_summary, write_game_meta
 from magebench.pilot.codex import CODEX_VERSION, CodexRoute, command, consume
 
-CHATGPT = CodexRoute("chatgpt", "openai/gpt-5.5", "medium")
-OPENROUTER = CodexRoute("openrouter", CHATGPT.model, "low")
+CHATGPT = CodexRoute("chatgpt", "openai/gpt-6.3-astra", "medium")
+OPENROUTER = CodexRoute("openrouter", "openai/gpt-5.5", "low")
 GAME = Path("configs/jumpstart-codex.json")
 ENDPOINT = "http://127.0.0.1:1234/mcp/private-seat"
 START = [{"type": "thread.started", "thread_id": "local-session"}, {"type": "turn.started"}]
@@ -55,7 +56,7 @@ VERDICT = {
 def login(tmp_path, monkeypatch):
     home = tmp_path / "account"
     home.mkdir()
-    monkeypatch.setenv("MAGEBENCH_CODEX_HOME", str(home))
+    monkeypatch.setenv("CODEX_HOME", str(home))
     monkeypatch.setenv("OPENROUTER_API_KEY", "router-only")
     monkeypatch.setenv("OPENAI_API_KEY", "never")
     monkeypatch.setenv("CODEX_API_KEY", "never")
@@ -68,7 +69,18 @@ def login(tmp_path, monkeypatch):
         assert args[1:] == ["debug", "models", "--bundled"]
         levels = [{"effort": "low"}, {"effort": "medium"}]
         return json.dumps(
-            {"models": [{"slug": "gpt-5.5", "supported_reasoning_levels": levels, "context_window": 123}]}
+            {
+                "models": [
+                    {"slug": "gpt-5.5", "supported_reasoning_levels": levels, "context_window": 123},
+                    {
+                        "slug": "gpt-6.3-astra",
+                        "supported_reasoning_levels": levels,
+                        "context_window": 456,
+                        "tool_mode": "code_mode_only",
+                        "node_repl_disabled": False,
+                    },
+                ]
+            }
         )
 
     monkeypatch.setattr(subprocess, "check_output", inspect_cli)
@@ -84,6 +96,7 @@ def login(tmp_path, monkeypatch):
 def test_codex_invocation_and_trace(route, tmp_path, login):
     argv, env = command(route, tmp_path, ["pass_priority", "choose_action"])
     assert argv[1:3] == ["exec", "--json"]
+    assert argv[argv.index("--reasoning-summary") + 1] == ("detailed" if route == CHATGPT else "auto")
     assert "--ignore-user-config" in argv and "--ephemeral" in argv
     assert "--no-subagents" in argv and argv[argv.index("--sandbox") + 1] == "read-only"
     assert "shell_tool" in argv and "view_image" in argv
@@ -93,12 +106,14 @@ def test_codex_invocation_and_trace(route, tmp_path, login):
     catalog = tmp_path / "catalog.json"
     assert f"model_catalog_json={json.dumps(str(catalog))}" in argv
     (model,) = json.loads(catalog.read_text())["models"]
-    assert model["slug"] == argv[argv.index("--model") + 1] and model["context_window"] == 123
+    assert model["slug"] == argv[argv.index("--model") + 1]
+    assert model["context_window"] == (456 if route == CHATGPT else 123)
+    assert model["tool_mode"] is None and model["node_repl_disabled"] is True
     assert model["apply_patch_tool_type"] is None and model["supports_search_tool"] is False
     if route == CHATGPT:
         assert env["CODEX_HOME"] == str(login)
         assert "OPENROUTER_API_KEY" not in env
-        assert 'forced_login_method="chatgpt"' in argv and "gpt-5.5" in argv
+        assert 'forced_login_method="chatgpt"' in argv and "gpt-6.3-astra" in argv
         assert "openrouter" not in str(argv)
     else:
         assert env["CODEX_HOME"] == str(tmp_path)
@@ -114,6 +129,18 @@ def test_codex_invocation_and_trace(route, tmp_path, login):
         {"prompt_tokens": 42, "cached_tokens": 7, "completion_tokens": 15, "reasoning_tokens": 3}
     ]
     assert all("cost_usd" not in event for event in events)
+
+
+def test_reasoning_tokens_do_not_imply_recorded_summary(tmp_path):
+    # The live CLI sent public messages and tool calls but no reasoning items.
+    play = [*START, *PLAY[3:]]
+    with external_trace(tmp_path, "Codex", ()) as capture:
+        consume(map(json.dumps, play), ["pass_priority"], capture)
+    records = [json.loads(line)["record"] for line in (tmp_path / "Codex_llm_trace.jsonl").read_text().splitlines()]
+    assert records[0]["native"]["items"] == []
+    assert records[-1]["public"]["assistant_text"] == "Done."
+    assert records[-1]["public"]["usage"]["reasoning_tokens"] == 3
+    assert all("reasoning_summary" not in record["public"] for record in records)
 
 
 @pytest.mark.usefixtures("login")
@@ -137,7 +164,31 @@ def test_reject_runtime_metadata_warning():
     assert "private-text" not in str(exc.value)
 
 
-def test_refuse_missing_or_wrong_account(login, tmp_path, monkeypatch):
+def test_existing_host_login(tmp_path, monkeypatch, login):
+    monkeypatch.delenv("CODEX_HOME")
+    monkeypatch.setenv("HOME", str(login))
+    home = login / ".codex"
+    home.mkdir()
+    (home / "config.toml").write_text('model_provider="openrouter"')
+    seen = []
+
+    def check_status(args, *, env, **_kwargs):
+        assert args[1:] == ["login", "status"]
+        seen.append(env.copy())
+        return subprocess.CompletedProcess(args, 0, stdout="", stderr="Logged in using ChatGPT\n")
+
+    monkeypatch.setattr(subprocess, "run", check_status)
+    args, env = command(CHATGPT, tmp_path, ["pass_priority", "choose_action"])
+    assert seen == [{"CODEX_HOME": str(home), "HOME": str(tmp_path), "PATH": env["PATH"]}]
+    assert env == {**seen[0], "MAGEBENCH_SEAT_ENDPOINT": ENDPOINT}
+    assert "--ignore-user-config" in args and "project_doc_max_bytes=0" in args
+    assert "skip_host_skill_discovery" in args and "hooks" in args
+    assert "openrouter" not in str(args) and "router-only" not in str(env)
+    assert list(home.iterdir()) == [home / "config.toml"]
+
+
+@pytest.mark.usefixtures("login")
+def test_refuse_missing_or_wrong_account(tmp_path, monkeypatch):
     monkeypatch.delenv("OPENROUTER_API_KEY")
     with pytest.raises(ValueError, match="OPENROUTER_API_KEY"):
         command(OPENROUTER, tmp_path, None)
@@ -148,12 +199,8 @@ def test_refuse_missing_or_wrong_account(login, tmp_path, monkeypatch):
         )
         with pytest.raises(ValueError, match="codex login"):
             command(CHATGPT, tmp_path, None)
-    monkeypatch.delenv("MAGEBENCH_CODEX_HOME")
-    with pytest.raises(ValueError, match="MAGEBENCH_CODEX_HOME"):
-        command(CHATGPT, tmp_path, None)
-    monkeypatch.setenv("MAGEBENCH_CODEX_HOME", str(login))
-    (login / "config.toml").write_text("model_provider='openrouter'")
-    with pytest.raises(ValueError, match="dedicated"):
+    monkeypatch.setenv("CODEX_HOME", "relative")
+    with pytest.raises(ValueError, match="absolute"):
         command(CHATGPT, tmp_path, None)
     monkeypatch.setattr(subprocess, "check_output", lambda *_args, **_kwargs: "codex-cli 0.1")
     with pytest.raises(ValueError, match="Expected codex-cli"):
@@ -181,6 +228,7 @@ def test_stop_on_incomplete_or_failed_stream(events, error):
 def test_meta_records_actual_route(tmp_path, project_root, route):
     config = json.loads(GAME.read_text())
     config["players"][0]["route"] = route.name
+    config["players"][0]["model"] = route.model
     for player in config["players"]:
         player["deck"] = "tests/decks/goblins_lightning.dck"
     path = tmp_path / "config.json"
@@ -190,6 +238,7 @@ def test_meta_records_actual_route(tmp_path, project_root, route):
     write_game_meta(tmp_path, game, project_root)
     agent, cpu = json.loads((tmp_path / "game_meta.json").read_text())["players"]
     assert agent["type"] == "external" and agent["harness"]["name"] == "codex"
+    assert agent["model"] == route.model
     assert agent["harness"]["version"] == CODEX_VERSION
     assert agent["inference"] == (
         {"provider": "openai", "billing": "subscription"}
@@ -204,6 +253,7 @@ def test_meta_records_actual_route(tmp_path, project_root, route):
     [
         {"command": ["sh"]},
         {"route": "automatic"},
+        {"route": "openrouter"},
         {"reasoningEffort": "bogus"},
         {"model": "other"},
         {"provider": "openai"},
@@ -240,6 +290,21 @@ def test_analysis_no_game_access(tmp_path, login, monkeypatch):
 
 def test_cli_pin_matches_package():
     assert json.loads(Path("agents/codex/package.json").read_text())["dependencies"]["@openai/codex"] == CODEX_VERSION
+
+
+def test_subscription_summary_separates_unknown_cost_from_recorded_charges(tmp_path, caplog):
+    config = Config(config_file=GAME)
+    config.load_config()
+    session = GameSession(0, tmp_path, config)
+    (tmp_path / "server_game_events.jsonl").write_text('{"type":"game_end","winner":"Codex"}\n')
+    (tmp_path / "seat-0-mcp.jsonl").write_text('{"player":"Codex"}\n')
+    with caplog.at_level("INFO"):
+        total = print_game_summary(tmp_path, "Codex")
+        print_run_cost_summary([session], {0: total}, {0: 0.0})
+        assert "without a dollar cost" in caplog.text and "$0.0000" not in caplog.text
+        caplog.clear()
+        print_run_cost_summary([session], {0: 0.25}, {0: 0.0})
+        assert "Totals exclude Codex" in caplog.text and "$0.2500" in caplog.text
 
 
 def test_no_automatic_publication(tmp_path):
