@@ -322,20 +322,13 @@ def evaluate_one_decision(
         if ann is None:
             break
 
-        # Validate LLM-generated fields are present and non-null strings
-        missing = LLM_REQUIRED_FIELDS - set(ann.keys())
-        null_fields = {f for f in LLM_REQUIRED_FIELDS if f in ann and not isinstance(ann[f], str)}
-        if not missing and not null_fields:
+        invalid = sorted(field for field in LLM_REQUIRED_FIELDS if not isinstance(ann.get(field), str))
+        if not invalid:
             break
-        bad = missing | null_fields
-        print(f"  WARNING: {label} bad fields {bad}, retrying...")
-        print(f"    Got: {json.dumps(ann)[:300]}")
-        if attempt < max_attempts - 1:
-            ann = None
-        else:
-            print(f"  WARNING: {label} still missing fields after {max_attempts} attempts, skipping")
-            ann = None
-            break
+        print(f"  WARNING: {label} invalid fields {invalid} on attempt {attempt + 1} of {max_attempts}")
+        ann = None
+        if attempt == max_attempts - 1:
+            parsed_ok = False
 
     cost = total_cost
 

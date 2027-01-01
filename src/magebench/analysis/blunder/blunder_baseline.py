@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Derive blunder baseline from current game file annotations.
 
-For each validated play in the ground truth, checks whether the current
-game file contains an annotation at the matching snapshot index + player.
+Check for annotations attached to each reviewed decision in the current export.
 
 No LLM calls -- reads directly from game files.
 
@@ -10,29 +9,21 @@ Usage:
     uv run python -m magebench.cli.analysis.blunder_baseline
 """
 
-import sys
 from datetime import UTC, datetime
 
 from magebench.analysis.blunder.blunder_analysis import BLUNDER_SCRIPT_VERSION
 from magebench.analysis.blunder.blunder_eval_common import (
-    decision_index,
     game_path_for_id,
     load_game,
     load_ground_truth,
     lookup_annotation_for_decision,
-    play_key,
+    reviewed_plays,
     save_baseline,
 )
-from magebench.analysis.blunder.extract_decisions import extract_decisions
 
 
 def derive_baseline() -> dict:
-    """Derive baseline results from current game annotations.
-
-    For each validated (non-null verdict) entry across all games,
-    checks whether the game file has an annotation at the play's
-    aftermath_index + player.
-    """
+    """Derive baseline results from annotations with matching decision indices."""
     all_gt = load_ground_truth()
     results: dict[str, dict] = {}
 
@@ -43,41 +34,12 @@ def derive_baseline() -> dict:
         if validated:
             games_with_validated[game_id] = validated
 
-    if not games_with_validated:
-        print("No validated entries found in ground truth.")
-        return {
-            "blunder_script_version": BLUNDER_SCRIPT_VERSION,
-            "generated_at": datetime.now(UTC).isoformat(),
-            "results": {},
-        }
+    assert games_with_validated, "Cannot derive a baseline without reviewed decisions"
 
     for game_id, entries in sorted(games_with_validated.items()):
-        gz_path = str(game_path_for_id(game_id))
-        data = load_game(gz_path)
-
-        annotations = data.annotations
-        decisions = extract_decisions(gz_path)
-
-        for entry in entries:
-            di = entry["decision_index"]
-            pk = play_key(game_id, di)
-
-            # Find the decision
-            decision = None
-            for d in decisions:
-                if decision_index(d) == di:
-                    decision = d
-                    break
-
-            if decision is None:
-                print(
-                    f"  WARN: decision {di} not found in {game_id}",
-                    file=sys.stderr,
-                )
-                results[pk] = {"detected": False}
-                continue
-
-            match = lookup_annotation_for_decision(decision, annotations)
+        data = load_game(game_path_for_id(game_id))
+        for pk, decision in reviewed_plays(game_id, entries, data.decisions):
+            match = lookup_annotation_for_decision(decision, data.annotations)
 
             if match is not None:
                 results[pk] = {

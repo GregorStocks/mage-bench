@@ -1,14 +1,14 @@
 """Shared utilities for the blunder evaluation harness.
 
-Provides data structures, I/O, and matching logic used by the seed,
-audit, baseline, eval, and promote scripts.
+Provides data structures, I/O, and matching logic for seeding, evaluating,
+and promoting blunder predictions.
 """
 
 import gzip
 import json
 import re
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -230,6 +230,24 @@ def glob_game_files(games_dir: Path) -> list[Path]:
 def play_key(game_id: str, decision_index: int) -> str:
     """Canonical key for a play: 'game_id:decision_index'."""
     return f"{game_id}:{decision_index}"
+
+
+def reviewed_plays(
+    game_id: str, entries: Sequence[dict], decisions: Sequence[Decision] | None
+) -> Iterator[tuple[str, Decision]]:
+    """Resolve each reviewed decision once at its canonical replay position."""
+    seen: set[int] = set()
+    for entry in entries:
+        index = entry["decision_index"]
+        key = play_key(game_id, index)
+        assert isinstance(index, int) and not isinstance(index, bool), f"Invalid decision index for {key}"
+        assert index not in seen, f"Duplicate reviewed decision {key}"
+        seen.add(index)
+        assert entry["verdict"] in {"blunder", "not_blunder", "questionable"}, f"Invalid verdict for {key}"
+        assert decisions is not None and 0 <= index < len(decisions), f"Missing reviewed decision {key}"
+        decision = decisions[index]
+        assert decision.index == index, f"Expected {key}, found decision {decision.index}"
+        yield key, decision
 
 
 def game_path_for_id(game_id: str) -> Path:

@@ -17,7 +17,6 @@ import json
 import textwrap
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
-from typing import cast
 from zoneinfo import ZoneInfo
 
 from openai import OpenAIError
@@ -27,6 +26,7 @@ from magebench.analysis.blunder.blunder_analysis import (
     BLUNDER_SCRIPT_VERSION,
     MAX_WORKERS,
     OPUS_MODEL,
+    BlunderAnalysisError,
     evaluate_one_decision,
     init_api,
     load_game_context,
@@ -34,11 +34,11 @@ from magebench.analysis.blunder.blunder_analysis import (
 from magebench.analysis.blunder.blunder_eval_common import (
     BASELINE_PATH,
     TMP_DIR,
-    decision_index,
     game_path_for_id,
     load_baseline,
     load_ground_truth,
     play_key,
+    reviewed_plays,
 )
 
 _LOG_TZ = ZoneInfo("America/Los_Angeles")
@@ -235,29 +235,23 @@ def main() -> None:
     else:
         print("No baseline available for comparison")
 
-    # Setup API
-    client, prices = init_api()
-
     # Load game contexts and collect all work items
     print("Loading game data...")
     work_items: list[tuple[str, Decision, dict]] = []  # (play_key, decision, game_ctx)
     for game_id, entries in sorted(validated_by_game.items()):
         gz_path = str(game_path_for_id(game_id))
         game_ctx = load_game_context(gz_path)
-        decision_by_idx = {decision_index(d): d for d in game_ctx["decisions"]}
+        for pk, decision in reviewed_plays(game_id, entries, game_ctx["decisions"]):
+            work_items.append((pk, decision, game_ctx))
 
-        for entry in entries:
-            di = entry["decision_index"]
-            assert di in decision_by_idx, f"Decision {di} not found in {game_id}"
-            pk = play_key(game_id, di)
-            work_items.append((pk, cast(Decision, decision_by_idx[di]), game_ctx))
-
-    # Evaluate all plays across all games in parallel
+    # Validate the entire selection before starting any paid work.
+    client, prices = init_api()
     print(f"Submitting {len(work_items)} plays to {MAX_WORKERS} workers...")
     eval_results: dict[str, dict] = {}
     total_cost = 0.0
 
-    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
+    pool = ThreadPoolExecutor(max_workers=MAX_WORKERS)
+    try:
         futures = {}
         for pk, decision, game_ctx in work_items:
             fut = pool.submit(
@@ -279,11 +273,11 @@ def main() -> None:
         for fut in as_completed(futures):
             pk = futures[fut]
             try:
-                anns, cost, _parsed_ok, _raw = fut.result()
+                anns, cost, parsed_ok, _raw = fut.result()
             except OpenAIError as e:
-                print(f"  WARNING: {pk} failed: {e}")
-                eval_results[pk] = {"detected": False}
-                continue
+                raise BlunderAnalysisError(f"Judge request failed for {pk}") from e
+            if not parsed_ok:
+                raise BlunderAnalysisError(f"Invalid judge response for {pk} after retries")
 
             total_cost += cost
             if anns:
@@ -294,6 +288,8 @@ def main() -> None:
                 }
             else:
                 eval_results[pk] = {"detected": False}
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
 
     print(f"\nTotal cost: ${total_cost:.3f}")
 
