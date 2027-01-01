@@ -95,6 +95,12 @@ Choose a verdict to add it to the current game's batch. You can edit the notes, 
 
 The replay keeps the batch in page memory. It never sends verdicts to a server or runs a new model call. The JSON groups entries by game ID and uses the same fields as `load_ground_truth()`, including the recorded annotation version. Each export contains only your selections. The static queue reads the checked-in candidates at build time and exposes decision numbers and review status without publishing human verdicts or notes. The build rejects references to missing games or decisions. When replacing an export, verify each reviewed action against its original events before updating any decision numbers.
 
+### Comparing blunder predictions
+
+A promoted judge run records a single `blunder_script_version`. The offline `make blunder-baseline` command instead uses the annotations already in each replay. It replaces the baseline file with `source` set to `game_annotations` and records `annotation_version` on each prediction. A reviewed play with no matching annotation counts as unflagged if the game was analyzed. Version 0 means the game has no recorded analysis, so the command stops before replacing the baseline.
+
+The evaluation report identifies the baseline source and shows how many decisive reviews it covers. Changes in false positives and false negatives use only plays scored by both runs.
+
 ## Harness Epochs
 
 `HARNESS_EPOCH` is a monotonic integer in `src/magebench/game/harness_epoch.py` that tracks breaking changes to the evaluation harness. It gets bumped when MCP tools, pilot logic, or priority semantics change enough to make game results non-comparable across versions.
