@@ -8,7 +8,7 @@
  * In Node/Vitest it is importable as a module.
  */
 import { cpuLabel, harnessLabel } from "./agent-trace.js";
-import { chosenDisplayText } from "./game-log-helpers.ts";
+import { chosenDisplayText, plainDecisionText } from "./game-log-helpers.ts";
 import { phaseBarLabel, replayTurns } from "../utils/game-turns.ts";
 import { prerenderTimeline } from "../utils/prerender-timeline.ts";
 import { formatKeyForDeckType } from "../utils/competitors.ts";
@@ -286,8 +286,11 @@ import { formatKeyForDeckType } from "../utils/competitors.ts";
       // Stack
       R.renderStack(dom.stackSection, dom.stackCards, snap.stack, game.card_images, dom.previewEls);
 
-      // Pending decisions for this snapshot
-      R.renderDecisions(dom.actionList.parentElement, snapshotDecisionMap[index] || [], playerColorMap, renderDecisionTrace);
+      // Keep the decision formatters out of the live viewer's bundle.
+      R.renderDecisions(
+        dom.actionList.parentElement, snapshotDecisionMap[index] || [], playerColorMap,
+        renderDecisionTrace, plainDecisionText,
+      );
 
       // Target arrows from stack items to their targets
       R.drawTargetArrows(dom.gameLeft);

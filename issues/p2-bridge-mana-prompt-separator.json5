@@ -1,0 +1,26 @@
+{
+  "title": "Keep a separator between the mana cost and the card name",
+  "description": "BridgePromptFormatting.stripHtml handles br but drops div without a separator. \
+ManaUtil.addSpecialManaPayAbilities and HumanPlayer wrap the source card in a div. \
+BridgePublishedQueryBuilder passes the resulting text into the model's prompt. \
+Compile the current BridgePromptFormatting.java and call stripHtml on \"Pay {6}<div style='font-size:11pt'><font color='#00efef'>Dig Through Time</font> [faa]</div>\". \
+The actual output is \"Pay {6}Dig Through Time\". \
+It needs a separator between the cost and the card name. \
+The archive has 19 such GAME_PLAY_MANA prompts in 11 games, including the queued decision game_20260302_195212_g2 #300. \
+Exercise the actual query builder with a normal and special mana payment, preserving symbols and suffix removal, and verify model-facing tool results and goldens. \
+Check for effects on pilot matching and harness comparability. \
+Preserve historical inputs. \
+A separate historical br bug joined 473 spell or ability prompts and 50 mode prompts in the February 15–16 archive. \
+That case was corrected in #466 and no longer reproduces for new br input. \
+The website should not silently invent text that the player never saw.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "bridge",
+    "mcp",
+    "blunder",
+  ],
+  "created_at": "2026-12-31T21:55:23-08:00",
+  "updated_at": "2026-12-31T21:55:23-08:00",
+}

@@ -72,6 +72,47 @@ test("the panel is opt-in and the ordinary replay keeps its own navigation", asy
   expect(new URL(location.href).searchParams.has("d")).toBe(false);
 });
 
+test("the picker, board matches and replay agree on plain prompt text", async () => {
+  const replay = replayTemplate(readFileSync("dist/games/game_20260214_142305_g3/index.html", "utf8"));
+  const data = replay.content.querySelector("#game-data");
+  const game = JSON.parse(data.textContent);
+  const untrusted = 'Power < 3 &lt;img src=x&gt; <img src=x onerror="alert(1)">';
+  game.decisions[2].message = untrusted;
+  data.textContent = JSON.stringify(game);
+  await open("?d=3", replay);
+
+  const prompt = "Mulligan down to 6 cards?";
+  expect(byId("message").textContent).toBe(prompt);
+  expect(byId("decision").selectedOptions[0].textContent).toContain(prompt);
+  vote("questionable");
+  expect(byId("decision").selectedOptions[0].textContent).toContain(prompt);
+  byId("before").click();
+  const messages = () => [...document.querySelectorAll(".decision-message")].map(el => el.textContent);
+  expect(messages()).toContain(" — " + prompt);
+  byId("current").click();
+  const matches = [...byId("matches").querySelectorAll("button")];
+  expect(matches.some(button => button.textContent.includes(prompt))).toBe(true);
+  matches.find(button => button.textContent.startsWith("#2 ")).click();
+  const literal = 'Power < 3 <img src=x> <img src=x onerror="alert(1)">';
+  expect(byId("message").textContent).toBe(literal);
+  byId("before").click();
+  expect(messages()).toContain(" — " + literal);
+  expect(document.querySelector("#review-panel img, .decision-message img")).toBeNull();
+  expect(JSON.parse(document.getElementById("game-data").textContent).decisions[3].message).toContain("<font");
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test("the selected action and its log label omit engine formatting", async () => {
+  const replay = replayTemplate(readFileSync("dist/games/game_20260214_090914_g3/index.html", "utf8"));
+  await open("?d=39", replay);
+  const action = "Cast with Impending 5 alternative cost: {1}{B} (source: Overlord of the Balemurk [145])";
+  expect(byId("chosen").textContent).toContain(action);
+  const labels = [...document.querySelectorAll("#action-list .decision-action-text")].map(el => el.textContent);
+  expect(labels).toContain(action);
+  const game = JSON.parse(document.getElementById("game-data").textContent);
+  expect(game.decisions[39].choices[0].description).toContain("<font");
+});
+
 test("the selected critique follows one verdict through edits, navigation and copying", async () => {
   const gameId = "game_20260210_074307";
   const replay = replayTemplate(readFileSync(`dist/games/${gameId}/index.html`, "utf8"));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeHtmlEntitiesOnce } from "../src/scripts/game-log-helpers.ts";
+import { chosenDisplayText, decodeHtmlEntitiesOnce, plainDecisionText } from "../src/scripts/game-log-helpers.ts";
 
 describe("decodeHtmlEntitiesOnce", () => {
   it("decodes a single layer of named entities", () => {
@@ -23,5 +23,25 @@ describe("decodeHtmlEntitiesOnce", () => {
 
   it("does not double-decode amp-escaped numeric entities", () => {
     expect(decodeHtmlEntitiesOnce("&amp;#60;")).toBe("&#60;");
+  });
+});
+
+describe("plainDecisionText", () => {
+  it.each([
+    ["Mulligan <font color=#ffff00>down to 6 cards</font>?", "Mulligan down to 6 cards?"],
+    ["Choose mode<br><font object_id='a'>Abzan Charm</font> [abc]", "Choose mode Abzan Charm [abc]"],
+    ["Pay {G}<div style='font-size:11pt'><font color='#90EE90'>Harmonize</font> [d73]</div>", "Pay {G} Harmonize [d73]"],
+    ["<i>Imprint</i> &mdash; Exile a creature", "Imprint — Exile a creature"],
+    ["Choose a card with power < 3 and toughness > 1", "Choose a card with power < 3 and toughness > 1"],
+    ["&lt;font&gt; &amp;lt; <other>text</other>", "<font> &lt; <other>text</other>"],
+  ])("renders %s as plain decision text", (input, expected) => {
+    expect(plainDecisionText(input)).toBe(expected);
+  });
+
+  it("also cleans a truncated ability description without changing the recorded choice", () => {
+    const description = "Equip {2} <i>({2}: Attach to ... [Activate]";
+    const choices = [{ description }];
+    expect(chosenDisplayText({ chosen: 0, choices })).toBe("Equip {2} ({2}: Attach to ... [Activate]");
+    expect(choices[0].description).toBe(description);
   });
 });
