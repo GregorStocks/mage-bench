@@ -62,13 +62,14 @@ export async function initGameReplayPage(options) {
       },
     });
 
+    // Focus the board now. The user may be editing a control when the panel finishes loading.
+    viewerContainer.focus({ preventScroll: true });
+
     if (canReview) {
       if (!Array.isArray(pending)) throw new Error("Missing review queue for " + gameId);
       const { attachReviewPanel } = await import("./audit-panel.ts");
       attachReviewPanel(visualizer, game, viewer, pending, gameViewer.chosenDisplayText, linkedDecision);
     }
-
-    viewerContainer.focus({ preventScroll: true });
   } catch (err) {
     errorEl.textContent = err.message;
     errorEl.classList.remove("hidden");

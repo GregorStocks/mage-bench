@@ -22,8 +22,8 @@
 }
 #review-toggle { font-size: 0.8rem; }
 #review-panel button, #review-toggle, #review-decision { cursor: pointer; }
-#review-panel button:disabled { opacity: 0.5; cursor: default; }
-#review-panel button:not(:disabled):hover, #review-toggle:hover, #review-toggle[aria-expanded=true] {
+#review-panel button:disabled, #review-toggle:disabled { opacity: 0.5; cursor: default; }
+#review-panel button:not(:disabled):hover, #review-toggle:enabled:hover, #review-toggle[aria-expanded=true] {
   border-color: var(--accent-primary);
 }
 

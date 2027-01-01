@@ -19,18 +19,23 @@ const batch = () => JSON.parse(byId("json").value)[id];
 
 let currentViewer;
 
-async function open(query, page = template) {
+function mount(query, page = template) {
   const { gameId } = JSON.parse(page.content.querySelector("#game-replay-config").textContent);
   history.replaceState(null, "", `/games/${gameId}/${query}`);
   for (const key of ["visualizer", "game-replay-config", "game-data", "running-costs"]) {
     document.body.append(page.content.querySelector("#" + key).cloneNode(true));
   }
-  const create = vi.spyOn(window.GameViewer, "create");
   vi.stubGlobal("fetch", vi.fn());
+  return vi.spyOn(window.GameViewer, "create");
+}
+
+async function open(query, page = template) {
+  const create = mount(query, page);
   await initGameReplayPage();
   expect(document.getElementById("error").textContent).toBe("");
   expect(fetch).not.toHaveBeenCalled();
   expect(create).toHaveBeenCalledOnce();
+  expect(byId("toggle").disabled).toBe(false);
   currentViewer = create.mock.results[0].value;
   return currentViewer;
 }
@@ -59,6 +64,44 @@ test("queue links open the ordinary replay with no private labels or note text",
   expect(queue).not.toContain("game_20260226_085801_g5");
   expect(html).not.toContain("/api/audit");
   expect(html).toContain('id="review-panel"');
+});
+
+test("the board works before review loads and keeps focus when the panel becomes ready", async () => {
+  const create = window.GameViewer.create;
+  const board = Promise.withResolvers();
+  mount("?s=42").mockImplementationOnce((...args) => {
+    const viewer = create(...args);
+    board.resolve(viewer);
+    return viewer;
+  });
+  const toggle = byId("toggle");
+  expect(toggle.disabled).toBe(true);
+
+  // Viewer creation precedes the awaited panel import, even with a warm module cache.
+  const loading = initGameReplayPage();
+  currentViewer = await board.promise;
+  expect(toggle.disabled).toBe(true);
+  const jump = document.getElementById("snapshot-jump");
+  jump.focus();
+  jump.value = "44";
+  jump.dispatchEvent(new Event("change"));
+  await loading;
+  expect(currentViewer.getCurrentIndex()).toBe(43);
+  expect(document.activeElement).toBe(jump);
+  expect(toggle.disabled).toBe(false);
+  toggle.click();
+  expect(byId("panel").hidden).toBe(false);
+});
+
+test("a linked decision that fails to initialize leaves review disabled", async () => {
+  const create = mount("?d=101");
+  byId("critique").remove();
+  await initGameReplayPage();
+  currentViewer = create.mock.results[0].value;
+  expect(document.getElementById("error").textContent).toContain("#review-critique");
+  expect(byId("toggle").disabled).toBe(true);
+  expect(byId("toggle").getAttribute("aria-expanded")).toBe("false");
+  expect(byId("panel").hidden).toBe(true);
 });
 
 test("the panel is opt-in and the ordinary replay keeps its own navigation", async () => {
