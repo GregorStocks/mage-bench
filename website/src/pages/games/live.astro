@@ -1,19 +1,55 @@
 ---
 import Base from '../../layouts/Base.astro';
+import { loadGoldenExport } from '../../utils/golden-exports';
 import '../../styles/game-renderer.css';
 import '../../styles/game-viewer.css';
 import '../../styles/game-header.css';
 import '../../styles/shared.css';
+
+// Use the same decision point that _check_bolts verifies. The next board
+// contains a concession, so the last snapshot is too late.
+const scenario = 'bolt_on_stack';
+const game = loadGoldenExport(scenario);
+const calls = game.llm_events.filter(e => e.type === 'tool_call' && e.tool === 'get_game_state');
+if (calls.length !== 1) throw new Error('Expected a single get_game_state in bolt_on_stack');
+const index = game.snapshots.findIndex(s => s.seq === calls[0].game_seq);
+if (index < 0) throw new Error('Missing get_game_state board in bolt_on_stack');
+const board = game.snapshots[index];
+
+// Supply the live observer fields without embedding a second game export.
+const sample = {
+  turn: board.turn, phase: board.phase, step: board.step,
+  activePlayer: board.active_player, priorityPlayer: board.priority_player,
+  players: board.players.map(p => ({
+    name: p.name, life: p.life, libraryCount: p.library_size,
+    hand: p.hand, handCount: p.hand.length, battlefield: p.battlefield, graveyard: p.graveyard,
+    isActive: p.name === board.active_player, hasPriority: p.name === board.priority_player,
+  })),
+  stack: board.stack.map(card => {
+    if (typeof card === 'string' || !card.targets) throw new Error('Missing Bolt target in bolt_on_stack');
+    return {
+      id: card.id, name: card.name, owner: card.controller,
+      targets: card.targets.map(t => typeof t === 'string' ? t : t.name),
+    };
+  }),
+  events: game.actions.filter(a => a.seq <= board.seq && a.message)
+    .map(a => ({ seq: a.seq, type: 'game_action', message: a.message })),
+};
 ---
 
 <Base title="Live Game" wide>
-  <div id="live-visualizer" data-spectator-mode="live">
+  <div id="live-visualizer" data-spectator-mode="live" data-sample={JSON.stringify(sample)}>
     <div id="connection-status">Connecting to game server...</div>
 
     <div id="game-ui" class="hidden">
       <!-- Header -->
       <div id="game-header" class="game-header-bar surface-card">
-        <div id="game-title">Live Game</div>
+        <div id="game-title">
+          <span id="live-title">Live Game</span>
+          <span id="sample-title" class="hidden">
+            Sample game · <a href={`/golden/${scenario}/?s=${index}`}>View replay</a>
+          </span>
+        </div>
         <div id="turn-info"></div>
       </div>
 
@@ -74,6 +110,11 @@ import '../../styles/shared.css';
   #connection-status.error {
     color: var(--accent-primary);
     padding: 0.5rem 1rem;
+  }
+
+  #sample-title a {
+    color: var(--text-primary);
+    text-underline-offset: 0.2em;
   }
 
   #turn-info {

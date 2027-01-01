@@ -6,8 +6,8 @@ import { initLiveGamePage } from "../../src/scripts/init-live-game.js";
 const template = document.createElement("template");
 template.innerHTML = readFileSync("dist/games/live/index.html", "utf8");
 
-function openLive() {
-  history.replaceState(null, "", "/games/live/?api=https://table.test&pollMs=500");
+function openLive(query = "") {
+  history.replaceState(null, "", "/games/live/?api=https://table.test&pollMs=500" + query);
   document.body.append(template.content.querySelector("#live-visualizer").cloneNode(true));
   vi.useFakeTimers();
   vi.stubGlobal("fetch", vi.fn());
@@ -35,6 +35,32 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+test("mock mode shows both Bolt targets and links to the same replay board without polling", async () => {
+  openLive("&mock=1");
+  initLiveGamePage();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(fetch).not.toHaveBeenCalled();
+  expect(document.querySelector("#game-ui").classList.contains("hidden")).toBe(false);
+  expect(document.querySelector("#sample-title").classList.contains("hidden")).toBe(false);
+  expect(document.querySelector("#live-title").classList.contains("hidden")).toBe(true);
+  expectTurn("Game turn 3 · TestPlayer");
+  const targets = document.querySelectorAll("#stack-cards .stack-target");
+  expect([...targets].map(el => el.textContent)).toEqual(["→ Memnite", "→ Opponent"]);
+  const log = document.querySelector("#log-list").textContent;
+  expect(log).toContain("casts Lightning Bolt targeting Memnite");
+  expect(log).not.toContain("concede");
+  const replay = new URL(document.querySelector("#sample-title a").href);
+  expect(replay.pathname).toBe("/golden/bolt_on_stack/");
+  const golden = document.createElement("template");
+  golden.innerHTML = readFileSync("dist/golden/bolt_on_stack/index.html", "utf8");
+  const game = JSON.parse(golden.content.querySelector("#visualizer").dataset.game);
+  const call = game.llm_events.find(e => e.type === "tool_call" && e.tool === "get_game_state");
+  expect(game.snapshots[Number(replay.searchParams.get("s"))].seq).toBe(call.game_seq);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(fetch).not.toHaveBeenCalled();
+  expect(document.querySelector(".stack-target")).toBe(targets[0]);
+});
+
 test("joining midgame and missing polls use game turns, including consecutive turns for one player", async () => {
   openLive();
   const events = [{ seq: 12, type: "game_action", message: "Beta plays a Swamp" }];
@@ -44,6 +70,8 @@ test("joining midgame and missing polls use game turns, including consecutive tu
   initLiveGamePage();
   await vi.advanceTimersByTimeAsync(0);
   expect(fetch).toHaveBeenCalledWith("https://table.test/api/state", { cache: "no-store" });
+  expect(document.querySelector("#sample-title").classList.contains("hidden")).toBe(true);
+  expect(document.querySelector("#live-title").classList.contains("hidden")).toBe(false);
   expectTurn("Game turn 13 · Alpha");
   expect(document.querySelector("#log-list").firstElementChild.textContent).toBe("Beta plays a Swamp");
   await vi.advanceTimersByTimeAsync(500);

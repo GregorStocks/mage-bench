@@ -28,13 +28,7 @@ make website
 
 ### Mock data (no running game needed)
 
-Navigate Chrome to:
-
-```text
-http://localhost:4321/games/live?mock=1
-```
-
-This loads built-in mock game state — useful for testing CSS/JS changes to the renderer without running a real game.
+Open `/games/live/?mock=1` on the URL printed by `make website`. The live viewer displays a single board from the `bolt_on_stack` golden test without contacting a game server. The upper Lightning Bolt targets Memnite and the lower one targets Opponent. Use **View replay** to inspect the same position in the full replay.
 
 ### Game replay
 

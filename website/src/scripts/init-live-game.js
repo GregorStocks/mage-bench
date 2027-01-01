@@ -5,6 +5,7 @@ import {
   getGameRenderer,
   getPreviewElements,
   getRequiredElement,
+  parseJsonAttribute,
   setupPreviewLifecycle,
 } from "./spectator-runtime.js";
 
@@ -111,101 +112,96 @@ export function initLiveGamePage(options) {
     logList.appendChild(line);
   }
 
+  function renderState(raw) {
+    var state = renderer.normalizeLiveState(raw);
+
+    if (!statusEl.classList.contains("hidden")) {
+      statusEl.classList.add("hidden");
+      gameUI.classList.remove("hidden");
+    }
+
+    initPlayerColors(state.players);
+    var lastEntry = logList.lastElementChild;
+    processEvents(raw.events);
+
+    // The first poll can include events from earlier turns. Mark the
+    // board we have now after any history delivered with this snapshot.
+    if (!prevState || state.turn !== prevState.turn || state.active_player !== prevState.active_player) {
+      appendSeparator("turn-separator", renderer.formatLiveTurnLabel(state));
+    }
+    if (prevState && (state.phase !== prevState.phase || state.step !== prevState.step)) {
+      var label = renderer.formatPhaseStep(state.phase, state.step);
+      if (label) appendSeparator("phase-separator", label);
+    }
+
+    if (logList.lastElementChild !== lastEntry) {
+      logList.scrollTop = logList.scrollHeight;
+    }
+
+    var diffs = prevState ? renderer.computeDiff(prevState, state) : null;
+    prevState = state;
+
+    renderer.renderLiveStatusLine(turnInfoEl, state);
+
+    var isCommander = (state.players || []).some(function (player) {
+      return player.commanders && player.commanders.length > 0;
+    });
+
+    var positioned = usePositioned && renderer.renderPositionLayer(positionLayer, state, visualizer, previewEls);
+    playersGrid.classList.toggle("hidden", positioned);
+    if (!positioned) {
+      positionLayer.classList.add("hidden");
+      visualizer.classList.remove("positioned-mode");
+      renderer.renderPlayers(playersGrid, state.players, {
+        cardImages: {},
+        playerColorMap: playerColorMap,
+        diffs: diffs,
+        previewEls: previewEls,
+        showTimer: true,
+        priorityPlayerName: state.priority_player,
+        isCommander: isCommander,
+      });
+    }
+    renderer.renderStack(stackSection, stackCards, state.stack, {}, previewEls);
+  }
+
   async function tick() {
     if (requestInFlight) {
       return;
     }
     requestInFlight = true;
-
+    var raw;
     try {
-      var stateUrl = useMock ? apiBase + "/api/mock-state" : apiBase + "/api/state";
-      var response = await fetch(stateUrl, { cache: "no-store" });
+      var response = await fetch(apiBase + "/api/state", { cache: "no-store" });
       if (!response.ok) {
         throw new Error("HTTP " + response.status);
       }
-      var raw = await response.json();
-
-      if (raw && raw.status === "waiting") {
-        statusEl.textContent = "Waiting for game to start...";
-        statusEl.classList.remove("error");
-        return;
-      }
-
-      var state = renderer.normalizeLiveState(raw);
-
-      if (!statusEl.classList.contains("hidden")) {
-        statusEl.classList.add("hidden");
-        gameUI.classList.remove("hidden");
-      }
-
-      initPlayerColors(state.players);
-      var lastEntry = logList.lastElementChild;
-      processEvents(raw.events);
-
-      // The first poll can include events from earlier turns. Mark the
-      // board we have now after any history delivered with this snapshot.
-      if (!prevState || state.turn !== prevState.turn || state.active_player !== prevState.active_player) {
-        appendSeparator("turn-separator", renderer.formatLiveTurnLabel(state));
-      }
-      if (prevState && (state.phase !== prevState.phase || state.step !== prevState.step)) {
-        var label = renderer.formatPhaseStep(state.phase, state.step);
-        if (label) appendSeparator("phase-separator", label);
-      }
-
-      if (logList.lastElementChild !== lastEntry) {
-        logList.scrollTop = logList.scrollHeight;
-      }
-
-      var diffs = prevState ? renderer.computeDiff(prevState, state) : null;
-      prevState = state;
-
-      renderer.renderLiveStatusLine(turnInfoEl, state);
-
-      var isCommander = (state.players || []).some(function (player) {
-        return player.commanders && player.commanders.length > 0;
-      });
-
-      if (usePositioned) {
-        var rendered = renderer.renderPositionLayer(positionLayer, state, visualizer, previewEls);
-        if (rendered) {
-          playersGrid.classList.add("hidden");
-        } else {
-          playersGrid.classList.remove("hidden");
-          positionLayer.classList.add("hidden");
-          visualizer.classList.remove("positioned-mode");
-          renderer.renderPlayers(playersGrid, state.players, {
-            cardImages: {},
-            playerColorMap: playerColorMap,
-            diffs: diffs,
-            previewEls: previewEls,
-            showTimer: true,
-            priorityPlayerName: state.priority_player,
-            isCommander: isCommander,
-          });
-        }
-      } else {
-        renderer.renderPlayers(playersGrid, state.players, {
-          cardImages: {},
-          playerColorMap: playerColorMap,
-          diffs: diffs,
-          previewEls: previewEls,
-          showTimer: true,
-          priorityPlayerName: state.priority_player,
-          isCommander: isCommander,
-        });
-      }
-
-      renderer.renderStack(stackSection, stackCards, state.stack, {}, previewEls);
+      raw = await response.json();
     } catch {
       statusEl.textContent = "Cannot reach game server at " + apiBase + " — retrying...";
       statusEl.classList.add("error");
       statusEl.classList.remove("hidden");
+      return;
     } finally {
       requestInFlight = false;
     }
+
+    if (raw && raw.status === "waiting") {
+      statusEl.textContent = "Waiting for game to start...";
+      statusEl.classList.remove("error");
+      return;
+    }
+    renderState(raw);
   }
 
   setupPreviewLifecycle(renderer, previewEls);
+
+  if (useMock) {
+    getRequiredElement(visualizer, "#live-title").classList.add("hidden");
+    getRequiredElement(visualizer, "#sample-title").classList.remove("hidden");
+    renderState(parseJsonAttribute(visualizer, "data-sample"));
+    return;
+  }
 
   if (usePositioned) {
     window.addEventListener("resize", function () {
