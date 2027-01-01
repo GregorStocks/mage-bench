@@ -1,0 +1,297 @@
+[
+  {
+    "game_id": "game_20260309_003722_g1",
+    "cases": [
+      {
+        "decision_index": 47,
+        "game_seq": 130,
+        "judge": null
+      },
+      {
+        "decision_index": 65,
+        "game_seq": 182,
+        "judge": {
+          "severity": "questionable",
+          "description": "If Llanowar Visionary is blocking Brushstrider (3/1), casting Might of the Masses (+1/+1 with 1 creature) would make Visionary a 3/3, allowing it to survive combat while killing Brushstrider. Visionary could tap for {G} to pay the cost even while blocking. If blocking the deathtouch Basilisk instead, passing is correct since deathtouch kills regardless of toughness.",
+          "action_taken": "Passed priority without casting any combat trick",
+          "better_line": "If blocking Brushstrider, tap Llanowar Visionary for {G} and cast Might of the Masses targeting Visionary to save it while killing Brushstrider"
+        }
+      },
+      {
+        "decision_index": 90,
+        "game_seq": 259,
+        "judge": {
+          "severity": "moderate",
+          "description": "The Elf Warrior Token (1/1) could have blocked Brushstrider (3/1), which would kill the Brushstrider since it only has 1 toughness. Instead, Opus Brewer took 3 unnecessary damage (going to 8 life) and left the Brushstrider alive. Trading a 1/1 token for a 3/1 vigilance creature is an excellent deal.",
+          "action_taken": "Did not block Brushstrider with the Elf Warrior Token, taking 3 damage.",
+          "better_line": "Block Brushstrider with the Elf Warrior Token to trade a 1/1 token for a 3/1 vigilance creature, saving 3 life."
+        }
+      },
+      {
+        "decision_index": 132,
+        "game_seq": 354,
+        "judge": null
+      },
+      {
+        "decision_index": 174,
+        "game_seq": 456,
+        "judge": {
+          "severity": "major",
+          "description": "Attacking with all creatures while at 8 life against an opponent who will untap with Rampaging Baloths 6/6, a 4/4 Beast token, and a 2/2 Elemental token (12+ power total) next turn. The all-out attack only deals ~7 damage (20→13) but leaves essentially no blockers, making the crack-back lethal. Titanic Growth in hand can't save you when facing 12+ damage across multiple attackers with only a summoning-sick 1/1 token back.",
+          "action_taken": "Attacked with all eligible creatures (Llanowar Visionary, two Elf Warriors, Skyway Sniper, Primeval Herald)",
+          "better_line": "Attack with only Primeval Herald (to get the land trigger and deal 3 trample) and maybe one 1/1 token. Keep Llanowar Visionary, Skyway Sniper, and at least one 1/1 token back to block. With Titanic Growth available, you could potentially survive the crack-back by blocking the 6/6 Baloths with a pumped creature and chumping the 4/4."
+        }
+      }
+    ]
+  },
+  {
+    "game_id": "game_20260319_235454",
+    "cases": [
+      {
+        "decision_index": 15,
+        "game_seq": 47,
+        "judge": null
+      },
+      {
+        "decision_index": 38,
+        "game_seq": 116,
+        "judge": null
+      },
+      {
+        "decision_index": 63,
+        "game_seq": 179,
+        "judge": null
+      },
+      {
+        "decision_index": 87,
+        "game_seq": 242,
+        "judge": {
+          "severity": "moderate",
+          "description": "With the opponent going to 2 life after combat, casting Thrill of Possibility (discarding Wolf's Quarry which costs 6 mana) could dig for any burn spell to deal the final 2 damage this turn in postcombat main. Instead, passing gives the opponent another turn at 2 life, and Lightning Shrieker shuffles back into the library at end step, losing the biggest attacker.",
+          "action_taken": "Passed priority without casting Thrill of Possibility during combat",
+          "better_line": "Cast Thrill of Possibility discarding Wolf's Quarry to dig for burn (Volcanic Geyser, Volcanic Fallout, etc.) to potentially finish off the opponent at 2 life in postcombat main phase"
+        }
+      },
+      {
+        "decision_index": 106,
+        "game_seq": 283,
+        "judge": {
+          "severity": "minor",
+          "description": "Opponent is at 2 life with only Ardoz (1/1) as a blocker and both Mountains tapped. Attacking with Bounding Wolf (3/2), Dragonspeaker Shaman (2/2), Wolf Token (2/2), and Ferocious Pup (0/1) guarantees lethal regardless of how the opponent blocks. Casting Wolfkin Bond precombat is unnecessary and gives the opponent extra priority windows.",
+          "action_taken": "Cast Wolfkin Bond in precombat main phase before attacking for lethal.",
+          "better_line": "Skip straight to combat and attack with all creatures for lethal damage. Even if Ardoz blocks the biggest creature, the remaining attackers deal well over 2 damage."
+        }
+      }
+    ]
+  },
+  {
+    "game_id": "game_20260320_102217",
+    "cases": [
+      {
+        "decision_index": 42,
+        "game_seq": 91,
+        "judge": null
+      },
+      {
+        "decision_index": 102,
+        "game_seq": 232,
+        "judge": {
+          "severity": "major",
+          "description": "Declined to cast Weight of Conscience when it was the only available play and would have neutralized the opponent's 5/5 Aether Spellbomb, the primary threat. G31FL is at 13 life facing a 5/5 attacker with no other removal in sight for the immediate future. Weight of Conscience would prevent the 5/5 from attacking, buying critical time.",
+          "action_taken": "Passed priority without casting Weight of Conscience",
+          "better_line": "Cast Weight of Conscience targeting the animated Aether Spellbomb 5/5 to prevent it from attacking, preserving life total and buying time to deploy Cinder Elemental or find other answers."
+        }
+      },
+      {
+        "decision_index": 125,
+        "game_seq": 282,
+        "judge": {
+          "severity": "questionable",
+          "description": "Playing King of the Pride (a 2/1) doesn't address the main threat: the 5/5 animated Aether Spellbomb. At 7 life, the 5/5 is a two-turn clock. While King of the Pride + Weight of Conscience is a possible two-step plan, Volcanic Geyser (X=1) on Skilled Animator permanently removes the 5/5 threat by killing the animator, and leaves 3 mana for King of the Pride - developing the board while solving the problem more cleanly.",
+          "action_taken": "Cast King of the Pride ({2}{W})",
+          "better_line": "Cast Volcanic Geyser (X=1) targeting Skilled Animator (1/3) for 3 mana, then cast King of the Pride for remaining 3 mana. This permanently removes the 5/5 threat while still developing the board."
+        }
+      },
+      {
+        "decision_index": 144,
+        "game_seq": 334,
+        "judge": {
+          "severity": "moderate",
+          "description": "Blocked Skilled Animator (1/3) with King of the Pride (2/1), which kills King of the Pride without killing the Animator. This sacrifices a valuable Cat lord for only 1 point of damage prevention. King of the Pride has strong synergy with Basri's Acolyte in hand (both are Cats), and at 7 life, taking 1 damage is negligible.",
+          "action_taken": "Blocked Skilled Animator with King of the Pride, losing the lord for no trade",
+          "better_line": "Don't block at all — take 1 damage (going to 6 life) and preserve King of the Pride for Cat synergies with Basri's Acolyte"
+        }
+      },
+      {
+        "decision_index": 246,
+        "game_seq": 647,
+        "judge": null
+      }
+    ]
+  },
+  {
+    "game_id": "game_20260326_075453",
+    "cases": [
+      {
+        "decision_index": 60,
+        "game_seq": 159,
+        "judge": {
+          "severity": "questionable",
+          "description": "Passed on casting Eliminate on River Sneak, an unblockable creature with Merfolk synergy that could grow significantly if the opponent plays more Merfolk (e.g., Aquatic Incursion would make it a 3/3 unblockable). MiniMx Tinker is ahead on board and at 20 life, so holding removal is defensible, but River Sneak is difficult to interact with later.",
+          "action_taken": "Passed priority without casting Eliminate on River Sneak",
+          "better_line": "Cast Eliminate targeting River Sneak now, since it's unblockable and has dangerous growth potential with Merfolk synergies, and Eliminate's 3-or-less MV restriction means future threats may not even be valid targets for it."
+        }
+      },
+      {
+        "decision_index": 105,
+        "game_seq": 281,
+        "judge": null
+      },
+      {
+        "decision_index": 111,
+        "game_seq": 301,
+        "judge": {
+          "severity": "major",
+          "description": "MiniMx Tinker declined to attack with any creatures despite the opponent having no creatures to block and all lands tapped (no instant-speed interaction possible). This missed 6 damage against an opponent at 11 life - more than half their remaining life total. Two uncontested attacks would have been lethal.",
+          "action_taken": "Passed without declaring any attackers.",
+          "better_line": "Attack with both Miasmic Mummy 3/3 and Wildwood Scourge 3/3 for 6 unblockable damage, putting the opponent to 5 life."
+        }
+      },
+      {
+        "decision_index": 210,
+        "game_seq": 598,
+        "judge": {
+          "severity": "minor",
+          "description": "Blocked with Fertilid (which has land-search utility and Wildwood Scourge synergy via +1/+1 counters) instead of Miasmic Mummy (a vanilla 2/2 with no further utility). Both trade equally with the 2/2 Watertrap Weaver, but Fertilid is the more valuable creature to preserve. Additionally, at 18 life vs opponent's 5 life, not blocking at all to preserve both attackers for a lethal swing could be considered.",
+          "action_taken": "Blocked Watertrap Weaver with Fertilid (2/2 with +1/+1 counter utility)",
+          "better_line": "Block with Miasmic Mummy instead (less valuable 2/2), or don't block at all to preserve both creatures for attacking into opponent's 5 life."
+        }
+      },
+      {
+        "decision_index": 224,
+        "game_seq": 639,
+        "judge": null
+      }
+    ]
+  },
+  {
+    "game_id": "game_20260326_192635_g2",
+    "cases": [
+      {
+        "decision_index": 29,
+        "game_seq": 67,
+        "judge": null
+      },
+      {
+        "decision_index": 78,
+        "game_seq": 176,
+        "judge": {
+          "severity": "minor",
+          "description": "Not blocking the 6/6 Benevolent Hydra with Sylvan Brushstrider (3/2) costs 6 life unnecessarily. The Brushstrider has already used its ETB and is just a 3/2 body - trading it to prevent 6 damage is good value. Over the next two turns, blocking now leads to taking ~11 total damage vs ~12 without blocking, and the player has Somberwald Stag coming that can fight threats next turn regardless.",
+          "action_taken": "Declined to block, taking 6 damage (19 → 13 life)",
+          "better_line": "Block Benevolent Hydra with Sylvan Brushstrider to prevent 6 damage. The 3/2 body is expendable and the life savings are significant given the opponent's growing board with Impending Doom on Servant of the Scale threatening more damage next turn."
+        }
+      },
+      {
+        "decision_index": 90,
+        "game_seq": 206,
+        "judge": null
+      },
+      {
+        "decision_index": 119,
+        "game_seq": 261,
+        "judge": null
+      },
+      {
+        "decision_index": 144,
+        "game_seq": 324,
+        "judge": {
+          "severity": "moderate",
+          "description": "At 4 life facing a 5/5 Benevolent Hydra and 4/4 Servant of the Scale (both currently tapped but about to untap), casting Oneirophage (a 1/2 flyer) provides minimal defensive value. Somberwald Stag could enter and fight the Benevolent Hydra, dealing 4 damage to it (reducing it to 5/1), significantly weakening the opponent's board before their attack. At 4 life, removing or weakening threats is critical for survival.",
+          "action_taken": "Cast Oneirophage (1/2 flying, grows with card draw)",
+          "better_line": "Cast Somberwald Stag for {3}{G}{G}, using its ETB fight trigger to deal 4 damage to Benevolent Hydra, reducing it to 5/1 and making the opponent's next attack much more survivable."
+        }
+      }
+    ]
+  },
+  {
+    "game_id": "game_20260327_070751_g1",
+    "cases": [
+      {
+        "decision_index": 42,
+        "game_seq": 86,
+        "judge": {
+          "severity": "moderate",
+          "description": "Passed priority in precombat main phase with 3 untapped mana and multiple strong castable spells (Loxodon Warhammer at {3} and Fireslinger at {1}{R}), effectively wasting the entire turn while the opponent is developing their board with Merrow Reejerey.",
+          "action_taken": "Passed priority, ending the turn with 3 mana unused and no spells cast.",
+          "better_line": "Cast Loxodon Warhammer for {3} to set up equipping a creature next turn. The Warhammer is one of the best Limited cards and deploying it early maximizes its impact. Alternatively, cast Fireslinger to start developing board presence."
+        }
+      },
+      {
+        "decision_index": 48,
+        "game_seq": 99,
+        "judge": {
+          "severity": "minor",
+          "description": "Failed to put a charge counter on Mirrodin's Core. The player has no blue or black mana sources and Dinrova Horror (4UB) in hand. Charging the Core is essentially free since Forest and Mountain are still available for casting spells this turn (Fireslinger at 1R or using all 3 lands for Loxodon Warhammer). Not charging wastes a turn of progress toward being able to produce blue or black mana.",
+          "action_taken": "Passed without activating Mirrodin's Core to add a charge counter.",
+          "better_line": "Activate Mirrodin's Core to put a charge counter on it, then proceed to cast spells using Forest and Mountain. This builds toward eventually casting Dinrova Horror or other off-color spells."
+        }
+      },
+      {
+        "decision_index": 66,
+        "game_seq": 131,
+        "judge": null
+      },
+      {
+        "decision_index": 91,
+        "game_seq": 183,
+        "judge": null
+      },
+      {
+        "decision_index": 98,
+        "game_seq": 196,
+        "judge": null
+      }
+    ]
+  },
+  {
+    "game_id": "game_20260327_070751_g2",
+    "cases": [
+      {
+        "decision_index": 55,
+        "game_seq": 111,
+        "judge": null
+      },
+      {
+        "decision_index": 111,
+        "game_seq": 235,
+        "judge": {
+          "severity": "moderate",
+          "description": "Cast Goblin Oriflamme with zero creatures on board when Zurzoth, Chaos Rider was available for the same mana cost. Zurzoth provides an immediate 2/3 body, generates devil tokens when the opponent draws on your turn, and creates card advantage when devils attack. Oriflamme does nothing without creatures and delays board development by a full turn.",
+          "action_taken": "Cast Goblin Oriflamme (1R enchantment giving attacking creatures +1/+0) with no creatures on board",
+          "better_line": "Cast Zurzoth, Chaos Rider (2R, 2/3 legendary devil) to immediately establish board presence and begin generating devil tokens and card advantage"
+        }
+      },
+      {
+        "decision_index": 142,
+        "game_seq": 296,
+        "judge": null
+      },
+      {
+        "decision_index": 165,
+        "game_seq": 341,
+        "judge": {
+          "severity": "moderate",
+          "description": "Blocked Danitha Capashen, Paragon (4/4 first strike, vigilance, lifelink) with Zurzoth, Chaos Rider (2/3). Danitha has first strike so she kills Zurzoth before Zurzoth deals damage, and Danitha survives at 4/1. This sacrifices Grok4F's best card advantage engine (devil token generation + attack draw/discard) just to save 4 life (taking 1 instead of 5). Zurzoth doesn't even trade with Danitha. With Dance with Devils, Heartfire, and Daring Piracy in hand, Zurzoth's devil synergies were critical to Grok4F's game plan.",
+          "action_taken": "Blocked Danitha with Zurzoth, losing Zurzoth without killing Danitha",
+          "better_line": "Don't block - take 5 damage (go to 6 life) but preserve Zurzoth. Next turn with 4+ mana, cast Dance with Devils to create devil tokens that synergize with Zurzoth's attack trigger for card advantage, or use Heartfire to remove Danitha by sacrificing a devil token."
+        }
+      },
+      {
+        "decision_index": 216,
+        "game_seq": 461,
+        "judge": null
+      }
+    ]
+  }
+]

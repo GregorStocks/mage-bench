@@ -1,0 +1,145 @@
+---
+import Base from '../../../layouts/Base.astro';
+import GameBoard from '../../../components/GameBoard.astro';
+import '../../../styles/shared.css';
+import '../../../styles/game-renderer.css';
+import '../../../styles/game-viewer.css';
+import '../../../styles/audit-panel.css';
+import { pilot } from '../../../utils/blunder-pilot';
+
+const verdicts = [
+  ['reasonable', 'Reasonable', 'A defensible play'],
+  ['questionable', 'Questionable', 'Debatable, even with enough context'],
+  ['minor', 'Minor', 'A clear, small loss of value'],
+  ['moderate', 'Moderate', 'A significant missed opportunity'],
+  ['major', 'Major', 'Missed lethal or threw away a winning position'],
+  ['insufficient', 'Insufficient context', 'I can’t judge from this position'],
+];
+const ratings = [
+  ['publish', 'Publish as written'],
+  ['wrong_play', 'Wrong action or board facts'],
+  ['bad_line', 'Illegal or unconvincing alternative'],
+  ['severity', 'Wrong severity'],
+  ['unclear', 'Can’t verify the critique'],
+];
+---
+
+<Base title="Blind play review" wide>
+  <div id="pilot" data-size={pilot[0].cases.length}>
+    <div class="heading">
+      <h1>Blind play review</h1>
+      <nav aria-label="Choose a batch">
+        Batch
+        {pilot.map((_, i) => <a href={`?batch=${i + 1}`}>{i + 1}</a>)}
+      </nav>
+    </div>
+    <p id="instructions">Judge five plays in order from Player’s seat. Each answer locks before the next play.
+      You’ll check the judge’s critiques afterward.</p>
+    <p id="pilot-error" role="alert"></p>
+    <section id="question" hidden>
+      <div class="heading">
+        <h2 id="progress" tabindex="-1" aria-live="polite"></h2>
+        <strong id="action"></strong>
+      </div>
+      <GameBoard>
+        <section id="review-panel" class="surface-card">
+          <div id="play">
+            <p id="mobile-action"></p>
+            <strong id="prompt"></strong>
+            <p id="resources"></p>
+            <ul id="combat"></ul>
+            <ul id="options"></ul>
+            <details id="card-info">
+              <summary>Card text and state</summary>
+              <div id="card-list"></div>
+            </details>
+            <div id="critique" hidden>
+              <p id="locked"></p>
+              <h3 id="severity"></h3>
+              <p id="reported"></p>
+              <p id="description"></p>
+              <p id="alternative"></p>
+            </div>
+            <form id="rating" autocomplete="off">
+              <fieldset id="verdicts">
+                <legend>How good was this action?</legend>
+                <p>Judge this step alone. If a prior play or attachment matters and you can’t tell, choose insufficient context.</p>
+                {verdicts.map(([value, label, help]) => (
+                  <label><input type="radio" name="verdict" value={value} required />
+                    <span><strong>{label}</strong> · {help}</span>
+                  </label>
+                ))}
+              </fieldset>
+              <template id="critique-ratings">
+                <fieldset id="ratings">
+                  <legend>Could we publish this critique?</legend>
+                  {ratings.map(([value, label]) => (
+                    <label><input type="radio" name="rating" value={value} required />{label}</label>
+                  ))}
+                </fieldset>
+              </template>
+              <label for="notes" id="note-label">Notes (optional)</label>
+              <textarea id="notes" rows="2" autocomplete="off"></textarea>
+              <button type="submit" id="lock" disabled>Lock and continue</button>
+            </form>
+          </div>
+          <p id="complete" hidden>Copy and keep this batch before starting another.</p>
+          <div class="review-footer">
+            <button id="review-copy" type="button" disabled>Copy answers</button>
+            <span id="review-status" role="status"></span>
+          </div>
+          <details id="export" hidden>
+            <summary>View JSON · <span id="answer-count"></span></summary>
+            <textarea id="review-json" rows="5" readonly autocomplete="off" spellcheck="false" aria-label="Batch JSON"></textarea>
+          </details>
+          <p class="privacy">Answers stay in this tab. Copy them before switching batches or closing the page.</p>
+        </section>
+      </GameBoard>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import { initBlunderPilot } from '../../../scripts/blunder-pilot';
+
+  void initBlunderPilot();
+</script>
+
+<style>
+  #pilot { font-size: 0.9rem; color: var(--text-secondary); line-height: 1.45; }
+  [hidden] { display: none; }
+  /* Fixed decisions need no reserved space for cards arriving on the next frame. */
+  #pilot :global(.main-zones .cards-row) { min-height: 0; }
+  #pilot :global(.top-player .hand-zone .cards-row) { display: none; }
+  #pilot :global(.card-thumb-pt) { z-index: 1; }
+  @media (max-width: 600px) {
+    #pilot :global(.side-zones) { width: auto; display: flex; flex-wrap: wrap; }
+    #pilot :global(.side-zones .cards-row) { flex-direction: row; }
+  }
+  .heading, nav { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+  .heading { margin: 0.65rem 0; }
+  nav { gap: 0.3rem; margin-left: auto; }
+  nav a { color: var(--text-primary); padding: 0.25rem 0.65rem; border-radius: 6px; border: 1px solid var(--border-default); }
+  nav a[aria-current] { background: var(--bg-elevated); border-color: var(--accent-primary); }
+  h1 { font-size: 1.25rem; }
+  h2, h3 { font-size: 0.95rem; }
+  h1, strong, legend, #complete { color: var(--text-primary); }
+  #action { font-size: 1.05rem; }
+  #mobile-action { display: none; }
+  @media (max-width: 900px) {
+    #mobile-action { display: block; color: var(--text-primary); font-weight: bold; margin-bottom: 0.4rem; }
+  }
+  #pilot-error { color: var(--color-warning); }
+  ul { padding-left: 1.2rem; }
+  #combat:not(:empty), #critique, #lock, details, .privacy { margin-top: 0.5rem; }
+  #combat, #locked { color: var(--color-warning); }
+  #critique p, #card-list :global(p) { margin: 0.35rem 0; }
+  fieldset { min-width: 0; border: 0; margin: 0.75rem 0; }
+  legend { font-weight: bold; }
+  fieldset label { display: flex; gap: 0.45rem; align-items: baseline; cursor: pointer; padding: 0.2rem 0; }
+  input { accent-color: var(--accent-primary); }
+  #review-panel #lock { width: 100%; font-weight: bold; border-color: var(--accent-primary); }
+  .review-footer { padding-top: 0.7rem; border-top: 1px solid var(--border-default); }
+  #review-panel fieldset { padding: 0; }
+  .privacy { font-size: 0.8rem; }
+</style>

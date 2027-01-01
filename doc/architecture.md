@@ -101,6 +101,24 @@ A promoted judge run records a single `blunder_script_version`. The offline `mak
 
 The evaluation report identifies the baseline source and shows how many decisive reviews it covers. Changes in false positives and false negatives use only plays scored by both runs.
 
+### Calibrating the blunder judge
+
+Open **Internals → Blunder Analysis → Blind pilot** at `/internals/blunder-pilot/`. Each batch follows one seat for five decisions in order. Rate only the current action with the information available then. A target chosen on a later prompt is a separate decision. Give a better legal line for a clear mistake. Use **Questionable** for a genuinely debatable play and **Insufficient context** if you need missing information, such as a previous action or an Aura’s target.
+
+The replay board uses the deciding player’s recorded prompt. An observer snapshot can lag even at the same sequence number. The pilot shows the opponent’s hand size, public zones, the player’s hand and the choices offered. The page fetches each position separately. After all five calls lock, check each original critique for accuracy, a legal and convincing alternative, and appropriate severity. These are public static assets. Anyone reviewing blind should avoid looking up the games, critiques or sample file beforehand.
+
+Use **Copy answers** and keep each batch before moving on. Only locked answers are included. A later copy of a batch replaces the earlier partial copy. Refreshing clears the page. To score one export, run the following command, paste the JSON into standard input and send EOF.
+
+```sh
+uv run python -m magebench.cli.analysis.blunder_pilot score
+```
+
+The report links each answer to the original decision and counts hits, misses, false alarms and correct negatives at the leaderboard threshold of minor or worse. A judge’s questionable flag has zero weight and still gets a critique review. Human questionable and insufficient judgments are reported separately, as are unreviewed cases. Compare severity matches only among hits. Critique quality is independent of detection. The command makes no API calls and writes no labels or ratings.
+
+The frozen development sample in `src/magebench/analysis/blunder/pilot-v1.json` contains 14 scored flags, 3 questionable flags and 18 explicit null predictions. Flags were chosen for combat, mana, timing and sequencing. Controls come from the same seat in stable seeded order, skipping turns already used. Eligible prompts have a full board, an empty stack, named options and a successful action. The sample covers only seven Limited games with original v34 logs. The historical judge saw player identities and two variants of the instructions. Use these cases for calibration and keep their games out of the held-out evaluation. The mix cannot estimate the overall error rate.
+
+With the original private recordings, `uv run python -m magebench.cli.analysis.blunder_pilot verify` checks all 1,244 prediction records and reproduces the sample. The website and scorer need only the checked-in data. Freeze a new pilot version before changing cases, order or rubric so old exports keep their meaning.
+
 ## Harness Epochs
 
 `HARNESS_EPOCH` is a monotonic integer in `src/magebench/game/harness_epoch.py` that tracks breaking changes to the evaluation harness. It gets bumped when MCP tools, pilot logic, or priority semantics change enough to make game results non-comparable across versions.
