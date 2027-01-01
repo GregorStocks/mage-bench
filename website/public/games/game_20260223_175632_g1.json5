@@ -28133,6 +28133,298 @@
       "phase": "POSTCOMBAT_MAIN",
       "step": "POSTCOMBAT_MAIN",
       "active_player": "MiMo Rookie",
+      "priority_player": "MiMo Rookie",
+      "players": [
+        {
+          "name": "Gem3P Romance",
+          "life": 20,
+          "library_size": 44,
+          "hand": [
+            {
+              "id": "p3",
+              "name": "Ancient Stirrings",
+              "visible_to": [
+                "Gem3P Romance",
+              ]
+            },
+            {
+              "id": "p4",
+              "name": "Basking Broodscale",
+              "visible_to": [
+                "Gem3P Romance",
+              ]
+            },
+            {
+              "id": "p52",
+              "name": "Kozilek's Command",
+              "visible_to": [
+                "Gem3P Romance",
+              ]
+            },
+            {
+              "id": "p40",
+              "name": "Malevolent Rumble",
+              "visible_to": [
+                "Gem3P Romance",
+              ]
+            },
+            {
+              "id": "p8",
+              "name": "Unholy Heat",
+              "mana_cost": "{R}",
+              "type_line": "Instant",
+              "rules": [
+                "{this} deals 2 damage to target creature or planeswalker.<br><i>Delirium</i> &mdash; {this} deals 6 damage instead if there are four or more card types among cards in your graveyard.",
+                "<br/><hintstart/>",
+                "Card types in the number of card types among cards in your graveyard: 4 (Artifact, Enchantment, Land, Sorcery)",
+              ],
+              "visible_to": [
+                "Gem3P Romance",
+              ]
+            },
+            {
+              "id": "p9",
+              "name": "Writhing Chrysalis",
+              "visible_to": [
+                "Gem3P Romance",
+              ]
+            },
+          ],
+          "battlefield": [
+            {
+              "id": "p5",
+              "name": "Blade of the Bloodchief",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p56",
+              "name": "Construct Token",
+              "tapped": true,
+              "power": 4,
+              "toughness": 4,
+              "token": true,
+              "face_down": false,
+              "summoning_sick": false,
+              "type_line": "Artifact Creature — Construct",
+              "mana_cost": "",
+              "rules": [
+                "This token gets +1/+1 for each artifact you control.",
+              ]
+            },
+            {
+              "id": "p68",
+              "name": "Construct Token",
+              "tapped": false,
+              "power": 4,
+              "toughness": 4,
+              "token": true,
+              "face_down": false,
+              "summoning_sick": true,
+              "type_line": "Artifact Creature — Construct",
+              "mana_cost": "",
+              "rules": [
+                "This token gets +1/+1 for each artifact you control.",
+              ]
+            },
+            {
+              "id": "p46",
+              "name": "Eldrazi Spawn Token",
+              "tapped": false,
+              "power": 0,
+              "toughness": 1,
+              "token": true,
+              "face_down": false,
+              "summoning_sick": false,
+              "type_line": "Creature — Eldrazi Spawn",
+              "mana_cost": "",
+              "rules": [
+                "Sacrifice this creature: Add {C}.",
+              ]
+            },
+            {
+              "id": "p6",
+              "name": "Grove of the Burnwillows",
+              "tapped": true,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p35",
+              "name": "Grove of the Burnwillows",
+              "tapped": true,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p69",
+              "name": "Haywire Mite",
+              "tapped": false,
+              "power": 1,
+              "toughness": 1,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": true,
+            },
+            {
+              "id": "p64",
+              "name": "Urza's Saga",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": true,
+              "counters": {
+                "lore": 1,
+              }
+            },
+          ],
+          "graveyard": [
+            {
+              "id": "p42",
+              "name": "Commercial District",
+            },
+            {
+              "id": "p7",
+              "name": "Malevolent Rumble",
+            },
+            {
+              "id": "p43",
+              "name": "Soul-Guide Lantern",
+            },
+            {
+              "id": "p44",
+              "name": "Springleaf Drum",
+            },
+            {
+              "id": "p45",
+              "name": "Urza's Saga",
+            }
+          ],
+          "exile": [],
+        },
+        {
+          "name": "MiMo Rookie",
+          "life": 14,
+          "library_size": 40,
+          "hand": [
+            {
+              "id": "p57",
+              "name": "Artist's Talent",
+              "visible_to": [
+                "MiMo Rookie",
+              ]
+            },
+            {
+              "id": "p26",
+              "name": "Past in Flames",
+              "visible_to": [
+                "MiMo Rookie",
+              ]
+            },
+            {
+              "id": "p49",
+              "name": "Past in Flames",
+              "visible_to": [
+                "MiMo Rookie",
+              ]
+            },
+          ],
+          "battlefield": [
+            {
+              "id": "p14",
+              "name": "Mountain",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p34",
+              "name": "Mountain",
+              "tapped": true,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p63",
+              "name": "Mountain",
+              "tapped": true,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p27",
+              "name": "Ruby Medallion",
+              "tapped": false,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": true,
+            },
+            {
+              "id": "p39",
+              "name": "Sacred Foundry",
+              "tapped": true,
+              "token": false,
+              "face_down": false,
+              "summoning_sick": false,
+            },
+            {
+              "id": "p74",
+              "name": "Treasure Token",
+              "tapped": false,
+              "token": true,
+              "face_down": false,
+              "summoning_sick": true,
+              "type_line": "Artifact — Treasure",
+              "mana_cost": "",
+              "rules": [
+                "{T}, Sacrifice this artifact: Add one mana of any color.",
+              ]
+            },
+          ],
+          "graveyard": [
+            {
+              "id": "p23",
+              "name": "Arid Mesa",
+            },
+            {
+              "id": "p24",
+              "name": "Arid Mesa",
+            },
+            {
+              "id": "p25",
+              "name": "Manamorphose",
+            },
+            {
+              "id": "p36",
+              "name": "Pyretic Ritual",
+            },
+            {
+              "id": "p71",
+              "name": "Strike It Rich",
+            },
+            {
+              "id": "p60",
+              "name": "Wooded Foothills",
+            }
+          ],
+          "exile": [],
+        }
+      ],
+      "stack": [],
+      "seq": 227,
+    },
+    {
+      "turn": 10,
+      "phase": "POSTCOMBAT_MAIN",
+      "step": "POSTCOMBAT_MAIN",
+      "active_player": "MiMo Rookie",
       "priority_player": "Gem3P Romance",
       "players": [
         {
@@ -33313,298 +33605,6 @@
       ],
       "stack": [],
       "seq": 255,
-    },
-    {
-      "turn": 10,
-      "phase": "POSTCOMBAT_MAIN",
-      "step": "POSTCOMBAT_MAIN",
-      "active_player": "MiMo Rookie",
-      "priority_player": "MiMo Rookie",
-      "players": [
-        {
-          "name": "Gem3P Romance",
-          "life": 20,
-          "library_size": 44,
-          "hand": [
-            {
-              "id": "p3",
-              "name": "Ancient Stirrings",
-              "visible_to": [
-                "Gem3P Romance",
-              ]
-            },
-            {
-              "id": "p4",
-              "name": "Basking Broodscale",
-              "visible_to": [
-                "Gem3P Romance",
-              ]
-            },
-            {
-              "id": "p52",
-              "name": "Kozilek's Command",
-              "visible_to": [
-                "Gem3P Romance",
-              ]
-            },
-            {
-              "id": "p40",
-              "name": "Malevolent Rumble",
-              "visible_to": [
-                "Gem3P Romance",
-              ]
-            },
-            {
-              "id": "p8",
-              "name": "Unholy Heat",
-              "mana_cost": "{R}",
-              "type_line": "Instant",
-              "rules": [
-                "{this} deals 2 damage to target creature or planeswalker.<br><i>Delirium</i> &mdash; {this} deals 6 damage instead if there are four or more card types among cards in your graveyard.",
-                "<br/><hintstart/>",
-                "Card types in the number of card types among cards in your graveyard: 4 (Artifact, Enchantment, Land, Sorcery)",
-              ],
-              "visible_to": [
-                "Gem3P Romance",
-              ]
-            },
-            {
-              "id": "p9",
-              "name": "Writhing Chrysalis",
-              "visible_to": [
-                "Gem3P Romance",
-              ]
-            },
-          ],
-          "battlefield": [
-            {
-              "id": "p5",
-              "name": "Blade of the Bloodchief",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p56",
-              "name": "Construct Token",
-              "tapped": true,
-              "power": 4,
-              "toughness": 4,
-              "token": true,
-              "face_down": false,
-              "summoning_sick": false,
-              "type_line": "Artifact Creature — Construct",
-              "mana_cost": "",
-              "rules": [
-                "This token gets +1/+1 for each artifact you control.",
-              ]
-            },
-            {
-              "id": "p68",
-              "name": "Construct Token",
-              "tapped": false,
-              "power": 4,
-              "toughness": 4,
-              "token": true,
-              "face_down": false,
-              "summoning_sick": true,
-              "type_line": "Artifact Creature — Construct",
-              "mana_cost": "",
-              "rules": [
-                "This token gets +1/+1 for each artifact you control.",
-              ]
-            },
-            {
-              "id": "p46",
-              "name": "Eldrazi Spawn Token",
-              "tapped": false,
-              "power": 0,
-              "toughness": 1,
-              "token": true,
-              "face_down": false,
-              "summoning_sick": false,
-              "type_line": "Creature — Eldrazi Spawn",
-              "mana_cost": "",
-              "rules": [
-                "Sacrifice this creature: Add {C}.",
-              ]
-            },
-            {
-              "id": "p6",
-              "name": "Grove of the Burnwillows",
-              "tapped": true,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p35",
-              "name": "Grove of the Burnwillows",
-              "tapped": true,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p69",
-              "name": "Haywire Mite",
-              "tapped": false,
-              "power": 1,
-              "toughness": 1,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": true,
-            },
-            {
-              "id": "p64",
-              "name": "Urza's Saga",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": true,
-              "counters": {
-                "lore": 1,
-              }
-            },
-          ],
-          "graveyard": [
-            {
-              "id": "p42",
-              "name": "Commercial District",
-            },
-            {
-              "id": "p7",
-              "name": "Malevolent Rumble",
-            },
-            {
-              "id": "p43",
-              "name": "Soul-Guide Lantern",
-            },
-            {
-              "id": "p44",
-              "name": "Springleaf Drum",
-            },
-            {
-              "id": "p45",
-              "name": "Urza's Saga",
-            }
-          ],
-          "exile": [],
-        },
-        {
-          "name": "MiMo Rookie",
-          "life": 14,
-          "library_size": 40,
-          "hand": [
-            {
-              "id": "p57",
-              "name": "Artist's Talent",
-              "visible_to": [
-                "MiMo Rookie",
-              ]
-            },
-            {
-              "id": "p26",
-              "name": "Past in Flames",
-              "visible_to": [
-                "MiMo Rookie",
-              ]
-            },
-            {
-              "id": "p49",
-              "name": "Past in Flames",
-              "visible_to": [
-                "MiMo Rookie",
-              ]
-            },
-          ],
-          "battlefield": [
-            {
-              "id": "p14",
-              "name": "Mountain",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p34",
-              "name": "Mountain",
-              "tapped": true,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p63",
-              "name": "Mountain",
-              "tapped": true,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p27",
-              "name": "Ruby Medallion",
-              "tapped": false,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": true,
-            },
-            {
-              "id": "p39",
-              "name": "Sacred Foundry",
-              "tapped": true,
-              "token": false,
-              "face_down": false,
-              "summoning_sick": false,
-            },
-            {
-              "id": "p74",
-              "name": "Treasure Token",
-              "tapped": false,
-              "token": true,
-              "face_down": false,
-              "summoning_sick": true,
-              "type_line": "Artifact — Treasure",
-              "mana_cost": "",
-              "rules": [
-                "{T}, Sacrifice this artifact: Add one mana of any color.",
-              ]
-            },
-          ],
-          "graveyard": [
-            {
-              "id": "p23",
-              "name": "Arid Mesa",
-            },
-            {
-              "id": "p24",
-              "name": "Arid Mesa",
-            },
-            {
-              "id": "p25",
-              "name": "Manamorphose",
-            },
-            {
-              "id": "p36",
-              "name": "Pyretic Ritual",
-            },
-            {
-              "id": "p71",
-              "name": "Strike It Rich",
-            },
-            {
-              "id": "p60",
-              "name": "Wooded Foothills",
-            }
-          ],
-          "exile": [],
-        }
-      ],
-      "stack": [],
-      "seq": 227,
     },
     {
       "turn": 12,
@@ -48960,9 +48960,9 @@ Just pass and win.\n\
       "action_taken": "Chose Urza's Saga from Malevolent Rumble, sending Commercial District to graveyard.",
       "better_line": "Choose Commercial District to secure a third permanent colored mana source, enabling casting of Basking Broodscale, Ancient Stirrings, and eventually Writhing Chrysalis. The deck desperately needs colored mana, not a temporary colorless source.",
       "type": "blunder",
-      "snapshot_index": 46,
+      "snapshot_index": 45,
       "player": "Gem3P Romance",
-      "decision_index": 15,
+      "decision_index": 16,
     },
     {
       "severity": "moderate",
@@ -49020,7 +49020,7 @@ Just pass and win.\n\
       "action_taken": "Attacked with only the two 4/4 Construct tokens, dealing 8 damage (opponent 14→6).",
       "better_line": "Attack with both Constructs and Haywire Mite for 9 damage total (opponent 14→5). The Eldrazi Spawn could also attack for 0, but at minimum the Mite's 1 damage is free value.",
       "type": "blunder",
-      "snapshot_index": 140,
+      "snapshot_index": 141,
       "player": "Gem3P Romance",
       "decision_index": 45,
     },
@@ -51622,7 +51622,7 @@ Just pass and win.\n\
     },
     {
       "index": 44,
-      "snapshot_index": 137,
+      "snapshot_index": 138,
       "player": "Gem3P Romance",
       "turn": 11,
       "phase": "PRECOMBAT_MAIN",
@@ -51687,7 +51687,7 @@ Just pass and win.\n\
     },
     {
       "index": 45,
-      "snapshot_index": 139,
+      "snapshot_index": 140,
       "player": "Gem3P Romance",
       "turn": 11,
       "phase": "COMBAT",
@@ -51777,7 +51777,7 @@ Just pass and win.\n\
     },
     {
       "index": 46,
-      "snapshot_index": 143,
+      "snapshot_index": 144,
       "player": "Gem3P Romance",
       "turn": 11,
       "phase": "COMBAT",
@@ -51850,7 +51850,7 @@ Just pass and win.\n\
     },
     {
       "index": 47,
-      "snapshot_index": 143,
+      "snapshot_index": 144,
       "player": "Gem3P Romance",
       "turn": 11,
       "phase": "COMBAT",
@@ -51905,7 +51905,7 @@ Just pass and win.\n\
     },
     {
       "index": 48,
-      "snapshot_index": 149,
+      "snapshot_index": 150,
       "player": "Gem3P Romance",
       "turn": 11,
       "phase": "POSTCOMBAT_MAIN",
@@ -51964,7 +51964,7 @@ Just pass and win.\n\
       "index": 49,
       "snapshot_index": 152,
       "player": "MiMo Rookie",
-      "turn": 10,
+      "turn": 11,
       "phase": "POSTCOMBAT_MAIN",
       "step": "POSTCOMBAT_MAIN",
       "action_type": "GAME_SELECT",

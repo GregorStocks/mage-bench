@@ -1,4 +1,4 @@
-import type { Annotation, Decision, GameExportV9, LlmEvent, Snapshot } from '../types/game-export';
+import type { Annotation, Decision, GameExportV9, LlmEvent } from '../types/game-export';
 import { replayChat, type ChatLine } from './replay-chat';
 import { replayTurns } from './game-turns';
 
@@ -43,7 +43,7 @@ const priority = {
 
 // A capture uses one clock throughout. Retain the full fractional precision
 // of timestamps, including sub-millisecond positions on the same board.
-function replayClock(snapshots: Snapshot[]) {
+function replayClock({ id, snapshots }: GameExportV9) {
   const timed = snapshots[0].ts != null;
   const times = new Map<string, string>();
   function position(seq: number, ts?: string) {
@@ -61,13 +61,16 @@ function replayClock(snapshots: Snapshot[]) {
     return key;
   }
 
-  // Entries stay visible once encountered, even if a later snapshot
-  // repeats an earlier server position.
+  // Decisions and annotations refer to snapshot indices. Sorting just the
+  // timeline would show those plays on the wrong boards.
   const boundaries: (number | string)[] = [];
-  for (const snap of snapshots) {
+  for (const [index, snap] of snapshots.entries()) {
     const at = position(snap.seq, snap.ts);
     const previous = boundaries.at(-1);
-    boundaries.push(previous !== undefined && previous > at ? previous : at);
+    if (previous !== undefined && at < previous) {
+      throw new Error(`${id}: Snapshot ${index} precedes snapshot ${index - 1} (${at} < ${previous})`);
+    }
+    boundaries.push(at);
   }
 
   function firstSnap(seq: number, ts: string | undefined, source: 'action' | 'model') {
@@ -178,7 +181,7 @@ function runningCosts(events: ModelEvent[], count: number) {
 
 export function buildTimeline(game: GameExportV9) {
   const { snapshots, actions, llm_events } = game;
-  const clock = replayClock(snapshots);
+  const clock = replayClock(game);
   const events = positionEvents(llm_events, clock);
   const entries: TimelineEntry[] = [];
   const turns = replayTurns(snapshots);

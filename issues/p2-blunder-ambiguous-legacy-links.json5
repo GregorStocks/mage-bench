@@ -1,0 +1,26 @@
+{
+  "title": "Verify legacy critique links where the archive lost the original prompt ID",
+  "description": "Before the decision_index field existed, a critique stored only a player and a board. \
+Some old assignments conflict with the original player choices. \
+At 3fd385742e, 2,660 of 9,278 annotations in the normal game directory also pointed to a board different from the current compute_aftermath_index. \
+Each case needs independent verification. \
+In the five games from 20260223, the first exports (7ce3729402) plus v18 eligibility, one result per eligible prompt, source order, exact card choices and explicit rollback flags allow recovering 95 of 109 targets. \
+The following 14 annotation offsets are still ambiguous. \
+For 175632_g2 check 18. \
+For 180324_g2 check 15. \
+For 180324_g3 check 8–10, 16, 22–23 and 29–34. \
+For example, six critiques at the same Cavern of Souls prompt are all attached to decision 61, while the archive contains ten distinct eligible responses. \
+Use the original blunder_analysis_v18_*.jsonl records with decision_index if available. \
+Preserve unproven links, human labels, annotation text and queue IDs. \
+Do not infer a one-to-one match by shifting all snapshots or relying on the judge's prose alone.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "blunder",
+    "data",
+    "replay",
+  ],
+  "created_at": "2026-12-31T20:31:10-08:00",
+  "updated_at": "2026-12-31T20:31:10-08:00",
+}

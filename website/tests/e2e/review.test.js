@@ -72,6 +72,31 @@ test("the panel is opt-in and the ordinary replay keeps its own navigation", asy
   expect(new URL(location.href).searchParams.has("d")).toBe(false);
 });
 
+test("the Mox Diamond discard and the following Zenith cast keep their own boards and critiques", async () => {
+  const gameId = "game_20260223_175632_g2";
+  const replay = replayTemplate(readFileSync(`dist/games/${gameId}/index.html`, "utf8"));
+  const viewer = await open("?d=10", replay);
+  const { snapshots } = JSON.parse(document.getElementById("game-data").textContent);
+  const board = () => snapshots[viewer.getCurrentIndex()];
+  expect(board().seq).toBe(29);
+  byId("before").click();
+  expect(board()).toMatchObject({ seq: 25, turn: 2 });
+  expect(byId("chosen").textContent).toContain("Green Sun's Zenith");
+  vote("questionable");
+
+  byId("decision").value = "9";
+  byId("decision").dispatchEvent(new Event("change"));
+  expect(board().seq).toBe(25);
+  byId("before").click();
+  expect(board().seq).toBe(20);
+  vote("not_blunder");
+  byId("export").click();
+  expect(JSON.parse(byId("json").value)[gameId]).toMatchObject([
+    { decision_index: 9, verdict: "not_blunder", annotation_description: expect.stringContaining("Windswept Heath") },
+    { decision_index: 10, verdict: "questionable", annotation_description: expect.stringContaining("Green Sun's Zenith") },
+  ]);
+});
+
 test("the last decision shows the closing log without claiming another board was captured", async () => {
   const ending = replayTemplate(readFileSync("dist/games/game_20260211_221356/index.html", "utf8"));
   const viewer = await open("?d=299", ending);

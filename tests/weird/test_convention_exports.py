@@ -1,5 +1,6 @@
 """Convention tests for exported game files."""
 
+from bisect import bisect_right
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -45,6 +46,30 @@ class TestAllExportsValid:
     )
     def test_game_uses_current_wire_version(self, game_file: Path, all_games_data: Mapping[Path, dict]) -> None:
         assert all_games_data[game_file]["version"] == CURRENT_GAME_EXPORT_VERSION
+
+    @pytest.mark.parametrize("game_file", glob_game_files(), ids=lambda p: p.name)
+    def test_replay_board_order(self, game_file: Path, all_games_data: Mapping[Path, dict]) -> None:
+        game = all_games_data[game_file]
+        snapshots = game["snapshots"]
+        seqs = [snap["seq"] for snap in snapshots]
+        assert seqs == sorted(seqs)
+        decisions = game.get("decisions")
+        if not decisions:
+            return
+        assert snapshots, "decisions require recorded boards"
+        if "ts" in snapshots[0]:
+            return
+
+        # Sequence-based exports attach the prompt to the last board captured
+        # at or before it. Early games did not record repeated board states.
+        for decision in decisions:
+            prompt = game["llm_events"][decision["llm_event_indices"][0]]
+            expected = bisect_right(seqs, prompt["game_seq"]) - 1
+            index = decision["index"]
+            assert expected >= 0, f"decision {index} has no board at or before its prompt"
+            assert decision["snapshot_index"] == expected, f"decision {index} has the wrong board"
+            for key in ("turn", "phase", "step"):
+                assert decision[key] == snapshots[expected][key], f"decision {index} has the wrong {key}"
 
 
 class TestExportedGameModelsKnown:

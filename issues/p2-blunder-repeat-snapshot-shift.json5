@@ -1,0 +1,21 @@
+{
+  "title": "Retire the one-time backfill that shifts correct annotation boards",
+  "description": "The CLI src/magebench/cli/backfill_annotation_snapshots.py still adds one to every annotation snapshot_index below the final board, even for v9 exports with action_seq. \
+I called backfill_game on a temporary copy of game_20260223_175632_g2.json5. \
+Annotation 1 had the expected index 12 according to compute_aftermath_index. \
+One invocation moved it to 13, a second to 14. \
+Each also rewrote all 63 decision records. \
+The CLI main function targets the whole public archive and has no remaining in-tree callers. \
+Retire this completed migration or restrict it to its actual legacy inputs. \
+Any further repairs should use the stored decision and server sequence. \
+Test on a temporary copy and confirm a second pass has no effect.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "blunder",
+    "data",
+  ],
+  "created_at": "2026-12-31T20:29:03-08:00",
+  "updated_at": "2026-12-31T20:29:03-08:00",
+}
