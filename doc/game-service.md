@@ -146,11 +146,13 @@ CODEX_HOME="$MAGEBENCH_CODEX_HOME" agents/codex/node_modules/.bin/codex login
 uv run python -m magebench.cli --config configs/jumpstart-codex.json
 ```
 
-The adapter accepts `openai/gpt-5.4`, `openai/gpt-5.4-mini` and `openai/gpt-5.5` with `low`,
-`medium` or `high` effort. The ChatGPT CLI receives the model name without the `openai/` prefix.
-For OpenRouter, the CLI can warn that it lacks metadata for the prefixed model ID. It uses
-generic model settings in that case. The scripted test checks the outgoing model ID, effort
-and game tools. It cannot verify live provider support or model quality.
+The adapter accepts `openai/gpt-5.5` with `low`, `medium` or `high` effort. Both routes use
+the pinned CLI's bundled GPT-5.5 metadata. The runner checks the requested effort before
+attaching credentials and stops if metadata is missing. It uses the qualified ID for
+OpenRouter and `gpt-5.5` for ChatGPT. The seat exposes its tools directly with tool search
+and file patching disabled. The scripted test checks the outgoing model ID, effort and game
+tools. It cannot verify live provider support or model quality.
+
 Availability and [usage limits](https://developers.openai.com/codex/pricing/) depend on
 your account, model, context and tools. A game can exhaust your allowance. Check your usage
 and credit settings before playing. The CLI reports aggregate usage for one turn spanning
@@ -163,7 +165,7 @@ permission to collect outputs in bulk or publish traces. Keep the account and tr
 Use an appropriate API agreement for automated benchmarking.
 
 For an isolated analysis, supply one player-visible decision as text on stdin to
-`uv run python -m magebench.cli.analysis.codex_decision --route chatgpt --model openai/gpt-5.4 --effort medium`.
+`uv run python -m magebench.cli.analysis.codex_decision --route chatgpt --model openai/gpt-5.5 --effort medium`.
 This still uses the selected model. The CLI receives no game endpoint, tools or replay files.
 The command prints one JSON annotation or `null` and does not modify a game.
 

@@ -12,7 +12,7 @@ from magebench.orchestration.config import Config
 from magebench.orchestration.game_finalization import write_game_meta
 from magebench.pilot.codex import CODEX_VERSION, CodexRoute, command, consume
 
-CHATGPT = CodexRoute("chatgpt", "openai/gpt-5.4", "medium")
+CHATGPT = CodexRoute("chatgpt", "openai/gpt-5.5", "medium")
 OPENROUTER = CodexRoute("openrouter", CHATGPT.model, "low")
 GAME = Path("configs/jumpstart-codex.json")
 ENDPOINT = "http://127.0.0.1:1234/mcp/private-seat"
@@ -60,7 +60,18 @@ def login(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "never")
     monkeypatch.setenv("CODEX_API_KEY", "never")
     monkeypatch.setenv("MAGEBENCH_SEAT_ENDPOINT", ENDPOINT)
-    monkeypatch.setattr(subprocess, "check_output", lambda *_args, **_kwargs: f"codex-cli {CODEX_VERSION}")
+
+    def inspect_cli(args, *, env, **_kwargs):
+        assert set(env) == {"HOME", "CODEX_HOME", "PATH"} and env["HOME"] == env["CODEX_HOME"]
+        if args[1:] == ["--version"]:
+            return f"codex-cli {CODEX_VERSION}"
+        assert args[1:] == ["debug", "models", "--bundled"]
+        levels = [{"effort": "low"}, {"effort": "medium"}]
+        return json.dumps(
+            {"models": [{"slug": "gpt-5.5", "supported_reasoning_levels": levels, "context_window": 123}]}
+        )
+
+    monkeypatch.setattr(subprocess, "check_output", inspect_cli)
     monkeypatch.setattr(
         subprocess,
         "run",
@@ -79,16 +90,21 @@ def test_codex_invocation_and_trace(route, tmp_path, login):
     assert env["MAGEBENCH_SEAT_ENDPOINT"] == ENDPOINT
     assert "never" not in env.values()
     assert ENDPOINT not in str(argv) and "router-only" not in str(argv)
+    catalog = tmp_path / "catalog.json"
+    assert f"model_catalog_json={json.dumps(str(catalog))}" in argv
+    (model,) = json.loads(catalog.read_text())["models"]
+    assert model["slug"] == argv[argv.index("--model") + 1] and model["context_window"] == 123
+    assert model["apply_patch_tool_type"] is None and model["supports_search_tool"] is False
     if route == CHATGPT:
         assert env["CODEX_HOME"] == str(login)
         assert "OPENROUTER_API_KEY" not in env
-        assert 'forced_login_method="chatgpt"' in argv and "gpt-5.4" in argv
+        assert 'forced_login_method="chatgpt"' in argv and "gpt-5.5" in argv
         assert "openrouter" not in str(argv)
     else:
         assert env["CODEX_HOME"] == str(tmp_path)
         assert env["OPENROUTER_API_KEY"] == "router-only"
         assert 'wire_api="responses"' in str(argv) and "https://openrouter.ai/api/v1" in str(argv)
-        assert "openai/gpt-5.4" in argv
+        assert "openai/gpt-5.5" in argv
     with external_trace(tmp_path, "Codex", (ENDPOINT,)) as capture:
         assert consume(map(json.dumps, PLAY), ["pass_priority"], capture) == "Done."
     events = [json.loads(line) for line in (tmp_path / "Codex_llm.jsonl").read_text().splitlines()]
@@ -100,12 +116,25 @@ def test_codex_invocation_and_trace(route, tmp_path, login):
     assert all("cost_usd" not in event for event in events)
 
 
-def test_model_metadata_warning_omits_provider_text(capsys):
+@pytest.mark.usefixtures("login")
+def test_reject_missing_metadata(tmp_path, monkeypatch):
+    with pytest.raises(ValueError, match="bundled model metadata"):
+        command(CodexRoute("openrouter", OPENROUTER.model, "high"), tmp_path, None)
+    monkeypatch.setattr(
+        subprocess,
+        "check_output",
+        lambda args, **_: f"codex-cli {CODEX_VERSION}" if "--version" in args else '{"models":[]}',
+    )
+    with pytest.raises(ValueError, match="bundled model metadata"):
+        command(CHATGPT, tmp_path, None)
+
+
+def test_reject_runtime_metadata_warning():
     item = {"type": "error", "severity": "warning", "message": "Model metadata for private-text not found"}
     events = [START[0], {"type": "item.completed", "item": item}, *PLAY[1:]]
-    assert consume(map(json.dumps, events), ["pass_priority"], None) == "Done."
-    warning = capsys.readouterr().err
-    assert "generic settings" in warning and "private-text" not in warning
+    with pytest.raises(RuntimeError, match="no metadata") as exc:
+        consume(map(json.dumps, events), ["pass_priority"], None)
+    assert "private-text" not in str(exc.value)
 
 
 def test_refuse_missing_or_wrong_account(login, tmp_path, monkeypatch):

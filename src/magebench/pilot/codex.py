@@ -20,7 +20,7 @@ from magebench.pilot.bridge_transport import SEAT_ENDPOINT
 
 CODEX_VERSION = "0.180.0"
 _CLI = str(Path(__file__).resolve().parents[3] / "agents/codex/node_modules/.bin/codex")
-_MODELS = ("openai/gpt-5.4", "openai/gpt-5.4-mini", "openai/gpt-5.5")
+_MODEL = "openai/gpt-5.5"
 _EFFORTS = ("low", "medium", "high")
 
 
@@ -31,8 +31,8 @@ class CodexRoute:
     effort: str
 
     def __post_init__(self) -> None:
-        if self.name not in ("chatgpt", "openrouter") or self.model not in _MODELS or self.effort not in _EFFORTS:
-            raise ValueError(f"Expected chatgpt or openrouter with one of {_MODELS} and effort in {_EFFORTS}")
+        if self.name not in ("chatgpt", "openrouter") or self.model != _MODEL or self.effort not in _EFFORTS:
+            raise ValueError(f"Expected chatgpt or openrouter with {_MODEL} and effort in {_EFFORTS}")
 
     @property
     def inference(self) -> Inference:
@@ -48,6 +48,24 @@ def _router_key() -> str:
     return key
 
 
+def _model_catalog(route: CodexRoute, work: Path, env: dict[str, str]) -> tuple[str, Path]:
+    # Load only the pinned binary's offline catalog, before attaching credentials.
+    bundled = subprocess.check_output(
+        [_CLI, "debug", "models", "--bundled"], cwd=work, env=env, text=True, timeout=10, stderr=subprocess.PIPE
+    )
+    slug = route.model.removeprefix("openai/")
+    matches = [m for m in json.loads(bundled)["models"] if m["slug"] == slug]
+    if len(matches) != 1 or route.effort not in {level["effort"] for level in matches[0]["supported_reasoning_levels"]}:
+        raise ValueError(f"Codex requires bundled model metadata for {slug} with {route.effort} effort")
+    # OpenRouter requires the qualified ID. Expose the game tools directly,
+    # without deferred tool search or a filesystem patch tool on either route.
+    model = route.model if route.name == "openrouter" else slug
+    entry = {**matches[0], "slug": model, "apply_patch_tool_type": None, "supports_search_tool": False}
+    path = work / "catalog.json"
+    path.write_text(json.dumps({"models": [entry]}))
+    return model, path
+
+
 def command(route: CodexRoute, work: Path, tools: list[str] | None) -> tuple[list[str], dict[str, str]]:
     # Neither the invoking shell's providers nor the user's MCP servers, plugins,
     # repository instructions, proxy settings or other account may follow this run.
@@ -57,6 +75,7 @@ def command(route: CodexRoute, work: Path, tools: list[str] | None) -> tuple[lis
     )
     if version.strip() != f"codex-cli {CODEX_VERSION}":
         raise ValueError(f"Expected codex-cli {CODEX_VERSION}")
+    model, catalog = _model_catalog(route, work, env)
     args = [
         _CLI,
         "exec",
@@ -71,6 +90,10 @@ def command(route: CodexRoute, work: Path, tools: list[str] | None) -> tuple[lis
         "disabled",
         "--no-subagents",
         "--no-read-memories",
+        "--model",
+        model,
+        "-c",
+        f"model_catalog_json={json.dumps(str(catalog))}",
         "--effort",
         route.effort,
         "--reasoning-summary",
@@ -107,7 +130,7 @@ def command(route: CodexRoute, work: Path, tools: list[str] | None) -> tuple[lis
         )
         if status.returncode or (status.stdout + status.stderr).strip() != "Logged in using ChatGPT":
             raise ValueError("Run codex login with ChatGPT in the dedicated MAGEBENCH_CODEX_HOME")
-        args.extend(["--model", route.model.removeprefix("openai/"), "-c", 'forced_login_method="chatgpt"'])
+        args.extend(["-c", 'forced_login_method="chatgpt"'])
     else:
         env["OPENROUTER_API_KEY"] = _router_key()
         provider = (
@@ -115,7 +138,7 @@ def command(route: CodexRoute, work: Path, tools: list[str] | None) -> tuple[lis
             f'base_url="{llm_base_url("openrouter")}",env_key="OPENROUTER_API_KEY",'
             "supports_websockets=false,request_max_retries=0,stream_max_retries=0}"
         )
-        args.extend(["--model", route.model, "-c", 'model_provider="openrouter"', "-c", provider])
+        args.extend(["-c", 'model_provider="openrouter"', "-c", provider])
     if tools is not None:
         if not tools or not {"pass_priority", "choose_action"}.issubset(tools):
             raise ValueError("Codex needs the game decision tools")
@@ -191,13 +214,9 @@ def consume(
             started = True
             continue
         if kind == "item.completed" and event["item"]["type"] == "error":
-            if event["item"].get("severity") != "warning":
-                raise RuntimeError("Codex reported an error")
             if event["item"]["message"].startswith("Model metadata for "):
-                print("Codex has no metadata for the selected model and is using generic settings", file=sys.stderr)
-            else:
-                print("Codex emitted a CLI warning", file=sys.stderr)
-            continue
+                raise RuntimeError("Codex has no metadata for the selected model")
+            raise RuntimeError("Codex reported an error or warning")
         if not started:
             raise ValueError("Missing Codex turn start")
         if kind == "turn.completed":

@@ -163,7 +163,7 @@ def test_codex_seat_revocation(tmp_path, monkeypatch):
                         "--route",
                         "openrouter",
                         "--model",
-                        "openai/gpt-5.4",
+                        "openai/gpt-5.5",
                         "--effort",
                         "medium",
                         "--objective",
@@ -222,7 +222,7 @@ def test_codex_jumpstart(game_service, tmp_path, monkeypatch):
         thread.start()
         try:
             monkeypatch.setattr(cli, "llm_base_url", lambda _provider: f"http://127.0.0.1:{server.server_port}/v1")
-            route = cli.CodexRoute("openrouter", "openai/gpt-5.4", "medium")
+            route = cli.CodexRoute("openrouter", "openai/gpt-5.5", "medium")
             assert analyze(route, "No opposing creatures. I passed with an untapped 2/2.") == VERDICT
             assert len(requests) == 1
             requests.clear()
@@ -246,12 +246,12 @@ def test_codex_jumpstart(game_service, tmp_path, monkeypatch):
     assert pilot.harness.name == "pilot"
     assert player.name == "Codex" and player.harness.name == "codex" and player.harness.version == CODEX_VERSION
     assert player.inference.billing == "api" and player.inference.provider == "openrouter"
-    assert player.model == "openai/gpt-5.4" and player.reasoning_effort == "medium"
+    assert player.model == "openai/gpt-5.5" and player.reasoning_effort == "medium"
     assert all(p.tool_calls_failed == 0 for p in replay.players)
     for request in requests:
         assert request["model"] == player.model and request["reasoning"]["effort"] == player.reasoning_effort
         tools = {t["name"]: t for t in request["tools"]}
-        assert not {"exec_command", "shell", "apply_patch", "view_image"} & tools.keys()
+        assert not {"exec_command", "shell", "apply_patch", "view_image", "tool_search"} & tools.keys()
         assert {t["name"] for t in tools["mcp__game"]["tools"]} == set(player.tools)
     for body, call in zip(requests[1:], calls, strict=True):
         if call["result"].get("action_pending"):

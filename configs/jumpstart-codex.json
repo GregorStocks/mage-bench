@@ -6,7 +6,7 @@
   "matchBufferTime": "NONE",
   "customStartLife": 0,
   "players": [
-    {"type": "codex", "name": "Codex", "route": "chatgpt", "model": "openai/gpt-5.4", "reasoningEffort": "medium", "deck": "random"},
+    {"type": "codex", "name": "Codex", "route": "chatgpt", "model": "openai/gpt-5.5", "reasoningEffort": "medium", "deck": "random"},
     {"type": "cpu", "name": "MAD", "ai": "COMPUTER_MAD", "deck": "random"}
   ]
 }
