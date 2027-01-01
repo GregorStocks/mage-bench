@@ -235,6 +235,7 @@ describe("game pages", () => {
     expect(readPage("internals")).toContain('href="/golden/codex_jumpstart"');
     expect(readPage("games")).not.toContain("codex_jumpstart");
     const html = readPage("golden/codex_jumpstart");
+    expect(html).toContain("Codex · 26 responses · 25 reasoning summaries · 1 assistant message");
     expect(html).toContain('data-spectator-mode="replay"');
     expect(html).toContain('Plan 2</div><div class="agent-tools">MCP #2 choose_action</div>');
     expect(html).toContain("Codex</span> wins the game!");
