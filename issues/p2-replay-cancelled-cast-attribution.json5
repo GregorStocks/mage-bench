@@ -1,0 +1,24 @@
+{
+  "title": "Match delayed spell cancellations to the initiating cast",
+  "description": "An existing private Claude replay at 36a5f2140c has a failed cast in decision 32, a SPELL_CANCELLED seat event, then mana activation and color choices. \
+The cancellation notice arrives in recent_chat only on call #41, a rejected stale card ID. \
+The player refreshes choices and successfully casts a different creature at #43 in decision 36. \
+The export marks decision 36 cast_rolled_back and leaves 32 unmarked. \
+The game log confirms the second creature was cast and entered play. \
+This also affects review eligibility. \
+In export_decisions.py _find_spell_cancelled_seqs points at the preceding tool, which can also be the source of a new prompt. _mark_rolled_back_casts then matches that prompt. \
+In replay-timeline.ts notices are appended after all model rows sharing their sequence, so the #41 notice appears after the #43 response. \
+Preserve the actual cancellation boundary and place the notice by its source when rendering. \
+Test a delayed notice, intervening mana choices, retry, and a successful second cast. \
+Use synthetic fixtures and keep personal traces private.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "replay",
+    "export",
+    "blunder",
+  ],
+  "created_at": "2027-01-01T15:53:16-08:00",
+  "updated_at": "2027-01-01T15:53:16-08:00",
+}
