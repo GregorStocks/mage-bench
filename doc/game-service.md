@@ -190,6 +190,48 @@ For an isolated analysis, supply one player-visible decision as text on stdin to
 This still uses the selected model. The CLI receives no game endpoint, tools or replay files.
 The command prints one JSON annotation or `null` and does not modify a game.
 
+### Run Antigravity locally
+
+The [Gemini example](../configs/jumpstart-antigravity.json) plays a private Jumpstart
+duel against XMage MAD. Use Linux with Bubblewrap (`bwrap`), unprivileged user namespaces,
+system Python 3, the system CA bundle at `/etc/ssl/certs/ca-certificates.crt` and
+[Antigravity CLI](https://antigravity.google/docs/cli/) 1.6.7 on PATH.
+Sign in on the host with your own personal Google AI account.
+
+```sh
+agy --version
+agy login --status
+agy models
+agy usage
+uv run python -m magebench.cli --config configs/jumpstart-antigravity.json
+```
+
+If signed out, run `agy login` first. The runner mounts the CLI's existing file login
+read-only inside a fresh home. Refresh an expired login on the host. The official CLI
+handles authentication and runs its own agent loop. Each run has a private filesystem
+and process namespace with shared networking for Google and the loopback seat.
+It does not use host projects, MCP settings, API keys or the shared language server.
+The game agent gets a single stdio game server and the configured tool definitions.
+Commands, file access and web requests by the agent are denied.
+
+Choose `type: "antigravity"`, `route: "google-ai"`, `model: "google/gemini-4-neon"`
+and `reasoningEffort` of `medium`, `high` or `xhigh`. The example selects
+`gemini-4-neon-high`. Check availability in `agy models`. The runner verifies the
+model ID in the CLI's startup event. The CLI does not identify a more precise backend
+revision. Only local exhibitions with `skipPostGamePrompts` enabled are supported.
+
+Review Google's [terms](https://antigravity.google/terms/) and
+[plan limits](https://antigravity.google/docs/plans/) first. Use the unmodified
+CLI and keep credentials inside its runtime. Use only game data you can share with
+Google. The session sets `useG1Credits` to false to disable AI credit overages.
+Playing and judging both consume plan quota. Only token counts are available for
+accounting. The replay shows [per-response usage and available text](logging.md#querying-with-jq).
+
+To check a single player-visible position, send it on stdin to
+`uv run python -m magebench.cli.analysis.antigravity_decision --route google-ai --model google/gemini-4-neon --effort high`.
+This agent receives no seat, game files or tools. The command validates one JSON
+verdict and prints the annotation or `null`. It never writes to the game.
+
 ### Unrated exhibitions
 
 The [Games archive](https://mage-bench.com/games?season=exhibition) includes standard game exports
