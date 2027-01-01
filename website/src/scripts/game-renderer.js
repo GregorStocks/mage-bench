@@ -1296,7 +1296,7 @@
 
   // ── Decision rendering ──
 
-  function renderDecisions(actionLog, decisions, playerColorMap, renderTrace) {
+  function renderDecisions(actionLog, decisions, playerColorMap, renderTrace, formatMessage) {
     var existing = actionLog.querySelector(".decisions-container");
     if (existing) existing.remove();
     if (!decisions || decisions.length === 0) return;
@@ -1316,7 +1316,7 @@
 
       var msgSpan = document.createElement("span");
       msgSpan.className = "decision-message";
-      msgSpan.textContent = " \u2014 " + d.message;
+      msgSpan.textContent = " \u2014 " + formatMessage(d.message);
 
       el.appendChild(playerSpan);
       el.appendChild(msgSpan);

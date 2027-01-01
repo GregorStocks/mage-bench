@@ -12,16 +12,27 @@ export function escapeHtml(str: string): string {
     .replace(/"/g, '&quot;');
 }
 
-// MageServerImpl broadcasts chat through HtmlEscape.escapeHtml4. Match
-// only these references, in one pass, without interpreting text as markup.
-const chatEntity = new RegExp('&(' + Object.keys(characterEntitiesHtml4).join('|') + '|#[0-9]+|#x[0-9a-fA-F]+);', 'g');
+// MageServerImpl uses HtmlEscape.escapeHtml4. Match only these references,
+// in one pass, without interpreting decoded text as markup.
+const htmlEntity = new RegExp('&(' + Object.keys(characterEntitiesHtml4).join('|') + '|#[0-9]+|#x[0-9a-fA-F]+);', 'g');
 
 export function decodeHtmlEntitiesOnce(str: string): string {
-  return str.replace(chatEntity, (_, entity: string) => {
+  return str.replace(htmlEntity, (_, entity: string) => {
     if (entity.startsWith('#x')) return String.fromCodePoint(parseInt(entity.slice(2), 16));
     if (entity.startsWith('#')) return String.fromCodePoint(Number(entity.slice(1)));
     return characterEntitiesHtml4[entity];
   });
+}
+
+// Only strip XMage's presentation tags. A generic <...> pattern also eats
+// card comparisons. Decode last so escaped tags stay literal text.
+export function plainDecisionText(text: string): string {
+  if (!/[<&]/.test(text)) return text;
+  const plain = text
+    .replace(/<\/?(?:font|i|span)(?:\s[^<>]*)?>/gi, '')
+    .replace(/<br\s*\/?>|<\/?div(?:\s[^<>]*)?>/gi, ' ')
+    .replace(/\s+/g, ' ').trim();
+  return decodeHtmlEntitiesOnce(plain);
 }
 
 export function formatToolArgs(args: Record<string, unknown> | undefined | null): string {
@@ -51,7 +62,7 @@ export function tryFormatJson(str: string | undefined | null): string {
 }
 
 function choiceText(choice: Choice, token: string): string {
-  const name = choice.name || choice.description || token;
+  const name = choice.name || plainDecisionText(choice.description || token);
   if (choice.action === 'cast') return 'Cast ' + name + (choice.mana_cost ? ' ' + choice.mana_cost : '');
   if (choice.action === 'land') return 'Play ' + name;
   if (choice.action === 'activate') return 'Activate ' + name;

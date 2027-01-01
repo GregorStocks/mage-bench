@@ -1,6 +1,7 @@
 import type { Decision } from '../types/game-export';
 import { aftermathIndex, decisionsAtBoard, indexCritiques, reviewJson, selectedCritique } from '../utils/review-decisions';
 import type { LinkedDecision, Review, ReviewGame, Verdict } from '../utils/review-decisions';
+import { plainDecisionText } from './game-log-helpers';
 import { getRequiredElement } from './internals/dom';
 
 interface Viewer {
@@ -9,7 +10,7 @@ interface Viewer {
 }
 
 function decisionLabel(d: Decision) {
-  return `#${d.index} · T${d.turn} · ${d.player} · ${d.message}`;
+  return `#${d.index} · T${d.turn} · ${d.player} · ${plainDecisionText(d.message)}`;
 }
 
 export function attachReviewPanel(
@@ -130,7 +131,7 @@ export function attachReviewPanel(
     matches.replaceChildren();
     location.textContent = '';
     select.value = String(d.index);
-    find('message').textContent = d.message;
+    find('message').textContent = plainDecisionText(d.message);
     find('chosen').textContent = `${d.player} · ${chosenText(d)}`;
     find('hand').textContent = player.hand.length
       ? player.hand.map(c => typeof c === 'string' ? c : c.name).join(', ') : 'Empty';
