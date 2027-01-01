@@ -67,6 +67,7 @@ def command(route: ClaudeRoute, game: Game | None) -> tuple[list[str], dict[str,
     version = subprocess.check_output([*box, "/claude", "--version"], env=env, text=True, timeout=15)
     if version.strip() != f"{CLAUDE_VERSION} (Claude Code)":
         raise ValueError(f"Expected Claude Code {CLAUDE_VERSION}")
+    extra: dict = {}
     if route.name == "claude-ai":
         login = Path.home() / _LOGIN
         if not login.is_file():
@@ -95,8 +96,8 @@ def command(route: ClaudeRoute, game: Game | None) -> tuple[list[str], dict[str,
             ANTHROPIC_BASE_URL=llm_base_url("openrouter").removesuffix("/v1"),
             ANTHROPIC_AUTH_TOKEN=_router_key(),
             ANTHROPIC_API_KEY="",
-            CLAUDE_CODE_EXTRA_BODY=json.dumps(pinned_openrouter_route("anthropic")),
         )
+        extra.update(pinned_openrouter_route("anthropic"))
     args = [
         "/claude",
         "-p",
@@ -120,6 +121,9 @@ def command(route: ClaudeRoute, game: Game | None) -> tuple[list[str], dict[str,
         "",
     ]
     if game is not None:
+        # Each decision depends on the preceding result, even when the CLI
+        # could queue multiple MCP calls from a single assistant message.
+        extra["tool_choice"] = {"type": "auto", "disable_parallel_tool_use": True}
         box.extend(
             [
                 "--ro-bind",
@@ -145,6 +149,8 @@ def command(route: ClaudeRoute, game: Game | None) -> tuple[list[str], dict[str,
                 *(_PREFIX + t for t in game.tools),
             ]
         )
+    if extra:
+        env["CLAUDE_CODE_EXTRA_BODY"] = json.dumps(extra)
     return box + args, env
 
 
@@ -256,10 +262,11 @@ def consume(lines: Iterable[str], route: ClaudeRoute, game: Game | None) -> str:
                             or game.finished
                             or not block["name"].startswith(_PREFIX)
                             or tool not in game.tools
-                            or pending is not None
                             or call_id in seen
                         ):
-                            raise ValueError("Unexpected or overlapping Claude Code tool use")
+                            raise ValueError("Unexpected Claude Code tool use")
+                        if pending is not None:
+                            raise ValueError("Overlapping Claude Code tool use")
                         seen.add(call_id)
                         pending = call_id
                         args = block["input"]
