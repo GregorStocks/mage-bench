@@ -1,3 +1,4 @@
+import { formatTurnLabel, replayTurns } from "../src/utils/game-turns.ts";
 import { describe, it, expect, beforeEach } from "vitest";
 
 // game-renderer.js uses `window` and `module.exports`; load it in happy-dom
@@ -395,9 +396,9 @@ describe("computeDiff", () => {
   });
 });
 
-// ── computePlayerTurnNumbers ─────────────────────────────────────
+// ── replayTurns ─────────────────────────────────────
 
-describe("computePlayerTurnNumbers", () => {
+describe("replayTurns", () => {
   it("computes per-player turn numbers for sequential 2p game", () => {
     var snaps = [
       { turn: 1, active_player: null },
@@ -407,7 +408,7 @@ describe("computePlayerTurnNumbers", () => {
       { turn: 4, active_player: "Bob" },
       { turn: 5, active_player: "Alice" },
     ];
-    var result = R.computePlayerTurnNumbers(snaps);
+    var result = replayTurns(snaps).numbers;
     expect(result).toEqual([null, 1, 1, 2, 2, 3]);
   });
 
@@ -420,7 +421,7 @@ describe("computePlayerTurnNumbers", () => {
       { turn: 2, active_player: "A" },
       { turn: 2, active_player: "B" },
     ];
-    var result = R.computePlayerTurnNumbers(snaps);
+    var result = replayTurns(snaps).numbers;
     expect(result).toEqual([1, 1, 1, 1, 2, 2]);
   });
 });
@@ -448,7 +449,7 @@ describe("renderLiveStatusLine", () => {
   });
 
   it("still labels complete replays with per-player turns", () => {
-    expect(R.formatTurnLabel(3, "Alice")).toBe("Alice's Turn 3");
+    expect(formatTurnLabel(3, "Alice")).toBe("Alice's Turn 3");
   });
 
   it("shows Pregame before the first active player", () => {

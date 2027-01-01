@@ -16,6 +16,11 @@ describe("decodeHtmlEntitiesOnce", () => {
     expect(decodeHtmlEntitiesOnce("&#60;")).toBe("<");
   });
 
+  it("decodes XMage punctuation and emoji and leaves ordinary text alone", () => {
+    expect(decodeHtmlEntitiesOnce("&lsquo;gg&rsquo; &mdash; &#128293; &#x1f525; &unknown;"))
+      .toBe("‘gg’ — 🔥 🔥 &unknown;");
+  });
+
   it("does not double-decode amp-escaped numeric entities", () => {
     expect(decodeHtmlEntitiesOnce("&amp;#60;")).toBe("&#60;");
   });

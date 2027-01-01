@@ -1,19 +1,13 @@
 import {
   buildPlayerColorMap,
-  colorizePlayerNames,
-  escapeHtml,
   getGameRenderer,
   getPreviewElements,
   getRequiredElement,
   parseJsonAttribute,
   setupPreviewLifecycle,
 } from "./spectator-runtime.js";
-import {
-  extractSystemMessages,
-  formatToolArgs,
-  tryFormatJson,
-} from "./game-log-helpers.ts";
-import { agentTraceHtml, mergeLlmEvents } from "./agent-trace.js";
+import { formatTurnLabel, phaseBarLabel } from "../utils/game-turns.ts";
+import { renderTimeline } from "../utils/prerender-timeline.ts";
 import { formatKeyForDeckType } from "../utils/competitors.ts";
 
 export function initGoldenViewerPage(options) {
@@ -59,25 +53,13 @@ export function initGoldenViewerPage(options) {
   var autoPlayInterval = null;
   var playerColorMap = buildPlayerColorMap(game.players);
   var playerMeta = {};
-  var turnStartIndices = [];
-  var phaseTransitions = [];
-  var playerTurnNumbers = [];
+  var timeline = renderTimeline(game, "diagnostic");
+  var turnStartIndices = timeline.turns.starts;
+  var playerTurnNumbers = timeline.turns.numbers;
   var showLlm = true;
   var isCommander = formatKeyForDeckType(game.deck_type) === "commander";
   var filterPlayer = "";
   var filterEventType = "";
-  var useSeq = game.version != null;
-
-  if (useSeq && game.llm_events) {
-    var lastSeq = 0;
-    game.llm_events.forEach(function (event) {
-      if (event.game_seq != null) {
-        lastSeq = event.game_seq;
-      } else {
-        event.game_seq = lastSeq;
-      }
-    });
-  }
 
   (game.players || []).forEach(function (player) {
     if (player.model || player.total_cost_usd != null) {
@@ -86,9 +68,7 @@ export function initGoldenViewerPage(options) {
   });
 
   var hasLlm = game.llm_events && game.llm_events.length > 0;
-  var hasChat = game.actions && game.actions.some(function (action) {
-    return action.type === "chat";
-  });
+  var hasChat = timeline.hasChat;
 
   var llmToggleLabel = getRequiredElement(visualizer, "#llm-toggle-label");
   var llmToggle = getRequiredElement(visualizer, "#llm-toggle");
@@ -127,53 +107,12 @@ export function initGoldenViewerPage(options) {
     playerFilter.classList.remove("hidden");
   }
 
-  playerTurnNumbers = renderer.computePlayerTurnNumbers(game.snapshots);
-
-  var lastTurn = -1;
-  game.snapshots.forEach(function (snapshot, index) {
-    if (snapshot.turn !== lastTurn) {
-      turnStartIndices.push({ turn: snapshot.turn, index: index });
-      lastTurn = snapshot.turn;
-    }
-  });
-
-  game.snapshots.forEach(function (snapshot, index) {
-    if (index === 0) {
-      return;
-    }
-    var previous = game.snapshots[index - 1];
-    var turnChanged = snapshot.turn !== previous.turn;
-    var phaseChanged = snapshot.phase !== previous.phase || snapshot.step !== previous.step;
-    if (turnChanged || phaseChanged) {
-      phaseTransitions.push({
-        index: index,
-        ts: snapshot.ts || "",
-        seq: snapshot.seq || 0,
-        turn: snapshot.turn,
-        phase: snapshot.phase,
-        step: snapshot.step,
-        turnChanged: turnChanged,
-      });
-    }
-  });
-
-  turnStartIndices.forEach(function (turnStart) {
+  turnStartIndices.forEach(function (index) {
     var option = document.createElement("option");
-    option.value = String(turnStart.index);
-    option.textContent = "Turn " + turnStart.turn;
+    option.value = String(index);
+    option.textContent = formatTurnLabel(playerTurnNumbers[index], game.snapshots[index].active_player);
     turnSelect.appendChild(option);
   });
-
-  function playerColorClass(playerName) {
-    var idx = playerColorMap[playerName];
-    return idx != null ? "llm-player-" + idx : "";
-  }
-
-  function playerSpan(playerName) {
-    var idx = playerColorMap[playerName];
-    var cls = idx != null ? "action-" + renderer.PLAYER_COLORS[idx] : "";
-    return '<span class="llm-player ' + cls + '">' + escapeHtml(playerName) + "</span>";
-  }
 
   function formatTimestamp(ts) {
     if (!ts) {
@@ -198,88 +137,26 @@ export function initGoldenViewerPage(options) {
     return span;
   }
 
-  function renderToolResult(toolCall) {
-    var details = document.createElement("details");
-    details.className = "llm-tool-detail";
-    var summary = document.createElement("summary");
-    var argsSummary = formatToolArgs(toolCall.args);
-    var latency = toolCall.latency_ms != null ? " " + (toolCall.latency_ms / 1000).toFixed(1) + "s" : "";
-    summary.innerHTML =
-      escapeHtml(toolCall.tool) +
-      "(" +
-      escapeHtml(argsSummary) +
-      ")" +
-      (latency ? '<span class="llm-cost">' + latency + "</span>" : "");
-    details.appendChild(summary);
-    if (toolCall.result) {
-      var pre = document.createElement("pre");
-      pre.textContent = tryFormatJson(toolCall.result);
-      details.appendChild(pre);
+  var template = document.createElement("template");
+  template.innerHTML = timeline.rows.map(row => row.html).join("");
+  var logRows = timeline.rows.map(function ({ entry }, index) {
+    var el = template.content.children[index];
+    var timestamp = makeTimestampEl(entry.ts);
+    if (timestamp) el.prepend(timestamp);
+    return { entry, el };
+  });
+
+  function matchesPlayer(entry) {
+    if (!filterPlayer) return true;
+    switch (entry.kind) {
+      case "game": return entry.data.message.includes(filterPlayer);
+      case "chat": return entry.data.from === filterPlayer;
+      case "annotation":
+      case "llm": return entry.data.player === filterPlayer;
+      case "result": return entry.player === filterPlayer;
+      case "turn-sep":
+      case "phase-sep": return true;
     }
-    return details;
-  }
-
-  function renderLlmEvent(event) {
-    var type = event.type;
-
-    var trace = agentTraceHtml(event, escapeHtml);
-    if (trace) {
-      var thoughtDiv = document.createElement("div");
-      thoughtDiv.className = "llm-event llm-thought " + playerColorClass(event.player);
-      var header = playerSpan(event.player);
-      if (event.cost_usd != null) {
-        header += '<span class="llm-cost">$' + event.cost_usd.toFixed(4) + "</span>";
-      }
-      thoughtDiv.innerHTML = header + trace;
-      (event.toolResults || []).forEach(function (toolCall) {
-        thoughtDiv.appendChild(renderToolResult(toolCall));
-      });
-      return thoughtDiv;
-    }
-    if (type === "llm_merged") {
-      if (event.toolResults && event.toolResults.length) {
-        var compactDiv = document.createElement("div");
-        compactDiv.className = "llm-event llm-compact";
-        var compactHeader = playerSpan(event.player);
-        if (event.cost_usd != null) {
-          compactHeader += '<span class="llm-cost">$' + event.cost_usd.toFixed(4) + "</span>";
-        }
-        var compactHeaderEl = document.createElement("span");
-        compactHeaderEl.innerHTML = compactHeader;
-        compactDiv.appendChild(compactHeaderEl);
-        event.toolResults.forEach(function (toolCall) {
-          compactDiv.appendChild(renderToolResult(toolCall));
-        });
-        return compactDiv;
-      }
-      return null;
-    }
-
-    if (type === "system_message") {
-      var systemDiv = document.createElement("div");
-      systemDiv.className = "llm-event llm-system-message";
-      systemDiv.innerHTML =
-        playerSpan(event.player) +
-        ' <span class="system-message-text">' +
-        escapeHtml(event.message) +
-        "</span>";
-      return systemDiv;
-    }
-
-    var metaDiv = document.createElement("div");
-    metaDiv.className = "llm-event llm-meta";
-
-    if (type === "stall") {
-      metaDiv.textContent = event.player + " stalled (" + (event.turns_without_progress || 0) + " turns without progress)";
-    } else if (type === "llm_error") {
-      metaDiv.textContent = event.player + " error: " + (event.error_type || "") + " " + (event.error_message || "");
-    } else if (type === "auto_pilot_mode") {
-      metaDiv.textContent = event.player + " switched to auto-pilot: " + (event.reason || "");
-    } else {
-      metaDiv.textContent = event.player + " " + type;
-    }
-
-    return metaDiv;
   }
 
   function renderSnapshot(index) {
@@ -305,221 +182,20 @@ export function initGoldenViewerPage(options) {
       var insertIdx = playersGrid.children.length <= 2 ? 1 : 2;
       var phaseBar = document.createElement("div");
       phaseBar.id = "phase-bar";
-      var phase = snapshot.phase || "";
-      var step = snapshot.step || "";
-      var phaseDisplay = step && step !== phase ? phase + " / " + step : phase;
-      phaseBar.textContent =
-        renderer.formatTurnLabel(playerTurnNumbers[index], snapshot.active_player) +
-        " \u2014 " +
-        phaseDisplay;
+      phaseBar.textContent = phaseBarLabel(snapshot, playerTurnNumbers[index]);
       playersGrid.insertBefore(phaseBar, playersGrid.children[insertIdx]);
     }
 
     renderer.renderStack(stackSection, stackCards, snapshot.stack, game.card_images, previewEls);
 
-    actionList.innerHTML = "";
-    var prevSeq = index > 0 ? game.snapshots[index - 1].seq : 0;
-    var curSeq = snapshot.seq;
-    var SPAM_RE = / skip attack$|^Attacker: .+ unblocked$/;
-
-    var allActions = game.actions.filter(function (action) {
-      if (action.seq > curSeq) {
-        return false;
-      }
-      if (!action.message && action.type !== "chat") {
-        return false;
-      }
-      if (action.type !== "chat" && SPAM_RE.test(action.message)) {
-        return false;
-      }
-      if (filterPlayer) {
-        if (action.type === "chat") {
-          if (action.from !== filterPlayer) {
-            return false;
-          }
-        } else if ((action.message || "").indexOf(filterPlayer) === -1) {
-          return false;
-        }
-      }
-      return true;
-    });
-
-    var hasLlmEvents = game.llm_events && game.llm_events.length > 0;
-    var relevantLlm = [];
-    if (hasLlmEvents && showLlm) {
-      var nextSnapshot = index < game.snapshots.length - 1 ? game.snapshots[index + 1] : null;
-      var nextTs = nextSnapshot ? (nextSnapshot.ts || "") : "";
-      var nextSeq = nextSnapshot ? (nextSnapshot.seq || Infinity) : Infinity;
-      var systemMessages = [];
-      var lastPlayerTs = {};
-      var lastPlayerSeq = {};
-      game.llm_events.forEach(function (event) {
-        if (event.type === "tool_call") {
-          var systemEvents = extractSystemMessages(event);
-          if (systemEvents.length > 0) {
-            var backdatedTs = lastPlayerTs[event.player] || event.ts;
-            var backdatedSeq = lastPlayerSeq[event.player] || event.game_seq || 0;
-            systemEvents.forEach(function (message) {
-              systemMessages.push({
-                type: "system_message",
-                ts: backdatedTs,
-                game_seq: backdatedSeq,
-                player: event.player,
-                message: message,
-              });
-            });
-          }
-          lastPlayerTs[event.player] = event.ts;
-          lastPlayerSeq[event.player] = event.game_seq || 0;
-        }
-      });
-
-      relevantLlm = game.llm_events.filter(function (event) {
-        if (useSeq) {
-          if ((event.game_seq || 0) >= nextSeq) {
-            return false;
-          }
-        } else if (nextTs && event.ts >= nextTs) {
-          return false;
-        }
-        if (filterPlayer && event.player !== filterPlayer) {
-          return false;
-        }
-        return true;
-      });
-
-      systemMessages.forEach(function (event) {
-        if (useSeq) {
-          if ((event.game_seq || 0) >= nextSeq) {
-            return;
-          }
-        } else if (nextTs && event.ts >= nextTs) {
-          return;
-        }
-        if (filterPlayer && event.player !== filterPlayer) {
-          return;
-        }
-        relevantLlm.push(event);
-      });
-    }
-
-    var mergedLlm = mergeLlmEvents(relevantLlm);
-    var timeline = [];
-    var showGameActions = filterEventType === "" || filterEventType === "game";
-    var showChatMessages = filterEventType === "" || filterEventType === "chat";
-    var showLlmEventsFilter = filterEventType === "" || filterEventType === "llm";
-
-    function itemSeq(item) {
-      if (item.kind === "action" || item.kind === "chat") {
-        return item.data.seq || 0;
-      }
-      if (item.kind === "llm") {
-        return item.data.game_seq || item.data.seq || 0;
-      }
-      if (item.kind === "turn-sep" || item.kind === "phase-sep") {
-        return item.data.seq || 0;
-      }
-      return 0;
-    }
-
-    allActions.forEach(function (action) {
-      var isChat = action.type === "chat";
-      if (isChat && showChatMessages) {
-        timeline.push({ kind: "chat", ts: action.ts || "", data: action });
-      } else if (!isChat && showGameActions) {
-        timeline.push({ kind: "action", ts: action.ts || "", data: action });
-      }
-    });
-    if (showLlmEventsFilter) {
-      mergedLlm.forEach(function (event) {
-        timeline.push({ kind: "llm", ts: event.ts || "", data: event });
-      });
-    }
-
-    function timelineSort(left, right) {
-      if (useSeq) {
-        var leftSeq = itemSeq(left);
-        var rightSeq = itemSeq(right);
-        if (leftSeq !== rightSeq) {
-          return leftSeq - rightSeq;
-        }
-      } else {
-        if (left.ts < right.ts) {
-          return -1;
-        }
-        if (left.ts > right.ts) {
-          return 1;
-        }
-      }
-      var order = { "turn-sep": -2, "phase-sep": -1 };
-      var leftOrder = order[left.kind] || 0;
-      var rightOrder = order[right.kind] || 0;
-      return leftOrder - rightOrder;
-    }
-
-    timeline.sort(timelineSort);
-
-    phaseTransitions.forEach(function (transition) {
-      if (transition.index <= index) {
-        timeline.push({
-          kind: transition.turnChanged ? "turn-sep" : "phase-sep",
-          ts: transition.ts,
-          data: transition,
-        });
-      }
-    });
-    timeline.sort(timelineSort);
-
-    timeline.forEach(function (item) {
-      var element = null;
-      if (item.kind === "chat") {
-        var chat = item.data;
-        element = document.createElement("div");
-        element.className = "chat-line";
-        var fromIdx = playerColorMap[chat.from];
-        var fromCls = fromIdx != null ? "action-" + renderer.PLAYER_COLORS[fromIdx] : "";
-        element.innerHTML =
-          '<span class="chat-badge">chat</span><span class="chat-from ' +
-          fromCls +
-          '">' +
-          escapeHtml(chat.from || "") +
-          ":</span> " +
-          escapeHtml(chat.message || "");
-      } else if (item.kind === "action") {
-        var action = item.data;
-        element = document.createElement("div");
-        element.className = "action-line";
-        if (action.seq > prevSeq) {
-          element.style.color = "#e0e0f0";
-        }
-        element.innerHTML = colorizePlayerNames(action.message, playerColorMap, renderer);
-      } else if (item.kind === "llm") {
-        element = renderLlmEvent(item.data);
-      } else if (item.kind === "turn-sep") {
-        element = document.createElement("div");
-        element.className = "turn-separator";
-        element.textContent = "\u2014 Turn " + item.data.turn + " \u2014";
-      } else if (item.kind === "phase-sep") {
-        element = document.createElement("div");
-        element.className = "phase-separator";
-        element.textContent = "\u2014 " + renderer.formatPhaseStep(item.data.phase, item.data.step) + " \u2014";
-      }
-      if (element) {
-        var tsEl = makeTimestampEl(item.ts);
-        if (tsEl) {
-          element.insertBefore(tsEl, element.firstChild);
-        }
-        actionList.appendChild(element);
-      }
-    });
-
-    if (game.winner && index === game.snapshots.length - 1) {
-      var winLine = document.createElement("div");
-      winLine.className = "game-result-line";
-      var winIdx = playerColorMap[game.winner];
-      var winCls = winIdx != null ? "action-" + renderer.PLAYER_COLORS[winIdx] : "";
-      winLine.innerHTML = '<span class="' + winCls + '">' + escapeHtml(game.winner) + "</span> wins the game!";
-      actionList.appendChild(winLine);
+    actionList.replaceChildren();
+    for (var { entry, el } of logRows) {
+      if (entry.firstSnap > index || !matchesPlayer(entry)) continue;
+      var type = entry.kind === "llm" || entry.kind === "chat" ? entry.kind : "game";
+      if (filterEventType && filterEventType !== type) continue;
+      if (type === "llm" && !showLlm) continue;
+      if (entry.kind === "game") el.style.color = entry.firstSnap === index ? "#e0e0f0" : "";
+      actionList.appendChild(el);
     }
 
     setTimeout(function () {
@@ -536,9 +212,8 @@ export function initGoldenViewerPage(options) {
     counterEl.textContent = index + 1 + " / " + game.snapshots.length;
 
     if (turnStartIndices.length > 0) {
-      var currentTurn = snapshot.turn;
       for (var turnIndex = turnStartIndices.length - 1; turnIndex >= 0; turnIndex--) {
-        if (turnStartIndices[turnIndex].turn <= currentTurn) {
+        if (turnStartIndices[turnIndex] <= index) {
           turnSelect.selectedIndex = turnIndex;
           break;
         }

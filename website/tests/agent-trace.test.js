@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import "../src/scripts/game-renderer.js";
 import "../src/scripts/game-viewer.js";
-import { indexDecisions, mergeLlmEvents } from "../src/scripts/agent-trace.js";
+import { indexDecisions, mergeLlmEvents } from "../src/utils/replay-timeline.ts";
 import { prerenderTimeline } from "../src/utils/prerender-timeline.ts";
 
 const response = {
@@ -137,20 +137,22 @@ describe("agent replay", () => {
   });
 
   it("links by seat and response, preserves multiple calls and never reveals a later board early", () => {
-    const later = { ...call, mcp_seq: 4, game_seq: 7 };
-    const unlinked = { ...call, mcp_seq: 5, response_seq: undefined };
+    const linked = { ...response, firstSnap: 0 };
+    const answer = { ...call, firstSnap: 0 };
+    const later = { ...answer, mcp_seq: 4, game_seq: 7, firstSnap: 1 };
+    const unlinked = { ...answer, mcp_seq: 5, response_seq: undefined };
     const merged = mergeLlmEvents([
-      response, { ...response, player: "Bob" }, call, { ...call, mcp_seq: 3 }, later, unlinked,
+      linked, { ...linked, player: "Bob" }, answer, { ...answer, mcp_seq: 3 }, later, unlinked,
     ]);
     expect(merged[0].toolResults.map(e => e.mcp_seq)).toEqual([2, 3]);
-    expect(merged[0].maxGameSeq).toBe(5);
+    expect(merged[0].game_seq).toBe(5);
     expect(merged[1].toolResults).toEqual([]);
-    expect(merged[2].maxGameSeq).toBe(7);
+    expect(merged[2].game_seq).toBe(7);
     expect(merged[2].toolResults).toEqual([later]);
     expect(merged[3].toolResults).toEqual([unlinked]);
-    const wrong = mergeLlmEvents([response, { ...call, response_seq: 9 }]);
+    const wrong = mergeLlmEvents([linked, { ...answer, response_seq: 9 }]);
     expect(wrong[0].toolResults).toEqual([]);
-    const separate = mergeLlmEvents([response, unlinked]);
+    const separate = mergeLlmEvents([linked, unlinked]);
     expect(separate[0].toolResults).toEqual([]);
   });
 
