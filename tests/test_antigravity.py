@@ -125,10 +125,10 @@ def test_bridge_matches_native_call_before_forwarding(tmp_path, monkeypatch, met
         runner.send(json.dumps([3, "choose_action", {"index": 1}, "private", "c1"]).encode())
         if meta_change:
             with pytest.raises(ValueError, match="conversation"):
-                seat_mcp.forward(1, "/test", links, antigravity=True)
+                seat_mcp.forward(1, "/test", links, client="antigravity")
             connection.request.assert_not_called()
             return
-        seat_mcp.forward(1, "/test", links, antigravity=True)
+        seat_mcp.forward(1, "/test", links, client="antigravity")
     sent = json.loads(connection.request.call_args.args[2])
     assert sent["params"]["_meta"] == {"response_seq": 3, "model_call_id": "c1"}
     assert (tmp_path / "finished").is_file()
@@ -204,7 +204,7 @@ def test_no_host_config_credit_overages_or_api_key(monkeypatch, tmp_path):
     box = agy._sandbox()
     assert str(tmp_path) not in box and str(login) in box and "private" not in str(box)
     assert box[box.index(str(login)) - 1] == "--ro-bind"
-    assert set(agy._ENV) == {"HOME", "USER", "PATH"}
+    assert set(agy.ENV) == {"HOME", "USER", "PATH"}
     settings = json.loads(agy._settings(["pass_priority"]))
     assert settings["useG1Credits"] is False
     assert settings["permissions"]["allow"] == ["mcp(game/pass_priority)"]

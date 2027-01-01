@@ -9,7 +9,6 @@ import subprocess
 import tempfile
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO
 
@@ -17,12 +16,11 @@ from magebench.common.json5_utils import loads_json5
 from magebench.game.agent_trace import external_trace
 from magebench.game.competitors import Inference
 from magebench.pilot.bridge_transport import SEAT_ENDPOINT
+from magebench.pilot.cli_sandbox import ENV, HOME, Game, sandbox
 from magebench.pilot.seat_mcp import SeatRevokedError, seat_events
 
 AGY_VERSION = "1.6.7"
-_HOME = "/home/seat"
-_CONFIG = _HOME + "/.gemini/config"
-_ENV = {"HOME": _HOME, "USER": "seat", "PATH": "/usr/bin:/bin"}
+_CONFIG = HOME + "/.gemini/config"
 _LOGIN = ".gemini/antigravity-cli/antigravity-oauth-token-unified"
 
 
@@ -55,46 +53,12 @@ def _sandbox() -> list[str]:
     cli = shutil.which("agy")
     if not cli:
         raise RuntimeError(f"Install Antigravity CLI {AGY_VERSION}")
-    args = [
-        "bwrap",
-        "--die-with-parent",
-        "--unshare-all",
-        "--share-net",
-        "--ro-bind",
-        "/usr",
-        "/usr",
-        "--symlink",
-        "usr/lib",
-        "/lib",
-        "--symlink",
-        "usr/lib64",
-        "/lib64",
-        "--symlink",
-        "usr/bin",
-        "/bin",
-        "--dev",
-        "/dev",
-        "--proc",
-        "/proc",
-        "--tmpfs",
-        "/tmp",  # noqa: S108 - empty tmpfs inside a private mount namespace
-        "--tmpfs",
-        "/home",
-        "--dir",
-        _HOME + "/game",
-        "--chdir",
-        _HOME + "/game",
-        "--ro-bind",
-        cli,
-        "/agy",
-    ]
-    for path in ("/etc/ssl/certs/ca-certificates.crt", "/etc/resolv.conf", "/etc/hosts"):
-        args.extend(["--ro-bind", path, path])
+    args = sandbox(cli, "/agy")
     for file in (_LOGIN, _LOGIN + "-session"):
         login = Path.home() / file
         if not login.is_file():
             raise RuntimeError("Run agy login on the host before using Antigravity")
-        args.extend(["--ro-bind", str(login), f"{_HOME}/{file}"])
+        args.extend(["--ro-bind", str(login), f"{HOME}/{file}"])
     return args
 
 
@@ -166,25 +130,6 @@ def _failure(result: dict) -> None:
     raise RuntimeError("Antigravity inference failed")
 
 
-@dataclass
-class Game:
-    tools: list[str]
-    capture: Callable[[str], int]
-    links: socket.socket
-    directory: Path
-
-    def dispatch(self, response: int, session: str, call_id: str, params: dict) -> None:
-        tool = params["ToolName"]
-        if params["ServerName"] != "game" or tool not in self.tools or self.finished:
-            raise ValueError("Unexpected Antigravity MCP call")
-        link = [response, tool, params["Arguments"], session, call_id]
-        self.links.sendto(json.dumps(link).encode(), str(self.directory / "game.sock"))
-
-    @property
-    def finished(self) -> bool:
-        return (self.directory / "finished").is_file()
-
-
 def _rpc(stdin: IO[str], request: int, method: str, **params: object) -> None:
     print(json.dumps({"jsonrpc": "2.0", "id": request, "method": method, "params": params}), file=stdin, flush=True)
 
@@ -211,7 +156,7 @@ def converse(stdin: IO[str], lines: Iterator[str], route: AntigravityRoute, prom
     _rpc(stdin, 1, "initialize", protocolVersion=1, clientCapabilities={})
     if _reply(lines, 1)["protocolVersion"] != 1:
         raise RuntimeError("Expected ACP v1")
-    _rpc(stdin, 2, "session/new", cwd=_HOME + "/game", mcpServers=[])
+    _rpc(stdin, 2, "session/new", cwd=HOME + "/game", mcpServers=[])
     start = _reply(lines, 2)
     session = start["sessionId"]
     if not session or route.model_id not in {m["modelId"] for m in start["models"]["availableModels"]}:
@@ -222,27 +167,15 @@ def converse(stdin: IO[str], lines: Iterator[str], route: AntigravityRoute, prom
     messages: list[str] = []
     thoughts: list[str] = []
 
-    def emit(kind: str, native: dict, **public: object) -> int:
-        assert game is not None
-        return game.capture(
-            json.dumps(
-                {
-                    "type": kind,
-                    "session_id": session,
-                    "turn_id": "1",
-                    "ts": datetime.now(UTC).isoformat(),
-                    "native": native,
-                    "public": public,
-                }
-            )
-        )
-
     def response(boundary: dict, **fields: object) -> int:
         for parts, name in ((messages, "assistant_text"), (thoughts, "reasoning_summary")):
             text = "".join(parts)
             if text.strip():
                 fields[name] = text
-        seq = emit("llm_response", {"boundary": boundary, "messages": messages, "summaries": thoughts}, **fields)
+        assert game is not None and session is not None
+        seq = game.emit(
+            session, "llm_response", {"boundary": boundary, "messages": messages, "summaries": thoughts}, **fields
+        )
         messages.clear()
         thoughts.clear()
         return seq
@@ -273,11 +206,14 @@ def converse(stdin: IO[str], lines: Iterator[str], route: AntigravityRoute, prom
                 pending = (call_id, tool)
                 seen.add(call_id)
                 seq = response({"toolCallId": call_id, "rawInput": tool})
-                game.dispatch(seq, session, call_id, tool)
+                name = tool["ToolName"]
+                if tool["ServerName"] != "game" or name not in game.tools or game.finished:
+                    raise ValueError("Unexpected Antigravity MCP call")
+                game.link([seq, name, tool["Arguments"], session, call_id])
             else:
                 if pending != (call_id, tool) or u["status"] != "completed":
                     raise ValueError("Unmatched or failed Antigravity call")
-                emit("tool", {"toolCallId": call_id, "rawInput": tool, "rawOutput": u["rawOutput"]})
+                game.emit(session, "tool", {"toolCallId": call_id, "rawInput": tool, "rawOutput": u["rawOutput"]})
                 pending = None
         elif kind not in ("available_commands_update", "usage_update", "session_info_update"):
             raise ValueError("Unexpected Antigravity session event")
@@ -303,14 +239,14 @@ def execute(
     if (tools is None) != (capture is None):
         raise ValueError("Antigravity needs a traced seat or a read-only task")
     box = _sandbox()
-    version = subprocess.check_output([*box, "/agy", "--version"], env=_ENV, text=True, timeout=15)
+    version = subprocess.check_output([*box, "/agy", "--version"], env=ENV, text=True, timeout=15)
     if version.strip() != AGY_VERSION:
         raise ValueError(f"Expected agy {AGY_VERSION}")
-    if subprocess.run([*box, "/agy", "login", "--status"], env=_ENV, capture_output=True, timeout=15).returncode:
+    if subprocess.run([*box, "/agy", "login", "--status"], env=ENV, capture_output=True, timeout=15).returncode:
         raise RuntimeError("Run agy login on the host before using Antigravity")
     with tempfile.TemporaryDirectory() as directory, socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as links:
         work = Path(directory)
-        env = _ENV.copy()
+        env = ENV.copy()
         game = None
         if tools is not None and capture is not None:
             link = work / "link"
@@ -326,7 +262,7 @@ def execute(
             *_agent(work, tools),
             "--ro-bind",
             str(settings),
-            _HOME + "/.gemini/antigravity-cli/settings.json",
+            HOME + "/.gemini/antigravity-cli/settings.json",
             "/agy",
             "acp",
             "--agent",

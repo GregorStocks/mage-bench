@@ -101,6 +101,7 @@ inspect the request in `{name}_llm_trace.jsonl`.
 | Pilot | Request messages and tools, provider response including any opaque blocks | Assistant text, explicitly returned reasoning text and summaries, usage, costs, timing and game calls |
 | [Pi](game-service.md#play-pi-against-the-pilot) | Native assistant, local tool and compaction events, including opaque replay metadata | Assistant text, visible reasoning and summaries, usage, costs, timing, activity categories and game calls |
 | [Antigravity](game-service.md#run-antigravity-locally) | ACP message chunks, tool calls and prompt usage | Assistant messages, reasoning summaries, total usage and game calls |
+| [Claude Code](game-service.md#run-claude-code-locally) | Summary and text blocks, tool calls, results and usage by model | Assistant text, available summaries, aggregate usage and game calls |
 | [Codex](game-service.md#run-codex-locally) | App-server summaries, tool events, messages, turn usage and a separate session rollout | Assistant messages, returned reasoning summaries, aggregate usage and game calls |
 | Trusted external adapter | Credential-free native events selected by the adapter | Explicitly approved game text and metrics, activity categories and game calls |
 | CLI without trace support, replay or sleepwalker | Process diagnostics and the bridge log | Game calls. Reasoning is unavailable. |
@@ -151,6 +152,26 @@ jq -c '.record | select(.type == "llm_response") |
 # Follow a tool call back to the seat's response sequence in Gemini_llm.jsonl.
 jq -c '{seq, tool, response_seq, game_seq}' seat-0-mcp.jsonl
 ```
+
+For a Claude Code seat named `Claude`, the runner requests
+`--thinking-display summarized` and reads completed blocks from the
+`stream-json` output. A thinking block can have no summary even when the
+CLI reports thinking tokens. Only nonempty summary text goes to the replay.
+Assistant text stays separate. The runner discards signatures and redacted
+blocks. It matches each `tool_use` to MCP by ID, name and arguments before
+forwarding the move. Use the response sequence to locate it in the seat log.
+
+```bash
+jq -c '.record | select(.type == "llm_response" or .native.modelUsage) |
+  {call: .native.tool_use, chars: (.public.reasoning_summary | length),
+   route: .native.route, models: .native.modelUsage}' Claude_llm_trace.jsonl
+jq -c '{response_seq, model_call_id, tool, arguments}' seat-0-mcp.jsonl
+```
+
+The final tool result records the CLI's per-model counts, including any
+secondary models in `modelUsage`. Replay totals count input, cache creation
+and cache reads once each. Thinking tokens are part of output. The CLI's
+list-price estimate is not a receipt, so the export omits dollar amounts.
 
 For a Codex seat named `Codex`, the private `Codex_sessions/` directory holds
 the app server's rollout. The private `Codex_llm_trace.jsonl` records both
