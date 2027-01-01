@@ -1320,7 +1320,8 @@
 
       el.appendChild(playerSpan);
       el.appendChild(msgSpan);
-      el.appendChild(renderTrace(d));
+      var trace = renderTrace(d);
+      if (trace) el.appendChild(trace);
       container.appendChild(el);
     });
 

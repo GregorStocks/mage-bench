@@ -133,6 +133,7 @@ const runningCostsJson = JSON.stringify(runningCostBySnapshot).replace(/</g, '\\
               <label class:list={['filter-checkbox', { hidden: !hasAnnotations }]}><input type="checkbox" id="filter-annotations" checked /> Blunders</label>
             </div>
           </div>
+          {prerendered.traceCoverage.map(line => <div class="trace-coverage">{line}</div>)}
           <div id="action-list" data-prerendered>
             {entries.map((html) => <Fragment set:html={html} />)}
           </div>

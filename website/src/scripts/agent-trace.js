@@ -27,12 +27,18 @@ const activityLabels = {
 export function agentTraceHtml(event, escapeHtml) {
   const activity = event.type === "agent_activity" ? activityLabels[event.activity] : null;
   const context = event.type === "context_trim" ? "Context trimmed" : event.type === "context_reset" ? "Context reset" : null;
-  if (!activity && !context && !event.reasoning_status && !event.thinking && !event.reasoning && !event.reasoning_summary) return "";
+  // A response can link a move to the CLI without carrying any public text.
+  // The timeline renders the actual call separately, on the board where it resolved.
+  const hasText = event.thinking || event.reasoning || event.reasoning_summary;
+  const hasUsage = event.agent_session != null && event.usage;
+  if (!activity && !context && !hasText && !hasUsage) return "";
 
   const parts = [];
   if (activity || context) parts.push(activity || context);
-  if (event.agent_session != null) parts.push("Session " + event.agent_session);
-  if (event.agent_turn != null) parts.push("Agent turn " + event.agent_turn);
+  if (event.agent_session > 1 || event.agent_turn > 1) {
+    if (event.agent_session != null) parts.push("Session " + event.agent_session);
+    if (event.agent_turn != null) parts.push("Agent turn " + event.agent_turn);
+  }
   if (event.latency_ms != null) parts.push(event.latency_ms + " ms");
   const usage = event.usage;
   if (usage?.prompt_tokens != null) parts.push(usage.prompt_tokens + " tokens in");
@@ -50,9 +56,6 @@ export function agentTraceHtml(event, escapeHtml) {
   }
   if (event.reasoning_summary) {
     html += '<div class="agent-text"><strong>Reasoning summary</strong>' + escapeHtml(event.reasoning_summary) + '</div>';
-  }
-  if (event.reasoning_status === "unavailable") {
-    html += '<span class="agent-unavailable">Reasoning unavailable</span>';
   }
   if (event.reasoning) {
     html += '<div class="agent-text"><strong>Assistant</strong>' + escapeHtml(event.reasoning) + '</div>';

@@ -71,6 +71,9 @@ function renderLlmEventHtml(
   playerColorMap: Record<string, number>,
 ): string | null {
   const type = event.type;
+  // A bare CLI tool completion duplicates the actual MCP result.
+  if (type === 'agent_activity' && event.activity === 'tool' &&
+      event.latency_ms == null && event.cost_usd == null && !event.usage) return null;
   let header = playerSpan(event.player, playerColorMap);
   if (!byCall && event.cost_usd != null) {
     header += '<span class="llm-cost">$' + event.cost_usd.toFixed(4) + '</span>';
@@ -147,6 +150,8 @@ function renderAnnotationHtml(ann: Annotation): string {
 export interface PrerenderResult {
   /** HTML strings for all timeline entries, in display order */
   entries: string[];
+  /** Per-agent totals before tool merging or removal of blank rows. */
+  traceCoverage: string[];
   /** Total number of snapshots */
   snapshotCount: number;
   /** Whether the game has LLM events */
@@ -218,6 +223,26 @@ export function renderTimeline(game: GameExportV9, mode: 'replay' | 'diagnostic'
   return { rows, turns, hasChat, runningCostBySnapshot };
 }
 
+function traceCoverage(game: GameExportV9): string[] {
+  const lines: string[] = [];
+  for (const { name } of game.players) {
+    const responses = game.llm_events.filter(e =>
+      e.type === 'llm_response' && e.player === name && e.agent_session != null);
+    if (!responses.length) continue;
+    const summaries = responses.filter(e => e.reasoning_summary).length;
+    const emitted = responses.filter(e => e.thinking).length;
+    const messages = responses.filter(e => e.reasoning).length;
+    const parts = [
+      responses.length + (responses.length === 1 ? ' response' : ' responses'),
+      summaries + (summaries === 1 ? ' reasoning summary' : ' reasoning summaries'),
+    ];
+    if (emitted) parts.push(emitted + ' with emitted reasoning');
+    parts.push(messages + (messages === 1 ? ' assistant message' : ' assistant messages'));
+    lines.push(name + ' · ' + parts.join(' · '));
+  }
+  return lines;
+}
+
 export function prerenderTimeline(game: GameExportV9): PrerenderResult {
   const { rows, hasChat, runningCostBySnapshot } = renderTimeline(game, 'replay');
   const entries = rows.map(({ entry, html }) => {
@@ -227,6 +252,7 @@ export function prerenderTimeline(game: GameExportV9): PrerenderResult {
   });
   return {
     entries, snapshotCount: game.snapshots.length,
+    traceCoverage: traceCoverage(game),
     hasLlm: game.llm_events.length > 0, hasChat, hasAnnotations: !!game.annotations?.length,
     runningCostBySnapshot,
   };

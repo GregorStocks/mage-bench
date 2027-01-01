@@ -362,6 +362,12 @@ import { formatKeyForDeckType } from "../utils/competitors.ts";
     });
 
     if (prepared) {
+      prepared.traceCoverage.forEach(function (line) {
+        var coverage = document.createElement("div");
+        coverage.className = "trace-coverage";
+        coverage.textContent = line;
+        dom.actionList.before(coverage);
+      });
       if (prepared.hasLlm) dom.filterLlmEl.parentElement.classList.remove("hidden");
       if (prepared.hasChat) dom.filterChatEl.parentElement.classList.remove("hidden");
       if (prepared.hasAnnotations) dom.filterAnnotationsEl.parentElement.classList.remove("hidden");
@@ -406,10 +412,7 @@ import { formatKeyForDeckType } from "../utils/competitors.ts";
         details.addEventListener("toggle", syncLogHeight, true);
         return details;
       }
-      var unavailable = document.createElement("span");
-      unavailable.className = "agent-unavailable";
-      unavailable.textContent = "Reasoning unavailable";
-      return unavailable;
+      return null;
     }
 
     var annotationDecisionSnap = (game.annotations || []).map(function (ann) {

@@ -206,6 +206,26 @@ describe("agent replay", () => {
     }
   });
 
+  it("keeps the move without empty CLI responses or duplicate tool completions", () => {
+    const game = gameFixture();
+    game.llm_events = [
+      { ...response, reasoning_status: "unavailable", reasoning_summary: undefined, reasoning: undefined,
+        usage: undefined, latency_ms: undefined },
+      { ...call },
+      { type: "agent_activity", player: "Alice", activity: "tool", agent_session: 1, agent_turn: 1 },
+      { type: "agent_activity", player: "Alice", activity: "tool", latency_ms: 20 },
+    ];
+    game.decisions = [];
+    const root = document.createElement("div");
+    const timeline = prerenderTimeline(game);
+    expect(timeline.traceCoverage).toEqual(["Alice · 1 response · 0 reasoning summaries · 0 assistant messages"]);
+    root.innerHTML = timeline.entries.join("");
+    expect(root.querySelectorAll(".llm-tool-detail")).toHaveLength(1);
+    expect(root.querySelector(".llm-tool-detail").textContent).toContain("choose_action");
+    expect([...root.querySelectorAll(".agent-event")].map(el => el.textContent)).toEqual(["Agent tool · 20 ms"]);
+    expect(root.textContent).not.toMatch(/unavailable|Session 1|Agent turn 1|agent_activity/);
+  });
+
   it.each(["dynamic", "prerendered"])("shows the same decision trace in the %s viewer", (mode) => {
     const game = gameFixture();
     const root = document.createElement("div");
@@ -223,6 +243,10 @@ describe("agent replay", () => {
     }
     const viewer = window.GameViewer.create(root, game);
     try {
+      expect([...root.querySelectorAll(".trace-coverage")].map(el => el.textContent)).toEqual([
+        "Alice · 2 responses · 1 reasoning summary · 2 assistant messages",
+        "Bob · 1 response · 1 reasoning summary · 1 assistant message",
+      ]);
       const trace = () => root.querySelector(".decision-prompt").textContent;
       expect(trace()).toContain("Reasoning summaryPlay <first> & keep.");
       expect(trace()).toContain("Assistant<img src=x>Ready");
@@ -231,10 +255,12 @@ describe("agent replay", () => {
       expect(trace()).not.toContain("Bob only");
       expect(root.querySelector(".agent-event img, .agent-event first")).toBeNull();
       viewer.goTo(1);
-      expect(trace()).toMatch(/Shell.*Context compacted.*Session restarted.*Session 2.*35 reasoning tokens.*Reasoning unavailable.*AssistantHello/);
+      expect(trace()).toMatch(/Shell.*Context compacted.*Session restarted.*Session 2.*35 reasoning tokens.*AssistantHello/);
+      expect(trace()).not.toContain("Reasoning unavailable");
       expect(trace()).not.toContain("Ready");
       viewer.goTo(2);
-      expect(trace()).toContain("Reasoning unavailable");
+      expect(root.querySelector(".decision-trace")).toBeNull();
+      expect(trace()).not.toContain("Reasoning unavailable");
       expect(trace()).not.toContain("Hello");
       expect([...root.querySelectorAll(".decision-action-text")].map(el => el.textContent)).toEqual(["Keep hand", "Pass"]);
     } finally {

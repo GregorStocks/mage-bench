@@ -176,6 +176,12 @@
   gap: 0.3rem;
 }
 
+.trace-coverage {
+  color: #d6deef;
+  font-size: 0.875rem;
+  margin-bottom: 0.4rem;
+}
+
 .log-filters {
   display: flex;
   align-items: center;
