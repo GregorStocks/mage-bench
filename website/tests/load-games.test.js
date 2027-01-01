@@ -75,6 +75,13 @@ describe("loadAllGames", () => {
     expect(loadFullGame(games[0])).toEqual(game);
   });
 
+  it("rejects decision numbers that point to a different position in the replay", async () => {
+    const game = makeV9Export({ decisions: [{ index: 1 }, { index: 0 }] });
+    mockGameFiles({ [game.id + ".json5"]: JSON.stringify(game) });
+    const { loadAllGames } = await import("../src/utils/load-games.ts");
+    expect(() => loadAllGames()).toThrow(`${game.id}.json5: decisions are out of order`);
+  });
+
   it("rejects an exhibition that would overwrite a season replay", async () => {
     mockGameFiles({ "game_20260301_120000.json5": JSON.stringify(makeV9Export()) });
     const { loadGameArchive } = await import("../src/utils/load-games.ts");

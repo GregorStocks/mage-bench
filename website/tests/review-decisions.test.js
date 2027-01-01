@@ -58,22 +58,32 @@ describe("replay review", () => {
 describe("build-time review queue", () => {
   const games = [{ id, replayTitle: "Duel", decisionCount: 5 }];
   let root;
-  function load(entries) {
+  function load(entries, replays = games) {
     root = mkdtempSync(join(tmpdir(), "review-queue-"));
-    writeFileSync(join(root, "game_20260101_000000.json"), '[{"decision_index":0}]');
     writeFileSync(join(root, id + ".json"), JSON.stringify(entries));
-    return loadReviewQueue(games, root);
+    return loadReviewQueue(replays, root);
   }
   afterEach(() => rmSync(root, { recursive: true }));
 
-  it("counts unavailable entries separately and keeps old verdicts and notes out of the site", () => {
-    const { groups, missingGames, missingDecisions } = load([
-      ...batch[id], { decision_index: 4 }, { decision_index: 1 }, { decision_index: 5 },
-    ]);
-    expect(missingGames).toBe(1);
-    expect(missingDecisions).toBe(1);
+  it("keeps old verdicts and notes out of the site and includes the last decision", () => {
+    const groups = load([...batch[id], { decision_index: 4 }, { decision_index: 1 }]);
     expect(groups.get(id)).toEqual({ id, title: "Duel", pending: [1, 4], reviewed: [0, 2] });
   });
+
+  it("identifies the file referring to a missing game", () => {
+    expect(() => load([{ decision_index: 0 }], [])).toThrow(`${id}.json: missing game export`);
+  });
+
+  it("rejects references to a game without decisions", () => {
+    expect(() => load(batch[id], [{ id, replayTitle: "Duel" }])).toThrow(`${id}: review queue requires decisions`);
+  });
+
+  it.each([{ decision_index: 5 }, { ...batch[id][0], decision_index: 6 }])(
+    "stops the build on an out-of-range review candidate %#",
+    entry => {
+      expect(() => load([entry])).toThrow(`${id}.json: decision ${entry.decision_index} out of range (5 decisions)`);
+    },
+  );
 
   it.each([
     [[{ decision_index: 0 }, { decision_index: 0 }], "duplicate"],
