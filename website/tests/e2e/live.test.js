@@ -61,6 +61,44 @@ test("mock mode shows both Bolt targets and links to the same replay board witho
   expect(document.querySelector(".stack-target")).toBe(targets[0]);
 });
 
+test("live observations distinguish commanders, emblems, spells and triggered abilities", async () => {
+  openLive();
+  const player = { name: "Alpha", life: 20, isActive: true };
+  const commander = { id: "p3", name: "Savannah Lions", type: "commander" };
+  const emblem = { type: "emblem", name: "Emblem Kaito" };
+  const board = { turn: 4, activePlayer: "Alpha", priorityPlayer: "Alpha" };
+  const ability = "When Emancipation Angel enters, return a permanent you control to its owner's hand.";
+  const polls = vi.fn().mockResolvedValueOnce(Response.json({
+    ...board,
+    players: [{ ...player, command_zone: [commander, emblem] }],
+    stack: [{ name: "Emancipation Angel", owner: "Alpha", source_card: "Emancipation Angel", ability_text: ability }],
+  })).mockResolvedValueOnce(Response.json({
+    ...board,
+    players: [{ ...player, command_zone: [emblem] }],
+    stack: [{ id: "p3", name: "Savannah Lions" }],
+  }));
+  fetch.mockImplementation(async url => {
+    if (url === "https://table.test/api/state") return polls();
+    return Response.json({ type_line: "Creature — Angel", oracle_text: "Flying" });
+  });
+  initLiveGamePage();
+  await vi.advanceTimersByTimeAsync(0);
+  const cards = document.querySelectorAll(".commander-zone .card-thumb");
+  expect(cards).toHaveLength(1);
+  expect(cards[0].dataset.cardId).toBe("p3");
+  expect(document.querySelector("#stack-cards .ability-source-name").textContent).toBe("Emancipation Angel");
+  expect(document.querySelector("#stack-cards .ability-text").textContent).toContain("return a permanent you control");
+  document.querySelector(".ability-thumb").dispatchEvent(new MouseEvent("mouseenter"));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(fetch).toHaveBeenCalledWith("https://api.scryfall.com/cards/named?exact=Emancipation%20Angel");
+  expect(document.querySelector("#preview-type").textContent).toBe("Ability — Alpha");
+  expect(document.querySelector("#preview-rules").textContent).toContain("return a permanent you control");
+  await vi.advanceTimersByTimeAsync(500);
+  expect(document.querySelector(".commander-zone")).toBeNull();
+  expect(document.querySelector("#stack-cards .ability-thumb")).toBeNull();
+  expect(document.querySelector("#stack-cards .stack-item").dataset.cardId).toBe("p3");
+});
+
 test("joining midgame and missing polls use game turns, including consecutive turns for one player", async () => {
   openLive();
   const events = [{ seq: 12, type: "game_action", message: "Beta plays a Swamp" }];
