@@ -217,15 +217,15 @@ Commands, file access and web requests by the agent are denied.
 Choose `type: "antigravity"`, `route: "google-ai"`, `model: "google/gemini-4-neon"`
 and `reasoningEffort` of `medium`, `high` or `xhigh`. The example selects
 `gemini-4-neon-high`. Check availability in `agy models`. The runner verifies the
-model ID in the CLI's startup event. The CLI does not identify a more precise backend
-revision. Only local exhibitions with `skipPostGamePrompts` enabled are supported.
+model ID against the available models reported by the [Agent Client Protocol (ACP)](https://antigravity.google/docs/ide/extensions/acp/)
+session and selects it explicitly. The CLI does not identify a more precise backend revision. Only local exhibitions with `skipPostGamePrompts` enabled are supported.
 
 Review Google's [terms](https://antigravity.google/terms/) and
 [plan limits](https://antigravity.google/docs/plans/) first. Use the unmodified
 CLI and keep credentials inside its runtime. Use only game data you can share with
 Google. The session sets `useG1Credits` to false to disable AI credit overages.
 Playing and judging both consume plan quota. Only token counts are available for
-accounting. The replay shows [per-response usage and available text](logging.md#querying-with-jq).
+accounting. The replay shows [editor summaries, tool arguments and total usage](logging.md#querying-with-jq).
 
 To check a single player-visible position, send it on stdin to
 `uv run python -m magebench.cli.analysis.antigravity_decision --route google-ai --model google/gemini-4-neon --effort high`.

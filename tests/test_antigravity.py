@@ -17,45 +17,46 @@ from magebench.pilot import antigravity as agy
 from magebench.pilot import seat_mcp
 
 ROUTE = agy.AntigravityRoute("google-ai", "google/gemini-4-neon", "high")
-INIT = {
-    "event": "init",
-    "conversation_id": "private",
-    "init": {"agent": "magebench", "permission_mode": "request-review", "model": "gemini-4-neon-high"},
+INIT = {"id": 1, "result": {"protocolVersion": 1}}
+START = {"id": 2, "result": {"sessionId": "private", "models": {"availableModels": [{"modelId": ROUTE.model_id}]}}}
+READY = {"id": 3, "result": {}}
+FINISH = {
+    "id": 4,
+    "result": {
+        "stopReason": "end_turn",
+        "usage": {"inputTokens": 11, "cachedReadTokens": 16, "outputTokens": 7, "thoughtTokens": 4},
+    },
 }
 PARAMS = {"ServerName": "game", "ToolName": "choose_action", "Arguments": {"index": 1}}
 CONFIG = Path("configs/jumpstart-antigravity.json")
 
 
-def usage(n):
-    return {
-        "input_tokens": n * 11,
-        "cache_read_tokens": n * 16,
-        "output_tokens": n * 7,
-        "thinking_tokens": n * 4,
-        "total_tokens": n * 18,
-    }
+def update(kind, **fields):
+    return {"method": "session/update", "params": {"sessionId": "private", "update": {"sessionUpdate": kind, **fields}}}
 
 
-def step(i, kind, state="DONE", **data):
-    return {
-        "event": "step_update",
-        "step_update": {"conversation_id": "private", "step_index": i, "state": state, "step_type": kind, **data},
-    }
+def chunk(kind, text):
+    return update(kind, content={"type": "text", "text": text})
 
 
-def call(i, state, params=PARAMS):
-    return step(i, "tool", state, tool_name="call_mcp_tool", tool_info={"name": "call_mcp_tool", "parameters": params})
-
-
-def finish(n):
-    return {
-        "event": "result",
-        "result": {"status": "SUCCESS", "conversation_id": "private", "response": "Done", "usage": usage(n)},
-    }
+def call(i, *, done=False, params=PARAMS):
+    return update(
+        "tool_call_update" if done else "tool_call",
+        toolCallId=f"c{i}",
+        name="call_mcp_tool",
+        status="completed" if done else "in_progress",
+        rawInput=params,
+        rawOutput="result",
+    )
 
 
 def play(events, game=None):
-    return agy.consume(map(json.dumps, events), ROUTE, game)
+    stdin = io.StringIO()
+    result = agy.converse(stdin, map(json.dumps, events), ROUTE, "Play", game)
+    requests = [json.loads(line) for line in stdin.getvalue().splitlines()]
+    assert [r["method"] for r in requests] == ["initialize", "session/new", "session/set_model", "session/prompt"]
+    assert requests[2]["params"] == {"sessionId": "private", "modelId": ROUTE.model_id}
+    return result
 
 
 @pytest.fixture
@@ -68,17 +69,19 @@ def game(tmp_path):
 
 def test_correlate_repeated_choices_and_stream_text(game, tmp_path):
     def events():
-        yield INIT
-        yield step(0, "user_input")
+        yield from (INIT, START, READY)
+        yield update("usage_update", used=1024, size=1048576)
+        yield chunk("agent_thought_chunk", "Block ")
+        yield chunk("agent_thought_chunk", "the attacker.")
+        yield chunk("agent_message_chunk", "Playing.")
         for i in (1, 3):
-            yield step(i, "agent_response", usage=usage(1))
-            yield call(i + 1, "ACTIVE")
-            assert json.loads(game.links.recv(1024)) == [i, "choose_action", {"index": 1}, "private", i + 1]
-            yield call(i + 1, "DONE")
+            yield call(i)
+            assert json.loads(game.links.recv(1024)) == [i, "choose_action", {"index": 1}, "private", f"c{i}"]
+            yield call(i, done=True)
         (tmp_path / "finished").write_text("")
-        yield step(5, "agent_response", "ACTIVE", text_delta="Do")
-        yield step(5, "agent_response", text_delta="ne", usage=usage(1))
-        yield finish(3)
+        yield chunk("agent_message_chunk", "Do")
+        yield chunk("agent_message_chunk", "ne")
+        yield FINISH
 
     assert play(events(), game) == "Done"
     rows = [json.loads(line) for line in (tmp_path / "Gemini_llm.jsonl").read_text().splitlines()]
@@ -91,11 +94,18 @@ def test_correlate_repeated_choices_and_stream_text(game, tmp_path):
     ]
     assert rows[-1]["reasoning"] == "Done"
     assert "private" not in json.dumps(rows)
-    assert "reasoning_summary" not in rows[0] and "thinking" not in rows[0]
-    assert rows[0]["usage"] == {"prompt_tokens": 27, "completion_tokens": 7, "reasoning_tokens": 4, "cached_tokens": 16}
+    assert rows[0]["reasoning_summary"] == "Block the attacker." and rows[0]["reasoning"] == "Playing."
+    assert "reasoning_summary" not in rows[2] and "reasoning" not in rows[2]
+    assert sum("usage" in row for row in rows) == 1
+    assert rows[-1]["usage"] == {
+        "prompt_tokens": 27,
+        "completion_tokens": 7,
+        "reasoning_tokens": 4,
+        "cached_tokens": 16,
+    }
 
 
-@pytest.mark.parametrize("meta_change", [{}, {"antigravity.google/conversation_id": "other"}, {"progressToken": "x:7"}])
+@pytest.mark.parametrize("meta_change", [{}, {"antigravity.google/conversation_id": "other"}])
 def test_bridge_matches_native_call_before_forwarding(tmp_path, monkeypatch, meta_change):
     monkeypatch.chdir(tmp_path)
     meta = {"progressToken": "x:2", "antigravity.google/conversation_id": "private", **meta_change}
@@ -112,45 +122,58 @@ def test_bridge_matches_native_call_before_forwarding(tmp_path, monkeypatch, met
     monkeypatch.setattr(seat_mcp, "HTTPConnection", lambda *_a, **_kw: connection)
     runner, links = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
     with runner, links:
-        runner.send(json.dumps([3, "choose_action", {"index": 1}, "private", 2]).encode())
+        runner.send(json.dumps([3, "choose_action", {"index": 1}, "private", "c1"]).encode())
         if meta_change:
-            with pytest.raises(ValueError, match="conversation step"):
+            with pytest.raises(ValueError, match="conversation"):
                 seat_mcp.forward(1, "/test", links, antigravity=True)
             connection.request.assert_not_called()
             return
         seat_mcp.forward(1, "/test", links, antigravity=True)
     sent = json.loads(connection.request.call_args.args[2])
-    assert sent["params"]["_meta"] == {"response_seq": 3, "model_call_id": "x:2"}
+    assert sent["params"]["_meta"] == {"response_seq": 3, "model_call_id": "c1"}
     assert (tmp_path / "finished").is_file()
 
 
 @pytest.mark.parametrize(
     ("events", "error"),
     [
-        ([{**INIT, "init": {**INIT["init"], "model": "other"}}], "configuration"),
-        ([INIT, step(1, "tool", tool_name="run_command")], "Unexpected Antigravity tool"),
-        ([INIT, call(1, "ACTIVE")], "Unexpected Antigravity tool"),
-        ([INIT, step(1, "agent_response", usage=usage(1)), call(2, "DONE")], "Unmatched"),
+        ([update("tool_call", name="run_command")], "Unexpected Antigravity tool"),
+        ([call(1, done=True)], "Unmatched"),
+        ([call(1), call(2, done=True)], "Unmatched"),
+        ([call(1, params={**PARAMS, "ServerName": "other"})], "Unexpected Antigravity MCP"),
+        ([call(1), FINISH], "before completing"),
+        ([call(1), call(1, done=True), call(1)], "duplicate"),
+        ([FINISH], "before completing"),
+        ([{"method": "session/update", "params": {"sessionId": "other"}}], "conversation"),
+        ([{"method": "session/request_permission", "id": 9}], "Unexpected Antigravity request"),
         (
-            [INIT, step(1, "agent_response", usage=usage(1)), call(2, "ACTIVE", {**PARAMS, "ServerName": "other"})],
-            "Unexpected Antigravity MCP",
+            [
+                update(
+                    "config_option_update",
+                    configOptions=[
+                        {"id": "model", "currentValue": "wrong"},
+                        {"id": "thought_level", "currentValue": "high"},
+                    ],
+                )
+            ],
+            "model change",
         ),
-        ([INIT, step(1, "agent_response", usage=usage(1)), call(2, "ACTIVE"), finish(1)], "Incomplete"),
-        ([INIT, step(1, "agent_response", usage=usage(1)), finish(2)], "usage"),
-        ([INIT, step(1, "agent_response", usage=usage(1)), finish(1)], "before completing"),
-        ([INIT, step(1, "agent_response", usage=usage(1)), step(1, "agent_response", usage=usage(1))], "Out-of-order"),
-        ([INIT, {**finish(0), "result": {**finish(0)["result"], "conversation_id": "wrong"}}], "conversation"),
     ],
 )
 def test_reject_bad_session(game, events, error):
     with pytest.raises((ValueError, RuntimeError), match=error):
-        play(events, game)
+        play([INIT, START, READY, *events], game)
+
+
+def test_reject_unavailable_model():
+    with pytest.raises(ValueError, match="unavailable"):
+        play([INIT, {"id": 2, "result": {"sessionId": "private", "models": {"availableModels": []}}}])
 
 
 @pytest.mark.parametrize(("error", "message"), [("RESOURCE_EXHAUSTED", "quota"), ("UNAUTHENTICATED", "agy login")])
 def test_no_provider_details_in_failure(error, message):
     with pytest.raises(RuntimeError, match=message) as exc:
-        play([{"event": "result", "result": {"status": "ERROR", "error": error + " private"}}])
+        play([{"id": 1, "error": {"message": error + " private"}}])
     assert "private" not in str(exc.value)
 
 
@@ -159,7 +182,7 @@ def test_read_only_decision(monkeypatch, tmp_path):
     assert "/adapter.py" not in args and not (tmp_path / "mcp_config.json").exists()
     assert json.loads(agy._settings(None))["permissions"]["allow"] == []
     with pytest.raises(ValueError, match="Unexpected Antigravity tool"):
-        play([INIT, step(1, "agent_response", usage=usage(1)), call(2, "ACTIVE")])
+        play([INIT, START, READY, call(2)])
     answer = '{"annotation":null}'
     monkeypatch.setattr(antigravity_decision, "execute", lambda _route, _prompt: answer)
     assert antigravity_decision.analyze(ROUTE, "board") is None

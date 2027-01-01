@@ -7,10 +7,11 @@ import shutil
 import socket
 import subprocess
 import tempfile
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import IO
 
 from magebench.common.json5_utils import loads_json5
 from magebench.game.agent_trace import external_trace
@@ -148,10 +149,10 @@ def _settings(tools: list[str] | None) -> str:
 def _usage(raw: dict) -> dict[str, int]:
     # Antigravity reports cache reads separately from uncached input.
     return {
-        "prompt_tokens": raw["input_tokens"] + raw["cache_read_tokens"],
-        "cached_tokens": raw["cache_read_tokens"],
-        "completion_tokens": raw["output_tokens"],
-        "reasoning_tokens": raw["thinking_tokens"],
+        "prompt_tokens": raw["inputTokens"] + raw["cachedReadTokens"],
+        "cached_tokens": raw["cachedReadTokens"],
+        "completion_tokens": raw["outputTokens"],
+        "reasoning_tokens": raw["thoughtTokens"],
     }
 
 
@@ -172,11 +173,11 @@ class Game:
     links: socket.socket
     directory: Path
 
-    def dispatch(self, response: int, session: str, index: int, params: dict) -> None:
+    def dispatch(self, response: int, session: str, call_id: str, params: dict) -> None:
         tool = params["ToolName"]
         if params["ServerName"] != "game" or tool not in self.tools or self.finished:
             raise ValueError("Unexpected Antigravity MCP call")
-        link = [response, tool, params["Arguments"], session, index]
+        link = [response, tool, params["Arguments"], session, call_id]
         self.links.sendto(json.dumps(link).encode(), str(self.directory / "game.sock"))
 
     @property
@@ -184,15 +185,42 @@ class Game:
         return (self.directory / "finished").is_file()
 
 
-def consume(lines: Iterable[str], route: AntigravityRoute, game: Game | None) -> str:
-    session = None
-    current = None
-    completed_index = -1
-    pending = None
-    response = None
-    result = None
-    chunks: list[str] = []
-    totals = dict.fromkeys(("prompt_tokens", "cached_tokens", "completion_tokens", "reasoning_tokens"), 0)
+def _rpc(stdin: IO[str], request: int, method: str, **params: object) -> None:
+    print(json.dumps({"jsonrpc": "2.0", "id": request, "method": method, "params": params}), file=stdin, flush=True)
+
+
+def _reply(lines: Iterator[str], request: int, update: Callable[[dict], None] | None = None) -> dict:
+    for line in lines:
+        event = json.loads(line)
+        if "error" in event:
+            _failure(event)
+        if "method" in event:
+            if "id" in event or event["method"] != "session/update" or update is None:
+                raise ValueError("Unexpected Antigravity request or notification")
+            update(event["params"])
+        else:
+            if event["id"] != request or not isinstance(event["result"], dict):
+                raise ValueError("Unexpected Antigravity reply")
+            result: dict = event["result"]
+            return result
+    raise RuntimeError("Antigravity exited before completing the assignment")
+
+
+def converse(stdin: IO[str], lines: Iterator[str], route: AntigravityRoute, prompt: str, game: Game | None) -> str:
+    """One ACP prompt. Only the editor-facing message and thought chunks supply replay text."""
+    _rpc(stdin, 1, "initialize", protocolVersion=1, clientCapabilities={})
+    if _reply(lines, 1)["protocolVersion"] != 1:
+        raise RuntimeError("Expected ACP v1")
+    _rpc(stdin, 2, "session/new", cwd=_HOME + "/game", mcpServers=[])
+    start = _reply(lines, 2)
+    session = start["sessionId"]
+    if not session or route.model_id not in {m["modelId"] for m in start["models"]["availableModels"]}:
+        raise ValueError("Requested Antigravity model is unavailable")
+
+    pending: tuple[str, dict] | None = None
+    seen: set[str] = set()
+    messages: list[str] = []
+    thoughts: list[str] = []
 
     def emit(kind: str, native: dict, **public: object) -> int:
         assert game is not None
@@ -209,83 +237,63 @@ def consume(lines: Iterable[str], route: AntigravityRoute, game: Game | None) ->
             )
         )
 
-    for line in lines:
-        event = json.loads(line)
-        kind = event["event"]
-        if result is not None:
-            raise ValueError("Unexpected event after Antigravity result")
-        if kind == "result" and event["result"]["status"] != "SUCCESS":
-            _failure(event["result"])
-        if kind == "init" and session is None:
-            init = event["init"]
-            if (
-                init["model"] != route.model_id
-                or init["agent"] != "magebench"
-                or init["permission_mode"] != "request-review"
-            ):
-                raise ValueError("Unexpected Antigravity configuration")
-            session = event["conversation_id"]
-            continue
-        if not session or kind not in ("step_update", "result") or event[kind]["conversation_id"] != session:
+    def response(boundary: dict, **fields: object) -> int:
+        for parts, name in ((messages, "assistant_text"), (thoughts, "reasoning_summary")):
+            text = "".join(parts)
+            if text.strip():
+                fields[name] = text
+        seq = emit("llm_response", {"boundary": boundary, "messages": messages, "summaries": thoughts}, **fields)
+        messages.clear()
+        thoughts.clear()
+        return seq
+
+    def update(params: dict) -> None:
+        nonlocal pending
+        if params["sessionId"] != session:
             raise ValueError("Unexpected Antigravity conversation")
-        if kind == "result":
-            result = event["result"]
-            if current is not None or pending is not None or _usage(result["usage"]) != totals:
-                raise ValueError("Incomplete Antigravity steps or usage")
-            continue
-        step = event["step_update"]
-        index = step["step_index"]
-        status = step["state"]
-        if index <= completed_index:
-            raise ValueError("Out-of-order Antigravity step")
-        if status == "DONE":
-            completed_index = index
-        if status == "ERROR":
-            _failure(step)
-        if status not in ("ACTIVE", "DONE"):
-            raise ValueError("Unexpected Antigravity step state")
-        if step["step_type"] == "agent_response":
-            if pending is not None or current not in (None, index):
-                raise ValueError("Overlapping Antigravity responses")
-            current = index
-            if "text_delta" in step:
-                chunks.append(step["text_delta"])
-            if status == "DONE":
-                usage = _usage(step["usage"])
-                for key, value in usage.items():
-                    totals[key] += value
-                if game is not None:
-                    text = "".join(chunks)
-                    fields = {"assistant_text": text} if text.strip() else {}
-                    response = emit(
-                        "llm_response",
-                        {"step_index": index, "text": text, "usage": step["usage"]},
-                        usage=usage,
-                        **fields,
-                    )
-                chunks.clear()
-                current = None
-        elif step["step_type"] == "tool":
-            if game is None or step["tool_name"] != "call_mcp_tool" or current is not None or response is None:
+        u = params["update"]
+        kind = u["sessionUpdate"]
+        if kind == "config_option_update":
+            selected = {o["id"]: o["currentValue"] for o in u["configOptions"]}
+            if selected["model"] + "-" + selected["thought_level"] != route.model_id:
+                raise ValueError("Unexpected Antigravity model change")
+        elif kind in ("agent_message_chunk", "agent_thought_chunk"):
+            if u["content"]["type"] != "text":
+                raise ValueError("Expected Antigravity text")
+            parts = messages if kind == "agent_message_chunk" else thoughts
+            parts.append(u["content"]["text"])
+        elif kind in ("tool_call", "tool_call_update"):
+            if game is None or u["name"] != "call_mcp_tool":
                 raise ValueError("Unexpected Antigravity tool")
-            if "error" in step["tool_info"]:
-                _failure(step["tool_info"]["error"])
-            params = step["tool_info"]["parameters"]
-            if status == "ACTIVE" and pending is None:
-                game.dispatch(response, session, index, params)
-                pending = (index, params)
-            elif pending != (index, params):
-                raise ValueError("Unmatched Antigravity tool step")
-            if status == "DONE":
-                emit("tool", {"step_index": index, "tool_info": step["tool_info"]})
+            call_id = u["toolCallId"]
+            tool = u["rawInput"]
+            if kind == "tool_call":
+                if pending is not None or call_id in seen or u["status"] != "in_progress":
+                    raise ValueError("Overlapping or duplicate Antigravity call")
+                pending = (call_id, tool)
+                seen.add(call_id)
+                seq = response({"toolCallId": call_id, "rawInput": tool})
+                game.dispatch(seq, session, call_id, tool)
+            else:
+                if pending != (call_id, tool) or u["status"] != "completed":
+                    raise ValueError("Unmatched or failed Antigravity call")
+                emit("tool", {"toolCallId": call_id, "rawInput": tool, "rawOutput": u["rawOutput"]})
                 pending = None
-        elif step["step_type"] not in ("checkpoint", "user_input"):
-            raise ValueError("Unexpected Antigravity step")
-    if result is None or (game is not None and not game.finished):
-        raise RuntimeError("Antigravity exited before completing the assignment")
-    final = result["response"]
-    if not isinstance(final, str) or not final.strip():
+        elif kind not in ("available_commands_update", "usage_update", "session_info_update"):
+            raise ValueError("Unexpected Antigravity session event")
+
+    _rpc(stdin, 3, "session/set_model", sessionId=session, modelId=route.model_id)
+    _reply(lines, 3, update)
+    _rpc(stdin, 4, "session/prompt", sessionId=session, prompt=[{"type": "text", "text": prompt}])
+    result = _reply(lines, 4, update)
+    if result["stopReason"] != "end_turn" or pending is not None or (game is not None and not game.finished):
+        raise RuntimeError("Antigravity stopped before completing the assignment")
+    final = "".join(messages)
+    if not final.strip():
         raise RuntimeError("Antigravity returned no final message")
+    if game is not None:
+        # ACP usage_update describes context occupancy, not per-response billing.
+        response(result, usage=_usage(result["usage"]))
     return final
 
 
@@ -311,33 +319,28 @@ def execute(
             links.settimeout(10)
             game = Game(tools, capture, links, link)
             env[SEAT_ENDPOINT] = os.environ[SEAT_ENDPOINT]
+        settings = work / "settings.json"
+        settings.write_text(_settings(tools))
         command = [
             *box,
             *_agent(work, tools),
+            "--ro-bind",
+            str(settings),
+            _HOME + "/.gemini/antigravity-cli/settings.json",
             "/agy",
-            "--no-server",
+            "acp",
             "--agent",
             "magebench",
             "--sandbox",
-            "--disable-slash-commands",
-            "--settings",
-            _settings(tools),
-            "--model",
-            route.model_id,
-            "--output-format",
-            "stream-json",
-            "--input-format",
-            "stream-json",
         ]
         with subprocess.Popen(
             command, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True
         ) as proc:
             assert proc.stdout and proc.stdin
             try:
-                print(json.dumps({"event": "user", "message": {"content": prompt}}), file=proc.stdin)
+                lines = iter(proc.stdout) if game is None else seat_events(proc.stdout.fileno(), links)
+                result = converse(proc.stdin, lines, route, prompt, game)
                 proc.stdin.close()
-                stream = proc.stdout if game is None else seat_events(proc.stdout.fileno(), links)
-                result = consume(stream, route, game)
                 if proc.wait(timeout=15):
                     raise RuntimeError("Antigravity exited with an error")
                 return result

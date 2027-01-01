@@ -69,10 +69,9 @@ def forward(port: int | None, path: str, links: socket.socket, *, antigravity: b
             meta = params["_meta"]
             link = json.loads(links.recv(1024 * 1024))
             if antigravity:
-                seq, tool, arguments, session, index = link
-                call_id = meta["progressToken"]
-                if meta["antigravity.google/conversation_id"] != session or not call_id.endswith(f":{index}"):
-                    raise ValueError("Antigravity MCP call does not match the conversation step")
+                seq, tool, arguments, session, call_id = link
+                if meta["antigravity.google/conversation_id"] != session:
+                    raise ValueError("Antigravity MCP call does not match the conversation")
             else:
                 seq, tool, arguments = link
                 call_id = meta["callId"]

@@ -100,7 +100,7 @@ inspect the request in `{name}_llm_trace.jsonl`.
 | --- | --- | --- |
 | Pilot | Request messages and tools, provider response including any opaque blocks | Assistant text, explicitly returned reasoning text and summaries, usage, costs, timing and game calls |
 | [Pi](game-service.md#play-pi-against-the-pilot) | Native assistant, local tool and compaction events, including opaque replay metadata | Assistant text, visible reasoning and summaries, usage, costs, timing, activity categories and game calls |
-| [Antigravity](game-service.md#run-antigravity-locally) | CLI response text, usage and MCP steps | Assistant messages, per-response token counts and game calls |
+| [Antigravity](game-service.md#run-antigravity-locally) | ACP message chunks, tool calls and prompt usage | Assistant messages, reasoning summaries, total usage and game calls |
 | [Codex](game-service.md#run-codex-locally) | App-server summaries, tool events, messages, turn usage and a separate session rollout | Assistant messages, returned reasoning summaries, aggregate usage and game calls |
 | Trusted external adapter | Credential-free native events selected by the adapter | Explicitly approved game text and metrics, activity categories and game calls |
 | CLI without trace support, replay or sleepwalker | Process diagnostics and the bridge log | Game calls. Reasoning is unavailable. |
@@ -129,17 +129,24 @@ outside the export.
 
 ### Querying with jq
 
-For the Antigravity seat named `Gemini`, the [headless CLI](https://antigravity.google/docs/cli/headless/)
-streams assistant text, per-step usage and tool steps. The private trace saves selected
-fields from these steps. A step's `thinking_tokens` counts tokens. In the live Neon
-duel the stream emitted no reasoning text or summaries. Assistant messages are kept
-separate. The runner adds uncached input to cache reads for the replay's total input
-count and verifies the step totals against the CLI result.
+For an Antigravity seat named `Gemini`, the runner uses the official
+[ACP server](https://antigravity.google/docs/ide/extensions/acp/). It joins
+[editor-facing chunks](https://agentclientprotocol.com/protocol/v1/prompt-turn)
+before each tool call. `agent_thought_chunk` supplies the reasoning summary and
+`agent_message_chunk` supplies assistant text. Either can be absent. The private
+trace keeps those inputs separate and pairs the tool's start and completion by
+`toolCallId`. The seat checks conversation, tool and arguments before dispatch.
+
+The standard replay shows the recorded parameters for each issued tool, including
+retries. ACP's usage updates describe context occupancy. The final prompt result
+supplies the game token totals once, including thinking tokens. The runner adds
+uncached input to cache reads for the replay's total input count.
 
 ```bash
-# Show step indices, tool names and thinking token counts without printing messages.
-jq -c '.record.native | {step_index, tool: .tool_info.parameters.ToolName,
-  thinking_tokens: .usage.thinking_tokens}' Gemini_llm_trace.jsonl
+# Compare summary lengths and tool names without printing messages.
+jq -c '.record | select(.type == "llm_response") |
+  {tool: .native.boundary.rawInput.ToolName, chars: (.public.reasoning_summary | length),
+   usage: .public.usage}' Gemini_llm_trace.jsonl
 
 # Follow a tool call back to the seat's response sequence in Gemini_llm.jsonl.
 jq -c '{seq, tool, response_seq, game_seq}' seat-0-mcp.jsonl
