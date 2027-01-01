@@ -1,0 +1,19 @@
+{
+  "title": "Show the game actions recorded after the final replay snapshot",
+  "description": "Across 385 exports, 1,707 action records follow their game's last snapshot sequence. \
+The log currently assigns them the index one past the end, so the final outcome can appear without the actions that caused it. \
+In game_20260211_221356 the last board is seq 277 and actions 278–282 cover combat damage, loss and win. \
+Also inspect late chat, duplicate send_chat_message events and timed-out games. \
+Show the final action history on the last board before the outcome, keeping earlier boards unchanged and preserving the distinction between the last captured board and subsequent events. \
+Verify standard, golden and dynamic replays with tests.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "website",
+    "replay",
+    "blunder",
+  ],
+  "created_at": "2026-12-31T18:41:44-08:00",
+  "updated_at": "2026-12-31T18:41:44-08:00",
+}
