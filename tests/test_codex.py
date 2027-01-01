@@ -97,6 +97,8 @@ def test_codex_invocation_and_trace(route, tmp_path, login):
     argv, env = command(route, tmp_path, ["pass_priority", "choose_action"])
     assert argv[1:3] == ["exec", "--json"]
     assert argv[argv.index("--reasoning-summary") + 1] == ("detailed" if route == CHATGPT else "auto")
+    disabled = {argv[i + 1] for i, arg in enumerate(argv) if arg == "--disable"}
+    assert ("concurrent_reasoning_summaries" in disabled) == (route == CHATGPT)
     assert "--ignore-user-config" in argv and "--ephemeral" in argv
     assert "--no-subagents" in argv and argv[argv.index("--sandbox") + 1] == "read-only"
     assert "shell_tool" in argv and "view_image" in argv

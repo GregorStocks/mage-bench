@@ -167,6 +167,8 @@ and credit settings before playing. The CLI reports aggregate usage for one turn
 many game actions. It supplies no dollar receipt. Missing cost data does not mean zero cost.
 
 The ChatGPT route requests detailed [reasoning summaries](https://developers.openai.com/api/docs/guides/reasoning/).
+It disables concurrent summary delivery because [Codex 0.180.0 JSONL output](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec/src/event_processor_with_jsonl_output.rs#L517-L529)
+only records a summary if the completed item contains text. Waiting for summaries can add latency.
 The CLI can report reasoning tokens without emitting any summary text. Check the
 [private seat trace](logging.md#querying-with-jq) before drawing conclusions from a replay.
 
