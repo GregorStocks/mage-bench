@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { expect, test } from "vitest";
 import { initGoldenViewerPage } from "../../src/scripts/init-golden-viewer.js";
 import { parseJSON5 } from "../../src/utils/parse-json5.ts";
@@ -34,4 +35,20 @@ test("the golden page shows raw results and lets you isolate each player's deliv
   expect(list.childElementCount).toBe(0);
   root.querySelector("#btn-end").click();
   expect(list.textContent).toBe("chatOpponent: You too, glhf!");
+});
+
+test("the exhibition pairs the four chat receipts with the players and keeps every complete request", () => {
+  const id = "game_20261231_080407";
+  const file = readFileSync(`public/games/exhibitions/${id}.json5.gz`);
+  const game = parseJSON5(gunzipSync(file).toString("utf8"));
+  const calls = game.llm_events.filter(e => e.type === "tool_call" && e.tool === "send_chat_message");
+  expect(calls).toHaveLength(4);
+  const page = document.createElement("template");
+  page.innerHTML = readFileSync(`dist/games/${id}/index.html`, "utf8");
+  const chat = [...page.content.querySelectorAll("#action-list .chat-line")];
+  expect(chat.map(el => el.textContent)).toEqual(calls.map(e => `chat${e.player}: ${e.args.message}`));
+  for (const line of chat) expect(line.querySelector(".chat-badge").title).toContain("received");
+  const requests = [...page.content.querySelectorAll("#action-list .llm-tool-raw-call")]
+    .map(el => el.textContent).filter(text => text.startsWith("send_chat_message("));
+  expect(requests).toEqual(calls.map(e => "send_chat_message(" + JSON.stringify(e.args) + ")"));
 });

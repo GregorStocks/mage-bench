@@ -227,3 +227,117 @@ it("does not require a winner or a second board and ignores filtered post-game n
   expect(rows.map(row => row.firstSnap)).toEqual([0, 0, 0]);
   expect(rows.map(row => row.kind)).toEqual(["game", "after-board", "chat"]);
 });
+
+describe.each(["time", "sequence"])("chat delivery by %s", clock => {
+  function recording() {
+    const game = gameAt(clock);
+    const [,, call] = game.llm_events;
+    game.actions = [];
+    game.llm_events = [];
+    const add = (player, at, fields) => game.llm_events.push({
+      ...call, player, ...(clock === "time" ? { ts: time(at) } : { game_seq: at }), ...fields,
+    });
+    const send = (message, at = 2, player = "Bob") => add(player, at, { args: { message } });
+    const receive = (player, ...messages) => add(player, 7, {
+      tool: "get_action_choices", args: {}, result: JSON.stringify({ recent_chat: messages }),
+    });
+    return { game, send, receive };
+  }
+
+  it("keeps the full attempted arguments and distinguishes a request from a delivery", () => {
+    const { game, send } = recording();
+    const limit = "a".repeat(498) + "🔥";
+    const long = limit + "!";
+    send(long);
+    send(limit);
+    send(limit);
+    send(limit, 4, "Alice");
+    send("<img src=x>\n& echo", 5);
+    send(limit, 6);
+    const original = structuredClone(game);
+    const root = document.createElement("div");
+    const viewer = window.GameViewer.create(root, game);
+    try {
+      const golden = goldenReplay(root, game);
+      viewer.goTo(2);
+      expect(goldenText(golden, 2)).toEqual(visible(root.querySelector("#action-list")));
+      const raw = [...root.querySelectorAll(".llm-tool-raw-call")];
+      expect(raw.map(el => el.textContent)).toEqual(
+        game.llm_events.map(e => "send_chat_message(" + JSON.stringify(e.args) + ")"),
+      );
+      expect(root.querySelector(".decision-action-text").textContent).toContain("501/500");
+      const rows = [...root.querySelectorAll(".chat-line")];
+      expect(rows.map(el => el.textContent)).toEqual([
+        "chat requestBob: " + limit, "chat requestAlice: " + limit,
+        "chat requestBob: <img src=x>\n& echo", "chat requestBob: " + limit,
+      ]);
+      expect(root.querySelector("img[src=x]")).toBeNull();
+      expect(game).toEqual(original);
+    } finally {
+      viewer.destroy();
+    }
+  });
+
+  it("retains the actual observer text, including a cut entity, on its recorded board", () => {
+    const { game, send, receive } = recording();
+    const pos = clock === "time" ? { seq: 6, ts: time(6) } : { seq: 6 };
+    const wire = "&amp;".repeat(99) + "&#128 (rest of message truncated)";
+    const decoded = "&".repeat(99) + "&#128 (rest of message truncated)";
+    const attempted = "&".repeat(99) + "🔥 and a long ending";
+    game.actions = [wire, "hello", "Pilot notice"].map(message => ({ ...pos, type: "chat", from: "Bob", message }));
+    send(attempted);
+    send(" hello\n");
+    receive("Alice", "Bob: " + wire, "Bob:  hello\n", "Bob: Pilot notice");
+    const rows = buildTimeline(game).entries.filter(e => e.kind === "chat");
+    expect(rows.map(row => [row.data.message, row.firstSnap])).toEqual([
+      [decoded, 2], ["hello", 2], ["Pilot notice", 2],
+    ]);
+  });
+
+  it("uses recipient text once across players and only treats a leading [System] as a notice", () => {
+    const { game, send, receive } = recording();
+    const prefix = "&amp;".repeat(100);
+    const receipt = "Bob: " + prefix + " (rest of message truncated)\n";
+    game.players.push({ name: "Carol" });
+    send("&".repeat(100) + "lost suffix");
+    receive("Alice", receipt, "Bob: [System] hello", "[System] Cancelled", "Bob: [System] hello");
+    receive("Carol", receipt, "Bob: [System] hello");
+    const list = document.createElement("div");
+    list.innerHTML = prerenderTimeline(game).entries.join("");
+    const lines = [...list.querySelectorAll(".chat-line")];
+    expect(lines.map(el => el.textContent)).toEqual([
+      "chatBob: " + "&".repeat(100) + " (rest of message truncated)\n",
+      "chatBob: [System] hello", "chatBob: [System] hello",
+    ]);
+    expect(lines.map(el => el.parentElement.dataset.firstSnap)).toEqual(["0", "2", "2"]);
+    expect([...list.querySelectorAll(".system-message-text")].map(el => el.textContent)).toEqual(["Cancelled"]);
+  });
+});
+
+it("does not pair a shorter request with a longer broadcast that shares its prefix", () => {
+  const game = gameAt("sequence");
+  game.actions[2].message = "&amp;".repeat(100) + " (rest of message truncated)";
+  game.llm_events[2].args.message = "&".repeat(100);
+  const rows = buildTimeline(game).entries.filter(row => row.kind === "chat");
+  expect(rows.map(row => row.data.source)).toEqual(["observer", "request"]);
+});
+
+it("resolves pooled bridge logins without treating a CPU or an actual player named like a login as a seat", () => {
+  const game = gameAt("sequence");
+  game.players.unshift({ name: "CPU", type: "cpu" });
+  game.players.push({ name: "seat_0_0", type: "pilot" });
+  game.actions = [];
+  const result = game.llm_events[1];
+  result.result = JSON.stringify({ recent_chat: ["seat_9_1: Fish &amp; Chips", "seat_0_0: Hello"] });
+  const rows = buildTimeline(game).entries.filter(e => e.kind === "chat");
+  expect(rows.map(row => row.data.from).sort()).toEqual(["Bob", "seat_0_0"]);
+  expect(rows.map(row => row.data.source)).toEqual(["recipient", "recipient"]);
+  game.actions.push({ type: "chat", from: "seat_9_1", message: "Fish &amp; Chips", seq: 7 });
+  const withObserver = buildTimeline(game).entries.filter(row => row.kind === "chat");
+  expect(withObserver.map(row => row.data.source).sort()).toEqual(["observer", "recipient"]);
+  expect(withObserver.find(row => row.data.source === "observer").data.from).toBe("Bob");
+  result.result = JSON.stringify({ recent_chat: ["seat_9_8: Missing"] });
+  expect(() => buildTimeline(game)).toThrow("Missing chat seat");
+  result.result = JSON.stringify({ recent_chat: ["Missing"] });
+  expect(() => buildTimeline(game)).toThrow("Missing sender");
+});

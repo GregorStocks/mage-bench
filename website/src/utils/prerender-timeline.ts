@@ -4,6 +4,7 @@
 import type { GameExportV9, Decision, Annotation } from '../types/game-export';
 import { chosenDisplayText, escapeHtml, formatToolArgs, tryFormatJson } from '../scripts/game-log-helpers';
 import { agentTraceHtml } from '../scripts/agent-trace.js';
+import { MAX_CHAT_UNITS } from './replay-chat';
 import { buildTimeline, indexDecisions } from './replay-timeline';
 import type { MergedLlmEvent, ModelEvent, TimelineEntry } from './replay-timeline';
 
@@ -42,10 +43,15 @@ function renderToolResultHtml(
   if (decision && tc.tool === 'get_action_choices') return null;
   if (typeof tc.tool !== 'string') throw new Error('Missing tool name for call ' + tc._origIdx);
 
-  const call = escapeHtml(tc.tool) + '(' + escapeHtml(formatToolArgs(tc.args)) + ')';
+  const chat = tc.tool === 'send_chat_message';
+  const args = chat && tc.args ? JSON.stringify(tc.args) : formatToolArgs(tc.args);
+  const call = escapeHtml(tc.tool) + '(' + escapeHtml(args) + ')';
   const result = tc.result ? '<pre>' + escapeHtml(tryFormatJson(tc.result)) + '</pre>' : '';
-  if (byCall && (tc.tool === 'send_chat_message' || (decision && tc.tool === 'choose_action'))) {
-    const text = decision ? chosenDisplayText(decision) : tc.tool;
+  if (byCall && (chat || (decision && tc.tool === 'choose_action'))) {
+    const message = tc.args?.message;
+    const limit = chat && typeof message === 'string' && message.length > MAX_CHAT_UNITS
+      ? ` · too long (${message.length}/${MAX_CHAT_UNITS} UTF-16 units)` : '';
+    const text = decision ? chosenDisplayText(decision) : tc.tool + limit;
     return '<span class="llm-decision-display"><span class="log-badge badge-mcp">mcp</span>'
       + '<span class="decision-action-text">' + escapeHtml(text) + '</span>'
       + '<details class="llm-tool-raw"><summary>raw</summary><div>'
@@ -154,6 +160,12 @@ export interface PrerenderResult {
   runningCostBySnapshot: Record<string, number>[];
 }
 
+const chatTitles = {
+  observer: 'Recorded in game chat',
+  recipient: 'Recorded in a player’s received chat',
+  request: 'The send request succeeded. Delivery is unconfirmed.',
+};
+
 function renderRow(
   entry: TimelineEntry,
   byCall: Record<number, Decision> | null,
@@ -166,9 +178,10 @@ function renderRow(
       return '<div class="action-line"><span class="log-badge badge-game">game</span>'
         + colorizePlayerNames(entry.data.message, colors) + '</div>';
     case 'chat': {
-      const { from, message } = entry.data;
+      const { from, message, source } = entry.data;
       const cls = colors[from] != null ? 'action-' + PLAYER_COLORS[colors[from]] : '';
-      return '<div class="chat-line"><span class="chat-badge">chat</span>'
+      const badge = source === 'request' ? 'chat request' : 'chat';
+      return `<div class="chat-line"><span class="chat-badge" title="${chatTitles[source]}">${badge}</span>`
         + '<span class="chat-from ' + cls + '">' + escapeHtml(from) + ':</span> '
         + escapeHtml(message) + '</div>';
     }

@@ -1,5 +1,5 @@
 import type { Annotation, Decision, GameExportV9, LlmEvent, Snapshot } from '../types/game-export';
-import { decodeHtmlEntitiesOnce, extractSystemMessages } from '../scripts/game-log-helpers';
+import { replayChat, type ChatLine } from './replay-chat';
 import { replayTurns } from './game-turns';
 
 interface Position {
@@ -28,7 +28,7 @@ export interface MergedLlmEvent extends Pick<ModelEvent,
 
 export type TimelineEntry = Position & (
   | { kind: 'game'; data: { message: string } }
-  | { kind: 'chat'; data: { from: string; message: string } }
+  | { kind: 'chat'; data: ChatLine }
   | { kind: 'llm'; data: MergedLlmEvent }
   | { kind: 'annotation'; data: Annotation }
   | { kind: 'turn-sep' | 'phase-sep'; label: string }
@@ -182,18 +182,14 @@ export function buildTimeline(game: GameExportV9) {
   const events = positionEvents(llm_events, clock);
   const entries: TimelineEntry[] = [];
   const turns = replayTurns(snapshots);
-  const seenChat = new Set<string>();
+  const chat = replayChat(game, events);
 
   for (const action of actions) {
     if (action.type === 'turn_change' || action.type === 'phase_change') continue;
     const { seq, ts } = action;
     const firstSnap = clock.firstSnap(seq, ts, 'action');
     if (action.type === 'chat') {
-      const { from } = action;
-      if (!from || action.message == null) throw new Error('Missing chat sender or message at ' + seq);
-      const message = decodeHtmlEntitiesOnce(action.message);
-      seenChat.add(JSON.stringify([from, message]));
-      entries.push({ kind: 'chat', seq, ts, firstSnap, data: { from, message } });
+      entries.push({ kind: 'chat', seq, ts, firstSnap, data: chat.observed.get(action)! });
     } else if (action.message && !SPAM_RE.test(action.message)) {
       entries.push({ kind: 'game', seq, ts, firstSnap, data: { message: action.message } });
     }
@@ -209,27 +205,13 @@ export function buildTimeline(game: GameExportV9) {
     entries.push({ kind: 'after-board', seq, ts, firstSnap: lastIndex });
   }
 
+  for (const { at, line } of chat.messages) {
+    entries.push({ kind: 'chat', seq: at.game_seq, ts: at.ts, firstSnap: at.firstSnap, data: line });
+  }
   const merged = mergeLlmEvents(events);
-  for (const event of events) {
-    if (event.type !== 'tool_call') continue;
-    const { player, ts, game_seq, firstSnap } = event;
-    if (event.tool === 'send_chat_message') {
-      if (!event.result) throw new Error('Missing send_chat_message result');
-      const result = JSON.parse(event.result) as { success?: boolean };
-      if (result.success) {
-        const message = event.args?.message;
-        if (typeof message !== 'string') throw new Error('Missing sent chat message');
-        // A server echo records the actual delivery. Keep the raw tool
-        // call even when the message was echoed or the send was rejected.
-        if (!seenChat.has(JSON.stringify([player, message]))) {
-          entries.push({ kind: 'chat', seq: game_seq, ts, firstSnap, data: { from: player, message } });
-        }
-      }
-    }
-    // The first evidence for a system message is the result that contains it.
-    for (const text of extractSystemMessages(event)) {
-      merged.push({ type: 'system_message', message: text, player, ts, game_seq, firstSnap });
-    }
+  for (const { at, text } of chat.notices) {
+    const { player, ts, game_seq, firstSnap } = at;
+    merged.push({ type: 'system_message', message: text, player, ts, game_seq, firstSnap });
   }
   for (const data of merged) {
     entries.push({ kind: 'llm', data, seq: data.game_seq, ts: data.ts, firstSnap: data.firstSnap });
