@@ -1,8 +1,9 @@
 """Decision construction helpers for game export construction."""
 
 import json
-from bisect import insort
+from bisect import bisect_right, insort
 from datetime import datetime
+from pathlib import Path
 
 from magebench.game.game_export_types import (
     Choice,
@@ -272,6 +273,34 @@ _CAST_PROMPT_PREFIXES = (
 )
 
 
+def seat_cancellations(game_dir: Path, seats: list[str], events: list[dict]) -> list[tuple[str, int]]:
+    """Locate cancellations at the bridge, independently of when chat is polled."""
+    indices = {(e["player"], e["mcp_seq"]): i for i, e in enumerate(events) if "mcp_seq" in e}
+    cancelled = []
+    for seat, player in enumerate(seats):
+        with (game_dir / f"seat-{seat}.jsonl").open() as log:
+            times = [
+                datetime.fromisoformat(row["ts"])
+                for line in log
+                if (row := json.loads(line))["method"] == "SPELL_CANCELLED"
+            ]
+        if not times:
+            continue
+        # A choose_action can still be in flight while the game cancels its cast.
+        with (game_dir / f"seat-{seat}-mcp.jsonl").open() as log:
+            starts = sorted(
+                (datetime.fromisoformat(call["started_at"]), indices[player, call["seq"]])
+                for line in log
+                if (call := json.loads(line))["tool"] == "choose_action"
+            )
+        for ts in times:
+            pos = bisect_right(starts, (ts, len(events)))
+            if not pos:
+                raise ValueError(f"{player}: spell cancelled before any choice")
+            cancelled.append((player, starts[pos - 1][1]))
+    return cancelled
+
+
 def _find_spell_cancelled_seqs(llm_events: list[dict]) -> list[tuple[str, int]]:
     """Find (player, event_index) pairs for [System] Spell cancelled messages.
 
@@ -309,7 +338,13 @@ def _mark_rolled_back_casts(decisions: list[Decision], cancelled: list[tuple[str
             indices = decision.llm_event_indices
             if not indices:
                 continue
-            if indices[0] > cancel_idx:
+            # The triggering call can also supply the *next* prompt. Never
+            # walk forward into its answer or mistake a mana activation for a cast.
+            if len(indices) < 2 or indices[-1] > cancel_idx:
+                continue
+            if type(decision.chosen) is not int:
+                continue
+            if not any(c.action == "cast" and c.index == decision.chosen for c in decision.choices):
                 continue
             if decision.cast_rolled_back:
                 break
@@ -345,6 +380,8 @@ def build_decisions(
     actions: list[dict],
     llm_events: list[dict],
     harness_epoch: int,
+    *,
+    cancellations: list[tuple[str, int]] | None = None,
 ) -> list[Decision]:
     """Build canonical decision records from export data."""
     is_v2 = harness_epoch >= 20
@@ -510,8 +547,9 @@ def build_decisions(
 
         decisions.append(decision)
 
-    cancelled = _find_spell_cancelled_seqs(llm_events)
-    if cancelled:
-        _mark_rolled_back_casts(decisions, cancelled)
+    # Standalone archive analysis only has the chat delivered in the export.
+    if cancellations is None:
+        cancellations = _find_spell_cancelled_seqs(llm_events)
+    _mark_rolled_back_casts(decisions, cancellations)
 
     return decisions
