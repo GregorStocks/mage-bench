@@ -332,5 +332,5 @@ def test_write_game_meta_requires_non_empty_format_fields(
 
 def test_game_summary_requires_server_log_even_with_observer_result(tmp_path):
     (tmp_path / "game_events.jsonl").write_text('{"type":"game_over","message":"Bob wins"}\n')
-    with pytest.raises(FileNotFoundError, match="server_game_events.jsonl"):
+    with pytest.raises(FileNotFoundError, match=r"server_game_events\.jsonl"):
         print_game_summary(tmp_path, "Bob", Config())
