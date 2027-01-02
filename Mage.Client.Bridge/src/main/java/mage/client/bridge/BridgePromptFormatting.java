@@ -23,6 +23,8 @@ public final class BridgePromptFormatting {
         }
         // XMage uses <br> to separate labels from values in prompt text.
         String result = s.replaceAll("(?i)<br\\s*/?>", ": ");
+        // Mana payments put the source card in a separate block.
+        result = result.replaceAll("(?i)(?<=\\S)<div\\b[^>]*>", " ");
         result = HTML_TAG_PATTERN.matcher(result).replaceAll("");
         result = HEX_SUFFIX_PATTERN.matcher(result).replaceAll("");
         return result;
