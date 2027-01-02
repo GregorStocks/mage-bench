@@ -29,6 +29,7 @@ import mage.client.bridge.tools.ChooseActionTool;
 import mage.client.bridge.tools.GetGameHistoryTool;
 import mage.client.bridge.tools.GetGameStateTool;
 import mage.client.bridge.tools.GetOracleTextTool;
+import mage.client.bridge.tools.SendChatMessageTool;
 import mage.constants.CardType;
 import mage.game.BridgeLogEntry;
 import mage.constants.PhaseStep;
@@ -58,6 +59,7 @@ import mage.view.TableClientMessage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.apache.log4j.Logger;
 import sun.misc.Unsafe;
@@ -4606,7 +4608,37 @@ class BridgeCallbackHandlerTest {
     }
 
     @Test
-    void passPriorityReturnsManualManaChoiceWhenPoolSelectionIsAmbiguous() throws Exception {
+    void chatChecksServerLengthBeforeDispatchAndDeduplication() throws Exception {
+        List<String> sent = new ArrayList<>();
+        BridgeMageClient client = workerClient((proxy, method, args) -> {
+            if (method.getName().equals("sendChatMessage")) {
+                sent.add((String) args[1]);
+                return true;
+            }
+            return defaultReturnValue(method.getReturnType());
+        });
+        BridgeCallbackHandler handler = client.getCallbackHandler();
+        UUID gameId = UUID.randomUUID();
+        addActiveGame(handler, gameId);
+        setCurrentChatId(handler, gameId, UUID.randomUUID());
+
+        String limit = "x".repeat(498) + "😀";
+        assertThat(SendChatMessageTool.execute(handler, limit).success).isTrue();
+        for (String message : List.of("x".repeat(501), limit + "!", limit + "!")) {
+            var result = SendChatMessageTool.execute(handler, message);
+            assertThat(result.success).isFalse();
+            assertThat(result.error).isEqualTo("message too long (501 UTF-16 units, maximum 500)");
+        }
+        assertThat(SendChatMessageTool.execute(handler, "ok").success).isTrue();
+        assertThat(sent).containsExactly(limit, "ok");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "Pay 1 mana, Pay 1 mana",
+        "Pay {6}<div style='font-size:11pt'><font color='#00efef'>Dig Through Time</font> [faa]</div>, Pay {6} Dig Through Time"
+    })
+    void passPriorityReturnsManualManaChoiceWhenPoolSelectionIsAmbiguous(String prompt, String expected) throws Exception {
         BridgeMageClient client = new BridgeMageClient("TestPlayer");
         BridgeCallbackHandler handler = client.getCallbackHandler();
 
@@ -4645,8 +4677,8 @@ class BridgeCallbackHandlerTest {
         PendingAction action = new PendingAction(
             gameId,
             ClientCallbackMethod.GAME_PLAY_MANA,
-            new GameClientMessage(manaView, Collections.<String, Serializable>emptyMap(), "Pay 1 mana"),
-            "Pay 1 mana",
+            new GameClientMessage(manaView, Collections.<String, Serializable>emptyMap(), prompt),
+            prompt,
             61
         );
         setField(handler, "currentGameId", gameId);
@@ -4660,6 +4692,7 @@ class BridgeCallbackHandlerTest {
         assertThat(result.stop_reason).isEqualTo("non_priority_action");
         assertThat(result.action_pending).isTrue();
         assertThat(result.action_type).isEqualTo("GAME_PLAY_MANA");
+        assertThat(result.message).isEqualTo(expected);
         assertThat(result.response_type).isEqualTo("select");
         assertThat(result.choices).hasSize(2);
         assertThat(result.choices)

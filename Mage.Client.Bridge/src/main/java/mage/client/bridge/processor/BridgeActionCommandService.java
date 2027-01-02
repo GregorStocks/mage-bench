@@ -2,6 +2,7 @@ package mage.client.bridge.processor;
 
 import mage.client.bridge.tools.ActionResult;
 import mage.client.bridge.tools.ChooseActionTool;
+import mage.constants.Constants;
 import mage.remote.Session;
 import org.apache.log4j.Logger;
 
@@ -102,6 +103,12 @@ public final class BridgeActionCommandService {
         if (chatId == null) {
             logger.warn("[" + username + "] Cannot send chat: no chat ID for game " + gameId);
             return "no chat session for this game";
+        }
+        // MageServerImpl silently drops longer messages. Match its UTF-16
+        // length check before dispatch and before touching the dedup state.
+        if (message.length() > Constants.MAX_CHAT_MESSAGE_SIZE) {
+            return "message too long (" + message.length() + " UTF-16 units, maximum "
+                    + Constants.MAX_CHAT_MESSAGE_SIZE + ")";
         }
         long now = System.currentTimeMillis();
         if (processorState.gameLogState().shouldSuppressOutgoingChat(message, now, chatDedupWindowMs)) {
