@@ -12,7 +12,7 @@ from itertools import combinations
 from pathlib import Path
 
 from magebench.game.export_game import build_export
-from magebench.game.game_export_types import GameExport, LlmResponseEvent, require_game_export
+from magebench.game.game_export_types import AgentActivityEvent, GameExport, LlmResponseEvent, require_game_export
 from magebench.game.game_exports import write_raw_game_export
 from magebench.game.harness_epoch import HARNESS_EPOCH
 from magebench.game.jumpstart import generate_dck, load_jumpstart_themes
@@ -150,8 +150,14 @@ def _replay(directory: Path, logs: Path, fixture: dict) -> GameExport:
 def _metrics(game: GameExport) -> dict:
     seats = {}
     for player in game.players:
-        responses = [e for e in game.llm_events if isinstance(e, LlmResponseEvent) and e.player == player.name]
-        usage = [r.usage for r in responses if r.usage is not None]
+        events = [
+            e
+            for e in game.llm_events
+            if isinstance(e, (LlmResponseEvent, AgentActivityEvent)) and e.player == player.name
+        ]
+        responses = [e for e in events if isinstance(e, LlmResponseEvent)]
+        # Claude Code reports the whole conversation on the final tool result.
+        usage = [e.usage for e in events if e.usage is not None]
         seats[player.name] = {
             "tool_calls_ok": player.tool_calls_ok,
             "tool_calls_failed": player.tool_calls_failed,
