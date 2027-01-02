@@ -1,8 +1,10 @@
 {
   "title": "Run an unrated Jumpstart preseason to compare harnesses",
-  "description": "Create an explicit unrated path for complete game exports, replay and analysis. \
-Keep preseason results out of combined and seasonal Elo, matchmaking history and tournament qualification. \
-Verify that protection before scheduling games. \
+  "description": "Use the private preseason runner in doc/game-service.md for the first live, subscription-only games. \
+The runner supports Codex, Claude Code, Antigravity, MAD and Monte Carlo. \
+It produces paired schedules, reports and standard local exhibition replays. \
+Inspect representative live games and verify that they stay out of Elo, matchmaking history and tournament qualification. \
+Extend the scheduler to cover the remaining comparisons under a separately approved budget. \
 Start with the same-model Pi versus pilot comparison from harness-05 and add other integrations as they land. \
 Select current OpenAI, Anthropic, Gemini and open-weight models with pinned versions. \
 Compare the pilot, Pi, OpenCode and supported native harnesses where available. \
@@ -23,5 +25,5 @@ Identify fixes needed before rating games.",
     "harness",
   ],
   "created_at": "2026-12-29T15:30:09.779-08:00",
-  "updated_at": "2026-12-29T15:30:22.890-08:00",
+  "updated_at": "2027-01-01T20:10:33.170-08:00",
 }
