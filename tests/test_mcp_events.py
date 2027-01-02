@@ -311,9 +311,10 @@ def test_delayed_cancellation_does_not_mark_mana_or_the_next_spell(tmp_path):
         }
 
     picked = {"action_taken": "selected_0", "success": True}
+    payment = {**prompt(2, "activate", "p2"), "action_type": "GAME_PLAY_MANA", "message": "Pay {1}"}
     calls = [
         _call(1, 1, result=prompt(1, "cast", "p1")),
-        _call(2, 2, tool="choose_action", args={"choice": "p1"}, result={**picked, **prompt(2, "activate", "p2")}),
+        _call(2, 2, tool="choose_action", args={"choice": "p1"}, result={**picked, **payment}),
         _call(3, 3, tool="choose_action", args={"choice": "p2"}, result={**picked, **prompt(3, "cast", "p3")}),
         _call(
             4,
@@ -343,3 +344,24 @@ def test_delayed_cancellation_does_not_mark_mana_or_the_next_spell(tmp_path):
     assert later == [("Alice", 4)]
     decisions = build_decisions(snapshots, [], events, HARNESS_EPOCH, cancellations=later)
     assert [d.cast_rolled_back for d in decisions] == [False, False, True]
+
+    # The same tap can instead be an independent activation at priority.
+    # Its own failed mana plan must not invalidate an earlier spell.
+    calls[1] = _call(
+        2, 2, tool="choose_action", args={"choice": "p1"}, result={**picked, **prompt(2, "activate", "p2")}
+    )
+    calls[2] = _call(
+        3,
+        3,
+        tool="choose_action",
+        args={"choice": "p2", "mana_plan": "p9"},
+        result={**picked, **prompt(3, "cast", "p3")},
+    )
+    _write(tmp_path / "seat-0-mcp.jsonl", *calls)
+    _write(tmp_path / "seat-0.jsonl", {"ts": "2026-01-01T08:00:03.0005Z", "method": "SPELL_CANCELLED"})
+    events, *_ = read_llm_events(tmp_path, seats=["Alice"])
+    during_activation = seat_cancellations(tmp_path, ["Alice"], events)
+    assert during_activation == [("Alice", 2)]
+    for source in [during_activation, None]:
+        decisions = build_decisions(snapshots, [], events, HARNESS_EPOCH, cancellations=source)
+        assert [d.cast_rolled_back for d in decisions] == [False, False, False]
