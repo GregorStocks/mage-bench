@@ -20,6 +20,7 @@ from magebench.game.export_game import read_game_winner, verify_cpu_engines
 from magebench.game.game_log import merge_game_log
 from magebench.orchestration.config import Config
 from magebench.orchestration.game_finalization import (
+    GameCosts,
     print_game_summary,
     run_git,
     write_error_log,
@@ -130,13 +131,13 @@ def finalize_game(
     project_root: Path,
     *,
     deferred_failures: list[AnnotationFailure],
-) -> tuple[float, float]:
+) -> tuple[GameCosts, float]:
     """Finalize only games that completed and drained successfully."""
     assert session.completed and session.failure is None, f"Cannot finalize {session.game_dir}"
     write_error_log(session.game_dir)
     merge_game_log(session.game_dir)
     logger.info("Merged game log: %s", session.game_dir / "game.jsonl")
-    pilot_cost = print_game_summary(session.game_dir, session.winner)
+    costs = print_game_summary(session.game_dir, session.winner, session.config)
     if session.config.skip_post_game_prompts:
-        return pilot_cost, 0.0
-    return pilot_cost, export_and_analyze(session.game_dir, project_root, deferred_failures=deferred_failures)
+        return costs, 0.0
+    return costs, export_and_analyze(session.game_dir, project_root, deferred_failures=deferred_failures)

@@ -166,7 +166,7 @@ def test_print_game_summary_uses_confirmed_outcome(tmp_path, winner, outcome, ca
     (tmp_path / "game_events.jsonl").write_text('{"type":"game_over","message":"Bob wins"}\n')
     (tmp_path / "server_game_events.jsonl").write_text(json.dumps({"type": "game_end", "winner": winner}) + "\n")
     with caplog.at_level("INFO"):
-        print_game_summary(tmp_path, winner)
+        print_game_summary(tmp_path, winner, Config())
     assert outcome in caplog.text
     assert "Bob" not in caplog.text
 
@@ -197,7 +197,10 @@ def test_print_game_summary_turns_and_calls(caplog):
         (game_dir / "Bob_cost.json").write_text(json.dumps({"cost_usd": 0.03}))
 
         with caplog.at_level("INFO"):
-            print_game_summary(game_dir, "Alice")
+            config = Config(pilot_players=[PilotPlayer(name) for name in ("Alice", "Bob", "Carol")])
+            costs = print_game_summary(game_dir, "Alice", config)
+            assert costs.reported_usd == {"Alice": 0.05, "Bob": 0.03}
+            assert costs.unpriced_players == ("Carol",)
 
         output = caplog.text
         assert "Turns: 3" in output
@@ -325,3 +328,9 @@ def test_write_game_meta_requires_non_empty_format_fields(
 
     with pytest.raises(AssertionError, match=message):
         write_game_meta(game_dir, config, tmp_path)
+
+
+def test_game_summary_requires_server_log_even_with_observer_result(tmp_path):
+    (tmp_path / "game_events.jsonl").write_text('{"type":"game_over","message":"Bob wins"}\n')
+    with pytest.raises(FileNotFoundError, match="server_game_events.jsonl"):
+        print_game_summary(tmp_path, "Bob", Config())

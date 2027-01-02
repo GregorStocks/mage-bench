@@ -23,7 +23,7 @@ from magebench.leaderboard.website_data import generate_all_website_data
 from magebench.orchestration.batch_coordination import MAX_TABLES, GameSession, finalize_game, play_games
 from magebench.orchestration.config import Config
 from magebench.orchestration.deck_choice import resolve_choice_decks
-from magebench.orchestration.game_finalization import print_run_cost_summary, run_git
+from magebench.orchestration.game_finalization import GameCosts, print_run_cost_summary, run_git
 from magebench.orchestration.game_service import GameService, start_game_service
 from magebench.orchestration.post_game_analysis import AnnotationFailure, resolve_annotation_failures
 
@@ -136,7 +136,7 @@ class OrchestratorRunResult:
 
     sessions: list[GameSession]
     exit_code: int = 0
-    pilot_costs: dict[int, float] = field(default_factory=dict)
+    game_costs: dict[int, GameCosts] = field(default_factory=dict)
     blunder_costs: dict[int, float] = field(default_factory=dict)
 
     @property
@@ -254,7 +254,7 @@ def run_orchestrator(
         if session.failure is not None:
             continue
         try:
-            result.pilot_costs[session.index], result.blunder_costs[session.index] = finalize_game(
+            result.game_costs[session.index], result.blunder_costs[session.index] = finalize_game(
                 session, project_root, deferred_failures=deferred
             )
         except (OSError, RuntimeError, ValueError, KeyError, AssertionError) as exc:
@@ -273,7 +273,7 @@ def run_orchestrator(
     if len(finalized) != len(sessions):
         logger.warning("Costs unavailable for %d unfinalized game(s)", len(sessions) - len(finalized))
     if finalized:
-        print_run_cost_summary(finalized, result.pilot_costs, result.blunder_costs)
+        print_run_cost_summary(finalized, result.game_costs, result.blunder_costs)
     failed = len(result.failures)
     logger.info(
         "Games requested: %d, launched: %d, completed: %d, failed: %d",

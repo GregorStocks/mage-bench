@@ -179,7 +179,10 @@ def test_failed_launch_is_counted_alongside_completed_game(tmp_path, controller,
     assert (result.requested, result.launched, result.completed) == (2, 1, 1)
     assert "bad deck" in result.failures[0]
     assert "Costs unavailable for 1 unfinalized game" in caplog.text
-    assert result.pilot_costs == result.blunder_costs == {1: 0.0}
+    assert set(result.game_costs) == {1}
+    assert result.game_costs[1].reported_usd == {}
+    assert result.game_costs[1].unpriced_players == ()
+    assert result.blunder_costs == {1: 0.0}
     assert result.sessions[0].game_id is None
     assert result.sessions[1].completed
     assert (tmp_path / "last-cpu").resolve() == result.sessions[1].game_dir

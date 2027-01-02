@@ -1425,3 +1425,10 @@ def test_random_expressive_personality_allowed_on_normal_model():
 
     assert player.personality == "villain"
     assert player.prompt_suffix == "You are evil."
+
+
+def test_load_config_requires_a_real_file(tmp_path):
+    with pytest.raises(AssertionError, match="A game config file is required"):
+        Config().load_config()
+    with pytest.raises(FileNotFoundError, match="missing.json"):
+        Config(config_file=tmp_path / "missing.json").load_config()
