@@ -13,7 +13,7 @@ Supplement to global `/solve-issue`.
 - For Codex seats, compare public summary fragments, completed parts and the matching private rollout. The rollout alone can miss streamed text. Use the per-response usage records when checking the turn total.
 - For Claude Code, request `--thinking-display summarized` and check completed blocks. Thinking token counts alone can accompany empty summaries. Verify `claudecode/toolUseId`, name and arguments against the seat log and disable parallel moves in the model request.
 - For Antigravity, compare ACP editor summaries and tool IDs with the seat log and replay. The print-mode stream omits the editor summaries. ACP reports cumulative context occupancy during play and token usage in the final result.
-- Don't run `make check` concurrently with `make test-golden` or a live game in the same worktree (Maven overwrites `target/classes` mid-run).
+- Use Makefile build targets so the Maven lock protects the game service package while it is copied. Python launches share one private JAR and lib directory per service. A direct `java -jar` from `target/` still depends on the mutable build directory.
 - For `Mage.GameService` changes, also verify the packaged example in [doc/game-service.md](../../../doc/game-service.md) after `make build-game-service`.
 - Without a TTY, `make website` can exit successfully with Astro running in the background. Check `cd website && npx astro dev status` and use `npx astro dev stop` there to clean up a server you started just for testing.
 - In browser tests of decision review, wait for `#review-toggle:enabled` or the visible `#review-message` on a valid `?d=` link. The board can render before the review module loads.

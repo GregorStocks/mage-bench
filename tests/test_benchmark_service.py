@@ -382,3 +382,17 @@ def test_skipping_failed_analysis_never_removes_bracket_replay(tmp_path, monkeyp
         "game_1": "Blunder analysis failed: bad annotation"
     }
     assert (tmp_path / "website/public/games/game_1.json5").exists() == retained
+
+
+def test_client_connection_failure_before_first_table_fails_the_batch(tmp_path, controller, monkeypatch):
+    controller.side_effect = RuntimeError("Observer connection failed during startup. See service.log")
+    play = Mock()
+    monkeypatch.setattr(orchestrator, "play_games", play)
+    config = Config(config_file=_config(tmp_path, "cpu"), num_games=2, log_dir=tmp_path, skip_compile=True)
+    result = orchestrator.run_orchestrator(config, ROOT)
+    assert result.exit_code == 1
+    assert result.launched == result.completed == 0
+    assert set(result.failures) == {0, 1}
+    assert all("Observer connection failed" in error and "service.log" in error for error in result.failures.values())
+    play.assert_not_called()
+    orchestrator.generate_all_website_data.assert_not_called()

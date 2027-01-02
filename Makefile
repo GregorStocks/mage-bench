@@ -11,12 +11,13 @@ GOLDEN_N ?= 2
 # make check runs the java targets in parallel, and concurrent mvn processes
 # race on module target/ directories (build-cache restores delete class files
 # mid-compile) and on local-repository installs. Serialize every mvn that
-# make check can run concurrently.
+# make check can run concurrently. Game launchers take a shared lock while
+# copying the packaged runtime.
 MVN_LOCKED = mkdir -p $(CURDIR)/tmp && flock $(CURDIR)/tmp/mvn.lock mvn
 
 .PHONY: clean
 clean:
-	mvn clean
+	$(MVN_LOCKED) clean
 
 .PHONY: lint
 lint:
@@ -93,7 +94,7 @@ regen-golden: build-game-service agents/codex/node_modules/.bin/codex
 
 .PHONY: build
 build:
-	mvn install package -DskipTests
+	$(MVN_LOCKED) install package -DskipTests
 
 .PHONY: package
 package:
