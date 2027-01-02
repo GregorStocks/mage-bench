@@ -348,3 +348,26 @@ it("resolves pooled bridge logins without treating a CPU or an actual player nam
   result.result = JSON.stringify({ recent_chat: ["Missing"] });
   expect(() => buildTimeline(game)).toThrow("Missing sender");
 });
+
+it("puts a turn heading before its opening draw even when the first prompt skips the draw step", () => {
+  const data = gameAt("sequence");
+  data.llm_events = [];
+  data.snapshots = [
+    { seq: 1, turn: 1, active_player: "Alice", step: "END_TURN" },
+    { seq: 5, turn: 2, active_player: "Bob", step: "PRECOMBAT_MAIN" },
+    { seq: 9, turn: 3, active_player: "Bob", step: "DRAW" },
+  ];
+  data.actions = [
+    { seq: 2, message: "Alice loses 1 life" },
+    { seq: 3, message: "Bob draws a card" },
+    { seq: 4, type: "turn_change", active_player: "Bob", turn: 2 },
+    { seq: 6, message: "Bob draws a card" },
+    { seq: 7, message: "Bob draws a card" },
+    { seq: 8, type: "turn_change", active_player: "Bob", turn: 3 },
+  ];
+  const rows = buildTimeline(data).entries.filter(e => e.kind === "turn-sep" || e.kind === "game");
+  expect(rows.map(e => e.label ?? e.data.message)).toEqual([
+    "Alice loses 1 life", "Bob's Turn 1", "Bob draws a card", "Bob draws a card", "Bob's Turn 2", "Bob draws a card",
+  ]);
+  expect(rows.map(e => e.firstSnap)).toEqual([1, 1, 1, 2, 2, 2]);
+});

@@ -185,7 +185,6 @@ import { formatKeyForDeckType } from "../utils/competitors.ts";
       var targetHeight = Math.max(400, dom.gameLeft.offsetHeight - headerHeight);
       dom.actionList.style.maxHeight = targetHeight + "px";
       dom.actionList.style.minHeight = targetHeight + "px";
-      dom.actionList.scrollTop = dom.actionList.scrollHeight;
     }
 
     function updateLogVisibility(index) {
@@ -301,6 +300,7 @@ import { formatKeyForDeckType } from "../utils/competitors.ts";
         logHeightTimer = setTimeout(function () {
           logHeightTimer = null;
           syncLogHeight();
+          dom.actionList.scrollTop = dom.actionList.scrollHeight;
         }, 50);
       }
 
@@ -514,6 +514,7 @@ import { formatKeyForDeckType } from "../utils/competitors.ts";
 
     container.addEventListener("keydown", handleShortcut, listenerOptions);
     R.setupMousePreview(dom.previewEls.container, listenerOptions);
+    root.addEventListener("resize", syncLogHeight, listenerOptions);
     root.addEventListener("blur", function () { R.hidePreview(dom.previewEls); }, listenerOptions);
 
     // ── Cleanup ──

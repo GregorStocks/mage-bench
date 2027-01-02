@@ -1,5 +1,5 @@
 import type { Annotation, Decision, GameExportV9, LlmEvent } from '../types/game-export';
-import { formatToolCall } from '../scripts/game-log-helpers';
+import { formatToolCall, requestedChoice } from '../scripts/game-log-helpers';
 import { replayChat, type ChatLine } from './replay-chat';
 import { replayTurns } from './game-turns';
 
@@ -11,7 +11,8 @@ interface Position {
 
 export interface ModelEvent extends LlmEvent {
   _origIdx: number;
-  _issuedTools?: string[];
+  _issuedTools?: { call: string; label?: string }[];
+  _labelAtRequest?: boolean;
   game_seq: number;
   firstSnap: number;
 }
@@ -113,14 +114,28 @@ export function indexDecisions(events: LlmEvent[], decisions: Decision[]) {
   return byCall;
 }
 
-function positionEvents(events: LlmEvent[], clock: ReturnType<typeof replayClock>) {
-  const issued = new Map<string, string[]>();
-  for (const event of events) {
+function positionEvents(events: LlmEvent[], clock: ReturnType<typeof replayClock>, byCall: Record<number, Decision> | null) {
+  const issued = new Map<string, NonNullable<ModelEvent['_issuedTools']>>();
+  const labelled = new Set<number>();
+  const responses = new Map<string, number>();
+  for (const [i, e] of events.entries()) {
+    if (e.type === 'llm_response') responses.set(e.player + ':' + e.seq, i);
+  }
+  for (const [i, event] of events.entries()) {
     if (event.type !== 'tool_call' || event.response_seq == null) continue;
     const key = event.player + ':' + event.response_seq;
     const calls = issued.get(key) ?? [];
     if (typeof event.tool !== 'string') throw new Error('Missing tool name for MCP call ' + event.mcp_seq);
-    calls.push('#' + event.mcp_seq + ' ' + formatToolCall(event.tool, event.args));
+    const call = '#' + event.mcp_seq + ' ' + formatToolCall(event.tool, event.args);
+    // One response can dispatch several calls. A later prompt may contain
+    // options the model had not seen when it issued this request.
+    const decision = byCall?.[i];
+    const response = responses.get(key);
+    const label = decision && event.tool === 'choose_action' && event.args && response !== undefined &&
+      decision.llm_event_indices[0] < response
+      ? requestedChoice(decision, event.args) : undefined;
+    if (label) labelled.add(i);
+    calls.push({ call, label });
     issued.set(key, calls);
   }
 
@@ -131,6 +146,7 @@ function positionEvents(events: LlmEvent[], clock: ReturnType<typeof replayClock
     if (event.game_seq != null) seq = event.game_seq;
     const firstSnap = clock.firstSnap(seq, event.ts, 'model');
     const row: ModelEvent = { ...event, game_seq: seq, _origIdx: i, firstSnap };
+    if (labelled.has(i)) row._labelAtRequest = true;
     if (event.type === 'llm_response') row._issuedTools = issued.get(event.player + ':' + event.seq);
     return row;
   });
@@ -181,15 +197,16 @@ function runningCosts(events: ModelEvent[], count: number) {
   });
 }
 
-export function buildTimeline(game: GameExportV9) {
+export function buildTimeline(game: GameExportV9, byCall: Record<number, Decision> | null = null) {
   const { snapshots, actions, llm_events } = game;
   const clock = replayClock(game);
-  const events = positionEvents(llm_events, clock);
+  const events = positionEvents(llm_events, clock, byCall);
   const entries: TimelineEntry[] = [];
   const turns = replayTurns(snapshots);
   const chat = replayChat(game, events);
 
-  for (const action of actions) {
+  const draws = new Map<number, Position>();
+  for (const [i, action] of actions.entries()) {
     if (action.type === 'turn_change' || action.type === 'phase_change') continue;
     const { seq, ts } = action;
     const firstSnap = clock.firstSnap(seq, ts, 'action');
@@ -197,6 +214,16 @@ export function buildTimeline(game: GameExportV9) {
       entries.push({ kind: 'chat', seq, ts, firstSnap, data: chat.observed.get(action)! });
     } else if (action.message && !SPAM_RE.test(action.message)) {
       entries.push({ kind: 'game', seq, ts, firstSnap, data: { message: action.message } });
+      // The first captured board of the draw step can follow the actual draw.
+      const snap = snapshots[firstSnap];
+      // Require the adjacent transition. An end-step draw can also share
+      // the next turn's first snapshot, especially on an extra turn.
+      const next = actions[i + 1];
+      if (snap && (next?.type === 'turn_change' || (next?.type === 'phase_change' && next.step === 'DRAW')) &&
+          next.active_player === snap.active_player && next.turn === snap.turn &&
+          action.message === snap.active_player + ' draws a card') {
+        draws.set(firstSnap, { seq, ts, firstSnap });
+      }
     }
   }
 
@@ -213,13 +240,23 @@ export function buildTimeline(game: GameExportV9) {
   for (const { at, line } of chat.messages) {
     entries.push({ kind: 'chat', seq: at.game_seq, ts: at.ts, firstSnap: at.firstSnap, data: line });
   }
-  const merged = mergeLlmEvents(events);
+  // Keep receipts immediately after the tool that delivered them, even when
+  // a retry and its response share the same server sequence.
+  const notices = new Map<ModelEvent, string[]>();
   for (const { at, text } of chat.notices) {
-    const { player, ts, game_seq, firstSnap } = at;
-    merged.push({ type: 'system_message', message: text, player, ts, game_seq, firstSnap });
+    const messages = notices.get(at) ?? [];
+    messages.push(text);
+    notices.set(at, messages);
   }
-  for (const data of merged) {
+  for (const data of mergeLlmEvents(events)) {
     entries.push({ kind: 'llm', data, seq: data.game_seq, ts: data.ts, firstSnap: data.firstSnap });
+    for (const tool of data.toolResults ?? []) {
+      const { player, ts, game_seq, firstSnap } = tool;
+      for (const message of notices.get(tool) ?? []) {
+        entries.push({ kind: 'llm', seq: game_seq, ts, firstSnap,
+          data: { type: 'system_message', message, player, ts, game_seq, firstSnap } });
+      }
+    }
   }
 
   for (const data of game.annotations ?? []) {
@@ -228,7 +265,7 @@ export function buildTimeline(game: GameExportV9) {
     entries.push({ kind: 'annotation', seq, ts, firstSnap, data });
   }
   for (const { kind, label, index } of turns.transitions) {
-    const { seq, ts } = snapshots[index];
+    const { seq, ts } = draws.get(index) ?? snapshots[index];
     entries.push({ kind, label, firstSnap: index, seq, ts });
   }
   entries.sort((a, b) => clock.compare(a, b) || priority[a.kind] - priority[b.kind]);

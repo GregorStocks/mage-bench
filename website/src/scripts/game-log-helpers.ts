@@ -67,8 +67,8 @@ function hasEntries(list: unknown): list is string | unknown[] {
   return (Array.isArray(list) || typeof list === 'string') && list.length > 0;
 }
 
-function combatText(decision: Decision, attack: boolean, entries: unknown): string {
-  const { choices, pilot_context, action_result } = decision;
+function combatText(decision: Decision, attack: boolean, entries: unknown, action_result?: Decision['action_result']): string {
+  const { choices, pilot_context } = decision;
   const cards = new Map<string, Choice>();
   for (const c of choices) {
     if (c.id) cards.set(c.id, c);
@@ -136,6 +136,25 @@ function combatText(decision: Decision, attack: boolean, entries: unknown): stri
   return parts.join(' · ');
 }
 
+/** Describe an issued request using only information available on the prompt board. */
+export function requestedChoice(decision: Decision, args: Record<string, unknown>): string | undefined {
+  const { choice, text, attackers, blockers } = args;
+  if (hasEntries(attackers)) return combatText(decision, true, attackers);
+  if (hasEntries(blockers)) return combatText(decision, false, blockers);
+  if (typeof text === 'string') return text;
+  if (choice === 'yes' || choice === 'no') {
+    if (/mulligan/i.test(decision.message)) return choice === 'yes' ? 'Mulligan' : 'Keep hand';
+    if (choice === 'yes') return /^Play /.test(decision.message) ? 'Confirm' : 'Yes';
+    if (/blocker/i.test(decision.message)) return 'No blocks';
+    if (/attacker/i.test(decision.message)) return 'No attacks';
+    return /^Play /.test(decision.message) ? 'Pass' : 'No';
+  }
+  if (typeof choice !== 'string') return undefined;
+  const matches = decision.choices.filter(c => c.id === choice || String(c.index) === choice);
+  if (matches.length === 1) return choiceText(matches[0], choice);
+  return undefined;
+}
+
 /** Show the recorded action. Historical callers filled unused arguments
  * with empty combat lists, false answers and index zero on the same call. */
 export function chosenDisplayText(decision: Decision): string {
@@ -144,7 +163,7 @@ export function chosenDisplayText(decision: Decision): string {
   const taken = result?.action_taken;
   if (result && (taken === 'batch_attack' || taken === 'batch_block' || result.error_code === 'batch_failed')) {
     const attack = taken === 'batch_attack' || (taken === undefined && hasEntries(args?.attackers));
-    return combatText(decision, attack, result.declared);
+    return combatText(decision, attack, result.declared, result);
   }
   if (result && (result.success === false || 'error' in result)) {
     return typeof result.error_code === 'string' ? `Rejected (${result.error_code.replaceAll('_', ' ')})` : 'Action failed';
