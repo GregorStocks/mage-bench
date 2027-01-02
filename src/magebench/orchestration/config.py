@@ -545,6 +545,7 @@ class Config:
     # CLI options
     config_file: Path | None = None
     batch_config_files: list[Path] = field(default_factory=list)
+    series_game_number: int | None = None  # Unique suffix for sequential single-game launches
     num_games: int = 1  # Number of parallel games on the same server
     debug: bool = False  # Enable DEBUG-level logging
     skip_compile: bool = False  # Skip compilation (caller already compiled)
@@ -564,6 +565,7 @@ class Config:
     tournament_game: bool = False  # Tournament match (bypasses tournament-phase block)
 
     # Deterministic game options
+    starting_player: str | None = None  # Local paired exhibitions only
     skip_init_shuffling: bool = False  # Don't shuffle libraries at game start
 
     # Runtime state (set during execution)
@@ -612,6 +614,15 @@ class Config:
             self.skip_post_game_prompts = data.get("skipPostGamePrompts", False)
             self.tournament_game = data.get("tournamentGame", False)
             self.skip_init_shuffling = data.get("skipInitShuffling", False)
+            if "startingPlayer" in data:
+                starter = data["startingPlayer"]
+                if not isinstance(starter, str) or not starter:
+                    raise ValueError("startingPlayer requires a player name")
+                if self.skip_post_game_prompts is not True or self.tournament_game:
+                    raise ValueError("startingPlayer requires a local exhibition")
+                if len(data["players"]) != 2 or starter not in [seat["name"] for seat in data["players"]]:
+                    raise ValueError("startingPlayer must name a seat in a two-player duel")
+                self.starting_player = starter
             personalities = load_personalities(self.config_file)
             models_data = load_models(self.config_file)
             presets_data = load_presets(self.config_file)
@@ -802,6 +813,7 @@ class Config:
             "deckType": self.deck_type,
             "players": players,
             "choosingPlayer": "",
+            **({"startingPlayer": self.starting_player} if self.starting_player is not None else {}),
             "skipInitShuffling": self.skip_init_shuffling,
             "matchTimeLimit": self.match_time_limit,
             "matchBufferTime": self.match_buffer_time,

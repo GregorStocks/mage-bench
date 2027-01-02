@@ -55,6 +55,10 @@ final class ObserverTables implements ObserverHealthServer.Tables {
         if (!choosingPlayer.isEmpty()) {
             options.setChoosingPlayerName(choosingPlayer);
         }
+        String starter = config.getStartingPlayer();
+        if (starter != null) {
+            options.setStartingPlayerName(starter);
+        }
         options.setGameLogDir(gameDir);
 
         TableView table = session.createTable(roomId, options);

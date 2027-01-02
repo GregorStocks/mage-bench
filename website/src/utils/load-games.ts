@@ -6,6 +6,7 @@
 // Node process — subsequent SSR requests in the Vite dev server reuse it.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
@@ -18,6 +19,7 @@ import { buildReplayTitle, summarizeReplayBlunders } from './replay-metadata';
 
 export interface GameEntry {
   filename: string;
+  preseason?: string;
   asset: ReplayAsset | null;
   id: string;
   collection: 'season' | 'exhibition';
@@ -103,23 +105,28 @@ function assertGameExport(data: unknown, file: string): asserts data is GameExpo
   candidate.annotations.forEach((annotation, index) => assertAnnotation(annotation, file, index));
 }
 
-function gameDirectory(collection: GameEntry['collection']): string {
+function gameDirectory(collection: GameEntry['collection'], preseason?: string): string {
+  if (preseason !== undefined) {
+    invariant(import.meta.env.DEV && collection === 'exhibition' && /^[A-Za-z0-9_-]+$/.test(preseason),
+      'Expected a local preseason name in development');
+    return path.join(os.homedir(), '.mage-bench', 'preseason', preseason, 'exhibitions');
+  }
   const root = path.join(process.cwd(), 'public', 'games');
   return collection === 'exhibition' ? path.join(root, 'exhibitions') : root;
 }
 
 // Indexing and prerendering must use the exact same export, even if both
 // compressed and plain versions exist.
-export function loadFullGame({ collection, filename }: Pick<GameEntry, 'collection' | 'filename'>): GameExportV9 {
-  const file = path.join(gameDirectory(collection), filename);
+export function loadFullGame({ collection, filename, preseason }: Pick<GameEntry, 'collection' | 'filename' | 'preseason'>): GameExportV9 {
+  const file = path.join(gameDirectory(collection, preseason), filename);
   const raw = filename.endsWith('.gz')
     ? zlib.gunzipSync(fs.readFileSync(file)).toString()
     : fs.readFileSync(file, 'utf-8');
   return normalizeGameExport(parseJSON5(raw));
 }
 
-function scanGames(collection: GameEntry['collection']): GameEntry[] {
-  const gamesDir = gameDirectory(collection);
+function scanGames(collection: GameEntry['collection'], preseason?: string): GameEntry[] {
+  const gamesDir = gameDirectory(collection, preseason);
   invariant(fs.existsSync(gamesDir), `Missing games directory: ${gamesDir}`);
 
   const games: GameEntry[] = [];
@@ -134,7 +141,7 @@ function scanGames(collection: GameEntry['collection']): GameEntry[] {
   for (const file of files) {
     if (gzStems.has(file)) continue;
     if (!file.endsWith('.json5') && !file.endsWith('.json5.gz')) continue;
-    const data = loadFullGame({ collection, filename: file });
+    const data = loadFullGame({ collection, filename: file, preseason });
     assertGameExport(data, file);
     invariant(collection === 'season' || data.tournament === null, `${file}: exhibitions cannot be tournament games`);
     const players = data.players;
@@ -154,6 +161,7 @@ function scanGames(collection: GameEntry['collection']): GameEntry[] {
 
     const entry: GameEntry = {
       filename: file,
+      preseason,
       asset: replayAsset(data),
       id: data.id,
       collection,
@@ -215,6 +223,9 @@ export function loadAllGames(): GameEntry[] {
 /** The Games archive and standard replay routes also include unrated exhibitions. */
 export function loadGameArchive(): GameEntry[] {
   const games = [...loadAllGames(), ...scanGames('exhibition')];
+  if (import.meta.env.DEV && process.env.MAGEBENCH_PRESEASON !== undefined) {
+    games.push(...scanGames('exhibition', process.env.MAGEBENCH_PRESEASON));
+  }
   const ids = new Set<string>();
   for (const game of games) {
     invariant(!ids.has(game.id), `Duplicate replay ID: ${game.id}`);

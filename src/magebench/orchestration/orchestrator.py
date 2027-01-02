@@ -190,6 +190,9 @@ def _schedule(config: Config, project_root: Path) -> list[GameSession]:
     for index, path in enumerate(paths):
         game = config.new_game_config(path)
         suffix = f"_g{index + 1}" if config.num_games > 1 else ""
+        if config.series_game_number is not None:
+            assert config.num_games == 1 and config.series_game_number > 0, "Expected one numbered game"
+            suffix = f"_g{config.series_game_number}"
         session = GameSession(index, log_dir / f"game_{config.timestamp}{suffix}", game)
         sessions.append(session)
         try:

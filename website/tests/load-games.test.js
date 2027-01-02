@@ -59,6 +59,7 @@ afterEach(() => {
   clearGamesCache();
   vi.resetModules();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe("loadAllGames", () => {
@@ -335,4 +336,23 @@ describe("loadAllGames", () => {
     const { loadAllGames } = await import("../src/utils/load-games.ts");
     expect(() => loadAllGames()).toThrow(/invalid severity/);
   });
+});
+
+it("loads private preseason replays only as opt-in development exhibitions", async () => {
+  const game = makeV9Export();
+  const dir = "/.mage-bench/preseason/january/exhibitions";
+  mockGameFiles({ [game.id + ".json5"]: JSON.stringify(game) });
+  vi.mocked(fs.readdirSync).mockImplementation(path => path.endsWith(dir) ? [game.id + ".json5"] : []);
+  const { loadGameArchive, loadAllGames, loadFullGame } = await import("../src/utils/load-games.ts");
+  expect(loadGameArchive()).toEqual([]);
+  vi.stubEnv("MAGEBENCH_PRESEASON", "january");
+  const [entry] = loadGameArchive();
+  expect(entry.collection).toBe("exhibition");
+  expect(loadFullGame(entry)).toEqual(game);
+  expect(loadAllGames()).toEqual([]);
+  vi.stubEnv("MAGEBENCH_PRESEASON", "../bad");
+  expect(() => loadGameArchive()).toThrow("Expected a local preseason name");
+  vi.stubEnv("DEV", false);
+  expect(loadGameArchive()).toEqual([]);
+  expect(() => loadFullGame(entry)).toThrow("Expected a local preseason name");
 });

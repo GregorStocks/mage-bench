@@ -49,6 +49,7 @@ public class MatchOptions implements Serializable {
     protected MulliganType mulliganType = MulliganType.GAME_DEFAULT;
 
     protected boolean skipInitShuffling;
+    private String startingPlayerName; // Fixed opening turn for a headless exhibition
     protected String choosingPlayerName; // null = random die roll, non-null = player with this name wins the toss
 
     protected Collection<DeckCardInfo> perPlayerEmblemCards = Collections.emptySet();
@@ -298,6 +299,14 @@ public class MatchOptions implements Serializable {
 
     public void setSkipInitShuffling(boolean skipInitShuffling) {
         this.skipInitShuffling = skipInitShuffling;
+    }
+
+    public String getStartingPlayerName() {
+        return startingPlayerName;
+    }
+
+    public void setStartingPlayerName(String name) {
+        this.startingPlayerName = name;
     }
 
     public String getChoosingPlayerName() {

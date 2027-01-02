@@ -291,6 +291,48 @@ deck type and game ID in an exhibition export. The directory determines whether 
 Use an empty `annotations` array and `blunder_script_version: 0` for an unanalyzed game.
 The archive rejects duplicate replay IDs and tournament entries in the exhibition directory.
 
+### Schedule a private Jumpstart preseason
+
+Plan a round from the repository root. Planning reads the local deck catalog and runner configurations.
+It starts no games and requires no login.
+
+```sh
+uv run python -m magebench.cli.preseason plan trial --seed 42 --players codex claude antigravity mad monte-carlo
+```
+
+Inspect `~/.mage-bench/preseason/trial/schedule.json` before running. Each round samples four distinct
+themes and combines their first variants into two fixed 40-card decks. Every pair plays four games.
+Each competitor plays first and second with each deck. Five competitors yield 40 games per round.
+Use `--rounds N` for additional deck pairs. The seed fixes the schedule. XMage still shuffles each library.
+
+For a CPU-only check, plan and play a separate round with a fresh name.
+
+```sh
+uv run python -m magebench.cli.preseason plan practice --seed 42 --players mad monte-carlo
+uv run python -m magebench.cli.preseason run practice
+MAGEBENCH_PRESEASON=practice make website
+```
+
+The final command makes the replays available **to anyone who can reach your development server**.
+Open `/games/?season=exhibition` on that server or use `/games/<game_id>/`.
+This uses the standard viewer, including game chat and model traces. Production builds ignore the variable.
+Schedules, inputs, logs, results and complete exhibition exports stay under the named local directory.
+No game enters the rated archive, matchmaking, qualification or automatic blunder analysis.
+
+To play the larger plan, configure all three local logins first. Running
+`uv run python -m magebench.cli.preseason run trial` consumes subscription allowances.
+The OpenRouter estimate and limit are both $0. Only built-in CPUs and the native subscription
+routes above are supported. The runner rechecks the plan, including prompts, tools, versions and
+match rules. It plays serially on one service, stops on failure and refuses to restart a used plan.
+Choose a new name for another run.
+
+After each game, `results.json` records the fixture number, game ID and elapsed time, with totals
+by matchup. Failures and draws are separate. Win rates and approximate 95% Wilson intervals use
+decisive games only. Treat the intervals as descriptive since games share decks.
+Counts include successful and failed tool calls, responses with visible reasoning and reported token usage.
+Check receipt counts before comparing totals. Missing dollar receipts are listed separately from
+reported zero charges. Failed games may lack usage and charge data.
+
 ### Run an external CLI in Docker
 
 Use an `external` entry in the benchmark config's `players` array. This requires a local Docker Engine
@@ -517,7 +559,10 @@ control GET "/games/$id/await?timeout=120" | jq .
 
 Use a new absolute directory for each game and absolute paths to existing deck files.
 All fields in the example are required. Player names must be unique ignoring case.
-Use an empty `choosingPlayer` string to let XMage pick the chooser. With `skipInitShuffling` set, XMage keeps the seat and deck order and starts each game with seed 42.
+Use an empty `choosingPlayer` string to let XMage pick the chooser.
+For an unrated two-seat test exhibition, an optional `startingPlayer` names the seat that takes turn one directly.
+It requires an empty `choosingPlayer` and bypasses the play-or-draw choice.
+With `skipInitShuffling` set, XMage keeps the seat and deck order and starts each game with seed 42.
 Each game gets a separate random stream, including when two games overlap or reuse the same server thread.
 CPU search tasks get their own seeds at submission, so a simulated roll cannot change the next real roll.
 Time-limited CPU searches can still make different decisions under load.
