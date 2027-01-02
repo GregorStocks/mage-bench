@@ -206,6 +206,20 @@ describe("agent replay", () => {
     }
   });
 
+  it.each(["p5", "[broken", "p5:p12,p6"])("keeps invalid blockers %s and the later rejection", blockers => {
+    const game = gameFixture();
+    const args = { blockers };
+    const result = { success: false, error_code: "invalid_blockers", error: "Invalid blockers" };
+    Object.assign(game.llm_events[3], { args, result: JSON.stringify(result) });
+    Object.assign(game.decisions[0], { message: "Select blockers", chosen: null, chosen_args: args, action_result: result });
+    const root = document.createElement("div");
+    root.innerHTML = prerenderTimeline(game).entries.join("");
+    const trace = root.querySelector('[data-agent-event="1"]');
+    expect(trace.querySelector(".agent-choice")).toBeNull();
+    expect(trace.querySelector(".agent-tools").textContent).toContain("blockers=" + blockers);
+    expect(root.querySelector(".decision-action-text").textContent).toBe("Rejected (invalid blockers)");
+  });
+
   it("shows each retry with its full recorded arguments, escaped in both views", () => {
     const game = gameFixture();
     const mana = "p26,p5,p6,p8:1,p7,p34,".repeat(3) + "<img src=x>";

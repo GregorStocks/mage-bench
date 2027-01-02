@@ -139,8 +139,16 @@ function combatText(decision: Decision, attack: boolean, entries: unknown, actio
 /** Describe an issued request using only information available on the prompt board. */
 export function requestedChoice(decision: Decision, args: Record<string, unknown>): string | undefined {
   const { choice, text, attackers, blockers } = args;
-  if (hasEntries(attackers)) return combatText(decision, true, attackers);
-  if (hasEntries(blockers)) return combatText(decision, false, blockers);
+  if (hasEntries(attackers) || hasEntries(blockers)) {
+    // Requests are untrusted input. Only format complete MCP declarations.
+    // The replay always shows the original arguments, including invalid input.
+    const attack = hasEntries(attackers);
+    const raw = attack ? attackers : blockers;
+    const entries = typeof raw === 'string' ? raw.split(',').map(id => id.trim()) : raw;
+    const syntax = attack ? /^(?:all|p\d+)$/ : /^p\d+:p\d+$/;
+    if (!Array.isArray(entries) || !entries.every(e => typeof e === 'string' && syntax.test(e))) return undefined;
+    return combatText(decision, attack, entries);
+  }
   if (typeof text === 'string') return text;
   if (choice === 'yes' || choice === 'no') {
     if (/mulligan/i.test(decision.message)) return choice === 'yes' ? 'Mulligan' : 'Keep hand';
