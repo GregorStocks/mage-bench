@@ -242,50 +242,34 @@ not to strip `game_seq` from comparisons.
 
 ## Replay scripts in detail
 
-A replay script is a list of MCP tool calls that drives one player through
-a game. The most common pattern alternates `pass_priority` (which blocks
-until the player gets priority) and `choose_action` (which selects an action
-from the available choices):
+A replay script drives one seat with MCP calls. Check the prompt returned
+by each call. When `choose_action` returns the next prompt, answer it
+directly. Calling `pass_priority` again can give up the chance to act.
+
+### Chained actions and targets
+
+Follow the [tested two-Bolt script](../tests/test_golden_bolt_on_stack.py)
+for the full opening, turn boundaries and combat steps. On turn one,
+play Mountain (`p14`), select Memnite (`p13`) immediately and confirm
+its only cast ability (`0`). Then pass to the end of the turn.
+
+On turn two, after playing Badlands and skipping attacks, the pilot
+gets priority in the postcombat main phase. Keep priority through both
+casts. Use the target IDs from this fixture because the presence of
+Memnite changes the target indexes.
 
 ```python
-script_a = [
-    # Mulligan preamble: choose starting player, keep hand
-    {"name": "pass_priority", "arguments": {}},
-    {"name": "choose_action", "arguments": {"choice": "0"}},
-    {"name": "pass_priority", "arguments": {}},
-    {"name": "choose_action", "arguments": {"choice": "no"}},
-
-    # T1: Play Mountain
-    {"name": "pass_priority", "arguments": {}},
-    {"name": "choose_action", "arguments": {"choice": "p14"}},
-
-    # T1: Cast Memnite (0 mana)
-    {"name": "pass_priority", "arguments": {}},
-    {"name": "choose_action", "arguments": {"choice": "p13"}},
-
-    # End with get_game_state to capture the prompt
-    {"name": "get_game_state", "arguments": {}},
-]
-```
-
-### Chained actions (keeping spells on the stack)
-
-After `pass_priority` returns with playable cards, the bridge auto-passes
-once if the player doesn't act. To keep multiple spells on the stack (e.g.
-two Lightning Bolts), use **chained `choose_action` calls** without
-`pass_priority` between them:
-
-```python
-# Cast Bolt #1, target opponent
-{"name": "choose_action", "arguments": {"choice": "0"}},
-{"name": "choose_action", "arguments": {"choice": "1"}},
-# Cast Bolt #2 while #1 is on the stack, target creature
-{"name": "choose_action", "arguments": {"choice": "0"}},
+# Excerpt from script_a
+{"name": "choose_action", "arguments": {"choice": "p11"}, "golden_blunder": True},
+{"name": "choose_action", "arguments": {"choice": "p1"}},
+{"name": "choose_action", "arguments": {"choice": "p12"}},
 {"name": "choose_action", "arguments": {"choice": "p13"}},
+{"name": "get_game_state", "arguments": {}},
 ```
 
-If you inserted `pass_priority` between the two bolts, the first bolt would
-resolve before you could cast the second.
+The test's `_check_bolts` verifies zero failed tool calls and checks the
+exported stack. The top Bolt targets Memnite (`p13`) and the bottom Bolt
+targets the opponent (`p1`).
 
 ### Card ID prediction
 
