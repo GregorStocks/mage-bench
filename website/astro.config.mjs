@@ -3,6 +3,7 @@ import { defineConfig } from 'astro/config';
 import fs from 'node:fs';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { preseasonReplays } from './preseason.mjs';
 
 // Vite plugin to serve .json.gz files from public/ in dev mode.
 // Without this, the catch-all [...slug].astro route intercepts requests
@@ -177,7 +178,7 @@ const allowedHosts = fs.existsSync(configPath)
 export default defineConfig({
   site: 'https://mage-bench.com',
   vite: {
-    plugins: [serveGzPlugin()],
+    plugins: [serveGzPlugin(), preseasonReplays()],
     server: {
       allowedHosts,
     },

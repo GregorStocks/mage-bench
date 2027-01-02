@@ -6,10 +6,10 @@
 // Node process — subsequent SSR requests in the Vite dev server reuse it.
 
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
+import { preseasonDirectory } from '../../preseason.mjs';
 import type { GameExportV9 } from '../types/game-export';
 import { normalizeGameExport } from './normalize-game-export';
 import { parseJSON5 } from './parse-json5';
@@ -107,9 +107,9 @@ function assertGameExport(data: unknown, file: string): asserts data is GameExpo
 
 function gameDirectory(collection: GameEntry['collection'], preseason?: string): string {
   if (preseason !== undefined) {
-    invariant(import.meta.env.DEV && collection === 'exhibition' && /^[A-Za-z0-9_-]+$/.test(preseason),
+    invariant(import.meta.env.DEV && collection === 'exhibition',
       'Expected a local preseason name in development');
-    return path.join(os.homedir(), '.mage-bench', 'preseason', preseason, 'exhibitions');
+    return preseasonDirectory(preseason);
   }
   const root = path.join(process.cwd(), 'public', 'games');
   return collection === 'exhibition' ? path.join(root, 'exhibitions') : root;
