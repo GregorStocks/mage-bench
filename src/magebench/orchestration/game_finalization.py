@@ -6,6 +6,7 @@ import json
 import shlex
 import subprocess
 from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -145,7 +146,19 @@ def write_game_meta(game_dir: Path, config: Config, project_root: Path) -> None:
     (game_dir / "game_meta.json").write_text(json.dumps(meta, indent=2, default=json_default) + "\n")
 
 
-def print_game_summary(game_dir: Path, winner: str | None) -> float:
+@dataclass(frozen=True)
+class GameCosts:
+    """Reported charges and model seats without a receipt, including subscription seats."""
+
+    reported_usd: dict[str, float]
+    unpriced_players: tuple[str, ...]
+
+    @property
+    def reported_total_usd(self) -> float:
+        return sum(self.reported_usd.values(), 0.0)
+
+
+def print_game_summary(game_dir: Path, winner: str | None, config: Config) -> GameCosts:
     """Summarize the authoritative result and the closed server and agent logs."""
     logger.info("=" * 60)
     logger.info("GAME SUMMARY")
@@ -172,29 +185,36 @@ def print_game_summary(game_dir: Path, winner: str | None) -> float:
             player_calls.update(json.loads(line)["player"] for line in entries)
 
     cost_files = sorted(game_dir.glob("*_cost.json"))
-    total_cost = 0.0
+    reported: dict[str, float] = {}
     if cost_files or player_calls:
         logger.info("")
         for cost_file in cost_files:
             cost = json.loads(cost_file.read_text())["cost_usd"]
             player = cost_file.stem.removesuffix("_cost")
-            total_cost += cost
+            reported[player] = cost
             calls_str = f" ({player_calls.pop(player)} calls)" if player in player_calls else ""
             logger.info("  %s: $%.4f%s", player, cost, calls_str)
         for player, calls in player_calls.items():
             logger.info("  %s: %d calls", player, calls)
-        if cost_files:
-            logger.info("  Total: $%.4f in reported charges", total_cost)
-        else:
-            logger.info("  No dollar costs reported")
+
+    missing = tuple(
+        player.name
+        for player in [*config.pilot_players, *config.external_players]
+        if (not isinstance(player, ExternalPlayer) or player.inference is not None) and player.name not in reported
+    )
+    costs = GameCosts(reported, missing)
+    if reported:
+        logger.info("  Total: $%.4f in reported charges", costs.reported_total_usd)
+    if missing:
+        logger.info("  No dollar costs reported for %s", ", ".join(missing))
 
     logger.info("=" * 60)
-    return total_cost
+    return costs
 
 
 def print_run_cost_summary(
     sessions: list[GameSession],
-    pilot_costs: dict[int, float],
+    game_costs: dict[int, GameCosts],
     blunder_costs: dict[int, float],
 ) -> None:
     """Print aggregate costs for finalized games."""
@@ -202,40 +222,36 @@ def print_run_cost_summary(
     logger.info("=" * 60)
     logger.info("COST SUMMARY")
     logger.info("=" * 60)
-    unpriced = {
-        p.harness.name.capitalize()
-        for session in sessions
-        for p in session.config.external_players
-        if isinstance(p, CliPlayer)
-    }
+    unpriced = sorted({name for costs in game_costs.values() for name in costs.unpriced_players})
     if unpriced:
-        logger.info("  Totals exclude %s (token usage without a dollar cost).", ", ".join(sorted(unpriced)))
-        if not any(pilot_costs.values()) and not any(blunder_costs.values()):
-            logger.info("  No other charges reported")
-            logger.info("=" * 60)
-            return
-
+        logger.info("  Totals exclude seats with no dollar receipt (%s).", ", ".join(unpriced))
+    has_receipts = any(c.reported_usd for c in game_costs.values())
     grand_pilot = 0.0
     grand_blunder = 0.0
     for session in sessions:
-        pilot = pilot_costs[session.index]
+        costs = game_costs[session.index]
+        pilot = costs.reported_total_usd
         blunder = blunder_costs[session.index]
         grand_pilot += pilot
         grand_blunder += blunder
 
         if len(sessions) > 1:
             logger.info("  %s:", session.game_dir.name)
-            logger.info("    Game:     $%.4f", pilot)
-            logger.info("    Blunders: $%.4f", blunder)
-            logger.info("    Subtotal: $%.4f", pilot + blunder)
+            if costs.unpriced_players:
+                logger.info("    Unpriced: %s", ", ".join(costs.unpriced_players))
+            if costs.reported_usd:
+                logger.info("    Game:     $%.4f", pilot)
+            if costs.reported_usd or blunder:
+                logger.info("    Blunders: $%.4f", blunder)
+                logger.info("    Subtotal: $%.4f", pilot + blunder)
 
-    if len(sessions) == 1:
-        logger.info("  Game:     $%.4f", grand_pilot)
+    if has_receipts or grand_blunder:
+        if len(sessions) > 1:
+            logger.info("")
+        if has_receipts:
+            logger.info("  Reported game charges: $%.4f", grand_pilot)
         logger.info("  Blunders: $%.4f", grand_blunder)
+        logger.info("  Total:    $%.4f", grand_pilot + grand_blunder)
     else:
-        logger.info("")
-        logger.info("  All games:    $%.4f", grand_pilot)
-        logger.info("  All blunders: $%.4f", grand_blunder)
-
-    logger.info("  Total:        $%.4f", grand_pilot + grand_blunder)
+        logger.info("  No charges reported")
     logger.info("=" * 60)

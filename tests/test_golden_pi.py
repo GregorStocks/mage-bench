@@ -134,7 +134,9 @@ def test_pi_jumpstart(game_service, tmp_path, pi_image, monkeypatch):
     game_dir = session.game_dir
     pilot_requests = [row["request"] for row in _rows(game_dir / "Pilot_llm_trace.jsonl") if "request" in row]
     assert result.blunder_costs[0] == 0
-    assert result.pilot_costs[0] == pytest.approx(
+    assert result.game_costs[0].unpriced_players == ()
+    assert set(result.game_costs[0].reported_usd) == {pilot.name, pi.name}
+    assert result.game_costs[0].reported_total_usd == pytest.approx(
         0.001 * len(requests) + (52 * 0.2 + 11 * 1.25) * len(pilot_requests) / 1e6
     )
     _check_requests(pilot, pi, pilot_requests, requests)

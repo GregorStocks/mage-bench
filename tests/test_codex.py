@@ -9,7 +9,7 @@ import pytest
 from magebench.cli.analysis import codex_decision
 from magebench.game.agent_trace import external_trace
 from magebench.orchestration.batch_coordination import GameSession
-from magebench.orchestration.config import Config
+from magebench.orchestration.config import Config, PilotPlayer
 from magebench.orchestration.game_finalization import print_game_summary, print_run_cost_summary, write_game_meta
 from magebench.pilot.codex import CODEX_VERSION, CodexRoute, command, consume
 
@@ -315,12 +315,34 @@ def test_subscription_summary_separates_unknown_cost_from_recorded_charges(tmp_p
     (tmp_path / "server_game_events.jsonl").write_text('{"type":"game_end","winner":"Codex"}\n')
     (tmp_path / "seat-0-mcp.jsonl").write_text('{"player":"Codex"}\n')
     with caplog.at_level("INFO"):
-        total = print_game_summary(tmp_path, "Codex")
-        print_run_cost_summary([session], {0: total}, {0: 0.0})
-        assert "without a dollar cost" in caplog.text and "$0.0000" not in caplog.text
+        costs = print_game_summary(tmp_path, "Codex", config)
+        assert costs.unpriced_players == ("Codex",)
+        assert costs.reported_usd == {}
+        print_run_cost_summary([session], {0: costs}, {0: 0.0})
+        assert "no dollar receipt" in caplog.text and "$0.0000" not in caplog.text
+
+        no_receipts = costs
+        config.pilot_players.append(PilotPlayer("Pilot"))
+        for charge in (0.0, 0.25):
+            (tmp_path / "Pilot_cost.json").write_text(json.dumps({"cost_usd": charge}))
+            costs = print_game_summary(tmp_path, "Codex", config)
+            assert costs.reported_usd == {"Pilot": charge}
+            assert costs.unpriced_players == ("Codex",)
+            caplog.clear()
+            print_run_cost_summary([session], {0: costs}, {0: 0.0})
+            assert "no dollar receipt (Codex)" in caplog.text and f"${charge:.4f}" in caplog.text
+
+        (tmp_path / "Codex_cost.json").write_text('{"cost_usd":0.0}')
+        costs = print_game_summary(tmp_path, "Codex", config)
+        assert costs.unpriced_players == ()
+        assert costs.reported_usd == {"Codex": 0.0, "Pilot": 0.25}
+
         caplog.clear()
-        print_run_cost_summary([session], {0: 0.25}, {0: 0.0})
-        assert "Totals exclude Codex" in caplog.text and "$0.2500" in caplog.text
+        other = GameSession(1, tmp_path / "paid", config)
+        print_run_cost_summary([session, other], {0: no_receipts, 1: costs}, {0: 0.0, 1: 0.0})
+        first, second = caplog.text.split("paid:")
+        assert "Unpriced: Codex" in first and "$0.0000" not in first
+        assert "Reported game charges: $0.2500" in second
 
 
 def test_no_automatic_publication(tmp_path):
