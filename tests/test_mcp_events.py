@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from magebench.game.export_decisions import build_decisions
+from magebench.game.export_decisions import build_decisions, seat_cancellations
 from magebench.game.export_game import GameExportError, _read_server_events
 from magebench.game.export_llm_events import read_llm_events
 from magebench.game.harness_epoch import HARNESS_EPOCH
@@ -298,3 +298,70 @@ def test_partial_batch_advances_to_a_new_prompt_without_stealing_its_answer(tmp_
     assert first.llm_event_indices == [0, 1]
     assert confirmation.chosen is True
     assert confirmation.llm_event_indices == [1, 2]
+
+
+def test_delayed_cancellation_does_not_mark_mana_or_the_next_spell(tmp_path):
+    def prompt(seq, action, card):
+        return {
+            "game_seq": seq,
+            "action_pending": True,
+            "message": "Play spells and abilities",
+            "response_type": "index",
+            "choices": [{"index": 0, "id": card, "name": card, "action": action}],
+        }
+
+    picked = {"action_taken": "selected_0", "success": True}
+    payment = {**prompt(2, "activate", "p2"), "action_type": "GAME_PLAY_MANA", "message": "Pay {1}"}
+    calls = [
+        _call(1, 1, result=prompt(1, "cast", "p1")),
+        _call(2, 2, tool="choose_action", args={"choice": "p1"}, result={**picked, **payment}),
+        _call(3, 3, tool="choose_action", args={"choice": "p2"}, result={**picked, **prompt(3, "cast", "p3")}),
+        _call(
+            4,
+            3,
+            tool="choose_action",
+            args={"choice": "p1"},
+            result={
+                "game_seq": 3,
+                "error": "stale ID",
+                "recent_chat": ["[System] Spell cancelled — not enough mana to complete payment."],
+            },
+        ),
+        _call(5, 4, tool="choose_action", args={"choice": "p3"}, result={**picked, "game_seq": 4}),
+    ]
+    _write(tmp_path / "seat-0-mcp.jsonl", *calls)
+    _write(tmp_path / "seat-0.jsonl", {"ts": "2026-01-01T08:00:02.0005Z", "method": "SPELL_CANCELLED"})
+    events, *_ = read_llm_events(tmp_path, seats=["Alice"])
+    snapshots = [{"seq": i} for i in range(1, 5)]
+    cancelled = seat_cancellations(tmp_path, ["Alice"], events)
+    assert cancelled == [("Alice", 1)]
+    for source in [cancelled, None]:
+        decisions = build_decisions(snapshots, [], events, HARNESS_EPOCH, cancellations=source)
+        assert [d.cast_rolled_back for d in decisions] == [True, False, False]
+    # A second cancellation on the same sequence can arrive on a later poll.
+    _write(tmp_path / "seat-0.jsonl", {"ts": "2026-01-01T08:00:05.0005Z", "method": "SPELL_CANCELLED"})
+    later = seat_cancellations(tmp_path, ["Alice"], events)
+    assert later == [("Alice", 4)]
+    decisions = build_decisions(snapshots, [], events, HARNESS_EPOCH, cancellations=later)
+    assert [d.cast_rolled_back for d in decisions] == [False, False, True]
+
+    # The same tap can instead be an independent activation at priority.
+    # Its own failed mana plan must not invalidate an earlier spell.
+    calls[1] = _call(
+        2, 2, tool="choose_action", args={"choice": "p1"}, result={**picked, **prompt(2, "activate", "p2")}
+    )
+    calls[2] = _call(
+        3,
+        3,
+        tool="choose_action",
+        args={"choice": "p2", "mana_plan": "p9"},
+        result={**picked, **prompt(3, "cast", "p3")},
+    )
+    _write(tmp_path / "seat-0-mcp.jsonl", *calls)
+    _write(tmp_path / "seat-0.jsonl", {"ts": "2026-01-01T08:00:03.0005Z", "method": "SPELL_CANCELLED"})
+    events, *_ = read_llm_events(tmp_path, seats=["Alice"])
+    during_activation = seat_cancellations(tmp_path, ["Alice"], events)
+    assert during_activation == [("Alice", 2)]
+    for source in [during_activation, None]:
+        decisions = build_decisions(snapshots, [], events, HARNESS_EPOCH, cancellations=source)
+        assert [d.cast_rolled_back for d in decisions] == [False, False, False]

@@ -50,9 +50,14 @@ function renderToolResultHtml(
     const message = tc.args?.message;
     const limit = chat && typeof message === 'string' && message.length > MAX_CHAT_UNITS
       ? ` · too long (${message.length}/${MAX_CHAT_UNITS} UTF-16 units)` : '';
-    const text = decision ? chosenDisplayText(decision) : tc.tool + limit;
+    const taken = decision?.action_result?.action_taken;
+    const resultOnly = tc._labelAtRequest && !decision?.action_result?.error &&
+      decision?.action_result?.success !== false && !decision?.action_result?.failed &&
+      !(typeof taken === "string" && /^(auto_|cancelled)/.test(taken));
+    const text = resultOnly ? 'Result #' + tc.mcp_seq : decision ? chosenDisplayText(decision) : tc.tool + limit;
+    const cls = resultOnly ? 'agent-result' : 'decision-action-text';
     return '<span class="llm-decision-display"><span class="log-badge badge-mcp">mcp</span>'
-      + '<span class="decision-action-text">' + escapeHtml(text) + '</span>'
+      + '<span class="' + cls + '">' + escapeHtml(text) + '</span>'
       + '<details class="llm-tool-raw"><summary>raw</summary><div>'
       + '<div class="llm-tool-raw-call">' + call + '</div>' + result
       + '</div></details></span>';
@@ -211,9 +216,9 @@ function renderRow(
 // Golden diagnostics retain every raw tool result, including the prompts
 // a normal replay folds into a decision label.
 export function renderTimeline(game: GameExportV9, mode: 'replay' | 'diagnostic') {
-  const { entries, turns, hasChat, runningCostBySnapshot } = buildTimeline(game);
   const colors = Object.fromEntries(game.players.map((p, i) => [p.name, i % PLAYER_COLORS.length]));
   const byCall = mode === 'replay' ? indexDecisions(game.llm_events, game.decisions ?? []) : null;
+  const { entries, turns, hasChat, runningCostBySnapshot } = buildTimeline(game, byCall);
   const rows: { entry: TimelineEntry; html: string }[] = [];
   for (const entry of entries) {
     const html = renderRow(entry, byCall, colors);

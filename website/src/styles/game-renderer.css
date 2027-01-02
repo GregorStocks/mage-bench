@@ -634,6 +634,40 @@
   font-size: 0.75rem;
 }
 
+.agent-choice {
+  margin-top: 0.4rem;
+  font-weight: 600;
+  color: #f1f5f9;
+}
+
+.agent-expand summary {
+  margin-top: 0.35rem;
+  cursor: pointer;
+  color: #c4b5fd;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.agent-preview {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: #d0d0e0;
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.agent-expand[open] .agent-preview,
+.agent-expand .agent-text strong {
+  display: none;
+}
+
+.agent-result {
+  color: #a3b2c9;
+  font-size: 0.8rem;
+}
+
 .agent-tools {
   margin-top: 0.35rem;
   color: #93c5fd;

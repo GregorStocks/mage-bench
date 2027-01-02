@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chosenDisplayText, decodeHtmlEntitiesOnce, plainDecisionText } from "../src/scripts/game-log-helpers.ts";
+import { chosenDisplayText, decodeHtmlEntitiesOnce, plainDecisionText, requestedChoice } from "../src/scripts/game-log-helpers.ts";
 
 describe("decodeHtmlEntitiesOnce", () => {
   it("decodes a single layer of named entities", () => {
@@ -44,4 +44,16 @@ describe("plainDecisionText", () => {
     expect(chosenDisplayText({ chosen: 0, choices })).toBe("Equip {2} ({2}: Attach to ... [Activate]");
     expect(choices[0].description).toBe(description);
   });
+});
+
+it("shows the attempted combat declaration without leaking later rejections", () => {
+  const decision = {
+    choices: [{ id: "p4", name: "Goblin" }, { id: "p5", name: "Elf" }],
+    action_result: {
+      error_code: "batch_failed", declared: ["p4"], failed: [{ id: "p5", reason: "tapped" }],
+    },
+    chosen_args: { attackers: ["p4", "p5"] },
+  };
+  expect(requestedChoice(decision, decision.chosen_args)).toBe("Attack with Goblin, Elf");
+  expect(chosenDisplayText(decision)).toBe("Attack with Goblin · Rejected p5 (tapped)");
 });

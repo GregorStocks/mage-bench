@@ -237,7 +237,7 @@ describe("game pages", () => {
     const html = readPage("golden/codex_jumpstart");
     expect(html).toContain("Codex · 26 responses · 25 reasoning summaries · 1 assistant message");
     expect(html).toContain('data-spectator-mode="replay"');
-    expect(html).toContain('Plan 2</div><div class="agent-tools">MCP #2 choose_action(choice=p1)</div>');
+    expect(html).toContain('Plan 2</div><div class="agent-choice">Codex</div><div class="agent-tools">MCP #2 choose_action(choice=p1)</div>');
     expect(html).toContain("Codex</span> wins the game!");
     expect(html).not.toContain("offline-only");
   });

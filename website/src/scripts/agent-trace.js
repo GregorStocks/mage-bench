@@ -1,4 +1,4 @@
-/** @typedef {import('../types/game-export').LlmEvent & {_origIdx?: number, _issuedTools?: string[]}} LlmEvent */
+/** @typedef {import('../types/game-export').LlmEvent & {_origIdx?: number, _issuedTools?: {call: string, label?: string}[]}} LlmEvent */
 /** @typedef {import('../utils/replay-timeline').MergedLlmEvent} MergedLlmEvent */
 
 /** @param {import('../types/game-export').Harness | undefined} harness */
@@ -54,14 +54,20 @@ export function agentTraceHtml(event, escapeHtml) {
     html += '<details class="llm-thinking-block"><summary>Emitted reasoning</summary>'
       + '<pre class="llm-thinking-text">' + escapeHtml(event.thinking) + '</pre></details>';
   }
-  if (event.reasoning_summary) {
-    html += '<div class="agent-text"><strong>Reasoning summary</strong>' + escapeHtml(event.reasoning_summary) + '</div>';
+  for (const [label, text] of [['Reasoning summary', event.reasoning_summary], ['Assistant', event.reasoning]]) {
+    if (!text) continue;
+    const full = '<div class="agent-text"><strong>' + label + '</strong>' + escapeHtml(text) + '</div>';
+    if (text.length > 360 || text.split('\n').length > 6) {
+      html += '<details class="agent-expand"><summary>' + label +
+        '<span class="agent-preview">' + escapeHtml(text.slice(0, 180).trimEnd()) +
+        '…</span></summary>' + full + '</details>';
+    } else {
+      html += full;
+    }
   }
-  if (event.reasoning) {
-    html += '<div class="agent-text"><strong>Assistant</strong>' + escapeHtml(event.reasoning) + '</div>';
-  }
-  if (event._issuedTools) {
-    html += '<div class="agent-tools">MCP ' + escapeHtml(event._issuedTools.join(" · ")) + '</div>';
+  for (const { call, label } of event._issuedTools ?? []) {
+    if (label) html += '<div class="agent-choice">' + escapeHtml(label) + '</div>';
+    html += '<div class="agent-tools">MCP ' + escapeHtml(call) + '</div>';
   }
   return html + '</div>';
 }

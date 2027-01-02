@@ -206,6 +206,20 @@ describe("agent replay", () => {
     }
   });
 
+  it.each(["p5", "[broken", "p5:p12,p6"])("keeps invalid blockers %s and the later rejection", blockers => {
+    const game = gameFixture();
+    const args = { blockers };
+    const result = { success: false, error_code: "invalid_blockers", error: "Invalid blockers" };
+    Object.assign(game.llm_events[3], { args, result: JSON.stringify(result) });
+    Object.assign(game.decisions[0], { message: "Select blockers", chosen: null, chosen_args: args, action_result: result });
+    const root = document.createElement("div");
+    root.innerHTML = prerenderTimeline(game).entries.join("");
+    const trace = root.querySelector('[data-agent-event="1"]');
+    expect(trace.querySelector(".agent-choice")).toBeNull();
+    expect(trace.querySelector(".agent-tools").textContent).toContain("blockers=" + blockers);
+    expect(root.querySelector(".decision-action-text").textContent).toBe("Rejected (invalid blockers)");
+  });
+
   it("shows each retry with its full recorded arguments, escaped in both views", () => {
     const game = gameFixture();
     const mana = "p26,p5,p6,p8:1,p7,p34,".repeat(3) + "<img src=x>";
@@ -284,10 +298,75 @@ describe("agent replay", () => {
       expect(root.querySelector(".decision-trace")).toBeNull();
       expect(trace()).not.toContain("Reasoning unavailable");
       expect(trace()).not.toContain("Hello");
-      expect([...root.querySelectorAll(".decision-action-text")].map(el => el.textContent)).toEqual(["Keep hand", "Pass"]);
+      expect([...root.querySelectorAll("#action-list .agent-choice")].map(el => el.textContent)).toEqual(["Keep hand", "Pass"]);
     } finally {
       viewer.destroy();
       root.remove();
     }
   });
+});
+
+it("keeps the requested play with its trace and reveals a later result only after stepping", () => {
+  const game = gameFixture();
+  const long = "Evaluate the blocks. ".repeat(50) + "<script>never</script>";
+  game.llm_events[1].reasoning_summary = long;
+  game.actions = [{ seq: 6, message: "Alice plays Mountain" }];
+  Object.assign(game.llm_events[3], { args: { choice: "p8" }, result: '{"success":true,"message":"New prompt"}' });
+  Object.assign(game.decisions[0], {
+    message: "Play spells and abilities", choices: [{ id: "p8", index: 0, name: "Mountain", action: "land" }],
+    chosen_args: { choice: "p8" }, chosen: 0, action_result: { action_taken: "selected_0" },
+  });
+  const root = document.createElement("div");
+  const viewer = window.GameViewer.create(root, game);
+  try {
+    const list = root.querySelector("#action-list");
+    const first = list.querySelector('[data-agent-event="1"]');
+    expect(first.querySelector(".agent-choice").textContent).toBe("Play Mountain");
+    expect(first.querySelector(".agent-tools").textContent).toBe("MCP #2 choose_action(choice=p8)");
+    expect(list.querySelector('[data-agent-event="2"] .agent-choice')).toBeNull();
+    for (const item of [first, root.querySelector(".decision-trace")]) {
+      const details = item.querySelector(".agent-expand");
+      expect(details.open).toBe(false);
+      expect(details.querySelector("summary").textContent.length).toBeLessThan(230);
+      details.open = true;
+      expect(details.querySelector(".agent-text").textContent).toBe("Reasoning summary" + long);
+      expect(details.querySelector("script")).toBeNull();
+    }
+    expect(list.textContent).not.toMatch(/Alice plays Mountain|New prompt/);
+    viewer.goTo(1);
+    expect(list.textContent).toMatch(/Play Mountain.*Alice plays Mountain.*Result #2.*New prompt.*Hello/s);
+    expect(list.querySelectorAll(".agent-choice")[1].textContent).toBe("Pass");
+    viewer.goTo(0);
+    expect(list.textContent).not.toContain("New prompt");
+    expect(first.querySelector(".agent-expand").open).toBe(true);
+  } finally {
+    viewer.destroy();
+  }
+});
+
+it("keeps system notices before a retry on the same board", () => {
+  const game = gameFixture();
+  game.decisions = [];
+  game.llm_events = [
+    response,
+    { ...call, result: JSON.stringify({ recent_chat: ["[System] Spell cancelled"] }) },
+    { ...response, seq: 4, reasoning: "Retry" },
+    { ...call, mcp_seq: 3, seq: 5, response_seq: 4 },
+  ];
+  expect(prerenderTimeline(game).entries.join("")).toMatch(/MCP #2.*Spell cancelled.*Retry.*MCP #3/s);
+});
+
+it("never labels a batch using choices revealed after the model response", () => {
+  const game = gameFixture();
+  game.llm_events[8].response_seq = 2;
+  game.llm_events[8].args = { choice: "p5" };
+  Object.assign(game.decisions[1], {
+    choices: [{ id: "p5", index: 0, name: "Future card" }], chosen: 0,
+  });
+  const root = document.createElement("div");
+  root.innerHTML = prerenderTimeline(game).entries.join("");
+  const trace = root.querySelector('[data-agent-event="1"]');
+  expect(trace.textContent).toMatch(/Keep hand.*MCP #2.*MCP #3/);
+  expect(trace.textContent).not.toContain("Future card");
+  expect(root.querySelector(".decision-action-text").textContent).toBe("Future card");
 });

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from magebench.game.competitors import CPU_ENGINES, Harness, competitor_key
 from magebench.game.export_card_data import DECKLIST_RE, build_card_data
-from magebench.game.export_decisions import build_decisions
+from magebench.game.export_decisions import build_decisions, seat_cancellations
 from magebench.game.export_errors import link_errors_to_decisions, read_errors
 from magebench.game.export_llm_events import read_llm_events
 from magebench.game.game_export_migrations import CURRENT_GAME_EXPORT_VERSION
@@ -382,7 +382,9 @@ def build_export(game_dir: Path, *, tournament_id: str | None = None) -> BuiltGa
         output["blunder_script_version"] = 0
 
     # Build canonical decisions
-    decisions = build_decisions(snapshots, actions, llm_events, harness_epoch)
+    decisions = build_decisions(
+        snapshots, actions, llm_events, harness_epoch, cancellations=seat_cancellations(game_dir, seats, llm_events)
+    )
     if decisions:
         output["decisions"] = decisions
 
