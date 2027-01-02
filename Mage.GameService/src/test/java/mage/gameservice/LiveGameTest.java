@@ -42,6 +42,17 @@ class LiveGameTest {
     }
 
     @Test
+    void firstPlayerMustBeAnActualSeatAndReplacesTheToss() throws IOException {
+        var body = request();
+        body.addProperty("startingPlayer", "Bravo");
+        assertThatThrownBy(() -> GameRequest.parse(body, 0)).hasMessageContaining("both");
+        body.addProperty("choosingPlayer", "");
+        assertThat(GameRequest.parse(body, 0).match().getStartingPlayer()).isEqualTo("Bravo");
+        body.addProperty("startingPlayer", "Nobody");
+        assertThatThrownBy(() -> GameRequest.parse(body, 0)).hasMessageContaining("startingPlayer");
+    }
+
+    @Test
     void rejectsNullMatchRulesAndNegativeStartingLife() throws IOException {
         var body = request();
         for (String rule : List.of("matchTimeLimit", "matchBufferTime", "customStartLife")) {

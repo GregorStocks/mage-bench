@@ -772,6 +772,20 @@ public class TableController {
                     || match.getGame().getPlayers().values().stream().anyMatch(Player::isHuman))) {
                 throw new IllegalStateException("Only an owned, all-computer table can wait for its observer");
             }
+            // A paired exhibition fixes the first turn itself. Winning the
+            // toss alone would leave each agent free to choose the draw.
+            String starter = match.getOptions().getStartingPlayerName();
+            if (starter != null) {
+                if (!Main.isTestMode() || match.getOptions().isRated() || gameOptions.gameLogDir == null
+                        || match.getGame().getPlayers().size() != 2 || choosingPlayerId != null
+                        || match.getOptions().getChoosingPlayerName() != null) {
+                    throw new IllegalStateException("Fixed first player requires an unrated test duel without a chooser");
+                }
+                Player player = match.getGame().getPlayers().values().stream()
+                        .filter(p -> starter.equals(p.getName())).findFirst()
+                        .orElseThrow(() -> new IllegalArgumentException("Unknown first player " + starter));
+                match.getGame().setStartingPlayerId(player.getId());
+            }
             // Resolve fixed choosing player if configured (for deterministic tests)
             if (choosingPlayerId == null && match.getOptions().getChoosingPlayerName() != null) {
                 String targetName = match.getOptions().getChoosingPlayerName();

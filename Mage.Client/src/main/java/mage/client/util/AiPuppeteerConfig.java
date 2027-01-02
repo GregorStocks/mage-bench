@@ -47,6 +47,12 @@ public class AiPuppeteerConfig {
     private String gameType;   // e.g. "Two Player Duel", "Commander Free For All"
     private String deckType;   // e.g. "Constructed - Legacy", "Variant Magic - Freeform Commander"
 
+    private String startingPlayer; // Optional fixed first turn for headless exhibitions
+
+    public String getStartingPlayer() {
+        return startingPlayer;
+    }
+
     public List<PlayerConfig> getPlayers() {
         return players;
     }

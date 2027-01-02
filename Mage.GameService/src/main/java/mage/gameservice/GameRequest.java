@@ -52,6 +52,12 @@ record GameRequest(Path directory, AiPuppeteerConfig match, String choosingPlaye
         String choosing = string(body, "choosingPlayer");
         require(choosing.isEmpty() || match.getPlayers().stream().anyMatch(p -> p.name.equals(choosing)),
                 "Unknown choosingPlayer");
+        if (body.has("startingPlayer")) {
+            String starter = string(body, "startingPlayer");
+            require(choosing.isEmpty(), "Cannot set both choosingPlayer and startingPlayer");
+            require(match.getPlayers().size() == 2 && match.getPlayers().stream().anyMatch(p -> p.name.equals(starter)),
+                    "Expected a startingPlayer in a two-player match");
+        }
         Path directory = Path.of(string(body, "gameDir"));
         require(directory.isAbsolute(), "gameDir must be absolute");
         int timeout = integer(body, "timeoutSeconds");
