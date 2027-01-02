@@ -342,16 +342,16 @@ def _mark_rolled_back_casts(decisions: list[Decision], cancelled: list[tuple[str
             # walk forward into its answer or mistake a mana activation for a cast.
             if len(indices) < 2 or indices[-1] > cancel_idx:
                 continue
-            if type(decision.chosen) is not int:
+            # Payment and target prompts belong to the current attempt. A
+            # fresh priority action starts its own attempt, even when it is
+            # an ability (the bridge also cancels those as SPELL_CANCELLED).
+            if not decision.message.startswith(_CAST_PROMPT_PREFIXES):
                 continue
-            if not any(c.action == "cast" and c.index == decision.chosen for c in decision.choices):
-                continue
-            if decision.cast_rolled_back:
-                break
-            msg = decision.message
-            if msg and msg.startswith(_CAST_PROMPT_PREFIXES):
+            if type(decision.chosen) is int and any(
+                c.action == "cast" and c.index == decision.chosen for c in decision.choices
+            ):
                 decision.cast_rolled_back = True
-                break
+            break
 
 
 _PASS_ALLOWED_PREFIXES = (
