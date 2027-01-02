@@ -50,9 +50,10 @@ function renderToolResultHtml(
     const message = tc.args?.message;
     const limit = chat && typeof message === 'string' && message.length > MAX_CHAT_UNITS
       ? ` · too long (${message.length}/${MAX_CHAT_UNITS} UTF-16 units)` : '';
+    const taken = decision?.action_result?.action_taken;
     const resultOnly = tc._labelAtRequest && !decision?.action_result?.error &&
       decision?.action_result?.success !== false && !decision?.action_result?.failed &&
-      !/^(auto_|cancelled)/.test(decision?.action_result?.action_taken ?? "");
+      !(typeof taken === "string" && /^(auto_|cancelled)/.test(taken));
     const text = resultOnly ? 'Result #' + tc.mcp_seq : decision ? chosenDisplayText(decision) : tc.tool + limit;
     const cls = resultOnly ? 'agent-result' : 'decision-action-text';
     return '<span class="llm-decision-display"><span class="log-badge badge-mcp">mcp</span>'
