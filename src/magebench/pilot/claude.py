@@ -265,23 +265,31 @@ def consume(lines: Iterable[str], route: ClaudeRoute, game: Game | None) -> str:
                         if pending is not None:
                             raise ValueError("Overlapping Claude Code tool use")
                         seen.add(call_id)
-                        pending = call_id
+                        pending = (call_id, block["name"])
                         args = block["input"]
                         seq = response({"tool_use": {"id": call_id, "name": tool, "input": args}})
                         game.link([seq, tool, args, call_id])
                     case _:
                         raise ValueError("Unexpected Claude Code assistant block")
+        elif kind == "tool_progress":
+            # A blocked pass_priority can span the opponent's entire turn.
+            # The CLI sends a heartbeat every 30s until the actual tool result.
+            if event.get("heartbeat") is not True or pending != (
+                event.get("parent_tool_use_id"),
+                event.get("tool_name"),
+            ):
+                raise ValueError("Unexpected Claude Code tool progress")
         elif kind == "user":
             for result in event["message"]["content"]:
                 if (
                     result["type"] != "tool_result"
                     or pending is None
-                    or result["tool_use_id"] != pending
+                    or result["tool_use_id"] != pending[0]
                     or result.get("is_error")
                 ):
                     raise ValueError("Unmatched or failed Claude Code tool result")
                 assert game is not None
-                completion = {"tool_use_id": pending, "content": result["content"]}
+                completion = {"tool_use_id": result["tool_use_id"], "content": result["content"]}
                 if game.finished:
                     terminal = completion
                 else:
