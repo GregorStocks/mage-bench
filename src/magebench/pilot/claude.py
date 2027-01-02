@@ -20,7 +20,8 @@ from magebench.pilot.cli_sandbox import ENV, HOME, Game, sandbox
 from magebench.pilot.seat_mcp import SeatRevokedError, seat_events
 
 CLAUDE_VERSION = "2.1.358"
-_MODEL = "anthropic/claude-sonnet-5.6"
+_SONNET = "anthropic/claude-sonnet-5.6"
+_SUBSCRIPTION_MODELS = {_SONNET: "claude-sonnet-5-6", "anthropic/claude-opus-5.6": "claude-opus-5-6"}
 _PREFIX = "mcp__game__"
 _LOGIN = ".claude/.credentials.json"
 _SIGN_IN = "Run claude auth login on the host with an individual Claude subscription"
@@ -33,16 +34,17 @@ class ClaudeRoute:
     effort: str
 
     def __post_init__(self) -> None:
-        if (
-            self.name not in ("claude-ai", "openrouter")
-            or self.model != _MODEL
-            or self.effort not in ("medium", "high")
-        ):
-            raise ValueError(f"Expected claude-ai or openrouter, {_MODEL} and medium or high effort")
+        if self.effort not in ("medium", "high"):
+            raise ValueError("Expected medium or high effort")
+        if self.name == "claude-ai" and self.model in _SUBSCRIPTION_MODELS:
+            return
+        if self.name == "openrouter" and self.model == _SONNET:
+            return
+        raise ValueError("Expected Claude Sonnet 5.6 on claude-ai or openrouter, or Opus 5.6 on claude-ai")
 
     @property
     def model_id(self) -> str:
-        return "claude-sonnet-5-6" if self.name == "claude-ai" else self.model
+        return _SUBSCRIPTION_MODELS[self.model] if self.name == "claude-ai" else self.model
 
     @property
     def inference(self) -> Inference:

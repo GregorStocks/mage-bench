@@ -240,7 +240,7 @@ verdict and prints the annotation or `null`. It never writes to the game.
 The [Claude example](../configs/jumpstart-claude.json) plays a private Jumpstart
 duel against XMage MAD. Use the unmodified Claude Code 2.1.358 binary on PATH,
 Linux with Bubblewrap, unprivileged user namespaces, system Python 3 and the
-system CA bundle at `/etc/ssl/certs/ca-certificates.crt`. The example uses your
+system CA bundle at `/etc/ssl/certs/ca-certificates.crt`. The example selects Opus 5.6 at high effort on your
 personal plan. Sign in directly on the host as the user running the game.
 
 ```sh
@@ -250,8 +250,8 @@ uv run python -m magebench.cli --config configs/jumpstart-claude.json
 ```
 
 Keep `skipPostGamePrompts` enabled. The `claude` player accepts
-`anthropic/claude-sonnet-5.6` with `medium` or `high` effort in local
-exhibitions. Choose the billing route explicitly.
+`anthropic/claude-opus-5.6` on `claude-ai` and `anthropic/claude-sonnet-5.6` on
+either route. Both support `medium` or `high` effort in local exhibitions. Choose the billing route explicitly.
 
 - `claude-ai` requires an individual subscription. The runner mounts only
   `~/.claude/.credentials.json` read-only into a fresh home for the official

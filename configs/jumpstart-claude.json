@@ -6,7 +6,7 @@
   "matchBufferTime": "NONE",
   "customStartLife": 0,
   "players": [
-    {"type": "claude", "name": "Claude", "route": "claude-ai", "model": "anthropic/claude-sonnet-5.6", "reasoningEffort": "high", "deck": "random"},
+    {"type": "claude", "name": "Claude", "route": "claude-ai", "model": "anthropic/claude-opus-5.6", "reasoningEffort": "high", "deck": "random"},
     {"type": "cpu", "name": "MAD", "ai": "COMPUTER_MAD", "deck": "random"}
   ]
 }
