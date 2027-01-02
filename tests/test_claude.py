@@ -18,6 +18,7 @@ from magebench.pilot.bridge_transport import SEAT_ENDPOINT
 from magebench.pilot.cli_sandbox import Game
 
 PLAN = claude.ClaudeRoute("claude-ai", "anthropic/claude-sonnet-5.6", "high")
+OPUS = claude.ClaudeRoute("claude-ai", "anthropic/claude-opus-5.6", "high")
 API = claude.ClaudeRoute("openrouter", PLAN.model, "medium")
 INIT = {
     "type": "system",
@@ -259,12 +260,23 @@ def test_analysis_has_no_tools_or_seat(monkeypatch, capsys):
         claude_decision.analyze(PLAN, "Block")
 
 
-@pytest.mark.parametrize("route", [PLAN, API])
+@pytest.mark.usefixtures("cli")
+def test_opus_subscription_pins_the_served_model(game):
+    args, _ = claude.command(OPUS, game)
+    assert args[args.index("--model") + 1] == "claude-opus-5-6"
+    with pytest.raises(ValueError, match="model"):
+        play([{**INIT, "model": OPUS.model_id}, assistant(CALL)], game, route=OPUS)
+    with pytest.raises(ValueError, match="Opus"):
+        claude.ClaudeRoute("openrouter", OPUS.model, "high")
+
+
+@pytest.mark.parametrize("route", [PLAN, API, OPUS])
 def test_public_identity(tmp_path, project_root, route):
     source = json.loads(Path("configs/jumpstart-claude.json").read_text())
     for player in source["players"]:
         player["deck"] = "tests/decks/goblins_lightning.dck"
-    source["players"][0]["route"] = route.name
+    assert source["players"][0]["model"] == OPUS.model
+    source["players"][0].update(route=route.name, model=route.model)
     config = tmp_path / "game.json"
     config.write_text(json.dumps(source))
     game = Config(config_file=config)
@@ -272,9 +284,9 @@ def test_public_identity(tmp_path, project_root, route):
     write_game_meta(tmp_path, game, project_root)
     seat = json.loads((tmp_path / "game_meta.json").read_text())["players"][0]
     assert seat["harness"]["name"] == "claude" and seat["harness"]["version"] == "2.1.358"
-    assert seat["model"] == PLAN.model
+    assert seat["model"] == route.model
     assert seat["inference"] == (
         {"provider": "anthropic", "billing": "subscription"}
-        if route == PLAN
+        if route.name == "claude-ai"
         else {"provider": "openrouter", "billing": "api", "openrouter_provider": "anthropic", "service_tier": "default"}
     )
