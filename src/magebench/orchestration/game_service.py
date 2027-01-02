@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
+import shutil
 import subprocess
 import threading
 import time
@@ -12,6 +14,7 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
 import httpx2
@@ -161,24 +164,40 @@ def _wait_for_service(proc: subprocess.Popen[bytes], run: Path, timeout: float) 
 
 
 @contextmanager
+def _service_package(project_root: Path, run_dir: Path) -> Iterator[Path]:
+    """Snapshot the manifest and its relative classpath once per service, including all workers."""
+    target = project_root / "Mage.GameService" / "target"
+    lock = project_root / "tmp" / "mvn.lock"
+    lock.parent.mkdir(exist_ok=True)
+    with TemporaryDirectory(dir=run_dir, prefix="runtime-") as runtime:
+        jar = Path(runtime) / "mage-game-service.jar"
+        # Share the Makefile's MVN_LOCKED lock only while reading the package.
+        # Hard links would still be vulnerable to Maven overwriting a jar in place.
+        with lock.open("a") as handle:
+            fcntl.flock(handle, fcntl.LOCK_SH)
+            shutil.copyfile(target / jar.name, jar)
+            shutil.copytree(target / "lib", jar.parent / "lib")
+        yield jar
+
+
+@contextmanager
 def start_game_service(
     project_root: Path, *, tables: int, agents_per_table: int, run_dir: Path, allowed_sets: str | None = None
 ) -> Iterator[GameService]:
     """Start the packaged service once and reap it even if readiness or shutdown fails."""
     run_dir.mkdir(mode=0o700, parents=True)
     print(f"Game service logs in {run_dir}", flush=True)
-    jar = project_root / "Mage.GameService" / "target" / "mage-game-service.jar"
-    command = [
-        "java",
-        *([f"-Dxmage.sets.allowed={allowed_sets}"] if allowed_sets is not None else []),
-        "-jar",
-        str(jar),
-        str(run_dir / "service"),
-        str(tables),
-        str(agents_per_table),
-    ]
     env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
-    with (run_dir / "service.log").open("wb") as log:
+    with _service_package(project_root, run_dir) as jar, (run_dir / "service.log").open("wb") as log:
+        command = [
+            "java",
+            *([f"-Dxmage.sets.allowed={allowed_sets}"] if allowed_sets is not None else []),
+            "-jar",
+            str(jar),
+            str(run_dir / "service"),
+            str(tables),
+            str(agents_per_table),
+        ]
         proc = subprocess.Popen(
             command,
             cwd=project_root,

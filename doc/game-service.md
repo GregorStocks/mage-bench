@@ -9,6 +9,9 @@ The service needs Java 21. It runs without Python, a display or Xvfb.
 From the checkout root, use `make run` for a free Jumpstart duel between XMage MAD and Monte Carlo.
 The Python runner builds the packaged service, starts it once and shuts it down after the last game.
 To use a jar you have already built with `make build-game-service`, pass `ARGS=--skip-compile`.
+Both paths copy the JAR and its dependency directory once per service under the Maven lock.
+All tables and workers use that private copy until shutdown. Another build can start as soon as
+the copy finishes. Use the Makefile targets for concurrent builds so they share the lock.
 
 ```sh
 make run
