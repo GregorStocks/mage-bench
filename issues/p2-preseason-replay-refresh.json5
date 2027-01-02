@@ -1,0 +1,17 @@
+{
+  "title": "Refresh local replay routes when another preseason game finishes",
+  "description": "Start the dev website with MAGEBENCH_PRESEASON set and open a replay. \
+After another game exports, the archive lists it but /games/<id>/ returns 404 until Astro restarts. \
+The getStaticPaths cache also affects compressed replay assets. \
+Refresh both routes when local exhibition files change without reloading an open replay or indexing private files in production.",
+  "status": "open",
+  "priority": 2,
+  "type": "bug",
+  "labels": [
+    "website",
+    "replay",
+    "harness",
+  ],
+  "created_at": "2027-01-02T08:20:43-08:00",
+  "updated_at": "2027-01-02T08:20:43-08:00",
+}
