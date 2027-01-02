@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from magebench.cli import preseason
-from magebench.game.game_export_types import require_game_export
+from magebench.game.game_export_types import AgentActivityEvent, LlmResponseEvent, LlmUsage, require_game_export
 from magebench.game.game_exports import load_raw_game_export
 from magebench.orchestration.config import CliPlayer, Config
 
@@ -115,3 +115,30 @@ def test_pairing_report_counts_draws_coverage_and_unpriced_seats():
     assert summary["players"]["Pilot"]["win_rate"] == 1
     assert summary["players"]["Pilot"]["wilson_95"] == pytest.approx((0.20654, 1), abs=0.00001)
     assert summary["players"]["PiAgent"]["tool_calls_failed"] == 4
+
+
+def test_terminal_claude_usage_belongs_to_its_seat_without_inflating_response_counts():
+    players = [SimpleNamespace(name=name, tool_calls_ok=1, tool_calls_failed=0) for name in ("Claude", "Gemini")]
+    events = [
+        LlmResponseEvent(type="llm_response", player="Claude", reasoning_summary="Block."),
+        LlmResponseEvent(type="llm_response", player="Gemini", usage=LlmUsage(prompt_tokens=8, completion_tokens=2)),
+        AgentActivityEvent(type="agent_activity", player="Claude", activity="tool"),
+        AgentActivityEvent(
+            type="agent_activity",
+            player="Claude",
+            activity="tool",
+            usage=LlmUsage(prompt_tokens=90, completion_tokens=7),
+        ),
+    ]
+    metrics = preseason._metrics(SimpleNamespace(players=players, llm_events=events))
+    assert metrics["Claude"] == {
+        "responses": 1,
+        "with_reasoning": 1,
+        "tool_calls_ok": 1,
+        "tool_calls_failed": 0,
+        "prompt_tokens": 90,
+        "completion_tokens": 7,
+        "usage_receipts": 1,
+    }
+    assert metrics["Gemini"]["prompt_tokens"] == 8
+    assert metrics["Gemini"]["usage_receipts"] == 1
