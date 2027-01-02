@@ -50,6 +50,14 @@ DONE = {
     "result": "Done.",
 }
 CALL = {"type": "tool_use", "name": "mcp__game__choose_action", "id": "c1", "input": {"choice": "p7"}}
+HEARTBEAT = {
+    "type": "tool_progress",
+    "tool_use_id": "c1-heartbeat-0",
+    "parent_tool_use_id": "c1",
+    "tool_name": "mcp__game__choose_action",
+    "heartbeat": True,
+    "elapsed_time_seconds": 30,
+}
 REPLY = {
     "type": "user",
     "message": {
@@ -97,6 +105,8 @@ def test_native_stream_and_secondary_usage(game, tmp_path, monkeypatch, capsys):
         yield assistant({"type": "thinking", "thinking": "Trade.", "signature": "secret"})
         yield assistant({"type": "redacted_thinking", "data": "secret"})
         yield assistant({"type": "text", "text": "Blocking."}, CALL)
+        yield HEARTBEAT
+        yield {**HEARTBEAT, "tool_use_id": "c1-heartbeat-1", "elapsed_time_seconds": 60}
         seat_mcp.forward(1, "/test", game.links, client="claude")
         sent = json.loads(connection.request.call_args.args[2])
         assert sent["params"] == {
@@ -127,6 +137,12 @@ def test_native_stream_and_secondary_usage(game, tmp_path, monkeypatch, capsys):
         ([{**INIT, "served_by_anthropic": False}], "route"),
         ([{**INIT, "model": "other"}], "route"),
         ([INIT, {**REPLY, "session_id": "other"}], "session"),
+        ([INIT, HEARTBEAT], "progress"),
+        ([INIT, assistant(CALL), {**HEARTBEAT, "parent_tool_use_id": "wrong"}], "progress"),
+        ([INIT, assistant(CALL), {**HEARTBEAT, "tool_name": "mcp__game__pass_priority"}], "progress"),
+        ([INIT, assistant(CALL), {**HEARTBEAT, "heartbeat": False}], "progress"),
+        ([INIT, assistant(CALL), HEARTBEAT, DONE], "stopped"),
+        ([INIT, assistant(CALL), REPLY, HEARTBEAT], "progress"),
         ([INIT, assistant(CALL, {**CALL, "id": "c2"})], "Overlapping"),
         ([INIT, assistant(CALL), REPLY, assistant(CALL)], "tool use"),
         ([INIT, assistant({**CALL, "name": "mcp__other__choose_action"})], "tool use"),
